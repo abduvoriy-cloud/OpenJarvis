@@ -14,6 +14,8 @@ from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
 if TYPE_CHECKING:
     from openjarvis.memory.store import Fact
 
+_MISSING_METADATA = object()
+
 
 @dataclass(slots=True)
 class ContextConfig:
@@ -32,33 +34,57 @@ def _count_tokens(text: str) -> int:
 
 def _trusted_facts(facts: Sequence[Fact]) -> List[Fact]:
     """Return only facts explicitly safe for model-facing recall."""
-    return [fact for fact in facts if bool(getattr(fact, "trusted_for_recall", True))]
+    return [
+        fact
+        for fact in facts
+        if getattr(fact, "trusted_for_recall", False) is True
+    ]
 
 
-def _result_trusted_for_recall(result: RetrievalResult) -> bool:
+def _result_trusted_for_recall(
+    result: RetrievalResult,
+    *,
+    allow_legacy: bool,
+) -> bool:
     """Whether a retrieved document may be placed in model-facing context.
 
     Documents carry provenance in ``metadata["trust"]`` using the same tier
-    vocabulary as facts. A document with no trust key predates provenance
-    tagging and stays recallable, so enabling this never silently empties an
-    existing knowledge base. Anything else — ``untrusted``, an unknown future
-    tier, or metadata that is not a mapping at all — fails closed rather than
-    becoming prompt input.
+    vocabulary as facts. Callers may allow missing or blank legacy trust;
+    stricter paths can reject it. Anything else — ``untrusted``, an unknown
+    future tier, or malformed metadata — fails closed rather than becoming
+    prompt input.
     """
-    metadata = getattr(result, "metadata", None)
-    if metadata is None:
-        return True
+    metadata = getattr(result, "metadata", _MISSING_METADATA)
+    if metadata is _MISSING_METADATA:
+        return allow_legacy
     if not isinstance(metadata, Mapping):
         return False
-    tier = str(metadata.get("trust", "") or "").strip().lower()
+    if "trust" not in metadata:
+        return allow_legacy
+    tier = metadata["trust"]
+    if not isinstance(tier, str):
+        return False
+    tier = tier.strip().lower()
+    if not tier:
+        return allow_legacy
     return tier in RECALLABLE_TRUST_TIERS
 
 
-def _trusted_results(
+def filter_trusted_results(
     results: Sequence[RetrievalResult],
+    *,
+    allow_legacy: bool = False,
 ) -> List[RetrievalResult]:
-    """Return only retrieved documents safe for model-facing recall."""
-    return [result for result in results if _result_trusted_for_recall(result)]
+    """Return only retrieved documents safe for model-facing recall.
+
+    Legacy records require an explicit opt-in; newly added retrieval paths
+    fail closed when trust metadata is missing or blank.
+    """
+    return [
+        result
+        for result in results
+        if _result_trusted_for_recall(result, allow_legacy=allow_legacy)
+    ]
 
 
 def format_context(results: List[RetrievalResult]) -> str:
@@ -66,6 +92,7 @@ def format_context(results: List[RetrievalResult]) -> str:
 
     Each result is prefixed with its source attribution.
     """
+    results = filter_trusted_results(results)
     if not results:
         return ""
 
@@ -89,7 +116,7 @@ def build_context_message(
     # inject_context() path. Quarantined facts must never become instructions
     # merely because a caller skipped the budget-selection helper.
     facts = _trusted_facts(facts)
-    results = _trusted_results(results)
+    results = filter_trusted_results(results)
     sections = []
     if facts:
         fact_text = "\n".join(f"- {fact.text}" for fact in facts)
@@ -178,7 +205,7 @@ def inject_context(
     # Drop quarantined-provenance documents before anything else, so a
     # hostile document cannot consume context budget it will never be
     # allowed to spend.
-    results = _trusted_results(results)
+    results = filter_trusted_results(results)
 
     # Filter by minimum score
     results = [r for r in results if r.score >= cfg.min_score]

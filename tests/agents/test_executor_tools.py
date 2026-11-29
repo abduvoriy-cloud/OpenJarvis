@@ -45,6 +45,22 @@ class _CapturingToolAgent:
         return AgentResult(content="captured")
 
 
+class _CapturingMemoryContextAgent:
+    """Capture the model-facing context assembled by a managed tick."""
+
+    accepts_tools = False
+    captured_input = ""
+    captured_memory_results = []
+
+    def __init__(self, engine, model, **kwargs):
+        pass
+
+    def run(self, input_text, context=None):
+        type(self).captured_input = input_text
+        type(self).captured_memory_results = list(context.memory_results)
+        return AgentResult(content="captured")
+
+
 class _NonToolAgent:
     """Agent class whose run method must not swallow a configured toolkit."""
 
@@ -140,6 +156,63 @@ def test_executor_runs_with_tools_from_config(tmp_path):
     assert result_agent["status"] == "idle"
     assert result_agent["total_runs"] == 1
     mgr.close()
+
+
+@pytest.mark.parametrize(
+    ("trust", "should_recall"),
+    [("untrusted", False), ("trusted", True)],
+)
+def test_managed_agent_memory_retrieval_enforces_document_trust(
+    tmp_path, trust, should_recall
+):
+    from openjarvis.tools.storage._stubs import RetrievalResult
+
+    AgentRegistry.register_value(
+        "memory_context_capture",
+        _CapturingMemoryContextAgent,
+    )
+    _CapturingMemoryContextAgent.captured_input = ""
+    _CapturingMemoryContextAgent.captured_memory_results = []
+    memory_backend = MagicMock()
+    memory_backend.retrieve.return_value = [
+        RetrievalResult(
+            content="managed memory sentinel",
+            score=1.0,
+            source="memory.md",
+            metadata={"trust": trust},
+        )
+    ]
+    system = FakeSystem(engine=FakeEngine([{"content": "unused"}]))
+    system.memory_backend = memory_backend
+    system.config = SimpleNamespace(
+        agent=SimpleNamespace(context_from_memory=True),
+        memory=SimpleNamespace(
+            context_top_k=5,
+            context_min_score=0.0,
+            context_max_tokens=1000,
+        ),
+    )
+
+    manager = AgentManager(db_path=str(tmp_path / "agents.db"))
+    agent = manager.create_agent(
+        "memory-context",
+        agent_type="memory_context_capture",
+        config={"model": "test-model", "instruction": "Find the memory sentinel."},
+    )
+
+    try:
+        AgentExecutor(manager, EventBus(), system=system).execute_tick(agent["id"])
+
+        recalled = (
+            "managed memory sentinel"
+            in _CapturingMemoryContextAgent.captured_input
+        )
+        assert recalled is should_recall
+        assert (
+            bool(_CapturingMemoryContextAgent.captured_memory_results) is should_recall
+        )
+    finally:
+        manager.close()
 
 
 def test_executor_handles_missing_tools(tmp_path):

@@ -11,8 +11,10 @@ from typing import Any
 
 from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
+from openjarvis.memory.store import TRUST_UNTRUSTED
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 from openjarvis.tools.storage._stubs import MemoryBackend
+from openjarvis.tools.storage.context import filter_trusted_results
 
 
 @ToolRegistry.register("memory_store")
@@ -64,6 +66,7 @@ class MemoryStoreTool(BaseTool):
             doc_id = self._backend.store(
                 content,
                 source=params.get("source", ""),
+                metadata={"trust": TRUST_UNTRUSTED},
             )
             return ToolResult(
                 tool_name="memory_store",
@@ -125,7 +128,9 @@ class MemoryRetrieveTool(BaseTool):
             )
         try:
             top_k = int(params.get("top_k", 5))
-            results = self._backend.retrieve(query, top_k=top_k)
+            results = filter_trusted_results(
+                self._backend.retrieve(query, top_k=top_k)
+            )
             if not results:
                 return ToolResult(
                     tool_name="memory_retrieve",
@@ -196,7 +201,9 @@ class MemorySearchTool(BaseTool):
             )
         try:
             top_k = int(params.get("top_k", 5))
-            results = self._backend.retrieve(query, top_k=top_k)
+            results = filter_trusted_results(
+                self._backend.retrieve(query, top_k=top_k)
+            )
             if not results:
                 return ToolResult(
                     tool_name="memory_search",
@@ -292,7 +299,11 @@ class MemoryIndexTool(BaseTool):
             chunks = ingest_path(Path(path), config=chunk_cfg)
             stored = 0
             for chunk in chunks:
-                self._backend.store(chunk.content, source=chunk.source)
+                self._backend.store(
+                    chunk.content,
+                    source=chunk.source,
+                    metadata={"trust": TRUST_UNTRUSTED},
+                )
                 stored += 1
             return ToolResult(
                 tool_name="memory_index",

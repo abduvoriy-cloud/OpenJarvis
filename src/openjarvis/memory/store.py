@@ -81,12 +81,10 @@ TRUST_AUTO = "auto"  # auto-extracted and scanner-clean → recallable
 TRUST_TRUSTED = "trusted"  # explicitly vouched for by the user
 TRUST_UNTRUSTED = "untrusted"  # scanner flagged the text → quarantined
 
-# "" is the legacy on-disk value, written before provenance existed. It stays
-# recallable so upgrading does not silently erase a user's existing memory.
 # Exported because the same tier vocabulary gates document recall in
 # tools.storage.context — a second, drifting copy of this set would be a
 # security bug waiting to happen.
-RECALLABLE_TRUST_TIERS = frozenset({"", TRUST_AUTO, TRUST_TRUSTED})
+RECALLABLE_TRUST_TIERS = frozenset({TRUST_AUTO, TRUST_TRUSTED})
 _RECALLABLE_TIERS = RECALLABLE_TRUST_TIERS  # internal alias
 
 
@@ -131,18 +129,20 @@ class Fact:
     text: str
     source: str = ""
     created_at: float = 0.0
-    # Provenance tier: one of the TRUST_* constants above ("" for legacy rows).
+    # Provenance tier: one of the TRUST_* constants above; blank is untrusted.
     trust: str = ""
 
     @property
     def trusted_for_recall(self) -> bool:
         """Whether this fact may be placed in model-facing context.
 
-        Only ``untrusted`` — the tier the memory service assigns when the
-        injection scanner flags a fact's own text — is withheld. Unknown
-        future tiers fail closed rather than silently becoming prompt input.
+        Only the explicitly supported recallable tiers are allowed. Unknown
+        tiers and malformed values fail closed rather than becoming prompt
+        input.
         """
-        return (self.trust or "").strip().lower() in _RECALLABLE_TIERS
+        if not isinstance(self.trust, str):
+            return False
+        return self.trust.strip().lower() in _RECALLABLE_TIERS
 
 
 class FactStore(ABC):
@@ -242,12 +242,10 @@ class LocalFactStore(FactStore):
     # -- persistence --------------------------------------------------------
 
     def _load(self) -> List[Fact]:
-        if not self._path.exists():
-            return []
         facts: List[Fact] = []
         try:
             text = self._path.read_text(encoding="utf-8")
-        except OSError:
+        except FileNotFoundError:
             return []
         for line in text.splitlines():
             line = line.strip()
@@ -320,8 +318,8 @@ class LocalFactStore(FactStore):
                 # A later hostile derivation must be able to quarantine an
                 # older recallable copy. Never auto-promote in the opposite
                 # direction; promotion requires explicit human review.
-                if trust not in _RECALLABLE_TIERS and duplicate.trusted_for_recall:
-                    duplicate.trust = trust or TRUST_UNTRUSTED
+                if trust == TRUST_UNTRUSTED and duplicate.trusted_for_recall:
+                    duplicate.trust = TRUST_UNTRUSTED
                     self._flush()
                 return False  # dedupe
             self._facts.append(

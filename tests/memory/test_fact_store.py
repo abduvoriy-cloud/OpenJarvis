@@ -6,6 +6,7 @@ import json
 import multiprocessing
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +15,7 @@ from openjarvis.memory.store import (
     TRUST_AUTO,
     TRUST_TRUSTED,
     TRUST_UNTRUSTED,
+    Fact,
     LocalFactStore,
     _cross_process_lock,
     _lock_windows_blocking,
@@ -310,6 +312,27 @@ def test_load_skips_malformed_lines(tmp_path):
     assert [f.text for f in store.list()] == ["good fact", "another good"]
 
 
+def test_read_failure_does_not_overwrite_existing_facts(tmp_path, monkeypatch):
+    path = tmp_path / "facts.jsonl"
+    store = LocalFactStore(path)
+    store.add("existing fact")
+    existing_contents = path.read_text(encoding="utf-8")
+    original_read_text = Path.read_text
+
+    def fail_read(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError("store is temporarily unreadable")
+        return original_read_text(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", fail_read)
+        with pytest.raises(PermissionError, match="temporarily unreadable"):
+            store.add("new fact")
+
+    assert path.read_text(encoding="utf-8") == existing_contents
+    assert [fact.text for fact in store.list()] == ["existing fact"]
+
+
 def test_jsonl_round_trip_is_valid_json(tmp_path):
     path = tmp_path / "facts.jsonl"
     store = LocalFactStore(path)
@@ -340,9 +363,7 @@ def test_legacy_fact_without_trust_defaults_blank(tmp_path):
     assert LocalFactStore(path).list()[0].trust == ""
 
 
-def test_legacy_fact_stays_recallable(tmp_path):
-    # Facts written before provenance existed carry trust="". Upgrading must
-    # not silently erase a user's existing memory.
+def test_legacy_fact_without_trust_is_not_recallable(tmp_path):
     path = tmp_path / "facts.jsonl"
     path.write_text(
         '{"text":"legacy auto fact","source":"auto","created_at":1}\n',
@@ -351,7 +372,55 @@ def test_legacy_fact_stays_recallable(tmp_path):
 
     fact = LocalFactStore(path).list()[0]
     assert fact.trust == ""
+    assert fact.trusted_for_recall is False
+
+
+def test_jsonl_fact_with_blank_trust_is_not_recallable(tmp_path):
+    path = tmp_path / "facts.jsonl"
+    path.write_text(
+        '{"text":"blank trust fact","source":"auto","trust":""}\n',
+        encoding="utf-8",
+    )
+
+    fact = LocalFactStore(path).list()[0]
+
+    assert fact.trust == ""
+    assert fact.trusted_for_recall is False
+
+
+def test_explicit_blank_fact_trust_is_not_recallable():
+    fact = Fact(text="blank trust", trust="  ")
+
+    assert fact.trusted_for_recall is False
+
+
+def test_legacy_fact_with_explicit_trusted_provenance_remains_recallable(tmp_path):
+    path = tmp_path / "facts.jsonl"
+    path.write_text(
+        '{"text":"reviewed legacy fact","source":"user","trust":"trusted"}\n',
+        encoding="utf-8",
+    )
+
+    fact = LocalFactStore(path).list()[0]
+
     assert fact.trusted_for_recall is True
+
+
+def test_malformed_fact_trust_value_is_not_recallable():
+    fact = Fact(text="malformed trust", trust=None)
+
+    assert fact.trusted_for_recall is False
+
+
+def test_jsonl_null_trust_value_is_not_recallable(tmp_path):
+    path = tmp_path / "facts.jsonl"
+    path.write_text(
+        '{"text":"malformed trust","source":"auto","trust":null}\n',
+        encoding="utf-8",
+    )
+
+    fact = LocalFactStore(path).list()[0]
+    assert fact.trusted_for_recall is False
 
 
 def test_auto_tier_is_recallable_untrusted_is_not(tmp_path):

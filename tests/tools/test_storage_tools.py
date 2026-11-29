@@ -8,6 +8,7 @@ import tempfile
 import pytest
 
 from openjarvis.mcp.server import MCPServer
+from openjarvis.memory.store import TRUST_TRUSTED, TRUST_UNTRUSTED
 from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
 from openjarvis.tools.storage_tools import (
     MemoryIndexTool,
@@ -29,7 +30,11 @@ class _InMemoryBackend(MemoryBackend):
     def store(self, content, *, source="", metadata=None):
         self._counter += 1
         doc_id = f"doc-{self._counter}"
-        self._data[doc_id] = {"content": content, "source": source}
+        self._data[doc_id] = {
+            "content": content,
+            "source": source,
+            "metadata": dict(metadata or {}),
+        }
         return doc_id
 
     def retrieve(self, query, *, top_k=5, **kwargs):
@@ -41,6 +46,7 @@ class _InMemoryBackend(MemoryBackend):
                         content=doc["content"],
                         score=0.9,
                         source=doc["source"],
+                        metadata=doc["metadata"],
                     )
                 )
         return results[:top_k]
@@ -71,6 +77,20 @@ class TestMemoryStoreTool:
         result = tool.execute(content="Hello world", source="test")
         assert result.success is True
         assert "doc-1" in result.content
+        assert backend._data["doc-1"]["metadata"]["trust"] == TRUST_UNTRUSTED
+
+    def test_store_content_is_not_recallable_without_review(self, backend):
+        stored = MemoryStoreTool(backend).execute(
+            content="unreviewed model-controlled memory"
+        )
+
+        assert stored.success is True
+        result = MemoryRetrieveTool(backend).execute(
+            query="unreviewed model-controlled memory"
+        )
+
+        assert result.success is True
+        assert "No results" in result.content
 
     def test_store_no_backend(self):
         tool = MemoryStoreTool()
@@ -94,7 +114,11 @@ class TestMemoryRetrieveTool:
         assert tool.spec.name == "memory_retrieve"
 
     def test_retrieve_success(self, backend):
-        backend.store("Python is great", source="test")
+        backend.store(
+            "Python is great",
+            source="test",
+            metadata={"trust": TRUST_TRUSTED},
+        )
         tool = MemoryRetrieveTool(backend)
         result = tool.execute(query="Python")
         assert result.success is True
@@ -120,12 +144,35 @@ class TestMemoryRetrieveTool:
 
     def test_retrieve_top_k(self, backend):
         for i in range(10):
-            backend.store(f"document {i} about testing", source="test")
+            backend.store(
+                f"document {i} about testing",
+                source="test",
+                metadata={"trust": TRUST_TRUSTED},
+            )
         tool = MemoryRetrieveTool(backend)
         result = tool.execute(query="testing", top_k=3)
         assert result.success is True
         # Should only have 3 entries separated by ---
         assert result.content.count("---") == 2
+
+    def test_retrieve_filters_quarantined_documents(self, backend):
+        backend.retrieve = lambda query, top_k=5: [
+            RetrievalResult(
+                content="quarantined sentinel",
+                score=1.0,
+                metadata={"trust": "untrusted"},
+            ),
+            RetrievalResult(
+                content="trusted sentinel",
+                score=0.9,
+                metadata={"trust": "trusted"},
+            ),
+        ]
+
+        result = MemoryRetrieveTool(backend).execute(query="sentinel")
+
+        assert "trusted sentinel" in result.content
+        assert "quarantined sentinel" not in result.content
 
 
 class TestMemorySearchTool:
@@ -134,7 +181,11 @@ class TestMemorySearchTool:
         assert tool.spec.name == "memory_search"
 
     def test_search_success(self, backend):
-        backend.store("Machine learning basics", source="ml.txt")
+        backend.store(
+            "Machine learning basics",
+            source="ml.txt",
+            metadata={"trust": TRUST_TRUSTED},
+        )
         tool = MemorySearchTool(backend)
         result = tool.execute(query="machine")
         assert result.success is True
@@ -148,13 +199,40 @@ class TestMemorySearchTool:
         assert "No results" in result.content
 
     def test_search_numbered_output(self, backend):
-        backend.store("First doc about AI", source="a.txt")
-        backend.store("Second doc about AI", source="b.txt")
+        backend.store(
+            "First doc about AI",
+            source="a.txt",
+            metadata={"trust": TRUST_TRUSTED},
+        )
+        backend.store(
+            "Second doc about AI",
+            source="b.txt",
+            metadata={"trust": TRUST_TRUSTED},
+        )
         tool = MemorySearchTool(backend)
         result = tool.execute(query="AI")
         assert result.success is True
         assert "1." in result.content
         assert "2." in result.content
+
+    def test_search_filters_quarantined_documents(self, backend):
+        backend.retrieve = lambda query, top_k=5: [
+            RetrievalResult(
+                content="quarantined sentinel",
+                score=1.0,
+                metadata={"trust": "untrusted"},
+            ),
+            RetrievalResult(
+                content="trusted sentinel",
+                score=0.9,
+                metadata={"trust": "trusted"},
+            ),
+        ]
+
+        result = MemorySearchTool(backend).execute(query="sentinel")
+
+        assert "trusted sentinel" in result.content
+        assert "quarantined sentinel" not in result.content
 
 
 class TestMemoryIndexTool:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import List
+from typing import Any, List
 
 from openjarvis.security.types import ScanFinding, ThreatLevel
 
@@ -193,4 +193,20 @@ class InjectionScanner:
         )
 
 
-__all__ = ["InjectionScanner", "InjectionScanResult"]
+def is_clean_scan_result(result: Any) -> bool:
+    """Validate scanner output before treating content as scanner-clean."""
+    is_clean = getattr(result, "is_clean", None)
+    findings = getattr(result, "findings", None)
+    threat_level = getattr(result, "threat_level", None)
+    threat_name = getattr(threat_level, "value", threat_level)
+    return (
+        type(is_clean) is bool
+        and is_clean
+        and isinstance(findings, list)
+        and not findings
+        and isinstance(threat_name, str)
+        and threat_name.strip().lower() == "low"
+    )
+
+
+__all__ = ["InjectionScanner", "InjectionScanResult", "is_clean_scan_result"]

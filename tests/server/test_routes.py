@@ -1172,7 +1172,12 @@ class TestIdentityPromptInjection:
 
         class _MemoryService:
             def list_facts(self):
-                return [Fact(text="The user's favorite color is blue")]
+                return [
+                    Fact(
+                        text="The user's favorite color is blue",
+                        trust="auto",
+                    )
+                ]
 
         captured: list = []
         engine = _make_capturing_engine(captured)
@@ -1247,7 +1252,7 @@ class TestIdentityPromptInjection:
 
         class _MemoryService:
             def list_facts(self):
-                return [Fact(text="User likes jazz")]
+                return [Fact(text="User likes jazz", trust="auto")]
 
         captured: list = []
         engine = _make_capturing_engine(captured)
@@ -1309,7 +1314,12 @@ class TestIdentityPromptInjection:
 
         class _MemoryService:
             def list_facts(self):
-                return [Fact(text="The user's favorite color is blue")]
+                return [
+                    Fact(
+                        text="The user's favorite color is blue",
+                        trust="auto",
+                    )
+                ]
 
         captured: list = []
         engine = _make_capturing_engine(captured)

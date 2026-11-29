@@ -242,7 +242,11 @@ def memory_store(req: MemoryStoreRequest, request: Request):
         # 200 that silently discards the write (#502).
         raise HTTPException(status_code=503, detail="Memory is not configured")
     try:
-        backend.store(req.content, metadata=req.metadata or {})
+        from openjarvis.memory.store import TRUST_UNTRUSTED
+
+        metadata = dict(req.metadata or {})
+        metadata["trust"] = TRUST_UNTRUSTED
+        backend.store(req.content, metadata=metadata)
         return {"status": "stored"}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))

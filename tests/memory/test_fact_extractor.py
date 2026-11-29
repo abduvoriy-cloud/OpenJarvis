@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from openjarvis.memory.extractor import FactExtractor
 
 
@@ -61,6 +63,40 @@ def test_cap_facts_per_turn():
     assert len(extractor.extract("x", "y")) == 3
 
 
+def test_zero_fact_limit_skips_extraction():
+    engine = FakeEngine('["fact"]')
+    extractor = FactExtractor(engine, "m", max_facts_per_turn=0)
+
+    assert extractor.extract("x") == []
+    assert engine.calls == []
+
+
+@pytest.mark.parametrize("limit", [-1, 1.5, True])
+def test_invalid_fact_limit_is_rejected(limit):
+    with pytest.raises(ValueError, match="max_facts_per_turn"):
+        FactExtractor(FakeEngine(), "m", max_facts_per_turn=limit)
+
+
+def test_malformed_json_array_is_rejected():
+    extractor = FactExtractor(FakeEngine('["valid", broken]'), "m")
+    assert extractor.extract("x") == []
+
+
+def test_ambiguous_multiple_json_arrays_are_rejected():
+    extractor = FactExtractor(FakeEngine('[] and ["valid fact"]'), "m")
+    assert extractor.extract("x") == []
+
+
+def test_json_array_with_non_string_values_is_rejected():
+    extractor = FactExtractor(FakeEngine('["valid", {"fact": "value"}]'), "m")
+    assert extractor.extract("x") == []
+
+
+def test_json_object_wrapping_an_array_is_rejected():
+    extractor = FactExtractor(FakeEngine('{"facts": ["not a top-level array"]}'), "m")
+    assert extractor.extract("x") == []
+
+
 def test_truncates_long_facts():
     long_fact = "z" * 500
     engine = FakeEngine(f'["{long_fact}"]')
@@ -103,3 +139,19 @@ def test_filters_non_fact_tokens():
     engine = FakeEngine('["none", "N/A", "Real fact"]')
     extractor = FactExtractor(engine, "m")
     assert extractor.extract("x", "y") == ["Real fact"]
+
+
+def test_assistant_text_is_not_sent_to_extractor():
+    engine = FakeEngine('["User is building JARVIS"]')
+    extractor = FactExtractor(engine, "m")
+
+    extractor.extract(
+        "I am building JARVIS.",
+        "The user also plans to build a smart home system.",
+    )
+
+    messages = engine.calls[0][0]
+    prompt = messages[1].content
+
+    assert "I am building JARVIS." in prompt
+    assert "smart home system" not in prompt

@@ -703,6 +703,7 @@ class AgentExecutor:
             try:
                 from openjarvis.tools.storage.context import (
                     ContextConfig,
+                    filter_trusted_results,
                     format_context,
                 )
 
@@ -725,7 +726,9 @@ class AgentExecutor:
                         top_k=ctx_cfg.top_k,
                     )
                     memory_results = [
-                        r for r in results if r.score >= ctx_cfg.min_score
+                        r
+                        for r in filter_trusted_results(results)
+                        if r.score >= ctx_cfg.min_score
                     ]
                     if memory_results:
                         # Prepend retrieved context to input for agents

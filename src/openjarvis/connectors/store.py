@@ -10,6 +10,7 @@ Pure Python ``sqlite3`` (no Rust extension required).
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 import time
@@ -20,7 +21,26 @@ from typing import Any, Dict, Iterable, List, Optional, Union
 
 from openjarvis.core.events import EventType, get_event_bus
 from openjarvis.core.registry import MemoryRegistry
+from openjarvis.memory.store import TRUST_AUTO, TRUST_UNTRUSTED
+from openjarvis.security.injection_scanner import (
+    InjectionScanner,
+    is_clean_scan_result,
+)
 from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
+
+logger = logging.getLogger(__name__)
+
+
+def _scanner_clean(content: str) -> bool:
+    try:
+        return is_clean_scan_result(InjectionScanner().scan(content))
+    except Exception:
+        logger.warning(
+            "Could not validate knowledge chunk scan; quarantining it",
+            exc_info=True,
+        )
+        return False
+
 
 # ---------------------------------------------------------------------------
 # DDL
@@ -255,6 +275,13 @@ class KnowledgeStore(MemoryBackend):
 
         # Merge provenance fields into metadata for easy access in results
         combined_meta: Dict[str, Any] = dict(metadata or {})
+        trust = combined_meta.get("trust")
+        if trust != TRUST_UNTRUSTED:
+            clean = _scanner_clean(content)
+            if not clean:
+                combined_meta["trust"] = TRUST_UNTRUSTED
+            elif "trust" not in combined_meta:
+                combined_meta["trust"] = TRUST_AUTO
         combined_meta["chunk_id"] = chunk_id
         combined_meta["source"] = source
         combined_meta["source_id"] = source_id

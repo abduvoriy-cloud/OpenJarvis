@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 # Only these severities suppress a whole exchange; see _blocks_exchange().
 _BLOCKING_THREAT_LEVELS = frozenset({"high", "critical"})
+_THREAT_LEVELS = frozenset({"low", "medium", "high", "critical"})
 
 # Sentinel pushed onto the queue to wake the worker for shutdown.
 _STOP = object()
@@ -59,37 +60,56 @@ class MemoryService:
         self._queue: "queue.Queue[Any]" = queue.Queue(maxsize=max(1, max_queue))
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
+        self._lifecycle_lock = threading.Lock()
 
     # -- lifecycle ----------------------------------------------------------
 
     def start(self) -> None:
         """Start the background worker thread (idempotent)."""
-        if self._running.is_set():
-            return
-        self._running.set()
-        self._subscribe_events()
-        self._thread = threading.Thread(
-            target=self._loop,
-            name="memory-service",
-            daemon=True,
-        )
-        self._thread.start()
+        with self._lifecycle_lock:
+            if self._running.is_set():
+                return
+            if self._thread is not None and self._thread.is_alive():
+                raise RuntimeError(
+                    "Memory service cannot restart before its worker has stopped"
+                )
+            self._thread = None
+            self._running.set()
+            try:
+                self._subscribe_events()
+                thread = threading.Thread(
+                    target=self._loop,
+                    name="memory-service",
+                    daemon=True,
+                )
+                self._thread = thread
+                thread.start()
+            except BaseException:
+                self._running.clear()
+                self._thread = None
+                self._unsubscribe_events()
+                raise
         logger.debug("Memory service started")
 
     def stop(self, timeout: float = 2.0) -> None:
         """Signal the worker to drain and stop, then join it (idempotent)."""
-        if not self._running.is_set():
-            return
-        self._running.clear()
-        try:
-            self._queue.put_nowait(_STOP)
-        except queue.Full:
-            pass  # worker will notice the cleared flag on its next loop
-        thread = self._thread
+        with self._lifecycle_lock:
+            if self._running.is_set():
+                self._running.clear()
+                try:
+                    self._queue.put_nowait(_STOP)
+                except queue.Full:
+                    pass  # worker will notice the cleared flag on its next loop
+                self._unsubscribe_events()
+            thread = self._thread
         if thread is not None:
             thread.join(timeout=timeout)
-        self._thread = None
-        self._unsubscribe_events()
+            with self._lifecycle_lock:
+                if self._thread is thread and not thread.is_alive():
+                    self._thread = None
+            if thread.is_alive():
+                logger.warning("Memory service worker is still stopping")
+                return
         logger.debug("Memory service stopped")
 
     @property
@@ -105,16 +125,17 @@ class MemoryService:
         running or the queue is full (in which case the exchange is dropped
         rather than blocking the caller — extraction is best-effort).
         """
-        if not self._running.is_set():
-            return False
-        if not user_text or not user_text.strip():
-            return False
-        try:
-            self._queue.put_nowait((user_text, assistant_text))
-            return True
-        except queue.Full:
-            logger.debug("Memory service queue full; dropping exchange")
-            return False
+        with self._lifecycle_lock:
+            if not self._running.is_set():
+                return False
+            if not user_text or not user_text.strip():
+                return False
+            try:
+                self._queue.put_nowait((user_text, assistant_text))
+                return True
+            except queue.Full:
+                logger.debug("Memory service queue full; dropping exchange")
+                return False
 
     def _subscribe_events(self) -> None:
         """Subscribe to lifecycle events that feed automatic memory."""
@@ -168,12 +189,18 @@ class MemoryService:
 
     def _scan(self, text: str) -> Optional[Any]:
         """Run the injection scanner, or return ``None`` when it is absent or
-        errors. Scanning fails *open*: an outage must not silently switch off
-        memory capture."""
+        errors. Facts derived without a successful scan are quarantined."""
         if self._scanner is None:
             return None
         try:
-            return self._scanner.scan(text)
+            result = self._scanner.scan(text)
+            if not self._valid_scan_result(result):
+                logger.warning(
+                    "Injection scanner returned an invalid result; "
+                    "derived memory facts will be quarantined"
+                )
+                return None
+            return result
         except BaseException as exc:  # noqa: BLE001 — scanning is best-effort
             # PyO3 deliberately exposes a Rust panic as ``PanicException``, a
             # direct BaseException subclass. Keep the memory worker alive if a
@@ -185,13 +212,36 @@ class MemoryService:
             )
             if not isinstance(exc, Exception) and not rust_panic:
                 raise
-            logger.debug("Injection scan failed; proceeding (fail-open)", exc_info=True)
+            logger.warning(
+                "Injection scan failed; derived memory facts will be quarantined",
+                exc_info=True,
+            )
             return None
 
     @staticmethod
-    def _flagged(result: Any) -> bool:
+    def _valid_scan_result(result: Any) -> bool:
+        """Check the scanner result contract before using it for trust."""
+        if result is None:
+            return False
+        is_clean = getattr(result, "is_clean", None)
+        findings = getattr(result, "findings", None)
+        threat_level = getattr(result, "threat_level", None)
+        threat_name = getattr(threat_level, "value", threat_level)
+        if (
+            type(is_clean) is not bool
+            or not isinstance(findings, list)
+            or not isinstance(threat_name, str)
+            or threat_name.strip().lower() not in _THREAT_LEVELS
+        ):
+            return False
+        if is_clean:
+            return not findings and threat_name.strip().lower() == "low"
+        return bool(findings)
+
+    @classmethod
+    def _flagged(cls, result: Any) -> bool:
         """True if *result* carries any finding at all."""
-        return result is not None and not getattr(result, "is_clean", True)
+        return not cls._valid_scan_result(result) or not result.is_clean
 
     @classmethod
     def _blocks_exchange(cls, result: Any) -> bool:
@@ -211,9 +261,15 @@ class MemoryService:
 
     def _process(self, job: Any) -> None:
         user_text, assistant_text = job
-        # Scan BEFORE extraction so an overt injection attempt never reaches the
-        # extraction model or the store at all.
-        if self._blocks_exchange(self._scan(f"{user_text}\n{assistant_text}")):
+        # Assistant output is not sent to the extractor and must not affect
+        # whether user-authored memory is captured.
+        exchange_scan = self._scan(user_text)
+        scanner_unavailable = exchange_scan is None
+        if scanner_unavailable and self._scanner is None:
+            logger.warning(
+                "Injection scanner unavailable; memory facts will be quarantined"
+            )
+        if self._blocks_exchange(exchange_scan):
             # info, not debug: a silently-dropped exchange must be distinguishable
             # from "nothing to extract" in the logs.
             logger.info("Memory extraction skipped: injection detected in exchange")
@@ -228,7 +284,12 @@ class MemoryService:
         clean: List[str] = []
         quarantined: List[str] = []
         for fact in facts:
-            target = quarantined if self._flagged(self._scan(fact)) else clean
+            fact_scan = None if scanner_unavailable else self._scan(fact)
+            target = (
+                quarantined
+                if fact_scan is None or self._flagged(fact_scan)
+                else clean
+            )
             target.append(fact)
         stored = self._store.add_many_with_trust(clean, source="auto", trust=TRUST_AUTO)
         if quarantined:
@@ -302,8 +363,9 @@ def _build_scanner() -> Any:
 
         return InjectionScanner()
     except Exception:  # noqa: BLE001 — scanner is an optional defence layer
-        logger.debug(
-            "Injection scanner unavailable; memory capture unguarded", exc_info=True
+        logger.warning(
+            "Injection scanner unavailable; extracted memory facts will be quarantined",
+            exc_info=True,
         )
         return None
 

@@ -13,6 +13,7 @@ from openjarvis.connectors.store import KnowledgeStore
 from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
 from openjarvis.tools._stubs import BaseTool, ToolSpec
+from openjarvis.tools.storage.context import filter_trusted_results
 
 if TYPE_CHECKING:
     from openjarvis.connectors.retriever import TwoStageRetriever
@@ -169,6 +170,7 @@ class KnowledgeSearchTool(BaseTool):
                 success=False,
             )
 
+        results = filter_trusted_results(results)
         if not results:
             return ToolResult(
                 tool_name="knowledge_search",

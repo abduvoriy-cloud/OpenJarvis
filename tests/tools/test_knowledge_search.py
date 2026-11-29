@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -72,6 +73,50 @@ class TestKnowledgeSearchTool:
         assert result.success is True
         assert "Kubernetes" in result.content
         assert result.metadata["num_results"] >= 1
+
+    def test_search_filters_quarantined_documents(self, store):
+        store.store(
+            "Quarantined sentinel document",
+            source="upload",
+            source_id="quarantined-sentinel",
+            metadata={"trust": "untrusted"},
+        )
+        store.store(
+            "Trusted sentinel document",
+            source="upload",
+            source_id="trusted-sentinel",
+            metadata={"trust": "trusted"},
+        )
+
+        result = KnowledgeSearchTool(store=store).execute(query="sentinel")
+
+        assert result.success is True
+        assert "Trusted sentinel document" in result.content
+        assert "Quarantined sentinel document" not in result.content
+        assert result.metadata["num_results"] == 1
+
+    def test_search_rejects_legacy_document_without_trust(self, store):
+        chunk_id = store.store(
+            "Legacy untagged sentinel document",
+            source="upload",
+            source_id="legacy-sentinel",
+        )
+        row = store._conn.execute(
+            "SELECT metadata FROM knowledge_chunks WHERE id = ?", (chunk_id,)
+        ).fetchone()
+        metadata = json.loads(row["metadata"])
+        metadata.pop("trust")
+        store._conn.execute(
+            "UPDATE knowledge_chunks SET metadata = ? WHERE id = ?",
+            (json.dumps(metadata), chunk_id),
+        )
+        store._conn.commit()
+
+        result = KnowledgeSearchTool(store=store).execute(query="sentinel")
+
+        assert result.success is True
+        assert "Legacy untagged sentinel document" not in result.content
+        assert result.metadata["num_results"] == 0
 
     def test_filter_by_source(self, store):
         """source filter restricts results to gmail only."""

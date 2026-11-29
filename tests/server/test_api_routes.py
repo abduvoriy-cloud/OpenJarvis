@@ -193,6 +193,30 @@ class TestMemoryRoutes:
         resp = client.get("/v1/memory/stats")
         assert resp.status_code in self._BACKEND_OPTIONAL
 
+    def test_store_does_not_accept_caller_supplied_trust(self):
+        class _MemoryBackend:
+            def __init__(self):
+                self.metadata = None
+
+            def store(self, content, *, metadata=None):
+                self.metadata = metadata
+                return "stored"
+
+        app = _make_app()
+        backend = _MemoryBackend()
+        app.state.memory_backend = backend
+
+        response = TestClient(app).post(
+            "/v1/memory/store",
+            json={
+                "content": "Unreviewed API memory",
+                "metadata": {"trust": "trusted", "label": "preserve"},
+            },
+        )
+
+        assert response.status_code == 200
+        assert backend.metadata == {"trust": "untrusted", "label": "preserve"}
+
 
 class TestMemoryRustMissing:
     """Regression for #502: when the native ``openjarvis_rust`` extension is
