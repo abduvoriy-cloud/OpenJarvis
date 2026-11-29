@@ -24,6 +24,7 @@ from openjarvis.agents.prompt_loader import (
     load_few_shot_exemplars,
     load_system_prompt_override,
 )
+from openjarvis.agents.state_memory import retrieve_agent_state, store_agent_state
 from openjarvis.core.events import EventBus
 from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import Message, Role, ToolCall, ToolResult, _message_to_dict
@@ -684,13 +685,12 @@ class MonitorOperativeAgent(ToolUsingAgent):
             return ""
         state_key = f"monitor_operative:{self._operator_id}:state"
         try:
-            result = self._memory_backend.retrieve(state_key)
-            if result:
-                return result if isinstance(result, str) else str(result)
+            return retrieve_agent_state(self._memory_backend, state_key)
         except Exception:
-            logger.debug(
-                "No previous state for monitor_operative %s",
+            logger.warning(
+                "Could not retrieve state for monitor_operative %s",
                 self._operator_id,
+                exc_info=True,
             )
         return ""
 
@@ -746,12 +746,12 @@ class MonitorOperativeAgent(ToolUsingAgent):
             return
         state_key = f"monitor_operative:{self._operator_id}:state"
         try:
-            summary = content[:1000]
-            self._memory_backend.store(state_key, summary)
+            store_agent_state(self._memory_backend, state_key, content)
         except Exception:
-            logger.debug(
+            logger.warning(
                 "Could not auto-persist state for monitor_operative %s",
                 self._operator_id,
+                exc_info=True,
             )
 
 

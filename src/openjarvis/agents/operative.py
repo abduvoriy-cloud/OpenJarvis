@@ -12,6 +12,7 @@ import logging
 from typing import Any, List, Optional
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, ToolUsingAgent
+from openjarvis.agents.state_memory import retrieve_agent_state, store_agent_state
 from openjarvis.core.events import EventBus
 from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import Message, Role, ToolCall, ToolResult
@@ -261,11 +262,13 @@ class OperativeAgent(ToolUsingAgent):
             return ""
         state_key = f"operator:{self._operator_id}:state"
         try:
-            result = self._memory_backend.retrieve(state_key)
-            if result:
-                return result if isinstance(result, str) else str(result)
+            return retrieve_agent_state(self._memory_backend, state_key)
         except Exception:
-            logger.debug("No previous state for operator %s", self._operator_id)
+            logger.warning(
+                "Could not retrieve state for operator %s",
+                self._operator_id,
+                exc_info=True,
+            )
         return ""
 
     def _load_session(self) -> list[Message]:
@@ -315,13 +318,12 @@ class OperativeAgent(ToolUsingAgent):
             return
         state_key = f"operator:{self._operator_id}:state"
         try:
-            # Store a summary of the agent's response as state
-            summary = content[:1000]
-            self._memory_backend.store(state_key, summary)
+            store_agent_state(self._memory_backend, state_key, content)
         except Exception:
-            logger.debug(
+            logger.warning(
                 "Could not auto-persist state for operator %s",
                 self._operator_id,
+                exc_info=True,
             )
 
 
