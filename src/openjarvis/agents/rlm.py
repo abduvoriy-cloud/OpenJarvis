@@ -28,6 +28,7 @@ from openjarvis.tools._stubs import (
     ToolSpec,
     build_tool_descriptions,
 )
+from openjarvis.tools.storage.context import filter_trusted_results, format_context
 
 # ---------------------------------------------------------------------------
 # System prompt
@@ -505,15 +506,19 @@ class RLMAgent(ToolUsingAgent):
 
     @staticmethod
     def _resolve_context(context: Optional[AgentContext]) -> Optional[str]:
-        """Resolve context text from AgentContext metadata or memory_results."""
+        """Resolve trusted retrieved documents from the agent context."""
         if context is None:
             return None
-        # Primary: explicit context in metadata
-        if context.metadata.get("context"):
-            return str(context.metadata["context"])
-        # Fallback: join memory results
+        # Free-form context and its trust label share the same caller-controlled
+        # metadata, so the label is not evidence of provenance. Only structured
+        # retrieval results pass through the shared document trust filter.
         if context.memory_results:
-            return "\n\n".join(str(r) for r in context.memory_results)
+            trusted_results = filter_trusted_results(
+                context.memory_results,
+                allow_legacy=False,
+            )
+            if trusted_results:
+                return format_context(trusted_results)
         return None
 
 

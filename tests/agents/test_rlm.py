@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+import pytest
+
 from openjarvis.agents._stubs import AgentContext
 from openjarvis.agents.rlm import RLMAgent
 from openjarvis.core.events import EventBus, EventType
@@ -240,19 +242,68 @@ class TestRLMFinalTermination:
 
 
 class TestRLMContextInjection:
-    def test_context_from_metadata(self):
-        engine = _make_engine("The answer is 42.")
-        agent = RLMAgent(engine, "test-model")
-        ctx = AgentContext(metadata={"context": "Some long document text."})
-        result = agent.run("Summarize", context=ctx)
-        assert result.content == "The answer is 42."
+    @pytest.mark.parametrize("claimed_trust", ["auto", "trusted", "untrusted", None])
+    def test_context_metadata_cannot_assert_provenance(self, claimed_trust):
+        ctx = AgentContext(
+            metadata={
+                "context": "Caller-supplied unverified document.",
+                "context_trust": claimed_trust,
+            }
+        )
+
+        assert RLMAgent._resolve_context(ctx) is None
+
+    def test_context_from_metadata_requires_trust(self):
+        ctx = AgentContext(metadata={"context": "Unverified document text."})
+
+        assert RLMAgent._resolve_context(ctx) is None
 
     def test_context_from_memory_results(self):
+        from openjarvis.tools.storage._stubs import RetrievalResult
+
         engine = _make_engine("Summary.")
         agent = RLMAgent(engine, "test-model")
-        ctx = AgentContext(memory_results=["chunk1", "chunk2"])
+        ctx = AgentContext(
+            memory_results=[
+                RetrievalResult(
+                    content="chunk1",
+                    score=1.0,
+                    metadata={"trust": "trusted"},
+                ),
+                RetrievalResult(
+                    content="chunk2",
+                    score=1.0,
+                    metadata={"trust": "auto"},
+                ),
+            ]
+        )
         result = agent.run("Summarize", context=ctx)
         assert result.content == "Summary."
+
+    def test_context_from_memory_results_filters_untrusted_and_legacy(self):
+        from openjarvis.tools.storage._stubs import RetrievalResult
+
+        ctx = AgentContext(
+            memory_results=[
+                RetrievalResult(
+                    content="Keep this",
+                    score=1.0,
+                    metadata={"trust": "trusted"},
+                ),
+                RetrievalResult(
+                    content="Drop this quarantined text",
+                    score=1.0,
+                    metadata={"trust": "untrusted"},
+                ),
+                RetrievalResult(
+                    content="Drop this legacy text",
+                    score=1.0,
+                    metadata={},
+                ),
+            ]
+        )
+
+        assert RLMAgent._resolve_context(ctx) == "Keep this"
 
 
 class TestRLMSubLMCalls:
