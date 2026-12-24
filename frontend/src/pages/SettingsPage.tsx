@@ -543,7 +543,18 @@ export function SettingsPage() {
 
           {/* Connection */}
           <Section title="Connection">
-            <SettingRow label="Server status" description={serverInfo ? `${serverInfo.engine} / ${serverInfo.model}` : 'Not connected'}>
+            <SettingRow
+              label="Server status"
+              description={
+                serverInfo
+                  ? `${serverInfo.served_by ?? serverInfo.engine} / ${serverInfo.model}${
+                      serverInfo.ambiguous_models?.length
+                        ? ` (also served by another engine: ${serverInfo.ambiguous_models.join(', ')})`
+                        : ''
+                    }`
+                  : 'Not connected'
+              }
+            >
               <div className="flex items-center gap-2">
                 <span
                   className="w-2 h-2 rounded-full"

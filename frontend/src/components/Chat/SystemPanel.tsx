@@ -28,6 +28,20 @@ interface TelemetryStats {
   total_tokens?: number;
 }
 
+interface ComponentStatusEntry {
+  name: string;
+  state: string;
+  reason: string;
+  updated_at: number | null;
+  ttl: number;
+  stale?: boolean;
+}
+
+interface RuntimeStatusData {
+  overall?: string;
+  components?: ComponentStatusEntry[];
+}
+
 const CLOUD_PRICING = [
   { name: 'GPT-5.6 Sol', input: 5.00, output: 30.00, primary: true },
   { name: 'Claude Fable 5', input: 10.00, output: 50.00, primary: false },
@@ -42,19 +56,24 @@ export function SystemPanel() {
   const liveEnergy = useAppStore((s) => s.liveEnergy);
   const [energy, setEnergy] = useState<EnergyData | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetryStats | null>(null);
+  const [runtimeStatus, setRuntimeStatus] = useState<RuntimeStatusData | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
       const base = getBase();
-      const [energyRes, telRes] = await Promise.allSettled([
+      const [energyRes, telRes, statusRes] = await Promise.allSettled([
         fetch(`${base}/v1/telemetry/energy`, { headers: authHeaders() }).then((r) => (r.ok ? r.json() : null)),
         fetch(`${base}/v1/telemetry/stats`, { headers: authHeaders() }).then((r) => (r.ok ? r.json() : null)),
+        fetch(`${base}/v1/status?source=gui`, { headers: authHeaders() }).then((r) => (r.ok ? r.json() : null)),
       ]);
       if (energyRes.status === 'fulfilled' && energyRes.value) {
         setEnergy(energyRes.value as EnergyData);
       }
       if (telRes.status === 'fulfilled' && telRes.value) {
         setTelemetry(telRes.value as TelemetryStats);
+      }
+      if (statusRes.status === 'fulfilled' && statusRes.value) {
+        setRuntimeStatus(statusRes.value as RuntimeStatusData);
       }
     } catch {
       // best-effort
@@ -144,6 +163,71 @@ export function SystemPanel() {
           </div>
         </section>
 
+
+        {/* Runtime Components */}
+        <section>
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="text-[11px] font-medium uppercase tracking-wide" style={{ color: 'var(--color-text-tertiary)' }}>
+              Components
+            </h4>
+            {runtimeStatus?.overall && (
+              <span
+                className="text-[9px] font-semibold tracking-wide"
+                style={{ color: componentStateColor(runtimeStatus.overall) }}
+              >
+                {runtimeStatus.overall}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            {(runtimeStatus?.components ?? []).map((component) => (
+              <div
+                key={component.name}
+                className="flex items-start gap-2 rounded-lg px-2.5 py-1.5"
+                style={{
+                  background: 'var(--color-bg-secondary)',
+                  border: '1px solid var(--color-border)',
+                }}
+                title={component.reason}
+              >
+                <span
+                  className="mt-1 inline-block rounded-full shrink-0"
+                  style={{
+                    width: 6,
+                    height: 6,
+                    background: componentStateColor(component.state),
+                  }}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] truncate" style={{ color: 'var(--color-text)' }}>
+                      {component.name}
+                    </span>
+                    <span
+                      className="text-[9px] font-semibold tracking-wide shrink-0"
+                      style={{ color: componentStateColor(component.state) }}
+                    >
+                      {component.state}
+                    </span>
+                  </div>
+                  {component.reason && (
+                    <div
+                      className="text-[10px] truncate"
+                      style={{ color: 'var(--color-text-tertiary)' }}
+                    >
+                      {component.reason}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            {(runtimeStatus?.components ?? []).length === 0 && (
+              <div className="text-[10px]" style={{ color: 'var(--color-text-tertiary)' }}>
+                No runtime status available
+              </div>
+            )}
+          </div>
+        </section>
 
         {/* Cost Comparison */}
         <section>
@@ -306,6 +390,21 @@ function MiniStat({
       </div>
     </div>
   );
+}
+
+function componentStateColor(state: string): string {
+  switch (state) {
+    case 'READY':
+      return 'var(--color-success)';
+    case 'DEGRADED':
+      return '#f59e0b';
+    case 'FAILED':
+      return '#ef4444';
+    case 'STANDBY':
+      return 'var(--color-text-secondary)';
+    default:
+      return 'var(--color-text-tertiary)';
+  }
 }
 
 function formatNumber(n: number): string {

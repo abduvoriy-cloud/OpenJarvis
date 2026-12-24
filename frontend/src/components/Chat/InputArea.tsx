@@ -16,6 +16,7 @@ import { useSpeech } from '../../hooks/useSpeech';
 import type {
   ChatMessage,
   MessageTelemetry,
+  OrchestrationSummary,
   ResearchSearchTrace,
   ResearchSource,
   TokenUsage,
@@ -226,6 +227,7 @@ export function InputArea() {
     let complexity: { score: number; tier: string; suggested_max_tokens: number } | undefined;
     let audioMeta: { url: string } | undefined;
     let routedEngine: string | undefined;
+    let orchestration: OrchestrationSummary | undefined;
     const toolCalls: ToolCallInfo[] = [];
     const researchTraces: ResearchSearchTrace[] = [];
     const researchSourcesByRef = new Map<number, ResearchSource>();
@@ -434,6 +436,7 @@ export function InputArea() {
             const delta = data.choices?.[0]?.delta;
             if (data.usage) usage = data.usage;
             if (data.complexity) complexity = data.complexity;
+            if (data.orchestration) orchestration = data.orchestration;
             audioMeta = audioFromCompletionChunk(data) ?? audioMeta;
             routedEngine = engineFromCompletionChunk(data) ?? routedEngine;
             if (delta?.content) {
@@ -496,6 +499,7 @@ export function InputArea() {
         complexity_score: complexity?.score,
         complexity_tier: complexity?.tier,
         suggested_max_tokens: complexity?.suggested_max_tokens,
+        orchestration,
       };
       // audioMeta comes from the completion itself, above: the server sets it
       // only when this run produced audio.
