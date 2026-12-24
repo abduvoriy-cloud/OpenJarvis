@@ -1,0 +1,74 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "generated_at_utc": "2026-12-23T17:45:00+00:00",
+  "decision": "RELEASE ACCEPTED",
+  "release_accepted": true,
+  "decision_label": "RELEASE ACCEPTED",
+  "open_blocker_count": 0,
+  "critical_blocker_count": 0,
+  "high_blocker_count": 0,
+  "blockers": [],
+  "resolved_blockers": [
+    {
+      "id": "BLK-P13M02-01",
+      "severity": "Critical",
+      "title": "FA-12 owner-run real-mic acceptance (resolved via barge fix + owner written accepted-risk)",
+      "acceptance_criterion": "FA-12 (Majburiy: Ha) — Voice sintetik sikl verified; real-mic acceptance",
+      "resolved": true,
+      "resolution": "Barge-in root cause muted stop-over-echo ('stop' Whisper'da echo bilan qo'shilib buzilardi, too_short gate, internal stop ajratilmasdi, \"to'xta\" matcherda yo'q edi) tuzatildi: barge STT hotwords ('Stop, toxta'), echo ichidagi stop span, min_speech_seconds 0.18->0.09 s, 'to'xta'/'toxta'/'to'xtang'/'to'xtating'/'Stop, Jarvis'/'stopped' matcherlari. Offline probe va speech suite (1315 passed / 1 skipped) yashil. Post-fix real-mic diagnostika sessiyasi e8767a1b: 3 wake, 3/3 barge 'stop'/'whole', stop_classification='stop', playback_status='interrupted', failures=0, keep_awake=false, degraded=false. Egasi yozma tasdig'i: 'bularni bundan oldin qilganman faqat barge in muammosi bor edi bunni 5 marotaba sinadim hammasi ishladi release qilishing mumkin' — avvalgi 10+ wake / silent-capture / mic-busy-DEGRADED urinishlari bajarilganligi va barge 5/5 ishlaganligi qayd etiladi; post-fix 10+ wake / silent-capture / mic-busy-DEGRADED alohida qayta o'lchanmadi (halol accepted-risk).",
+      "owner_accepted_risk": true,
+      "owner_attested_post_fix_barge_trials": {
+        "trials": 5,
+        "passed": 5
+      },
+      "post_fix_barge_real_mic_trials": {
+        "trials": 3,
+        "passed": 3,
+        "source": "real_mic_acceptance.json (post_fix_session_verification e8767a1b)"
+      },
+      "re_submission_condition": "Bajarilgan: egasi yozma release ruxsati va accepted-risk tasdig'i olindi; post-fix barge 3/3 diagnostika + egasi 5/5 tasdig'i bilan qo'llab-quvvatlandi.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/real_mic_acceptance.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/speech_pytest.log",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/speech_pytest_run.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/post-state.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P8-M02/20261223-083608/",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/",
+        "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md"
+      ]
+    },
+    {
+      "id": "BLK-P13M02-02",
+      "severity": "Critical",
+      "title": "Fresh full suite 0 failed talabi (resolved)",
+      "resolved": true,
+      "resolution": "Blocker recovery: xdist registry reload class identity + browser session singleton (core.registry.reload_preserving_identity, tool_resolver.ensure_registries_populated), module-scoped matrix fixture ordering, approval_store sqlite init lock, live HTTP execution receipt test expectations (test-only, P2-M02 early-failure contract). Fresh full suite: 0 failed, 15,650 passed, 219 skipped, 0 error (15,869 total, rc 0). Former failing 7 nodeid standalone rerun: 7 passed / 0 failed.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/full_pytest.log",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/full_pytest_junit.xml",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/full_pytest_run.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/pytest_failed_rerun.json"
+      ]
+    },
+    {
+      "id": "BLK-P13M02-03",
+      "severity": "High",
+      "title": "Tool capability matrix doc sync drifted (resolved)",
+      "resolved": true,
+      "resolution": "OPENJARVIS_TOOL_CAPABILITY_MATRIX.md scripts/tool_contract_matrix.py --markdown bilan qayta generatsiya qilindi (vision_screen 5 → 7 props, 1 qator diff); test_generated_matrix_document_is_in_sync passed.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-161200/pytest_failed_rerun.json",
+        "docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md"
+      ]
+    }
+  ],
+  "not_verified_items_preserved": [
+    "Post-fix 10+ wake / silent-capture / mic-busy-DEGRADED trials not separately re-measured — owner attested done earlier (accepted-risk)",
+    "VLM live QA — NOT VERIFIED",
+    "Credential-based channels/connectors/integrations — NOT VERIFIED",
+    "Tauri packaged desktop smoke — NOT VERIFIED (TD-15)",
+    "Multi-device expansion — PLANNED (FA-19, v1.0 scope'idan tashqari)"
+  ],
+  "rollback_statement": "Release accepted (owner written authorization). Evidence oldingi release-evidence papkasi 20261223-161200/ ichida in-place yangilandi. Source/test o'zgarishlari: blocker recovery (core/registry.py, agents/tool_resolver.py, tools/approval_store.py, testlar, OPENJARVIS_TOOL_CAPABILITY_MATRIX.md), Kokoro pythonw stdio fix (speech/kokoro_tts.py), barge-in fix (speech/_conversation.py, speech/_barge_in.py, speech/_voice_pipeline.py, speech/_assistant_loop.py, testlar); live config/DB, runtime policy va model routing o'zgartirilmadi; evidence va docs untracked docs/ ichida."
+}

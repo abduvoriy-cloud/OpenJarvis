@@ -1,0 +1,30 @@
+{
+  "mission": "OJ-P11-M01",
+  "title": "Channels/connectors/MCP/skills inventory verification",
+  "captured_at_utc": "2026-12-23T06:20:00+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "source_files_modified_by_mission": [],
+  "mission_type": "read-only inventory",
+  "live_api": {
+    "url": "http://127.0.0.1:8000",
+    "reachable": false
+  },
+  "credentials_read_or_printed": false,
+  "external_writes_performed": false,
+  "oauth_performed": false,
+  "new_connectors_written": false
+}

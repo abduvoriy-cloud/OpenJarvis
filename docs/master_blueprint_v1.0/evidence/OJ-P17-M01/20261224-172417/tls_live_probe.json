@@ -1,0 +1,74 @@
+{
+  "mission": "OJ-P17-M01",
+  "tls_live": true,
+  "loopback_only": false,
+  "physical_second_device": false,
+  "cert_source": "git-bundled openssl 3.5.9",
+  "checks": {
+    "certificates_generated": {
+      "ok": true,
+      "detail": "lan_ip_present=True"
+    },
+    "tls_server_ready_loopback": {
+      "ok": true,
+      "detail": ""
+    },
+    "tls_handshake_version": {
+      "ok": true,
+      "detail": "version=TLSv1.3 cipher=TLS_AES_256_GCM_SHA384"
+    },
+    "cli_card_https": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "untrusted_cert_rejected": {
+      "ok": true,
+      "detail": "rc=1"
+    },
+    "cli_send_https_master_token": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "wrong_token_401_over_tls": {
+      "ok": true,
+      "detail": "rc=1"
+    },
+    "cli_pair_device": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_send_https_device_token": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_devices_hides_token": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "device_revoked_over_tls": {
+      "ok": true,
+      "detail": "revoke_rc=0 send_rc=1"
+    },
+    "loopback_server_stopped_port_closed": {
+      "ok": true,
+      "detail": ""
+    },
+    "tls_server_ready_lan_ip": {
+      "ok": true,
+      "detail": "ip=192.168.1.165 port=52064"
+    },
+    "cli_card_https_lan_ip": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_send_https_lan_ip": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "non_loopback_unauthenticated_refused": {
+      "ok": true,
+      "detail": "rc=1"
+    }
+  },
+  "all_pass": true
+}

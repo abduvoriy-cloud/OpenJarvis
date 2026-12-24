@@ -1,0 +1,83 @@
+{
+  "mission_id": "OJ-P10-M02",
+  "timestamp": "20261222-201908",
+  "repository": "C:/Users/i7/AppData/Local/OpenJarvis/src",
+  "branch": "main",
+  "head": "debe666",
+  "git_baseline": {
+    "porcelain": 698,
+    "modified": 336,
+    "untracked": 362,
+    "staged": 0
+  },
+  "before": {
+    "api_server_pids": [27168, 13844, 23732],
+    "get_sessions": {
+      "status": 200,
+      "body": "{\"sessions\":[],\"error\":\"No module named 'openjarvis.sessions.store'\"}"
+    },
+    "get_session_nonexistent": {
+      "status": 500,
+      "body": ""
+    }
+  },
+  "implementation": {
+    "canonical_store": "openjarvis.sessions.session.SessionStore",
+    "canonical_store_methods_added": ["get", "delete", "Session.to_dict", "list_sessions(include_messages=False)"],
+    "routes": [
+      "GET /v1/sessions",
+      "POST /v1/sessions",
+      "GET /v1/sessions/{session_id}",
+      "DELETE /v1/sessions/{session_id}"
+    ],
+    "missing_import_occurrences_in_api_routes": 0,
+    "canonical_import_check": {
+      "rc": 0,
+      "stdout": "canonical_import_ok=True\nhas_list_sessions_route=True\nhas_get_session_route=True"
+    },
+    "frontend_sessions_consumers": "none found in frontend/src"
+  },
+  "after": {
+    "api_restart": {
+      "stopped_pids": [27168, 13844, 23732],
+      "new_pids": [27572, 26888, 27524],
+      "command": "venv python -m openjarvis.cli serve (OPENJARVIS_HOME=C:/Users/i7/.openjarvis)",
+      "health": {"status": "ok"},
+      "info": {"model": "qwen3.5:4b", "agent": "jarvis", "engine": "ollama"}
+    },
+    "get_sessions": {
+      "status": 200,
+      "body": "{\"sessions\":[]}"
+    },
+    "get_session_nonexistent": {
+      "status": 404,
+      "body": "{\"detail\":\"Session not found\"}"
+    },
+    "health": {"status": "ok"},
+    "info": {"model": "qwen3.5:4b", "agent": "jarvis", "engine": "ollama"},
+    "ollama_ps": {"models": []},
+    "live_home_sessions_db": {
+      "before_probe_exists": false,
+      "after_probe_exists": false
+    },
+    "wake_listener": "still running (PID 28932/18128, wake assist --no-keep-awake); not restarted"
+  },
+  "tests": {
+    "targeted": {
+      "command": "pytest tests/server/test_api_routes.py tests/sessions -q",
+      "result": "60 passed",
+      "warnings": 2
+    },
+    "regression_subset": {
+      "command": "pytest tests/server tests/sessions tests/cli/test_serve_channel_wiring.py -q",
+      "result": "710 passed",
+      "warnings": 842,
+      "duration_seconds": 105.10
+    },
+    "ruff": {
+      "command": "ruff check src/openjarvis/sessions/session.py src/openjarvis/server/api_routes.py tests/server/test_api_routes.py tests/sessions/test_session.py",
+      "result": "All checks passed!"
+    },
+    "py_compile": "rc 0"
+  }
+}

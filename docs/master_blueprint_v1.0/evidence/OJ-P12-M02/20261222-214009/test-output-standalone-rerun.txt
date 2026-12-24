@@ -1,0 +1,34 @@
+﻿FF.                                                                      [100%]
+================================== FAILURES ===================================
+________ test_a_purchase_click_is_blocked_without_acting_or_verifying _________
+tests\integration\test_browser_intelligence_workflow.py:554: in test_a_purchase_click_is_blocked_without_acting_or_verifying
+    receipts = _receipts_by_tool(orch)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\test_browser_intelligence_workflow.py:331: in _receipts_by_tool
+    for receipt in orch["receipts"]
+                   ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipts'
+------------------------------ Captured log call ------------------------------
+WARNING  openjarvis.tools.storage.resolve:resolve.py:56 Memory backend 'sqlite' is configured but not available, so memory context is disabled. Available backends: none registered. Check memory.default_backend and the optional dependencies for that backend.
+__________________ test_tell_me_whether_the_action_succeeded __________________
+tests\integration\test_desktop_workflow.py:421: in test_tell_me_whether_the_action_succeeded
+    receipt = _receipts_by_tool(orch)["desktop_click"]
+              ^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\test_desktop_workflow.py:247: in _receipts_by_tool
+    for receipt in orch["receipts"]
+                   ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipts'
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_browser_intelligence_workflow.py::test_a_purchase_click_is_blocked_without_acting_or_verifying
+FAILED tests/integration/test_desktop_workflow.py::test_tell_me_whether_the_action_succeeded
+2 failed, 1 passed, 2 warnings in 10.13s

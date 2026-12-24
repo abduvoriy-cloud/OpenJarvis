@@ -1,0 +1,90 @@
+{
+  "mission": "OJ-P13-M02",
+  "generated_at_utc": "2026-12-23T11:15:53.858900+00:00",
+  "evidence_dir": "docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M02\\20261223-161200",
+  "dependency_gate": {
+    "required": "OJ-P13-M01",
+    "status_in_tracker": "DONE",
+    "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/",
+    "runner_overall": "PASS"
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain": {
+      "total": 718,
+      "modified": 343,
+      "untracked": 375,
+      "staged": 0
+    }
+  },
+  "config_protected": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "whitelist": {
+      "intelligence.default_model": "qwen3.5:4b",
+      "speech.voice_id": "bm_george",
+      "speech.backend": "faster-whisper",
+      "speech.model": "small.en",
+      "memory.enabled": true,
+      "memory.backend": "local",
+      "security.profile": "personal",
+      "learning.routing.policy": "tiered",
+      "learning.routing.enable_fast_lane_present": false,
+      "tools.enabled_count": 28,
+      "tools.desktop.enabled": true,
+      "tools.browser.enabled": true
+    }
+  },
+  "routing_invariants": {
+    "config_default_model_qwen3_5_4b": true,
+    "config_fast_lane_not_enabled": true,
+    "default_enable_fast_lane_false": true,
+    "fast_lane_enabled_runtime_false": true,
+    "measured_offload_exact": true,
+    "resolve_num_gpu_4b_is_0": true,
+    "resolve_num_gpu_4b_digest_is_0": true,
+    "filter_disabled_keeps_configured_4b_only": true,
+    "filter_enabled_keeps_4b_and_2b_no_9b": true,
+    "filter_deep_requires_explicit_allow": true
+  },
+  "runtime": {
+    "python": "3.12.10",
+    "ports": {
+      "api_8000_open": false,
+      "gui_5173_open": false,
+      "ollama_11434_open": true
+    },
+    "ollama_ps": {
+      "models": [
+        {
+          "name": "qwen3.5:4b",
+          "model": "qwen3.5:4b",
+          "size": 3661616904,
+          "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "4.2B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-23T16:32:59.0985107+05:00",
+          "size_vram": 0,
+          "context_length": 16384,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "wake_processes": []
+  },
+  "test_inventory": {
+    "test_files": 932,
+    "pyproject_addopts": "-m 'not live and not cloud and not hub'"
+  },
+  "routing_invariants_all_true": true
+}

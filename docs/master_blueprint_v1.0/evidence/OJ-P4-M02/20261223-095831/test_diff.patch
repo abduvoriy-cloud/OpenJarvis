@@ -1,0 +1,677 @@
+# NOTE: both test files are untracked in the workspace git baseline,
+# so this unified diff is reconstructed between the pre-mission file
+# content and the post-mission file content.
+--- a/tests/computer/test_observer.py
++++ b/tests/computer/test_observer.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import copy
+ import json
+ 
+ import pytest
+@@ -237,3 +238,160 @@
+     payload = observer.observe()
+     assert len(payload["observed"]["windows"]) == 3
+ 
++
++def test_ground_element_stale_id_is_distinct_from_missing_target():
++    observer = _observer()
++    fresh, _ = observer.observe_raw(include_ocr=False)
++    stale = copy.deepcopy(fresh)
++    # Simulate a stale observation where hwnd:101:e2 now points at a different
++    # control and the expected target is absent from the narrowed window.
++    window = stale["windows"][0]
++    window["elements"] = [
++        element for element in window["elements"] if element["name"] != "Cancel"
++    ]
++    mismatched = observer.ground_element(
++        stale,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++    )
++    assert mismatched["ok"] is False
++    assert mismatched["code"] == "stale_element_id"
++    assert mismatched["stale_element_id"] is True
++    assert mismatched["target"] == "Cancel"
++
++    absent = observer.ground_element(stale, element_id="hwnd:101:e99")
++    assert absent["ok"] is False
++    assert absent["code"] == "stale_element_id"
++
++    # Existing target-only missing semantics stay not_found.
++    missing = observer.ground_element(
++        fresh, target="Cancel", window_id="hwnd:101"
++    )
++    assert missing["ok"] is True
++    missing_other = observer.ground_element(fresh, target="Missing Control")
++    assert missing_other["ok"] is False
++    assert missing_other["code"] == "not_found"
++
++
++def test_ground_element_never_acts_on_reindexed_wrong_identity():
++    observer = _observer()
++    fresh, _ = observer.observe_raw(include_ocr=False)
++    reindexed = copy.deepcopy(fresh)
++    window = reindexed["windows"][0]
++    for element in window["elements"]:
++        if element["element_id"] == "hwnd:101:e2":
++            element["name"] = "Placeholder"
++            element["automation_id"] = "placeholder"
++        elif element["element_id"] == "hwnd:101:e1":
++            element["name"] = "Cancel"
++            element["automation_id"] = "cancelButton"
++    recovered = observer.ground_element(
++        reindexed,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++    )
++    assert recovered["ok"] is True
++    assert recovered["element_id"] == "hwnd:101:e1"
++    assert recovered["matched_by"] == "exact_target_recovered_from_stale_id"
++    assert recovered["recovered_from_element_id"] == "hwnd:101:e2"
++    assert recovered["stale_element_id"] is True
++
++    # With no unique exact target there is no guess: stale_element_id only.
++    ambiguous = copy.deepcopy(fresh)
++    for window_item in ambiguous["windows"]:
++        for element in window_item["elements"]:
++            if element["element_id"] == "hwnd:101:e2":
++                element["name"] = "Placeholder"
++                element["automation_id"] = "placeholder"
++    ambiguous["windows"][2]["elements"][1]["name"] = "Cancel"
++    no_unique = observer.ground_element(
++        ambiguous,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++    )
++    assert no_unique["ok"] is False
++    assert no_unique["code"] == "stale_element_id"
++
++
++def test_ground_element_with_retry_recovers_and_is_bounded():
++    observer = _observer()
++    fresh, _ = observer.observe_raw(include_ocr=False)
++    stale = copy.deepcopy(fresh)
++    stale["windows"][0]["elements"] = [
++        element
++        for element in stale["windows"][0]["elements"]
++        if element["name"] != "Cancel"
++    ]
++    calls = {"refresh": 0}
++
++    def refresh_fresh():
++        calls["refresh"] += 1
++        observer.invalidate_observation_cache()
++        return copy.deepcopy(fresh)
++
++    recovered = observer.ground_element_with_retry(
++        stale,
++        refresh=refresh_fresh,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++    )
++    assert recovered["ok"] is True
++    assert recovered["element_id"] == "hwnd:101:e2"
++    assert recovered["attempts"] == 2
++    assert recovered["retries"] == 1
++    assert recovered["max_attempts"] == 3
++    assert recovered["retry_policy"] == "bounded_reobserve"
++    assert recovered["reobserved"] is True
++    assert recovered["retry_reasons"][0]["code"] == "stale_element_id"
++    assert recovered["retry_reasons"][0]["attempt"] == 1
++    assert calls["refresh"] == 1
++
++    always_calls = {"refresh": 0, "epochs": []}
++
++    def refresh_stale():
++        always_calls["refresh"] += 1
++        always_calls["epochs"].append(observer.cache_epoch)
++        observer.invalidate_observation_cache()
++        return copy.deepcopy(stale)
++
++    exhausted = observer.ground_element_with_retry(
++        stale,
++        refresh=refresh_stale,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++        max_attempts=3,
++    )
++    assert exhausted["ok"] is False
++    assert exhausted["code"] == "stale_element_id"
++    assert exhausted["attempts"] == 3
++    assert exhausted["retries"] == 2
++    assert len(exhausted["retry_reasons"]) == 2
++    assert always_calls["refresh"] == 2
++    assert exhausted["cache_epoch"] > always_calls["epochs"][0]
++
++    single_calls = {"refresh": 0}
++
++    def refresh_disabled():
++        single_calls["refresh"] += 1
++        return copy.deepcopy(fresh)
++
++    single = observer.ground_element_with_retry(
++        stale,
++        refresh=refresh_disabled,
++        element_id="hwnd:101:e2",
++        target="Cancel",
++        window_id="hwnd:101",
++        retry_enabled=False,
++    )
++    assert single["ok"] is False
++    assert single["code"] == "stale_element_id"
++    assert single["attempts"] == 1
++    assert single["retries"] == 0
++    assert single["retry_enabled"] is False
++    assert single["retry_reasons"] == []
++    assert single_calls["refresh"] == 0
+
+# NOTE: both test files are untracked in the workspace git baseline,
+# so this unified diff is reconstructed between the pre-mission file
+# content and the post-mission file content.
+--- a/tests/computer/test_engine.py
++++ b/tests/computer/test_engine.py
+@@ -466,3 +466,496 @@
+     with pytest.raises(ComputerStateError):
+         engine.run("plan_sec")
+ 
++
++class _StaleOnceBackend(FixtureDesktopBackend):
++    """First observation is stale/incomplete for hwnd:101; later ones are fresh."""
++
++    def __init__(self):
++        super().__init__()
++        self.stale_served = False
++
++    def observe(self, **kwargs):
++        data = super().observe(**kwargs)
++        if not self.stale_served:
++            self.stale_served = True
++            window = data["windows"][0]
++            window["elements"] = [
++                element
++                for element in window["elements"]
++                if element.get("name") != "Cancel"
++            ]
++        return data
++
++
++class _AlwaysStaleBackend(FixtureDesktopBackend):
++    """Every observation is stale: Cancel is absent from hwnd:101."""
++
++    def observe(self, **kwargs):
++        data = super().observe(**kwargs)
++        window = data["windows"][0]
++        window["elements"] = [
++            element for element in window["elements"] if element.get("name") != "Cancel"
++        ]
++        return data
++
++
++class _ReorderedFirstBackend(FixtureDesktopBackend):
++    """First observation reindexes hwnd:101: e2 is Save instead of Cancel."""
++
++    def __init__(self):
++        super().__init__()
++        self.reordered = False
++
++    def observe(self, **kwargs):
++        data = super().observe(**kwargs)
++        if not self.reordered:
++            self.reordered = True
++            elements = data["windows"][0]["elements"]
++            elements[0], elements[1] = elements[1], elements[0]
++        return data
++
++
++class _FocusLostOnceBackend(FixtureDesktopBackend):
++    """First observation has no focused element; the retry observation does."""
++
++    def __init__(self):
++        super().__init__()
++        self.focus_restored = False
++
++    def observe(self, **kwargs):
++        data = super().observe(**kwargs)
++        if not self.focus_restored:
++            self.focus_restored = True
++            data["focused"] = None
++        return data
++
++
++class _NoFocusedBackend(FixtureDesktopBackend):
++    """No observation ever reports a focused element."""
++
++    def observe(self, **kwargs):
++        data = super().observe(**kwargs)
++        data["focused"] = None
++        return data
++
++
++def test_stale_element_id_reobserves_and_recovers_without_changing_plan_hash(tmp_path):
++    backend = _StaleOnceBackend()
++    activate_state_change(backend)
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    plan = engine.plan(
++        "click Cancel by element id",
++        plan_id="plan_stale_recover",
++        plan_data={
++            "goal": "click Cancel by element id",
++            "steps": [
++                {
++                    "type": "click",
++                    "element_id": "hwnd:101:e2",
++                    "window_id": "hwnd:101",
++                    "target": "Cancel",
++                }
++            ],
++        },
++    )
++    plan_hash = plan.plan_hash
++    receipt = engine.run("plan_stale_recover")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    action = receipt.actions[0]
++    assert action.grounding["element_id"] == "hwnd:101:e2"
++    assert action.grounding["attempts"] == 2
++    assert action.grounding["retries"] == 1
++    assert action.grounding["max_attempts"] == 3
++    assert action.grounding["retry_enabled"] is True
++    assert action.grounding["retry_policy"] == "bounded_reobserve"
++    assert action.grounding["reobserved"] is True
++    reasons = action.grounding["retry_reasons"]
++    assert len(reasons) == 1
++    assert reasons[0]["attempt"] == 1
++    assert reasons[0]["code"] == "stale_element_id"
++    assert reasons[0]["stage"] == "grounding"
++    assert backend.actions == [("click", 240, 115, "left", 1)]
++    assert engine.get_plan("plan_stale_recover").plan_hash == plan_hash
++
++
++def test_reindexed_identity_is_never_clicked_and_retry_recovers(tmp_path):
++    backend = _ReorderedFirstBackend()
++    activate_state_change(backend)
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    plan = engine.plan(
++        "click Cancel safely",
++        plan_id="plan_reindexed",
++        plan_data={
++            "goal": "click Cancel safely",
++            "steps": [
++                {
++                    "type": "click",
++                    "element_id": "hwnd:101:e2",
++                    "window_id": "hwnd:101",
++                    "target": "Cancel",
++                }
++            ],
++        },
++    )
++    plan_hash = plan.plan_hash
++    receipt = engine.run("plan_reindexed")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    action = receipt.actions[0]
++    assert action.grounding["attempts"] == 2
++    assert action.grounding["retries"] == 1
++    reasons = action.grounding["retry_reasons"]
++    assert len(reasons) == 1
++    assert reasons[0]["stage"] == "tool_action"
++    assert reasons[0]["code"] == "stale_element_id"
++    # Never clicked Save at (140, 115); only the freshly grounded Cancel.
++    assert backend.actions == [("click", 240, 115, "left", 1)]
++    assert ("click", 140, 115, "left", 1) not in backend.actions
++    assert engine.get_plan("plan_reindexed").plan_hash == plan_hash
++
++
++def test_exhausted_stale_grounding_is_blocked_not_verified_and_bounded(tmp_path):
++    backend = _AlwaysStaleBackend()
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    plan = engine.plan(
++        "click Cancel by stale element id",
++        plan_id="plan_stale_blocked",
++        plan_data={
++            "goal": "click Cancel by stale element id",
++            "steps": [
++                {
++                    "type": "click",
++                    "element_id": "hwnd:101:e2",
++                    "window_id": "hwnd:101",
++                    "target": "Cancel",
++                }
++            ],
++        },
++    )
++    plan_hash = plan.plan_hash
++    receipt = engine.run("plan_stale_blocked")
++    assert receipt.status == PlanStatus.BLOCKED.value
++    action = receipt.actions[0]
++    assert action.status == ActionStatus.BLOCKED.value
++    assert action.grounding["ok"] is False
++    assert action.grounding["code"] == "stale_element_id"
++    assert action.grounding["attempts"] == 3
++    assert action.grounding["retries"] == 2
++    assert action.grounding["max_attempts"] == 3
++    assert action.grounding["reobserved"] is True
++    reasons = action.grounding["retry_reasons"]
++    assert len(reasons) == 2
++    assert all(reason["code"] == "stale_element_id" for reason in reasons)
++    assert all(reason["stage"] == "grounding" for reason in reasons)
++    assert action.result["executed"] is False
++    assert action.postconditions
++    assert all(item["status"] == "not_verified" for item in action.postconditions)
++    assert backend.actions == []
++    # Three bounded grounding attempts plus the final audit observation.
++    assert backend.observations == 4
++    assert engine.get_plan("plan_stale_blocked").plan_hash == plan_hash
++
++
++def test_focused_type_precheck_retries_transient_focus_loss(tmp_path):
++    backend = _FocusLostOnceBackend()
++    backend.active_field = "focused"
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    secret_text = "fixture focus text"
++    engine.plan(
++        "type into focused field",
++        plan_id="plan_focus_retry",
++        plan_data={
++            "goal": "type into focused field",
++            "steps": [{"type": "type_text", "text": secret_text}],
++        },
++    )
++    receipt = engine.run("plan_focus_retry")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    action = receipt.actions[0]
++    assert action.grounding["attempts"] == 2
++    assert action.grounding["retries"] == 1
++    assert action.grounding["reobserved"] is True
++    reasons = action.grounding["retry_reasons"]
++    assert len(reasons) == 1
++    assert reasons[0]["code"] == "focus_lost"
++    assert reasons[0]["stage"] == "focus_precheck"
++    assert backend.typed == [secret_text]
++    assert secret_text not in json.dumps(receipt.to_dict())
++
++
++def test_focus_precheck_exhaustion_is_blocked_without_typing(tmp_path):
++    backend = _NoFocusedBackend()
++    backend.active_field = "focused"
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan(
++        "type into focused field",
++        plan_id="plan_no_focus",
++        plan_data={
++            "goal": "type into focused field",
++            "steps": [{"type": "type_text", "text": "fixture focus text"}],
++        },
++    )
++    receipt = engine.run("plan_no_focus")
++    assert receipt.status == PlanStatus.BLOCKED.value
++    action = receipt.actions[0]
++    assert action.status == ActionStatus.BLOCKED.value
++    assert action.grounding["ok"] is False
++    assert action.grounding["code"] == "focus_lost"
++    assert action.grounding["attempts"] == 3
++    assert action.grounding["retries"] == 2
++    assert len(action.grounding["retry_reasons"]) == 2
++    assert action.result["executed"] is False
++    assert action.postconditions
++    assert all(item["status"] == "not_verified" for item in action.postconditions)
++    assert backend.typed == []
++
++
++def test_navigate_menu_verified_and_blocked_menu(tmp_path):
++    backend = FixtureDesktopBackend()
++    activate_state_change(backend)
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan(
++        "open notepad then navigate File",
++        plan_id="plan_menu",
++        plan_data={
++            "goal": "open notepad then navigate File",
++            "steps": [
++                {"type": "open_app", "target": "notepad"},
++                {"type": "navigate_menu", "target": ["File"]},
++            ],
++        },
++    )
++    receipt = engine.run("plan_menu")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    menu_action = receipt.actions[1]
++    assert menu_action.type == "navigate_menu"
++    assert menu_action.result["menu_items"][0]["label"] == "File"
++    assert menu_action.verification["evidence"]["state_read_back_matched"] is True
++    # File click resolves to the freshly opened Notepad window.
++    assert [a for a in backend.actions if a[0] == "click"]
++
++    engine.plan("menu File > Delete", plan_id="plan_menu_blocked")
++    assert engine.get_plan("plan_menu_blocked").status == PlanStatus.BLOCKED.value
++    with pytest.raises(ComputerStateError):
++        engine.run("plan_menu_blocked")
++
++
++def test_keyboard_shortcut_verified_requires_state_change_and_approves_ctrl_s(tmp_path):
++    backend = FixtureDesktopBackend()
++    activate_state_change(backend, click=False, shortcut=True)
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan("press ctrl+c", plan_id="plan_copy")
++    receipt = engine.run("plan_copy")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    assert backend.shortcuts == ["ctrl+c"]
++    assert receipt.actions[0].result["shortcut"] == "ctrl+c"
++
++    backend_nohook = FixtureDesktopBackend()
++    engine2, _, _ = make_engine(tmp_path / "nochange", backend=backend_nohook)
++    engine2.plan("press ctrl+c", plan_id="plan_copy_plain")
++    receipt2 = engine2.run("plan_copy_plain")
++    assert receipt2.status == PlanStatus.UNVERIFIED.value
++    assert receipt2.actions[0].result["changed"] is False
++
++    engine.plan("press ctrl+s", plan_id="plan_save_key")
++    assert engine.get_plan("plan_save_key").status == PlanStatus.AWAITING_APPROVAL.value
++    with pytest.raises(ComputerStateError):
++        engine.run("plan_save_key")
++    assert "ctrl+s" not in backend.shortcuts
++
++
++def test_wait_for_change_verified_with_threaded_mutation_and_timeout(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan("wait 2s", plan_id="plan_wait")
++
++    def _mutate() -> None:
++        time.sleep(0.15)
++        backend.state["windows"][0]["title"] = "Changed while waiting"
++
++    thread = threading.Thread(target=_mutate, daemon=True)
++    thread.start()
++    receipt = engine.run("plan_wait")
++    thread.join(timeout=2.0)
++    assert receipt.status == PlanStatus.VERIFIED.value
++    assert receipt.actions[0].result["changed"] is True
++    assert receipt.timings_ms["wait"] >= 0
++
++    backend2 = FixtureDesktopBackend()
++    engine2, _, _ = make_engine(tmp_path / "timeout", backend=backend2)
++    engine2.plan(
++        "wait short",
++        plan_id="plan_wait_short",
++        plan_data={
++            "goal": "wait short",
++            "steps": [{"type": "wait_for_change", "seconds": 0.15}],
++        },
++    )
++    timeout = engine2.run("plan_wait_short")
++    assert timeout.status == PlanStatus.UNVERIFIED.value
++    assert timeout.actions[0].result["timed_out"] is True
++
++
++def test_cancel_before_run_and_mid_run(tmp_path):
++    backend = FixtureDesktopBackend()
++    activate_state_change(backend)
++    engine, _, store = make_engine(tmp_path, backend=backend)
++
++    engine.plan("open notepad", plan_id="plan_cancel_pre")
++    cancelled = engine.cancel("plan_cancel_pre", reason="operator cancel")
++    assert cancelled.status == PlanStatus.CANCELLED.value
++    with pytest.raises(ComputerStateError):
++        engine.run("plan_cancel_pre")
++    assert backend.opened_apps == []
++
++    engine.plan(
++        "click Save then open notepad",
++        plan_id="plan_cancel_mid",
++        plan_data={
++            "goal": "click Save then open notepad",
++            "steps": [
++                {"type": "click", "target": "Save"},
++                {"type": "open_app", "target": "notepad"},
++            ],
++        },
++    )
++    engine.approve("plan_cancel_mid")
++
++    def _cancel_after_click(b, x, y):
++        # mutate observed state AND request cancellation
++        b.state["windows"][0]["title"] = "Changed during click"
++        store.request_cancel("plan_cancel_mid", reason="mid-run cancel")
++
++    backend.on_click = _cancel_after_click
++    receipt = engine.run("plan_cancel_mid")
++    assert receipt.status == PlanStatus.CANCELLED.value
++    assert [a.status for a in receipt.actions] == ["VERIFIED", "CANCELLED"]
++    assert receipt.actions[1].result["executed"] is False
++    assert "cancelled before execution" in receipt.actions[1].failure_reason
++    assert receipt.cancellation["reason"] == "mid-run cancel"
++    assert backend.opened_apps == []
++    assert store.get_plan("plan_cancel_mid").status == PlanStatus.CANCELLED.value
++
++
++def test_engine_cancel_while_executing_only_requests_marker(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, store = make_engine(tmp_path, backend=backend)
++    plan = engine.plan("open notepad", plan_id="plan_exec")
++    plan.status = PlanStatus.EXECUTING.value
++    store.save_plan(plan)
++
++    returned = engine.cancel("plan_exec", reason="please stop")
++    assert returned.status == PlanStatus.EXECUTING.value
++    assert store.is_cancel_requested("plan_exec") is True
++    assert store.get_plan("plan_exec").status == PlanStatus.EXECUTING.value
++
++
++def test_engine_reject_while_executing_is_refused(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, store = make_engine(tmp_path, backend=backend)
++    plan = engine.plan("open notepad", plan_id="plan_exec2")
++    plan.status = PlanStatus.EXECUTING.value
++    store.save_plan(plan)
++    with pytest.raises(ComputerStateError):
++        engine.reject("plan_exec2")
++
++
++def test_observe_plan_with_ocr_never_stores_ocr_text(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, store = make_engine(tmp_path, backend=backend)
++    engine.plan("observe screen with ocr", plan_id="plan_ocr")
++    receipt = engine.run("plan_ocr")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    assert receipt.actions[0].result["ocr_available"] is True
++    assert receipt.actions[0].result["ocr_line_count"] == 3
++    stored = (store.receipts_dir / f"{receipt.receipt_id}.json").read_text(
++        encoding="utf-8"
++    )
++    for text in (
++        "Welcome to the fixture desktop",
++        "Error: the file could not be found.",
++        "Settings and preferences",
++    ):
++        assert text not in stored
++        assert text not in json.dumps(receipt.to_dict())
++
++
++def test_windows_and_inspect_plans_verify(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan("list windows", plan_id="plan_windows")
++    receipt = engine.run("plan_windows")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    assert receipt.actions[0].result["window_count"] == 3
++
++    engine.plan("inspect Calculator", plan_id="plan_inspect")
++    inspected = engine.run("plan_inspect")
++    assert inspected.status == PlanStatus.VERIFIED.value
++    assert inspected.actions[0].result["window_title"] == "Calculator"
++    assert inspected.actions[0].result["field_count"] == 1
++
++
++def test_plan_requires_enabled_desktop_and_available_backend(tmp_path):
++    backend = FixtureDesktopBackend()
++    disabled, _, _ = make_engine(
++        tmp_path, backend=backend, config=desktop_config(enabled=False)
++    )
++    with pytest.raises(ComputerAccessDisabled):
++        disabled.observe()
++    disabled.plan("open notepad", plan_id="plan_disabled")
++    with pytest.raises(ComputerAccessDisabled):
++        disabled.run("plan_disabled")
++
++    unavailable_backend = FixtureDesktopBackend(unavailable_reason="backend down")
++    unavailable, _, _ = make_engine(tmp_path, backend=unavailable_backend)
++    with pytest.raises(ComputerError):
++        unavailable.observe()
++    plan = unavailable.plan("open notepad", plan_id="plan_unavailable")
++    assert plan.status == PlanStatus.PLANNED.value
++    with pytest.raises(ComputerError):
++        unavailable.run("plan_unavailable")
++
++
++def test_engine_delegates_store_lists_and_missing_plan_errors(tmp_path):
++    backend = FixtureDesktopBackend()
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    assert engine.list_plans() == []
++    assert engine.list_receipts() == []
++    assert engine.history() == {"plans": [], "receipts": []}
++    with pytest.raises(ComputerStateError):
++        engine.run("plan_missing")
++    with pytest.raises(ComputerStateError):
++        engine.approve("plan_missing")
++
++
++def test_multi_action_plan_records_every_primitive_and_timings(tmp_path):
++    backend = FixtureDesktopBackend()
++    activate_state_change(backend)
++    backend.active_field = "nameField"
++    engine, _, _ = make_engine(tmp_path, backend=backend)
++    engine.plan(
++        "observe, open notepad, focus Calculator, navigate File",
++        plan_id="plan_multi",
++        plan_data={
++            "goal": "observe, open notepad, focus Calculator, navigate File",
++            "steps": [
++                {"type": "observe"},
++                {"type": "open_app", "target": "notepad"},
++                {"type": "focus_app", "target": "Calculator"},
++                {"type": "navigate_menu", "target": ["File"]},
++            ],
++        },
++    )
++    receipt = engine.run("plan_multi")
++    assert receipt.status == PlanStatus.VERIFIED.value
++    assert [a.type for a in receipt.actions] == [
++        "observe",
++        "open_app",
++        "focus_app",
++        "navigate_menu",
++    ]
++    assert all(a.status == ActionStatus.VERIFIED.value for a in receipt.actions)
++    assert all(a.preconditions and a.postconditions for a in receipt.actions)
++    assert receipt.timings_ms["total"] >= 0
++    loaded = engine.get_receipt(receipt.receipt_id)
++    assert loaded is not None
++    assert loaded.to_dict() == receipt.to_dict()

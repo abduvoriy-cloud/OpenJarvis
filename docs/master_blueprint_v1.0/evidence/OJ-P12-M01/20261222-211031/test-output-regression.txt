@@ -1,0 +1,73 @@
+﻿........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 73%]
+........................................................................ [ 97%]
+.......                                                                  [100%]
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+.venv\Lib\site-packages\starlette\testclient.py:53
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/server/test_routes.py: 84 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:361: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/server/test_routes.py: 261 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/server/test_routes.py: 84 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:520: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/server/test_routes.py: 84 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:549: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/server/test_routes.py::TestMemoryServiceWiring::test_non_streaming_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_agent_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_streaming_completion_feeds_memory_without_bus
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_merges_identity_and_auto_memory_into_one_system_message
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_skips_memory_retrieval
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_reaches_agent_and_disables_attached_memory
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_never_sends_quarantined_fact_to_engine
+tests/server/test_routes.py::TestIdentityPromptInjection::test_memory_context_preserves_assistant_tool_calls
+tests/server/test_routes.py::TestIdentityPromptInjection::test_agent_does_not_rebuild_identity_already_merged_with_memory
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:556: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+295 passed, 525 warnings in 27.36s

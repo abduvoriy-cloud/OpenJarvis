@@ -1,0 +1,15 @@
+{
+  "mission": "OJ-P13-M02",
+  "suite": "tests/speech",
+  "command": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe -X utf8 -m pytest tests/speech -q --tb=short",
+  "returncode": 0,
+  "elapsed_s": 46.66,
+  "finished_at_utc": "2026-12-23T17:29:53.906274+00:00",
+  "tail": [
+    "  C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\tests\\conftest.py:105: UserWarning: The pytest temp root C:\\Users\\i7\\AppData\\Local\\Temp\\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\\Users\\i7\\AppData\\Local\\Temp\\openjarvis-pytest-temproot\\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\\Users\\i7\\AppData\\Local\\Temp\\pytest-of-i7 and rerun.",
+    "    config.issue_config_time_warning(UserWarning(note), stacklevel=2)",
+    "",
+    "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+    "1315 passed, 1 skipped, 2 warnings in 43.41s"
+  ]
+}

@@ -1,0 +1,411 @@
+# started_at_utc=2026-12-22T16:46:25.143453+00:00
+# cmd=['C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe', '-m', 'pytest', 'tests', '-n', 'auto', '-q', '--tb=short', '--junitxml=docs\\master_blueprint_v1.0\\evidence\\OJ-P12-M02\\20261222-214009\\junit.xml']
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  0%]
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  2%]
+............................s........................................... [  3%]
+........................................................................ [  3%]
+....................s...s............................................... [  4%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 10%]
+...........................................s............................ [ 11%]
+........s............................................................... [ 11%]
+........................................................................ [ 11%]
+............................s........................................... [ 12%]
+...........s............................................................ [ 12%]
+......................................................................s. [ 13%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+................................................................ss...... [ 14%]
+............sss..ss.s................................................... [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 21%]
+.......................ss............................................... [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+..........ss............................................................ [ 23%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+......................................................s................. [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........s............................................................... [ 29%]
+........................................................................ [ 29%]
+...........................................................ss.s.s....... [ 30%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+.........................................................ss............. [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+..........................................s............................. [ 35%]
+........................................................................ [ 35%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+.................sssssss.ssss.ssssssssssss.ssssssss.ssss.s.............. [ 36%]
+.....s.............................s.................................... [ 37%]
+........ss.ss.s....................................................s.... [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+................................s.ss.s..ss.ss..s..s...s..s...s....s...s. [ 39%]
+..s..s..s...s..s...s...s..s...s......................................... [ 40%]
+.....s.................................................................. [ 40%]
+...................................s.......s............s............... [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+....................................................s..........s........ [ 45%]
+........ss.ss.ss..............................................s......... [ 46%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+...................................................................s.... [ 53%]
+.........................s.............................................. [ 53%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+...............ss.sssss................................................. [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 59%]
+..................s..ssss............................................... [ 59%]
+...s.s.s.s..ss.ss.s.s..ssss.ss.sss.sss.s.s.ss.sss..s.ss................. [ 60%]
+...................................s.................................... [ 60%]
+..........................s....ss....................................... [ 61%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 65%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 66%]
+..........................ss............................................ [ 67%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+...............................ss................sss.................... [ 70%]
+.......................................s................................ [ 71%]
+...s.................................................................... [ 71%]
+........................................................................ [ 71%]
+.....s.................................................................. [ 72%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 77%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 78%]
+.............................................................s.......... [ 79%]
+.....................................................sssss.ss........... [ 79%]
+.ss..................................................................... [ 80%]
+........................................................................ [ 80%]
+............sssssssss................................................... [ 81%]
+........................................................................ [ 81%]
+s....................................................................... [ 82%]
+........................................................................ [ 82%]
+s...........s............s.............s................................ [ 83%]
+........................................................................ [ 83%]
+........................................................................ [ 83%]
+.............................................................s.......... [ 84%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+.....................................F.................................. [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+...............s........................................................ [ 88%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+...........................................................ss.sssss.s... [ 89%]
+s...s...............s....................s.............................. [ 89%]
+........................................................................ [ 90%]
+.................................................F...................... [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 95%]
+....................ss.................................................. [ 96%]
+..........s..............................................sss............ [ 96%]
+.................................................................F...... [ 97%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+........................................................................ [ 99%]
+.............................................................            [100%]
+================================== FAILURES ===================================
+________ test_a_purchase_click_is_blocked_without_acting_or_verifying _________
+[gw2] win32 -- Python 3.12.10 C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Scripts\python.exe
+tests\integration\test_browser_intelligence_workflow.py:554: in test_a_purchase_click_is_blocked_without_acting_or_verifying
+    receipts = _receipts_by_tool(orch)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\test_browser_intelligence_workflow.py:331: in _receipts_by_tool
+    for receipt in orch["receipts"]
+                   ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipts'
+__________________ test_tell_me_whether_the_action_succeeded __________________
+[gw2] win32 -- Python 3.12.10 C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Scripts\python.exe
+tests\integration\test_desktop_workflow.py:421: in test_tell_me_whether_the_action_succeeded
+    receipt = _receipts_by_tool(orch)["desktop_click"]
+              ^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\test_desktop_workflow.py:247: in _receipts_by_tool
+    for receipt in orch["receipts"]
+                   ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipts'
+___ TestLivePointerReadback.test_cursor_position_and_same_point_move_verify ___
+[gw3] win32 -- Python 3.12.10 C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Scripts\python.exe
+tests\tools\test_desktop_live.py:212: in test_cursor_position_and_same_point_move_verify
+    assert verification.status == VerificationStatus.VERIFIED, verification
+E   AssertionError: VerificationResult(status=<VerificationStatus.VERIFICATION_FAILED: 'verification_failed'>, verifier='desktop_move.cursor_position', evidence={'state_read_back_matched': False})
+E   assert <Verification...ation_failed'> == <Verification...D: 'verified'>
+E     
+E     [0m[91m- verified[39;49;00m[90m[39;49;00m
+E     [92m+ verification_failed[39;49;00m[90m[39;49;00m
+============================== warnings summary ===============================
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+.venv\Lib\site-packages\starlette\testclient.py:53
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/security/test_network_defaults.py: 2 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_routes.py: 84 warnings
+tests/server/test_model_management.py: 14 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/integration/test_integration.py: 2 warnings
+tests/integration/test_live_http_execution.py: 8 warnings
+tests/integration/test_phase6_browser_workflow.py: 1 warning
+tests/integration/test_phase6_research_workflow.py: 2 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:361: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/cli/test_serve_single_build.py: 9 warnings
+tests/security/test_network_defaults.py: 6 warnings
+tests/server/test_bind_safety.py: 18 warnings
+tests/server/test_bridge_factory.py: 3 warnings
+tests/server/test_channel_routes.py: 30 warnings
+tests/server/test_cors_auth_interaction.py: 21 warnings
+tests/server/test_mcp_tools_cache.py: 15 warnings
+tests/server/test_routes.py: 261 warnings
+tests/server/test_model_management.py: 42 warnings
+tests/server/test_pwa_serving.py: 15 warnings
+tests/server/test_security_factory_wiring.py: 15 warnings
+tests/integration/test_integration.py: 6 warnings
+tests/integration/test_live_http_execution.py: 24 warnings
+tests/integration/test_phase6_browser_workflow.py: 3 warnings
+tests/integration/test_phase6_research_workflow.py: 6 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/security/test_network_defaults.py: 2 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_routes.py: 84 warnings
+tests/server/test_model_management.py: 14 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/integration/test_integration.py: 2 warnings
+tests/integration/test_live_http_execution.py: 8 warnings
+tests/integration/test_phase6_browser_workflow.py: 1 warning
+tests/integration/test_phase6_research_workflow.py: 2 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:520: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/security/test_network_defaults.py: 2 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_routes.py: 84 warnings
+tests/server/test_model_management.py: 14 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/integration/test_integration.py: 2 warnings
+tests/integration/test_live_http_execution.py: 8 warnings
+tests/integration/test_phase6_browser_workflow.py: 1 warning
+tests/integration/test_phase6_research_workflow.py: 2 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:549: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/cli/test_init_config.py: 2 warnings
+tests/cli/test_init_digest.py: 1 warning
+tests/cli/test_init_guidance.py: 10 warnings
+tests/cli/test_init_host.py: 4 warnings
+tests/cli/test_cli.py: 3 warnings
+tests/cli/test_preset_bind.py: 1 warning
+tests/install/test_analytics_consent.py: 1 warning
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\cli\_analytics_consent.py:48: DeprecationWarning: 'get_text_stream' is deprecated and will be removed in Click 9.0.
+    if not prompt or not click.get_text_stream("stdin").isatty():
+
+tests/install/test_analytics_consent.py: 13 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\install\test_analytics_consent.py:23: DeprecationWarning: 'get_text_stream' is deprecated and will be removed in Click 9.0.
+    original = _analytics_consent.click.get_text_stream
+
+tests/install/test_analytics_consent.py: 13 warnings
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\_pytest\monkeypatch.py:254: DeprecationWarning: 'get_text_stream' is deprecated and will be removed in Click 9.0.
+    oldval = getattr(target, name, NOTSET)
+
+tests/server/test_routes.py::TestMemoryServiceWiring::test_non_streaming_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_agent_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_streaming_completion_feeds_memory_without_bus
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_merges_identity_and_auto_memory_into_one_system_message
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_skips_memory_retrieval
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_reaches_agent_and_disables_attached_memory
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_never_sends_quarantined_fact_to_engine
+tests/server/test_routes.py::TestIdentityPromptInjection::test_memory_context_preserves_assistant_tool_calls
+tests/server/test_routes.py::TestIdentityPromptInjection::test_agent_does_not_rebuild_identity_already_merged_with_memory
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:556: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_browser_intelligence_workflow.py::test_a_purchase_click_is_blocked_without_acting_or_verifying
+FAILED tests/integration/test_desktop_workflow.py::test_tell_me_whether_the_action_succeeded
+FAILED tests/tools/test_desktop_live.py::TestLivePointerReadback::test_cursor_position_and_same_point_move_verify
+3 failed, 15396 passed, 218 skipped, 1014 warnings in 1035.00s (0:17:14)

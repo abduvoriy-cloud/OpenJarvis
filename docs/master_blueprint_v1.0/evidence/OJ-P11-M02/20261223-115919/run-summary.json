@@ -1,0 +1,78 @@
+{
+  "mission": "OJ-P11-M02",
+  "title": "Extensibility/plugin contract & MCP pilot",
+  "status": "DONE",
+  "captured_at_utc": "2026-12-23T07:19:44.800262+00:00",
+  "dependencies": {
+    "OJ-P11-M01": "DONE",
+    "OJ-P9-M01": "DONE"
+  },
+  "results": {
+    "pytest_before": {
+      "command": "pytest tests/mcp/test_plugin_contract.py -q",
+      "returncode": 2,
+      "summary": "ModuleNotFoundError: No module named 'openjarvis.mcp.manifest'",
+      "evidence": "pytest_before.txt"
+    },
+    "pytest_targeted": {
+      "command": "pytest tests/mcp/test_plugin_contract.py -q",
+      "returncode": 0,
+      "summary": "45 passed, 2 warnings in 2.23s",
+      "evidence": "pytest_targeted.txt"
+    },
+    "pytest_regression": {
+      "command": "pytest tests/mcp tests/sdk/test_builder_mcp_cleanup.py tests/server/test_mcp_tools_cache.py tests/tools/test_mcp_adapter.py tests/security/test_capabilities.py -q",
+      "returncode": 0,
+      "summary": "338 passed, 33 warnings in 11.77s",
+      "evidence": "pytest_regression.txt"
+    },
+    "pytest_broad": {
+      "command": "pytest tests/mcp tests/tools tests/skills tests/server/test_mcp_tools_cache.py tests/sdk/test_builder_mcp_cleanup.py tests/security/test_capabilities.py -q",
+      "returncode": 0,
+      "summary": "2604 passed, 33 skipped, 5 deselected, 33 warnings in 176.48s (0:02:56)",
+      "evidence": "pytest_broad.txt"
+    },
+    "ruff": {
+      "returncode": 0,
+      "summary": "All checks passed!"
+    },
+    "py_compile": {
+      "returncode": 0
+    },
+    "pilot_probe": {
+      "returncode": 0,
+      "summary": "PROBE_OK",
+      "simulated": true,
+      "checks_total": 10,
+      "checks_passed": 10,
+      "all_passed": true,
+      "evidence": [
+        "pilot_result.json",
+        "pilot_registry.json",
+        "approval_receipt_log.jsonl",
+        "probe_mcp_pilot.log",
+        "probe_run.txt"
+      ]
+    }
+  },
+  "config": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "unchanged": true
+  },
+  "git_post": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 712,
+    "modified": 341,
+    "untracked": 371,
+    "staged": 0
+  },
+  "not_verified": [
+    "real third-party MCP servers, networked Streamable HTTP servers and credential-based MCP servers (pilot is a simulated local stdio fixture)",
+    "full JSON-schema combinators (anyOf/oneOf/allOf) are not enforced during argument validation",
+    "plugin marketplace, signed third-party registry, cloud MCP (out of scope)"
+  ],
+  "simulated": true,
+  "notes": "Truthful status: implementation, targeted/regression/broad tests and isolated local stdio pilot probe PASS; real third-party MCP integration NOT VERIFIED."
+}

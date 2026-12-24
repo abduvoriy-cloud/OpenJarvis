@@ -1,0 +1,84 @@
+{
+  "mission": "OJ-P6-M02",
+  "title": "File/workspace/app automation safety hardening",
+  "generated_at_utc": "2026-12-23T05:34:09.519897+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "results": {
+    "pytest_before": {
+      "returncode": 1,
+      "command": "pytest tests/tools/test_safe_file_write.py -q",
+      "summary": "7 failed, 4 passed, 1 skipped, 2 warnings in 2.89s"
+    },
+    "pytest_safe_file_write": {
+      "returncode": 0,
+      "command": "pytest tests/tools/test_safe_file_write.py -q",
+      "summary": "11 passed, 1 skipped, 2 warnings in 2.11s"
+    },
+    "pytest_targeted": {
+      "returncode": 0,
+      "command": "pytest tests/tools/test_file_write.py tests/tools/test_file_read.py tests/tools/test_file_read_verifier.py tests/tools/test_text_file_tools_utf8.py tests/tools/test_allowed_dirs_config.py tests/security/test_file_policy.py tests/security/test_file_utils.py tests/security/test_file_permissions.py tests/security/test_workspace_audit.py tests/security/test_workspace_blocked_receipts.py tests/security/test_workspace_receipt_matrix.py tests/security/test_workspace_security_cross_platform.py -q",
+      "summary": "191 passed, 53 skipped, 2 warnings in 38.14s"
+    },
+    "pytest_computer": {
+      "returncode": 0,
+      "command": "pytest tests/computer -q",
+      "summary": "277 passed, 2 skipped, 2 warnings in 28.11s"
+    },
+    "pytest_tools_regression": {
+      "returncode": 0,
+      "command": "pytest tests/tools -q",
+      "summary": "1943 passed, 31 skipped, 2 warnings in 286.93s (0:04:46)"
+    },
+    "pytest_security": {
+      "returncode": 0,
+      "command": "pytest tests/security -q",
+      "summary": "1085 passed, 52 skipped, 15 warnings in 95.44s (0:01:35)"
+    },
+    "blocked_success_probe": {
+      "returncode": 0,
+      "command": "python evidence/OJ-P6-M02/20261223-101840/probe_blocked_success.py",
+      "summary": "BLOCKED_SUCCESS_PROBE_OK (simulated fixture)"
+    },
+    "ruff": {
+      "returncode": 0,
+      "command": "python -m ruff check --ignore E501 <6 touched files>",
+      "summary": "All checks passed!"
+    },
+    "py_compile": {
+      "returncode": 0,
+      "command": "python -m py_compile <6 touched files>",
+      "summary": "rc 0"
+    }
+  },
+  "counts": {
+    "before_failed": 7,
+    "new_tests_passed": 11,
+    "new_tests_skipped": 1,
+    "targeted_passed": 191,
+    "targeted_skipped": 53,
+    "computer_passed": 277,
+    "computer_skipped": 2,
+    "tools_passed": 1943,
+    "tools_skipped": 31,
+    "security_passed": 1085,
+    "security_skipped": 52
+  },
+  "limitations": [
+    "Symlink creation test skipped because Windows host refused permission.",
+    "Probe uses FixtureDesktopBackend and temporary directories; marked simulated."
+  ]
+}

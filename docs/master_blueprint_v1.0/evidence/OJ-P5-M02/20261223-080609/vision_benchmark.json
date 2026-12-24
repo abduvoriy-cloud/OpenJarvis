@@ -1,0 +1,115 @@
+{
+  "mission": "OJ-P5-M02",
+  "captured_at_utc": "2026-12-23T08:12:20.038493+00:00",
+  "environment": "3.12.10",
+  "baseline_p12_m01": {
+    "vision_component": "vision_capture_screen",
+    "p50_ms": 1298.846,
+    "p95_ms": 1523.511,
+    "baseline_m6_ms": 129750.0
+  },
+  "real_components": {
+    "screen_capture_full": {
+      "runs_ms": [
+        3016.0,
+        1859.0,
+        1891.0
+      ],
+      "p50_ms": 1891.0,
+      "p95_ms": 3016.0,
+      "meta": {
+        "width": 1280,
+        "height": 720,
+        "byte_length": 2147924,
+        "scaled": true,
+        "simulated": false
+      }
+    },
+    "screen_capture_region_640x480": {
+      "runs_ms": [
+        2219.0,
+        1140.0,
+        1485.0
+      ],
+      "p50_ms": 1485.0,
+      "p95_ms": 2219.0,
+      "meta": {
+        "width": 640,
+        "height": 480,
+        "byte_length": 749869,
+        "scaled": false,
+        "region": {
+          "x": 0,
+          "y": 0,
+          "width": 640,
+          "height": 480
+        },
+        "region_requested": {
+          "x": 0,
+          "y": 0,
+          "width": 640,
+          "height": 480
+        },
+        "simulated": false
+      }
+    },
+    "screen_capture_ocr": {
+      "available": true,
+      "lines": 15,
+      "total_lines": 15,
+      "truncated": false,
+      "language": "en-US",
+      "reason": "",
+      "confidence": 0.9,
+      "heuristic_confidence": 0.9,
+      "text_persisted": false
+    }
+  },
+  "simulated_components": {
+    "ocr_first_pipeline": {
+      "simulated": true,
+      "provider": "ocr-first",
+      "provider_calls": 0,
+      "answer_lines": 2,
+      "ocr_confidence": 0.9,
+      "timings": {
+        "capture_ms": 0.0,
+        "ocr_ms": 0.0,
+        "ocr_first": 1,
+        "total_ms": 0.0
+      },
+      "wall_ms": 0.0
+    },
+    "timeout": {
+      "simulated": true,
+      "raised": true,
+      "message": "vision request timed out after 0.1s during model inference",
+      "elapsed_ms": 140.0,
+      "provider_calls": 1,
+      "retries_requested": 2
+    },
+    "bounded_retry": {
+      "simulated": true,
+      "recovered_answer": "simulated model answer",
+      "recovered_calls": 3,
+      "recovered_attempts": 3,
+      "retries_requested": 2,
+      "exhausted_calls": 3,
+      "exhausted_error": "simulated transient failure #3",
+      "max_retries_constant": 2
+    }
+  },
+  "targets": {
+    "cpu_p95_target_ms": 120000.0,
+    "p95_method": "max of 3 real runs for deterministic small sample; VLM model path not run live",
+    "vlm_live_qa": {
+      "verified": false,
+      "reason": "Ollama /api/ps reported no loaded model and cold qwen3.5:4b CPU QA takes ~130 s (P12-M01 baseline_m6_ms=129750.0)."
+    },
+    "real_local_component_p95_ms": 3016.0,
+    "real_local_p95_within_120s": true,
+    "baseline_m6_within_120s": false,
+    "baseline_m6_deviation_ms": 9750.0,
+    "baseline_m6_deviation_pct": 8.13
+  }
+}

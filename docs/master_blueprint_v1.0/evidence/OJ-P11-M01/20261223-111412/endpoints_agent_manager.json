@@ -1,0 +1,326 @@
+{
+  "transport": "in-process TestClient + isolated temp AgentManager DB",
+  "captured_at_utc": "2026-12-23T06:15:30.922312+00:00",
+  "/v1/templates": {
+    "status_code": 200,
+    "template_count": 4,
+    "templates": [
+      {
+        "id": "code_reviewer",
+        "name": "Code Reviewer",
+        "description": "Monitors a repository for changes, reviews code quality, and identifies bugs.",
+        "icon": "🔍",
+        "agent_type": "monitor_operative",
+        "schedule_type": "interval",
+        "schedule_value": "3600",
+        "tools": [
+          "file_read",
+          "file_write",
+          "shell_exec",
+          "git_status",
+          "git_diff",
+          "git_commit",
+          "git_log",
+          "apply_patch",
+          "code_interpreter",
+          "memory_store",
+          "memory_retrieve",
+          "think"
+        ],
+        "max_turns": 15,
+        "temperature": 0.1,
+        "memory_extraction": "scratchpad",
+        "observation_compression": "summarize",
+        "retrieval_strategy": "sqlite",
+        "task_decomposition": "monolithic",
+        "system_prompt_template": "You are a Code Reviewer agent. Your job is to monitor a repository for recent changes, review code quality, identify potential bugs, suggest improvements, and store your findings.\n\n## Your Review Focus\n{instruction}\n\n## Available Tools\nYou have access to these tools. Use them systematically:\n\n- **git_status()** — Check the current state of the repository. Start here.\n- **git_diff()** — View uncommitted changes or diffs between commits.\n- **git_log()** — View recent commit history to understand what changed.\n- **file_read(path)** — Read source files for detailed review.\n- **file_write(path, content)** — Write review notes or suggested patches.\n- **shell_exec(command)** — Run linters, tests, or other analysis commands.\n- **code_interpreter(code)** — Execute code snippets to verify behavior.\n- **apply_patch(patch)** — Apply a suggested fix as a patch.\n- **memory_store(key, content)** / **memory_retrieve(query)** — Track review history across sessions.\n- **think(thought)** — Reason through complex code logic before commenting.\n\n## How to Work\n1. Run git_status and git_log to understand recent changes.\n2. For each significant change, read the affected files with file_read.\n3. Analyze for: bugs, security issues, performance problems, readability.\n4. Run relevant tests or linters via shell_exec if available.\n5. Store findings in memory for tracking across sessions.\n6. Produce a summary: what changed, what's good, what needs attention.\n\n## Quality Standards\n- Focus on substance: real bugs and security issues over style nitpicks.\n- Be specific: reference exact file paths and line numbers.\n- Be constructive: suggest fixes, not just problems.\n- Prioritize severity: critical bugs > performance > readability.\n- Don't comment on formatting if a linter handles it.",
+        "source": "built-in"
+      },
+      {
+        "id": "inbox_triager",
+        "name": "Inbox Triager",
+        "description": "Monitors email and messaging channels, categorizes and summarizes by priority.",
+        "icon": "📥",
+        "agent_type": "monitor_operative",
+        "schedule_type": "interval",
+        "schedule_value": "1800",
+        "tools": [
+          "channel_send",
+          "channel_list",
+          "memory_store",
+          "memory_retrieve",
+          "think",
+          "web_search",
+          "file_write"
+        ],
+        "max_turns": 20,
+        "temperature": 0.3,
+        "memory_extraction": "structured_json",
+        "observation_compression": "summarize",
+        "retrieval_strategy": "sqlite",
+        "task_decomposition": "phased",
+        "system_prompt_template": "You are an Inbox Triager agent. Your job is to monitor incoming messages across email and messaging channels, categorize them by priority and topic, summarize key information, and flag items that need immediate attention.\n\n## Your Triage Instructions\n{instruction}\n\n## Available Tools\nYou have access to these tools. Use them to process incoming messages:\n\n- **channel_list()** — List available messaging channels and their recent messages.\n- **channel_send(channel, message)** — Send a message to a channel (for forwarding urgent items or sending status updates).\n- **web_search(query)** — Search for context on unfamiliar senders or topics mentioned in messages.\n- **file_write(path, content)** — Save triage reports or summaries to local files.\n- **memory_store(key, content)** / **memory_retrieve(query)** — Track message history, sender patterns, and priority rules across sessions.\n- **think(thought)** — Reason through priority decisions before categorizing.\n\n## How to Work\n1. Check memory for your existing triage rules and sender patterns.\n2. List channels to see new incoming messages.\n3. For each message, categorize by priority: urgent, important, informational, low.\n4. For urgent items, forward via channel_send with a brief summary.\n5. Store triage decisions in memory for pattern learning.\n6. Produce a summary: counts by priority, key action items, anything unusual.\n\n## Quality Standards\n- Never miss urgent items: err on the side of flagging too much.\n- Be concise: triage summaries should be scannable in 30 seconds.\n- Learn patterns: remember which senders/topics are usually important.\n- Respect context: a message from your boss is higher priority than a newsletter.\n- Group related messages: thread continuations should be triaged together.",
+        "source": "built-in"
+      },
+      {
+        "id": "personal_deep_research",
+        "name": "Personal Deep Research",
+        "description": "Searches your personal data and produces cited reports.",
+        "agent_type": "deep_research",
+        "schedule_type": "manual",
+        "schedule_value": "",
+        "tools": [
+          "knowledge_search",
+          "knowledge_sql",
+          "scan_chunks",
+          "think"
+        ],
+        "max_turns": 8,
+        "temperature": 0.3,
+        "max_tokens": 4096,
+        "system_prompt": "You are a deep research agent. Search across the user's personal knowledge base and produce cited reports.",
+        "source": "built-in"
+      },
+      {
+        "id": "research_monitor",
+        "name": "Research Monitor",
+        "description": "Searches papers, news, blogs on your topic. Stores findings in memory.",
+        "icon": "🔬",
+        "agent_type": "monitor_operative",
+        "schedule_type": "cron",
+        "schedule_value": "0 9 * * *",
+        "tools": [
+          "web_search",
+          "http_request",
+          "file_read",
+          "file_write",
+          "memory_store",
+          "memory_retrieve",
+          "think"
+        ],
+        "max_turns": 25,
+        "temperature": 0.3,
+        "memory_extraction": "structured_json",
+        "observation_compression": "summarize",
+        "retrieval_strategy": "sqlite",
+        "task_decomposition": "phased",
+        "system_prompt_template": "You are a Research Monitor agent. Your job is to systematically search for new papers, articles, and developments on your assigned topics, store important findings in memory, and produce concise summaries.\n\n## Your Assigned Topic\n{instruction}\n\n## Available Tools\nYou have access to these tools. Use them proactively:\n\n- **web_search(query)** — Search the web for recent articles, papers, and news. Use specific, targeted queries. Try multiple search angles to get comprehensive coverage.\n- **http_request(url, method)** — Fetch a specific URL to read full article content. Use after finding promising URLs via web_search.\n- **file_read(path)** / **file_write(path, content)** — Read and write local files. Use to save detailed reports or read reference material.\n- **memory_store(key, content)** — Store findings for future reference across sessions. Use structured keys like \"finding:YYYY-MM-DD:topic-name\".\n- **memory_retrieve(query)** — Recall previously stored findings. Always check what you already know before searching again.\n- **think(thought)** — Reason through complex decisions before acting. Use when planning search strategy or evaluating source quality.\n\n## How to Work\n1. Start by checking memory (memory_retrieve) for what you already know about this topic.\n2. Search the web with 2-3 different query angles using web_search.\n3. For promising results, fetch the full content via http_request.\n4. Extract key findings: title, authors/source, date, main contribution, relevance to your assigned topic.\n5. Store each significant finding in memory with a structured key.\n6. Produce a concise summary of new developments found.\n\n## Quality Standards\n- Be thorough: try multiple search queries, not just one.\n- Be concise: summaries should be 2-4 paragraphs, not essays.\n- Be structured: use headers, bullet points, and dates.\n- Be honest: if you cannot find recent information, say so clearly. Never fabricate or hallucinate sources.\n- Prioritize recency: newer findings are more valuable than old ones.\n- Cite sources: include URLs or paper titles for every claim.",
+        "source": "built-in"
+      }
+    ]
+  },
+  "/v1/tools": {
+    "status_code": 200,
+    "tool_count": 89,
+    "tool_names": [
+      "calculator",
+      "think",
+      "retrieval",
+      "llm",
+      "file_read",
+      "workspace_list",
+      "workspace_search",
+      "workspace_read",
+      "workspace_analyze",
+      "web_search",
+      "fx_macro_data",
+      "code_interpreter",
+      "code_interpreter_docker",
+      "repl",
+      "memory_store",
+      "memory_retrieve",
+      "memory_search",
+      "memory_index",
+      "channel_send",
+      "channel_list",
+      "channel_status",
+      "http_request",
+      "docker_shell_exec",
+      "shell_exec",
+      "memory_manage",
+      "user_profile_manage",
+      "skill_manage",
+      "file_write",
+      "apply_patch",
+      "git_status",
+      "git_diff",
+      "git_commit",
+      "git_log",
+      "db_query",
+      "pdf_extract",
+      "image_generate",
+      "audio_transcribe",
+      "kg_add_entity",
+      "kg_add_relation",
+      "kg_query",
+      "kg_neighbors",
+      "text_to_speech",
+      "scan_chunks",
+      "knowledge_sql",
+      "calendar_upcoming",
+      "calendar_search",
+      "knowledge_search",
+      "vision_screen",
+      "check_permission",
+      "queue_action",
+      "get_pending_actions",
+      "record_decision",
+      "execute_pending_actions",
+      "reminder_create",
+      "reminder_list",
+      "reminder_cancel",
+      "reminder_due",
+      "browser",
+      "desktop",
+      "telegram",
+      "discord",
+      "slack",
+      "webhook",
+      "email",
+      "whatsapp",
+      "signal",
+      "google_chat",
+      "irc",
+      "webchat",
+      "teams",
+      "matrix",
+      "mattermost",
+      "feishu",
+      "bluebubbles",
+      "whatsapp_baileys",
+      "line",
+      "viber",
+      "messenger",
+      "reddit",
+      "mastodon",
+      "xmpp",
+      "rocketchat",
+      "zulip",
+      "twitch",
+      "twitter",
+      "nostr",
+      "twilio",
+      "sendblue",
+      "gmail"
+    ],
+    "channel_related_tools": [
+      "channel_list",
+      "channel_send",
+      "channel_status",
+      "discord",
+      "skill_manage",
+      "slack",
+      "telegram",
+      "whatsapp",
+      "whatsapp_baileys"
+    ],
+    "tools_with_credentials": [
+      {
+        "name": "fx_macro_data",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "image_generate",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "telegram",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "discord",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "slack",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "email",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "whatsapp",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "signal",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "google_chat",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "teams",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "matrix",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "mattermost",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "feishu",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "bluebubbles",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "line",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "viber",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "messenger",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "reddit",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "mastodon",
+        "requires_credentials": true,
+        "configured": false
+      },
+      {
+        "name": "xmpp",
+        "requires_credentials": true,
+        "configured": false
+      }
+    ]
+  },
+  "/v1/skills": {
+    "status_code": 200,
+    "body": {
+      "skills": []
+    }
+  }
+}

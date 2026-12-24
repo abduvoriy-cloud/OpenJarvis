@@ -1,0 +1,36 @@
+{
+  "mission": "OJ-P11-M02",
+  "captured_at_utc": "2026-12-23T07:19:44.800262+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 712,
+    "modified": 341,
+    "untracked": 371,
+    "staged": 0
+  },
+  "source_files_modified_by_mission": [
+    "src/openjarvis/mcp/loader.py",
+    "src/openjarvis/tools/mcp_adapter.py",
+    "src/openjarvis/system/builder.py"
+  ],
+  "source_files_added_by_mission": [
+    "src/openjarvis/mcp/manifest.py",
+    "tests/mcp/test_plugin_contract.py"
+  ],
+  "docs_added_by_mission": [
+    "docs/master_blueprint_v1.0/OPENJARVIS_PLUGIN_MCP_CONTRACT.md"
+  ],
+  "credentials_read_or_printed": false,
+  "external_writes_performed": false,
+  "oauth_performed": false,
+  "pilot_simulated": true,
+  "pilot_isolated_home": true,
+  "production_config_unchanged": true
+}

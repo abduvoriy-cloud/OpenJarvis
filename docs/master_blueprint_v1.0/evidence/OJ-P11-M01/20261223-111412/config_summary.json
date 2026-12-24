@@ -1,0 +1,22 @@
+{
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_bytes": 1352,
+  "tables_in_toml": [
+    "[intelligence]",
+    "[speech]",
+    "[agent]",
+    "[memory]",
+    "[learning.routing]",
+    "[tools]",
+    "[tools.desktop]",
+    "[tools.browser]",
+    "[security]"
+  ],
+  "channel_enabled": false,
+  "mcp_enabled": true,
+  "mcp_servers_configured": false,
+  "skills_enabled": true,
+  "skills_dir_exists": false,
+  "user_connector_credentials_dir_exists": false,
+  "user_skills_dir_exists": false
+}

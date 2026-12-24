@@ -1,0 +1,56 @@
+﻿[
+    {
+        "path":  "status\\browser_automation.json",
+        "size":  316,
+        "sha256":  "531922315B9BA2380B4E893F974A6FA719E70EFF71CAA42D369C6F4656BB8723",
+        "updated":  "2026-12-21T18:52:05"
+    },
+    {
+        "path":  "status\\computer_intelligence.json",
+        "size":  859,
+        "sha256":  "B9293BC7CD7B97748C680FA46AF507083C38293E8EDA08BBBAB881C87AC3F28D",
+        "updated":  "2026-12-21T19:24:24"
+    },
+    {
+        "path":  "status\\registry\\api.json",
+        "size":  149,
+        "sha256":  "3323A4D46598E2E96E725004D712EF2664BB2022F0CDC349C2065A2EAED65193",
+        "updated":  "2026-12-22T20:41:57"
+    },
+    {
+        "path":  "status\\registry\\browser.json",
+        "size":  256,
+        "sha256":  "83416DBBDA02C59DF1C956A58FB590F8410D9E34C9B516A6557604B44FECE9BE",
+        "updated":  "2026-12-22T20:41:56"
+    },
+    {
+        "path":  "status\\registry\\gui.json",
+        "size":  159,
+        "sha256":  "9A399C4CF0CD977CD9B5B29CDF8A819BA87B98A89FFC1F4A23A453B603936107",
+        "updated":  "2026-12-22T20:41:57"
+    },
+    {
+        "path":  "status\\registry\\memory.json",
+        "size":  204,
+        "sha256":  "D7654649F523E6B2035D47A99CC116BF1BC4992EF484D4483A7ACEBA0015BF9F",
+        "updated":  "2026-12-22T20:41:56"
+    },
+    {
+        "path":  "status\\registry\\ollama.json",
+        "size":  185,
+        "sha256":  "0B5476A76FCBB7DF78236547AA82129271E0FF5C90D02B848F94EEED8F159EC2",
+        "updated":  "2026-12-22T20:41:56"
+    },
+    {
+        "path":  "status\\registry\\vision.json",
+        "size":  186,
+        "sha256":  "931051C939CC6CFAEFF1EB0CCDE6E550EFE7F69AEA89459CCFF6F5C4725B3110",
+        "updated":  "2026-12-22T20:41:57"
+    },
+    {
+        "path":  "status\\registry\\wake.json",
+        "size":  257,
+        "sha256":  "5D08E46CA5BFE87E6B4E7763F51FE2BA5BF6CFDC7341948C40DC4F5AA97114B9",
+        "updated":  "2026-12-22T20:41:56"
+    }
+]

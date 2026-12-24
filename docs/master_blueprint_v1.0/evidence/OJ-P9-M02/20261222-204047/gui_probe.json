@@ -1,0 +1,361 @@
+{
+  "url": "http://127.0.0.1:5173/",
+  "console_errors": [],
+  "page_errors": [],
+  "failed_requests": [],
+  "status_responses": [
+    {
+      "url": "http://127.0.0.1:5173/v1/status?source=gui",
+      "status": 200,
+      "body": {
+        "schema_version": 1,
+        "generated_at": 1797954226.40368,
+        "publisher_enabled": true,
+        "overall": "READY",
+        "summary": {
+          "READY": 5,
+          "STANDBY": 2,
+          "DEGRADED": 0,
+          "FAILED": 0,
+          "UNKNOWN": 0
+        },
+        "components": [
+          {
+            "name": "api",
+            "state": "READY",
+            "reason": "server is responding",
+            "updated_at": 1797954226.393419,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "ollama",
+            "state": "READY",
+            "reason": "Ollama responded to a live probe",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.2,
+            "stale": false,
+            "details": {
+              "version": "0.40.25"
+            }
+          },
+          {
+            "name": "gui",
+            "state": "READY",
+            "reason": "GUI requested status heartbeat",
+            "updated_at": 1797954226.3977356,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "wake",
+            "state": "STANDBY",
+            "reason": "wake listener is running (STANDBY)",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.2,
+            "stale": false,
+            "details": {
+              "pid": "18128",
+              "runtime_state": "STANDBY",
+              "state": "listening"
+            }
+          },
+          {
+            "name": "memory",
+            "state": "READY",
+            "reason": "automatic memory service enabled",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.2,
+            "stale": false,
+            "details": {
+              "backend": "local",
+              "db_exists": "true"
+            }
+          },
+          {
+            "name": "browser",
+            "state": "STANDBY",
+            "reason": "Playwright installed; no browser session initialized",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.2,
+            "stale": false,
+            "details": {
+              "available": "true",
+              "backend": "playwright",
+              "initialized": "false"
+            }
+          },
+          {
+            "name": "vision",
+            "state": "READY",
+            "reason": "Windows OCR available (2 language(s))",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.2,
+            "stale": false,
+            "details": {
+              "languages": "2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "http://127.0.0.1:5173/v1/status?source=gui",
+      "status": 200,
+      "body": {
+        "schema_version": 1,
+        "generated_at": 1797954226.4632092,
+        "publisher_enabled": true,
+        "overall": "READY",
+        "summary": {
+          "READY": 5,
+          "STANDBY": 2,
+          "DEGRADED": 0,
+          "FAILED": 0,
+          "UNKNOWN": 0
+        },
+        "components": [
+          {
+            "name": "api",
+            "state": "READY",
+            "reason": "server is responding",
+            "updated_at": 1797954226.4525645,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "ollama",
+            "state": "READY",
+            "reason": "Ollama responded to a live probe",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "version": "0.40.25"
+            }
+          },
+          {
+            "name": "gui",
+            "state": "READY",
+            "reason": "GUI requested status heartbeat",
+            "updated_at": 1797954226.4581861,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "wake",
+            "state": "STANDBY",
+            "reason": "wake listener is running (STANDBY)",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "pid": "18128",
+              "runtime_state": "STANDBY",
+              "state": "listening"
+            }
+          },
+          {
+            "name": "memory",
+            "state": "READY",
+            "reason": "automatic memory service enabled",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "backend": "local",
+              "db_exists": "true"
+            }
+          },
+          {
+            "name": "browser",
+            "state": "STANDBY",
+            "reason": "Playwright installed; no browser session initialized",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "available": "true",
+              "backend": "playwright",
+              "initialized": "false"
+            }
+          },
+          {
+            "name": "vision",
+            "state": "READY",
+            "reason": "Windows OCR available (2 language(s))",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "languages": "2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "http://127.0.0.1:5173/v1/status?source=gui",
+      "status": 200,
+      "body": {
+        "schema_version": 1,
+        "generated_at": 1797954226.507386,
+        "publisher_enabled": true,
+        "overall": "READY",
+        "summary": {
+          "READY": 5,
+          "STANDBY": 2,
+          "DEGRADED": 0,
+          "FAILED": 0,
+          "UNKNOWN": 0
+        },
+        "components": [
+          {
+            "name": "api",
+            "state": "READY",
+            "reason": "server is responding",
+            "updated_at": 1797954226.4978094,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "ollama",
+            "state": "READY",
+            "reason": "Ollama responded to a live probe",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "version": "0.40.25"
+            }
+          },
+          {
+            "name": "gui",
+            "state": "READY",
+            "reason": "GUI requested status heartbeat",
+            "updated_at": 1797954226.50335,
+            "ttl": 30.0,
+            "age_seconds": 0.0,
+            "stale": false,
+            "details": {}
+          },
+          {
+            "name": "wake",
+            "state": "STANDBY",
+            "reason": "wake listener is running (STANDBY)",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "pid": "18128",
+              "runtime_state": "STANDBY",
+              "state": "listening"
+            }
+          },
+          {
+            "name": "memory",
+            "state": "READY",
+            "reason": "automatic memory service enabled",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "backend": "local",
+              "db_exists": "true"
+            }
+          },
+          {
+            "name": "browser",
+            "state": "STANDBY",
+            "reason": "Playwright installed; no browser session initialized",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "available": "true",
+              "backend": "playwright",
+              "initialized": "false"
+            }
+          },
+          {
+            "name": "vision",
+            "state": "READY",
+            "reason": "Windows OCR available (2 language(s))",
+            "updated_at": 1797954225.179071,
+            "ttl": 120.0,
+            "age_seconds": 1.3,
+            "stale": false,
+            "details": {
+              "languages": "2"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "components_section": {
+    "found": true,
+    "text": "COMPONENTS\nREADY\napi\nREADY\nserver is responding\nollama\nREADY\nOllama responded to a live probe\ngui\nREADY\nGUI requested status heartbeat\nwake\nSTANDBY\nwake listener is running (STANDBY)\nmemory\nREADY\nautomatic memory service enabled\nbrowser\nSTANDBY\nPlaywright installed; no browser session initialized\nvision\nREADY\nWindows OCR available (2 language(s))",
+    "rows": [
+      [
+        "api",
+        "READY",
+        "server is responding"
+      ],
+      [
+        "ollama",
+        "READY",
+        "Ollama responded to a live probe"
+      ],
+      [
+        "gui",
+        "READY",
+        "GUI requested status heartbeat"
+      ],
+      [
+        "wake",
+        "STANDBY",
+        "wake listener is running (STANDBY)"
+      ],
+      [
+        "memory",
+        "READY",
+        "automatic memory service enabled"
+      ],
+      [
+        "browser",
+        "STANDBY",
+        "Playwright installed; no browser session initialized"
+      ],
+      [
+        "vision",
+        "READY",
+        "Windows OCR available (2 language(s))"
+      ]
+    ]
+  }
+}

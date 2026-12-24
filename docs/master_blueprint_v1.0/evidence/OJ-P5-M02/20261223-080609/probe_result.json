@@ -1,0 +1,21 @@
+{
+  "mission": "OJ-P5-M02",
+  "captured_at_utc": "2026-12-23T08:12:34.943057+00:00",
+  "probe_ok": true,
+  "checks": {
+    "real_full_capture": true,
+    "real_region_capture": true,
+    "real_ocr_confidence": true,
+    "ocr_first_skips_model": true,
+    "timeout_clear_error": true,
+    "timeout_not_retried": true,
+    "timeout_fast": true,
+    "retry_recovers": true,
+    "retry_bounded": true,
+    "region_reject_zero": true,
+    "region_non_screen_rejected": true
+  },
+  "checks_passed": 11,
+  "checks_total": 11,
+  "benchmark_file": "vision_benchmark.json"
+}

@@ -1,0 +1,87 @@
+{
+  "files": {
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md": {
+      "exists": true,
+      "bytes": 206212
+    },
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.pdf": {
+      "exists": true,
+      "bytes": 1076732
+    },
+    "OPENJARVIS_MISSION_TRACKER.md": {
+      "exists": true,
+      "bytes": 24630
+    },
+    "OPENJARVIS_CURRENT_STATE.md": {
+      "exists": true,
+      "bytes": 13191
+    },
+    "OPENJARVIS_AGENT_OPERATING_PROTOCOL.md": {
+      "exists": true,
+      "bytes": 15837
+    },
+    "OPENJARVIS_MASTER_CHANGELOG.md": {
+      "exists": true,
+      "bytes": 11590
+    }
+  },
+  "cover_title": "OPENJARVIS — MASTER DEVELOPMENT BLUEPRINT v1.0",
+  "top_level_section_count": 27,
+  "section_numbers_ok": true,
+  "pdf_pages": 69,
+  "pdf_chars": 186533,
+  "pdf_pages_in_range_40_80": true,
+  "section_headings_missing_in_pdf": [],
+  "cover_title_in_pdf": true,
+  "mission_ids_unique_md": 29,
+  "mission_ids_in_pdf": true,
+  "mission_inventory_by_phase": {
+    "P0": 3,
+    "P1": 2,
+    "P2": 2,
+    "P3": 2,
+    "P4": 2,
+    "P5": 2,
+    "P6": 2,
+    "P7": 2,
+    "P8": 2,
+    "P9": 2,
+    "P10": 2,
+    "P11": 2,
+    "P12": 2,
+    "P13": 2
+  },
+  "field_count": 20,
+  "field_label_min_in_md": 29,
+  "tracker_mission_ids": 29,
+  "tracker_has_68_50": true,
+  "state_has_68_50": true,
+  "state_has_session_defect": false,
+  "protocol_has_next_mission": true,
+  "changelog_has_v1": true,
+  "changelog_has_p10_m02": true,
+  "pdf_has::68.50%": true,
+  "pdf_has::OJ-P9-M02": true,
+  "pdf_has::OJ-P10-M02": true,
+  "pdf_has::OJ-P0-M03": true,
+  "pdf_has::RELEASE ACCEPTED EMAS": true,
+  "pdf_has::91 tool": true,
+  "pdf_has::size_vram=0": true,
+  "pdf_has::--no-keep-awake": true,
+  "pdf_has::bm_george": true,
+  "secret_scan_hits": [],
+  "porcelain_total": 700,
+  "porcelain_modified": 338,
+  "porcelain_untracked": 362,
+  "porcelain_staged": 0,
+  "docs_entries": [
+    "?? docs/master_blueprint_v1.0/"
+  ],
+  "mission_files_in_porcelain": {
+    "src/openjarvis/sessions/session.py": true,
+    "src/openjarvis/server/api_routes.py": true,
+    "tests/server/test_api_routes.py": true,
+    "tests/sessions/test_session.py": true
+  },
+  "git_baseline_preserved": true
+}

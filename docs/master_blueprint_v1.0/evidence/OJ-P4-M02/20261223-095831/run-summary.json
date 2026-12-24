@@ -1,0 +1,88 @@
+{
+  "mission": "OJ-P4-M02",
+  "title": "Desktop UIA grounding, stale-ID recovery & retry policy",
+  "captured_at_utc": "2026-12-23T05:15:40.856854+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe666",
+    "porcelain_total": 707,
+    "modified": 339,
+    "untracked": 368,
+    "staged": 0
+  },
+  "results": {
+    "pytest_before": {
+      "returncode": 1,
+      "summary": "7 failed, 46 deselected, 2 warnings in 1.30s",
+      "artifacts": [
+        "pytest_before.txt"
+      ]
+    },
+    "pytest_targeted": {
+      "returncode": 0,
+      "summary": "13 passed, 40 deselected, 2 warnings in 1.08s"
+    },
+    "pytest_observer_engine": {
+      "returncode": 0,
+      "summary": "53 passed, 2 warnings in 3.90s"
+    },
+    "pytest_computer": {
+      "returncode": 0,
+      "summary": "277 passed, 2 skipped, 2 warnings in 19.23s",
+      "artifacts": [
+        "pytest_computer.txt"
+      ]
+    },
+    "pytest_desktop_tools": {
+      "returncode": 0,
+      "summary": "236 passed, 2 warnings in 20.02s",
+      "artifacts": [
+        "pytest_desktop_tools.txt"
+      ]
+    },
+    "pytest_tools_regression": {
+      "returncode": 0,
+      "summary": "1932 passed, 30 skipped, 2 warnings in 163.74s",
+      "artifacts": [
+        "pytest_tools_regression.txt"
+      ]
+    },
+    "isolated_probe": {
+      "returncode": 0,
+      "summary": "PROBE_OK; simulated FixtureDesktopBackend; recover attempts=2/retries=1 point(240,115); exhaustion attempts=3/retries=2",
+      "artifacts": [
+        "probe_fail_recover.py",
+        "isolated_probe.log"
+      ]
+    },
+    "py_compile": {
+      "returncode": 0,
+      "files": [
+        "src/openjarvis/computer/observer.py",
+        "src/openjarvis/computer/engine.py",
+        "src/openjarvis/tools/desktop.py",
+        "tests/computer/test_observer.py",
+        "tests/computer/test_engine.py"
+      ]
+    },
+    "ruff": {
+      "returncode": 0,
+      "command": "ruff check --ignore E501 <5 touched files>",
+      "summary": "All checks passed! (repo-wide E501 pre-existing)"
+    },
+    "test_diff": {
+      "artifact": "test_diff.patch",
+      "bytes": 26684,
+      "added_lines": 653,
+      "note": "Reconstructed unified diff: both test files are untracked in the git baseline."
+    },
+    "simulated_backend": "FixtureDesktopBackend (mocked-interface; no real user desktop touched)"
+  }
+}

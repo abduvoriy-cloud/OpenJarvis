@@ -1,0 +1,117 @@
+{
+  "mission": "OJ-P13-M01",
+  "title": "Final integration scenarios A–G",
+  "status": "DONE",
+  "captured_at_utc": "2026-12-23T09:45:00+00:00",
+  "dependencies": {
+    "OJ-P2-M02": "DONE",
+    "OJ-P4-M02": "DONE",
+    "OJ-P5-M02": "DONE",
+    "OJ-P6-M02": "DONE",
+    "OJ-P7-M02": "DONE",
+    "OJ-P8-M02": "DONE",
+    "OJ-P9-M02": "DONE",
+    "OJ-P10-M02": "DONE",
+    "OJ-P11-M02": "DONE",
+    "OJ-P12-M02": "DONE"
+  },
+  "results": {
+    "integration_runner": {
+      "command": "python docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/p13m01_scenarios.py",
+      "returncode": 0,
+      "overall": "PASS",
+      "scenarios": {
+        "A": {"status": "PASS", "checks_passed": 13, "checks_total": 13, "critical_failed": []},
+        "B": {"status": "PASS", "checks_passed": 11, "checks_total": 11, "critical_failed": []},
+        "C": {"status": "PASS", "checks_passed": 7, "checks_total": 7, "critical_failed": []},
+        "D": {"status": "PASS", "checks_passed": 9, "checks_total": 9, "critical_failed": []},
+        "E": {"status": "PASS", "checks_passed": 9, "checks_total": 9, "critical_failed": []},
+        "F": {"status": "PASS", "checks_passed": 8, "checks_total": 8, "critical_failed": []},
+        "G": {"status": "PASS", "checks_passed": 8, "checks_total": 8, "critical_failed": []}
+      },
+      "checks_total": 65,
+      "checks_passed": 65,
+      "post_state_ok": {
+        "live_config_unchanged": true,
+        "live_dbs_unchanged": true,
+        "api_port_closed": true,
+        "gui_port_closed": true,
+        "isolated_home_removed": true
+      },
+      "evidence": [
+        "runner_result.json",
+        "scenarios_matrix.json",
+        "scenario_A.json",
+        "scenario_B.json",
+        "scenario_C.json",
+        "scenario_D.json",
+        "scenario_E.json",
+        "scenario_F.json",
+        "scenario_G.json",
+        "post-state.json"
+      ]
+    },
+    "pytest_targeted": {
+      "command": "pytest tests/integration/test_everyday_acceptance.py tests/integration/test_desktop_workflow.py tests/integration/test_browser_intelligence_workflow.py tests/integration/test_phase6_browser_workflow.py tests/integration/test_phase9_intelligence_e2e.py tests/computer/test_engine.py tests/core/test_project_memory_integration.py tests/tasks/test_task_service.py tests/orchestration/test_direct_chat_fast_path.py tests/server/test_approval_routes.py -q",
+      "returncode": 0,
+      "summary": "141 passed, 1 deselected, 9 warnings in 97.07s (0:01:37)",
+      "evidence": "pytest_targeted.txt"
+    },
+    "ruff": {
+      "command": "ruff check docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/p13m01_scenarios.py docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/p13m01_gui_probe.py",
+      "returncode": 0,
+      "summary": "All checks passed!",
+      "evidence": "ruff.txt"
+    },
+    "py_compile": {
+      "returncode": 0,
+      "evidence": "py_compile.txt"
+    }
+  },
+  "config": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "unchanged": true
+  },
+  "git_post": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 716,
+    "modified": 341,
+    "untracked": 375,
+    "staged": 0
+  },
+  "acceptance": {
+    "scenarios_pass": 7,
+    "scenarios_total": 7,
+    "checks_passed": 65,
+    "checks_total": 65,
+    "critical_failed": [],
+    "post_state_clean": true,
+    "live_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "live_dbs_unchanged": true,
+    "ollama_4b_cpu_only_size_vram_zero": true,
+    "ollama_ps_after": [],
+    "warm_sse_ms_a": 5606.6,
+    "warm_sse_budget_ms": 20000.0,
+    "warm_sse_within_budget": true,
+    "api_restart_s": 31.59,
+    "gui_routes_ok": 7,
+    "gui_routes_errors": 0,
+    "tools_advertised": 91,
+    "status_overall": "UNKNOWN",
+    "status_wake_honest_unknown": true,
+    "simulated_labels": [
+      "B: FixtureDesktopBackend is a simulated desktop backend",
+      "A/G voice: synthetic listener/STT/TTS fakes"
+    ]
+  },
+  "not_verified": [
+    "Real-mic owner-run 10+ trials: not performed (owner-consent gate; synthetic voice loop only; microphone not opened and live wake listener not stopped)",
+    "B desktop backend is FixtureDesktopBackend (simulated screen); real Windows UIA evidence lives in OJ-P4-M02",
+    "C browser research used a local loopback fixture in real Chromium, not an external website",
+    "G overall status is UNKNOWN because the isolated home has no wake session record (honest status, not fabricated)"
+  ],
+  "no_fail_before_captured": true,
+  "notes": "Truthful status: A–G integration runner PASS 7/7 (65/65 checks) on real Ollama/Chromium/Vite in an isolated home; config and live DB unchanged; targeted pytest 141 passed; real-mic owner-run trials NOT VERIFIED; simulated pieces labeled."
+}

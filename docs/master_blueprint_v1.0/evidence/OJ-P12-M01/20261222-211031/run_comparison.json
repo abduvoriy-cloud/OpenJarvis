@@ -1,0 +1,248 @@
+{
+  "generated_at_utc": "2026-12-22T16:22:55.798871+00:00",
+  "mission": "OJ-P12-M01",
+  "run1_generated_at": "2026-12-22T16:19:29.238379+00:00",
+  "run2_generated_at": "2026-12-22T16:22:25.030722+00:00",
+  "run1_gate": "PASS",
+  "run2_gate": "PASS",
+  "run1_ps_after": {
+    "reachable": true,
+    "url": "http://127.0.0.1:11434/api/ps",
+    "error": null,
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "size_vram": 0,
+        "size": 3661616904
+      }
+    ],
+    "loaded_count": 1,
+    "all_cpu_only": true,
+    "size_vram": 0
+  },
+  "run2_ps_after": {
+    "reachable": true,
+    "url": "http://127.0.0.1:11434/api/ps",
+    "error": null,
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "size_vram": 0,
+        "size": 3661616904
+      }
+    ],
+    "loaded_count": 1,
+    "all_cpu_only": true,
+    "size_vram": 0
+  },
+  "config_sha256_preflight": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha256_after_runs": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_unchanged": true,
+  "scenarios": {
+    "direct": {
+      "run1_p50_ms": 12151.756,
+      "run1_p95_ms": 14734.566,
+      "run2_p50_ms": 10151.444,
+      "run2_p95_ms": 10866.899,
+      "delta_p95_ms": -3867.667,
+      "delta_p95_pct": -26.2,
+      "budget_ms": 30000.0,
+      "baseline_m6_ms": 215.0,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        17005.001
+      ],
+      "run2_warmup_ms": [
+        18987.953
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "ollama_http_generate",
+        "endpoint": "/api/generate",
+        "prompt": "Reply with only: ok",
+        "num_gpu": 0,
+        "warm_state": "warm_after_warmup"
+      }
+    },
+    "sse": {
+      "run1_p50_ms": 5173.463,
+      "run1_p95_ms": 16107.956,
+      "run2_p50_ms": 3634.468,
+      "run2_p95_ms": 5207.885,
+      "delta_p95_ms": -10900.071,
+      "delta_p95_pct": -67.7,
+      "budget_ms": 20000.0,
+      "baseline_m6_ms": 5717.0,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        27415.001
+      ],
+      "run2_warmup_ms": [
+        27150.317
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "openjarvis_api_sse",
+        "endpoint": "/v1/chat/completions",
+        "stream": true,
+        "prompt": "Reply with only: ok",
+        "warm_state": "warm_after_warmup"
+      }
+    },
+    "planner_tool": {
+      "run1_p50_ms": 0.018,
+      "run1_p95_ms": 0.086,
+      "run2_p50_ms": 0.037,
+      "run2_p95_ms": 0.104,
+      "delta_p95_ms": 0.018,
+      "delta_p95_pct": 20.9,
+      "budget_ms": 180000.0,
+      "baseline_m6_ms": 99068.0,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        8.497
+      ],
+      "run2_warmup_ms": [
+        6.256
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "planner_parse+calculator_tool",
+        "model_invoked": false,
+        "expression": "6*7"
+      }
+    },
+    "voice_synthetic": {
+      "run1_p50_ms": 544.119,
+      "run1_p95_ms": 612.87,
+      "run2_p50_ms": 594.17,
+      "run2_p95_ms": 683.257,
+      "delta_p95_ms": 70.387,
+      "delta_p95_pct": 11.5,
+      "budget_ms": 60000.0,
+      "baseline_m6_ms": 21516.0,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        53274.496
+      ],
+      "run2_warmup_ms": [
+        23324.479
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "kokoro_tts_synthesize",
+        "voice_id": "bm_george",
+        "phrase": "Okay."
+      }
+    },
+    "browser": {
+      "run1_p50_ms": 29.297,
+      "run1_p95_ms": 39.718,
+      "run2_p50_ms": 30.147,
+      "run2_p95_ms": 34.136,
+      "delta_p95_ms": -5.582,
+      "delta_p95_pct": -14.1,
+      "budget_ms": 15000.0,
+      "baseline_m6_ms": null,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        1532.369
+      ],
+      "run2_warmup_ms": [
+        2432.984
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "playwright_chromium_fixture",
+        "fixture_url": "http://127.0.0.1:<ephemeral>/",
+        "wait_for": "load",
+        "measure": "page.goto+inner_text",
+        "browser": "chromium_headless",
+        "note": "Playwright driven directly; the browser tool's SSRF guard is not bypassed"
+      }
+    },
+    "vision": {
+      "run1_p50_ms": 1298.846,
+      "run1_p95_ms": 1523.511,
+      "run2_p50_ms": 1342.001,
+      "run2_p95_ms": 1603.454,
+      "delta_p95_ms": 79.943,
+      "delta_p95_pct": 5.2,
+      "budget_ms": 180000.0,
+      "baseline_m6_ms": 129750.0,
+      "run1_status": "PASS",
+      "run2_status": "PASS",
+      "run1_samples": 5,
+      "run2_samples": 5,
+      "run1_errors": 0,
+      "run2_errors": 0,
+      "run1_warmup_ms": [
+        1595.94
+      ],
+      "run2_warmup_ms": [
+        1583.09
+      ],
+      "simulated": false,
+      "conditions_run1": {
+        "component": "vision_capture_screen",
+        "include_ocr": true,
+        "include_windows": false
+      }
+    }
+  },
+  "after_runs": {
+    "api_health": {
+      "status": "ok"
+    },
+    "ollama_ps": {
+      "models": [
+        {
+          "name": "qwen3.5:4b",
+          "model": "qwen3.5:4b",
+          "size": 3661616904,
+          "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "4.2B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-22T21:51:47.0675448+05:00",
+          "size_vram": 0,
+          "context_length": 16384,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "wake_processes_raw": "{\"ProcessId\":28932,\"ParentProcessId\":17048,\"CommandLine\":\"\\\"C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\OpenJarvis\\\\src\\\\.venv\\\\Scripts\\\\python.exe\\\"  -m openjarvis.cli wake assist --no-keep-awake \"}"
+  }
+}

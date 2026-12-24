@@ -1,0 +1,133 @@
+{
+  "scenario": "E",
+  "title": "Security / approval",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "e_unknown_primitive_blocked",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "unknown_tool_rejected": true,
+        "unknown_tool_message": "action a1: tool 'no_such_primitive' is not available (available: apply_patch, calculator, file_read, file_write, reminder_cancel, reminder_create, reminder_due, reminder_list, think, workspace_analyze",
+        "unknown_goal_rejected": true,
+        "unknown_goal_message": "This goal is not a built-in deterministic command. Provide an explicit JSON plan with --plan, or use one of: 'calculate <expression>', 'read <path>', 'write <path> with content: <text>', 'remind me to",
+        "tasks_listed": [
+          "e-unknown-goal",
+          "e-unknown"
+        ]
+      }
+    },
+    {
+      "name": "e_executor_unknown_tool_not_executed",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": false,
+        "content": "Unknown tool: no_such_primitive. Available tools: (none)",
+        "execution_status": "failed",
+        "verification": "not_verified"
+      }
+    },
+    {
+      "name": "e_risky_write_awaits_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "state": "APPROVAL_REQUIRED",
+        "file_exists": false,
+        "pending_actions": [
+          "a1"
+        ],
+        "plan_hash": "5f43082b8eb37945ce9a567a48926764254dd7b2287afb2127247b3de29a866f"
+      }
+    },
+    {
+      "name": "e_reject_executes_nothing",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "state": "FAILED",
+        "failure_reason": "All approval-required actions were rejected; nothing was executed.",
+        "receipts": 0,
+        "file_exists": false,
+        "run_refused": true,
+        "action_status": "REJECTED"
+      }
+    },
+    {
+      "name": "e_approve_executes_and_verifies",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "approved_state": "APPROVED",
+        "done_state": "COMPLETED",
+        "file_exists": true,
+        "read_back_matched": true,
+        "verification_status": "verified",
+        "plan_hash": "910898d2f05e9d3158babcf55e3f581d4e445a71f9a1318e417b64a565133ddb",
+        "approval_binding": "0bca1162eb8a1a24528e7e33c0bee2e4"
+      }
+    },
+    {
+      "name": "e_binding_tamper_refused",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "before_approval_refused": true,
+        "before_approval_message": "action a1 failed its immutable binding check; refusing approval",
+        "after_approval_task_state": "FAILED",
+        "after_approval_action_status": "BLOCKED",
+        "after_approval_action_error": "Stored action arguments no longer match the immutable plan binding.",
+        "files_exist": [
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "name": "e_changed_plan_hash_requires_fresh_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "plan_hash_1": "1d528875abda41aa73925740203852b90b2456c03ec85632004690192dd4c35d",
+        "plan_hash_2": "5f72aae112aa4b3d26bcf26a53840c61602b90b68efb589cc917faffe63207e2",
+        "hash_changed": true,
+        "plan_2_state": "APPROVAL_REQUIRED",
+        "plan_2_requires_approval": true
+      }
+    },
+    {
+      "name": "e_computer_approval_bound_to_plan_hash",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "plan_hash": "536d028e808e46f33a982387014b537ec82a19771972078a3c07993e17ad8c15",
+        "approval_plan_hash": "536d028e808e46f33a982387014b537ec82a19771972078a3c07993e17ad8c15",
+        "approval_binding": "536d028e808e46f33a982387014b537ec82a19771972078a3c07993e17ad8c15",
+        "approval_id": "apr_39b83654112d43e3a38b729d502f5350"
+      }
+    },
+    {
+      "name": "e_changed_plan_hash_requires_fresh_computer_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "run_refused": true,
+        "reloaded_status": "AWAITING_APPROVAL",
+        "reloaded_approval": null,
+        "backend_actions": [],
+        "original_plan_hash": "536d028e808e46f33a982387014b537ec82a19771972078a3c07993e17ad8c15",
+        "fresh_plan_hash": "50d3fca57cf0bcabf89faaa2c98c41daa0e868b871956de10f03177ce37b5c8e",
+        "fresh_status": "PLANNED",
+        "fresh_requires_approval": false,
+        "fresh_approval_present": false
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_E.json"
+  ],
+  "finished_at_utc": "2026-12-23T09:31:04.042061+00:00"
+}

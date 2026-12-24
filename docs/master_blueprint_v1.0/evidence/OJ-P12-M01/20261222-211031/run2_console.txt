@@ -1,0 +1,33 @@
+﻿.\.venv\Scripts\python.exe : Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to 
+enable higher rate limits and faster downloads.
+At line:1 char:87
++ ... 0=Get-Date; .\.venv\Scripts\python.exe -X utf8 -m openjarvis.cli benc ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: You ar...ster downloads.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\torch\nn\modules\rnn.py:1012: UserWarning: dropout 
+option adds dropout after all but last recurrent layer, so non-zero dropout expects num_layers greater than 1, but got 
+dropout=0.2 and num_layers=1
+  super().__init__("LSTM", *args, **kwargs)
+C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\torch\nn\utils\weight_norm.py:145: FutureWarning: 
+`torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\torch\jit\_script.py:1491: FutureWarning: 
+`torch.jit.script` is deprecated. Please switch to `torch.compile` or `torch.export`.
+  warnings.warn(
+                        Performance Gate тАФ live тАФ PASS                         
+тФМтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФАтФмтФАтФАтФАтФАтФАтФАтФАтФАтФР
+тФВ         тФВ         тФВ        тФВ     P50 тФВ     P95 тФВ  Budget тФВ         тФВ        тФВ
+тФВ ScenarтАж тФВ Samples тФВ Errors тФВ    (ms) тФВ    (ms) тФВ    (ms) тФВ M6 (ms) тФВ Status тФВ
+тФЬтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ╝тФАтФАтФАтФАтФАтФАтФАтФАтФд
+тФВ direct  тФВ       5 тФВ      0 тФВ 10151.4 тФВ 10866.9 тФВ 30000.0 тФВ   215.0 тФВ PASS   тФВ
+тФВ sse     тФВ       5 тФВ      0 тФВ  3634.5 тФВ  5207.9 тФВ 20000.0 тФВ  5717.0 тФВ PASS   тФВ
+тФВ planneтАж тФВ       5 тФВ      0 тФВ     0.0 тФВ     0.1 тФВ 180000тАж тФВ 99068.0 тФВ PASS   тФВ
+тФВ voice_тАж тФВ       5 тФВ      0 тФВ   594.2 тФВ   683.3 тФВ 60000.0 тФВ 21516.0 тФВ PASS   тФВ
+тФВ browser тФВ       5 тФВ      0 тФВ    30.1 тФВ    34.1 тФВ 15000.0 тФВ       тАФ тФВ PASS   тФВ
+тФВ vision  тФВ       5 тФВ      0 тФВ  1342.0 тФВ  1603.5 тФВ 180000тАж тФВ 129750тАж тФВ PASS   тФВ
+тФФтФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФАтФ┤тФАтФАтФАтФАтФАтФАтФАтФАтФШ
+json: docs\master_blueprint_v1.0\evidence\OJ-P12-M01\20261222-211031\run2.json
+markdown: 
+docs\master_blueprint_v1.0\evidence\OJ-P12-M01\20261222-211031\run2.md

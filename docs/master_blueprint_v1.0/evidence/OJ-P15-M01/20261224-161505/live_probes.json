@@ -1,0 +1,178 @@
+{
+  "started_at": "2026-12-24T16:11:55",
+  "sse_streaming": {
+    "ok": true,
+    "http_status": 200,
+    "content_type_sse": true,
+    "token_chunk_count": 9,
+    "done_marker": true,
+    "content_chars": 23,
+    "content_nonempty": true,
+    "orchestration_block_present": false,
+    "elapsed_ms": 8486,
+    "model_present": true,
+    "engine_health": true
+  },
+  "a2a_live": {
+    "pair_exit": 0,
+    "paired_device_name": "ProbeDevice",
+    "device_id_present": true,
+    "token_returned_once": true,
+    "server_started": true,
+    "discover_name": "Probe Node",
+    "send_output": "echo:live-a2a-one",
+    "send_state": "completed",
+    "get_output_matches": true,
+    "master_token_ok": true,
+    "wrong_token_rejected": true,
+    "restart_port_open": true,
+    "task_persisted_across_restart": true,
+    "revoke_exit": 0,
+    "revoked_token_rejected": true,
+    "devices_listed_revoked": true,
+    "devices_list_hides_token": true,
+    "ok": true
+  },
+  "gateway_lifecycle": {
+    "status_initial_exit": 0,
+    "initial_state": "not_running",
+    "initial_running": false,
+    "start_exit": 0,
+    "running_url_host": "127.0.0.1",
+    "running_port": 56337,
+    "ready": true,
+    "last_state": "running",
+    "http_info_status": 200,
+    "http_info_has_model": true,
+    "http_info_engine": "ollama",
+    "logs_exit": 0,
+    "logs_mentions_log": true,
+    "stop_exit": 0,
+    "final_state": "not_running",
+    "port_closed_after_stop": true,
+    "ok": true
+  },
+  "doctor_cdp_optional": {
+    "base_exit": 0,
+    "cdp_exit": 0,
+    "base_checks": [
+      {
+        "name": "Optional: REST API server",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: SFT/GRPO training",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: NVIDIA energy monitoring",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: AMD energy monitoring",
+        "status": "warn",
+        "message": "Not installed (openjarvis[energy-amd])"
+      },
+      {
+        "name": "Optional: ColBERT memory backend",
+        "status": "warn",
+        "message": "Not installed (openjarvis[memory-colbert])"
+      },
+      {
+        "name": "Optional: Apple Silicon energy monitoring",
+        "status": "warn",
+        "message": "Not installed (openjarvis[energy-apple])"
+      },
+      {
+        "name": "Optional: Apple Foundation Models (AFM 3)",
+        "status": "warn",
+        "message": "Not installed (openjarvis[afm])"
+      },
+      {
+        "name": "Optional: FFmpeg audio/video conversion",
+        "status": "warn",
+        "message": "Not found on PATH (install FFmpeg and add it to PATH)"
+      },
+      {
+        "name": "Optional: Docker sandbox / eval environments",
+        "status": "warn",
+        "message": "Not found on PATH (install Docker Desktop)"
+      },
+      {
+        "name": "Optional: Cloudflare tunnel (cloudflared)",
+        "status": "warn",
+        "message": "Not found on PATH (install cloudflared)"
+      },
+      {
+        "name": "Browser automation",
+        "status": "ok",
+        "message": "Playwright is installed"
+      }
+    ],
+    "cdp_checks": [
+      {
+        "name": "Optional: REST API server",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: SFT/GRPO training",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: NVIDIA energy monitoring",
+        "status": "ok",
+        "message": "Installed"
+      },
+      {
+        "name": "Optional: AMD energy monitoring",
+        "status": "warn",
+        "message": "Not installed (openjarvis[energy-amd])"
+      },
+      {
+        "name": "Optional: ColBERT memory backend",
+        "status": "warn",
+        "message": "Not installed (openjarvis[memory-colbert])"
+      },
+      {
+        "name": "Optional: Apple Silicon energy monitoring",
+        "status": "warn",
+        "message": "Not installed (openjarvis[energy-apple])"
+      },
+      {
+        "name": "Optional: Apple Foundation Models (AFM 3)",
+        "status": "warn",
+        "message": "Not installed (openjarvis[afm])"
+      },
+      {
+        "name": "Optional: FFmpeg audio/video conversion",
+        "status": "warn",
+        "message": "Not found on PATH (install FFmpeg and add it to PATH)"
+      },
+      {
+        "name": "Optional: Docker sandbox / eval environments",
+        "status": "warn",
+        "message": "Not found on PATH (install Docker Desktop)"
+      },
+      {
+        "name": "Optional: Cloudflare tunnel (cloudflared)",
+        "status": "warn",
+        "message": "Not found on PATH (install cloudflared)"
+      },
+      {
+        "name": "Browser automation",
+        "status": "ok",
+        "message": "Playwright is installed (CDP attach)"
+      }
+    ],
+    "cdp_message_mentions_attach": true,
+    "base_message_not_cdp": true,
+    "binary_checks_present": true,
+    "ok": true
+  },
+  "finished_at": "2026-12-24T16:14:00"
+}

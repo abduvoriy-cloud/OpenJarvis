@@ -1,0 +1,114 @@
+{
+  "mission": "OJ-P6-M02",
+  "title": "File/workspace/app automation safety hardening",
+  "timestamp": "20261223-101840",
+  "generated_at_utc": "2026-12-23T05:38:15.021200+00:00",
+  "file_count": 21,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 3159,
+      "sha256": "2b3b030fc53086acb7a3ccd8dba102ea0c55a7280fde40889bd1f3fed2be1963"
+    },
+    {
+      "name": "approval_pending.json",
+      "bytes": 337,
+      "sha256": "6f87db083974db8fd96a6f451e1e6b34c13650cd71ae04eaba70d7d9d2a9b4f7"
+    },
+    {
+      "name": "blocked_success_probe.log",
+      "bytes": 860,
+      "sha256": "535ddb7d5bab50f660022c666ac289550967748af342e5fe94c1d9cdc18a779b"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 1851,
+      "sha256": "c6d5767e9f580bcb726c477dbf6a724faeaa498c108072730ef11653085e36b6"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 1489,
+      "sha256": "67409464d281a550f8b275a25feed81c325f0a72d30afee5c23184a6d6400b3b"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4646,
+      "sha256": "a17835603d9653da2075b53b0d0fa2676c3ee304b733865d12bd3d71e8edf93d"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 4932,
+      "sha256": "6c08661909b8ff1ba66dd978f3750cc3f05bfb4c9c3f27db8f76e0fc9586dbb2"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1492,
+      "sha256": "efa1162875870a39d653546bfa4a885ecad6ec8baaf89ce961123c9a41ee54c6"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 1940,
+      "sha256": "fea5a889dce8c34763be20d7ba19259777b48b901f771d85987b0cf949d870f4"
+    },
+    {
+      "name": "probe_blocked_success.py",
+      "bytes": 11166,
+      "sha256": "0bd80c35976dfc5ebaba7913e7d62aa7a4a93ed8daf7761d6768b7a4b1eac215"
+    },
+    {
+      "name": "py_compile.txt",
+      "bytes": 17,
+      "sha256": "96e1edcbe58ceb6d109d92482b98c83967880f1f82c4e044e236562a909deb3f"
+    },
+    {
+      "name": "pytest_before.txt",
+      "bytes": 9706,
+      "sha256": "d14be71bc272ce083b023546118d50206e4ace44cba21bf8f104a17c380b7d4c"
+    },
+    {
+      "name": "pytest_computer.txt",
+      "bytes": 1582,
+      "sha256": "3cee3838f9665a66f05c2c268722ef0c310aeedbb517cad8cf0b6f57ae9915ba"
+    },
+    {
+      "name": "pytest_safe_file_write.txt",
+      "bytes": 1337,
+      "sha256": "9cadcad9dfa5389faecbaf7c9412f93441bb2d90cae635317da9df6c9a735960"
+    },
+    {
+      "name": "pytest_security.txt",
+      "bytes": 5705,
+      "sha256": "1949a31aae5fd1d9a46d0fb4fc25403b5eaf93344b08092460edc52ef5477563"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 1583,
+      "sha256": "e8ea9f6fa702bae5fe51485484500e1b491b115e5d8a715b34cabfab5d277ed9"
+    },
+    {
+      "name": "pytest_tools_regression.txt",
+      "bytes": 3539,
+      "sha256": "fdf9e908bd6ff3eb6d5d06b6da07400694e0a23e2900000cda99fdb3eee1f830"
+    },
+    {
+      "name": "receipt_check.json",
+      "bytes": 721,
+      "sha256": "f374d02d5a6331ad8cd61ed5edc436fdaef1d592af92fd19f983296bf572343b"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 20,
+      "sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 3193,
+      "sha256": "ef5038efd454fa9685789c30f7fcd718a7160f5557fb37f4b37513e7e1b12aa2"
+    },
+    {
+      "name": "test_diff.patch",
+      "bytes": 13376,
+      "sha256": "73197fdba5704592046da5c88a50c66f69feb4e668d3d084e3cdf6ecd782fc82"
+    }
+  ]
+}

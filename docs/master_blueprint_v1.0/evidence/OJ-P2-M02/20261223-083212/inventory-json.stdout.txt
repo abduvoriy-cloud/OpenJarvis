@@ -1,0 +1,2204 @@
+{
+  "tools": [
+    {
+      "name": "apply_patch",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Apply a unified diff patch to a file. Supports standard unified diff format with context lines, additions, and removals.",
+      "declared_capabilities": [
+        "file:write"
+      ],
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "apply_patch.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "audio_transcribe",
+      "available": true,
+      "reason": "",
+      "category": "media",
+      "description": "Transcribe an audio file to text. Supports mp3, wav, m4a, ogg, flac, and webm formats.",
+      "declared_capabilities": [
+        "file:read",
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "file:read",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_axtree",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Extract the accessibility tree from the current browser page. Returns a structured text representation with element roles, names, values, and states. More structured than raw HTML.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_click",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Click an element on the current page. Pass the text you see on the element (button label, link title), a CSS selector, or a short description like 'first video result'.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_click.state_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_extract",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Extract content from the current browser page. Supports extracting text, links, or tables.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_extract.reread_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_fill",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Fill a non-sensitive form field on the current page. Refuses password, payment, one-time-code and other sensitive fields. The typed text is never recorded, only its length.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_fill.readback_value",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_navigate",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Navigate to a URL in the browser. Returns the page title and text content.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_navigate.reread_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_open",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Open a URL in the browser and return the page title and visible text. Refuses private/disallowed destinations before opening the browser.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_open.reread_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_read",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Read the current browser page from live observations: title, URL, visible text, headings, links, interactive elements, form fields, forms and page structure. Every section is bounded and truncation is",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_read.reread_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_screenshot",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Take a screenshot of the current browser page. Returns the screenshot as base64-encoded data.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_screenshot.file_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_search",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Search the current browser page for text, headings and links (mode 'page'), or navigate a configured search URL template and search the resulting page (mode 'web'). Only observed matches are returned;",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_search.reread_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_status",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Report whether the browser backend is available, whether a session is running, and the current page URL/title when one is open. Never launches a browser and never returns page content.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 10.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "browser_type",
+      "available": true,
+      "reason": "",
+      "category": "browser",
+      "description": "Type text into a form field on the current page. Can clear the field first or append to existing content.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "browser_type.readback_value",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "calculator",
+      "available": true,
+      "reason": "",
+      "category": "math",
+      "description": "Evaluate a mathematical expression safely. Supports arithmetic, math functions (sqrt, log, sin, cos), and constants.",
+      "declared_capabilities": [],
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "calculator.recompute",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "calendar_search",
+      "available": true,
+      "reason": "",
+      "category": "knowledge",
+      "description": "Search Apple Calendar events by title keyword.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "calendar_upcoming",
+      "available": true,
+      "reason": "",
+      "category": "knowledge",
+      "description": "Return upcoming Apple Calendar events. Reads directly from the local macOS Calendar database.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "channel_list",
+      "available": true,
+      "reason": "",
+      "category": "channel",
+      "description": "List available messaging channels.",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "channel_send",
+      "available": true,
+      "reason": "",
+      "category": "channel",
+      "description": "Send a message to a channel (Telegram, Discord, Slack, etc.).",
+      "declared_capabilities": [
+        "channel:send"
+      ],
+      "canonical_capabilities": [
+        "channel:send"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "channel_status",
+      "available": true,
+      "reason": "",
+      "category": "channel",
+      "description": "Check the connection status of the messaging channel.",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "check_permission",
+      "available": true,
+      "reason": "",
+      "category": "proactive",
+      "description": "Check whether the user has a remembered permission decision for an action pattern. Returns 'always_approve', 'always_deny', or 'unknown'.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "code_interpreter",
+      "available": true,
+      "reason": "",
+      "category": "code",
+      "description": "Execute Python code and return what it prints (use print() to see results). Code is AST-validated and runs in a hardened, isolated subprocess (no imports of os/sys/subprocess/network, no file IO, no e",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "code_interpreter.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": true
+    },
+    {
+      "name": "code_interpreter_docker",
+      "available": true,
+      "reason": "",
+      "category": "code",
+      "description": "Execute Python code in an isolated Docker container. Provides sandboxed execution with resource limits (512MB memory, 1 CPU, no network, PID limit 100).",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 60.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "db_query",
+      "available": true,
+      "reason": "",
+      "category": "database",
+      "description": "Execute a SQL query against a SQLite or PostgreSQL database. Returns results as a formatted table.",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "desktop_activate",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Activate (bring to the foreground) a visible desktop window on explicit request, identified by window_id or exact window title. Refuses security-control windows such as UAC or Windows Security.",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_activate.state_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_capture",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Capture the visible desktop once, bounded by the configured resolution limits. Returns dimensions, scaling and a SHA-256 digest; screenshots are held in memory only and are never written to disk by de",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_capture.capture_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_click",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Click a visible desktop element on explicit request. Identify the target by an element_id from a fresh desktop observation, by an exact target name inside a window, or by validated x/y screen coordina",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_click.state_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_context",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Identify the foreground application/window, the focused element and the visible windows from Windows accessibility. Pass window_id or target (exact window title) to include that window's detected elem",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_context.observation_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_move",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Move the mouse pointer to a point inside the observed display bounds. Does not click or type.",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 15.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_move.cursor_position",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_open_app",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Open one allowlisted harmless local application (notepad, calc, mspaint, explorer, charmap, write) using the desktop backend. Accepts only allowlisted application names; never an arbitrary path, execu",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_screen",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Read what is currently visible on the desktop on request: display bounds, visible windows with their accessibility-detected elements (source=uia), the focused element, and optionally OCR-recognized sc",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_screen.observation_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_scroll",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Scroll the visible desktop view on explicit request. Give a direction (up/down/left/right) and a bounded number of notches, optionally at a validated x/y point; otherwise the current pointer position ",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_scroll.state_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_status",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Report whether the desktop backend is available, which backend is active, the configured capture bounds and whether OCR is enabled. Never captures the screen.",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 10.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_type",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Enter ordinary text into a visible text input field on explicit request. Identify the field by element_id or exact target name, or omit both to type into the already-focused input. Refuses password/cr",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_type.field_readback",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": false
+    },
+    {
+      "name": "desktop_understand",
+      "available": true,
+      "reason": "",
+      "category": "desktop",
+      "description": "Build a structured understanding of the current screen on request: window/application context, accessibility-detected buttons and input fields, OCR text, and a clearly separated inferred section for p",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "desktop_understand.observation_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "digest_collect",
+      "available": true,
+      "reason": "",
+      "category": "data",
+      "description": "Fetch recent data from configured connectors (email, calendar, health, tasks, etc.) and return a structured, human-readable summary grouped by section (Health, Messages, Calendar, Music) for digest sy",
+      "declared_capabilities": [
+        "memory:read",
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "memory:read",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 60.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "docker_shell_exec",
+      "available": true,
+      "reason": "",
+      "category": "system",
+      "description": "Execute a shell command inside the task's Linux container (the /app working directory is mounted and writable). Use this for ALL filesystem operations, running scripts, and installing packages. Return",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 600.0,
+      "verification": "registered verifier",
+      "verifier_id": "docker_shell_exec.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": true
+    },
+    {
+      "name": "execute_pending_actions",
+      "available": true,
+      "reason": "",
+      "category": "proactive",
+      "description": "Execute all approved actions in the queue. Returns a JSON summary of what succeeded and what failed.",
+      "declared_capabilities": [
+        "channel:send",
+        "network:fetch",
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "channel:send",
+        "network:fetch",
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "file_read",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Read the contents of a file. Returns the text content.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "file_read.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "file_write",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Write content to a file. Supports write and append modes.",
+      "declared_capabilities": [
+        "file:write"
+      ],
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "file_write.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "fx_macro_data",
+      "available": true,
+      "reason": "",
+      "category": "finance",
+      "description": "Official central-bank and statistics-office data for 22 currencies: an indicator's release history (CPI, policy rate, payrolls, GDP...), the upcoming release calendar, the list of indicators for a cur",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "get_pending_actions",
+      "available": true,
+      "reason": "",
+      "category": "proactive",
+      "description": "Return all pending actions awaiting user approval as a JSON list.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "get_weather",
+      "available": true,
+      "reason": "",
+      "category": "weather",
+      "description": "Get current weather and an optional forecast for a dynamic city, region, or 'city,country-code' location. Pass the location requested by the user; descriptions use the requested language.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "git_commit",
+      "available": true,
+      "reason": "",
+      "category": "vcs",
+      "description": "Stage files and create a git commit. Optionally stage specific files before committing.",
+      "declared_capabilities": [
+        "file:write"
+      ],
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "git_commit.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": true
+    },
+    {
+      "name": "git_diff",
+      "available": true,
+      "reason": "",
+      "category": "vcs",
+      "description": "Show changes in the working tree or staging area. Use staged=true for staged changes.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "git_log",
+      "available": true,
+      "reason": "",
+      "category": "vcs",
+      "description": "Show recent commit history of a git repository. Returns the last N commits.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "git_status",
+      "available": true,
+      "reason": "",
+      "category": "vcs",
+      "description": "Show the working tree status of a git repository. Returns porcelain-format output.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "http_request",
+      "available": true,
+      "reason": "",
+      "category": "network",
+      "description": "Make an HTTP request to a URL. Supports GET, POST, PUT, DELETE, PATCH, and HEAD methods. Includes SSRF protection against private IPs and cloud metadata.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "http_request.refetch_digest",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "image_generate",
+      "available": true,
+      "reason": "",
+      "category": "media",
+      "description": "Generate an image from a text description. Returns the image URL.",
+      "declared_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "kg_add_entity",
+      "available": true,
+      "reason": "",
+      "category": "knowledge_graph",
+      "description": "Add an entity to the knowledge graph.",
+      "declared_capabilities": [
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "kg_add_entity.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "kg_add_relation",
+      "available": true,
+      "reason": "",
+      "category": "knowledge_graph",
+      "description": "Add a relation between two entities in the knowledge graph.",
+      "declared_capabilities": [
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "kg_add_relation.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "kg_neighbors",
+      "available": true,
+      "reason": "",
+      "category": "knowledge_graph",
+      "description": "Find entities connected to a given entity.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "kg_query",
+      "available": true,
+      "reason": "",
+      "category": "knowledge_graph",
+      "description": "Query the knowledge graph by entity or relation type.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "knowledge_search",
+      "available": true,
+      "reason": "",
+      "category": "knowledge",
+      "description": "Search ingested personal knowledge (emails, Slack messages, documents) using full-text BM25 retrieval with optional filters for source, type, author, and date range.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "knowledge_sql",
+      "available": true,
+      "reason": "",
+      "category": "knowledge",
+      "description": "Run a read-only SQL SELECT query against the knowledge_chunks table. Use for counting, ranking, aggregation, and filtering. Table: knowledge_chunks\nColumns: id, content, source, doc_type, doc_id, titl",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "llm",
+      "available": true,
+      "reason": "",
+      "category": "inference",
+      "description": "Send a prompt to a language model. Useful for sub-queries or summarization.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "memory_index",
+      "available": true,
+      "reason": "",
+      "category": "storage",
+      "description": "Index a file or directory into the memory backend.",
+      "declared_capabilities": [
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "memory_manage",
+      "available": true,
+      "reason": "",
+      "category": "memory",
+      "description": "Read, add, update, or remove entries in persistent agent memory.",
+      "declared_capabilities": [
+        "memory:read",
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:read",
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "memory_manage.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "memory_retrieve",
+      "available": true,
+      "reason": "",
+      "category": "storage",
+      "description": "Retrieve relevant content from the memory backend.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "memory_search",
+      "available": true,
+      "reason": "",
+      "category": "storage",
+      "description": "Search memory for content relevant to a query. Returns results with scores and sources.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "memory_store",
+      "available": true,
+      "reason": "",
+      "category": "storage",
+      "description": "Store content in the memory backend for later retrieval.",
+      "declared_capabilities": [
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "pdf_extract",
+      "available": true,
+      "reason": "",
+      "category": "media",
+      "description": "Extract text from a PDF file. Returns the extracted text content.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "queue_action",
+      "available": true,
+      "reason": "",
+      "category": "proactive",
+      "description": "Queue a proposed action. Tier controls whether user approval is required:\n  'trivial' \u0432\u0402\u201d execute immediately, no approval needed\n  'low'     \u0432\u0402\u201d ask once per pattern, then remember\n  'medium'  \u0432\u0402\u201d as",
+      "declared_capabilities": [
+        "memory:write"
+      ],
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "queue_action.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "record_decision",
+      "available": true,
+      "reason": "",
+      "category": "proactive",
+      "description": "Record the user's approval or denial for a pending action. Set remember=true to save the decision to permission memory so the same pattern is handled automatically in future.",
+      "declared_capabilities": [
+        "memory:write",
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "memory:write",
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "record_decision.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "reminder_cancel",
+      "available": true,
+      "reason": "",
+      "category": "productivity",
+      "description": "Cancel a pending reminder. Get the id from reminder_list; an unknown id is reported as an error rather than silently doing nothing.",
+      "declared_capabilities": [
+        "schedule:create"
+      ],
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "reminder_cancel.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "reminder_create",
+      "available": true,
+      "reason": "",
+      "category": "productivity",
+      "description": "Save a reminder for a future time. Use this for anything the user wants to be reminded of ('remind me to call Sara at 6pm'). The reminder is stored locally and survives restarts; it becomes due while ",
+      "declared_capabilities": [
+        "schedule:create"
+      ],
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "reminder_create.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "reminder_due",
+      "available": true,
+      "reason": "",
+      "category": "productivity",
+      "description": "Report which reminders are due right now: ones that already fired (with when they fired) and ones that came due while JARVIS was closed. Call this when the user asks 'what's due', 'any reminders?', or",
+      "declared_capabilities": [
+        "schedule:create"
+      ],
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "reminder_list",
+      "available": true,
+      "reason": "",
+      "category": "productivity",
+      "description": "List pending reminders with their ids and due times. Use before cancelling or rescheduling so the id is real.",
+      "declared_capabilities": [
+        "schedule:create"
+      ],
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "repl",
+      "available": true,
+      "reason": "",
+      "category": "code",
+      "description": "Execute Python code in a persistent REPL session. Variables, functions, and imports persist across calls within the same session.",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "retrieval",
+      "available": true,
+      "reason": "",
+      "category": "memory",
+      "description": "Search the knowledge base for relevant information. Returns context with sources.",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "scan_chunks",
+      "available": true,
+      "reason": "",
+      "category": "knowledge",
+      "description": "Semantic search \u2014 feeds chunks from the knowledge store to an LM that reads the actual text looking for relevant information. Use when keyword search (knowledge_search) misses semantic matches (e.g. s",
+      "declared_capabilities": [
+        "memory:read"
+      ],
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "shell_exec",
+      "available": true,
+      "reason": "",
+      "category": "system",
+      "description": "Execute a shell command and return its stdout/stderr. Runs with a minimal environment for security.",
+      "declared_capabilities": [
+        "code:execute"
+      ],
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "confirmation": true,
+      "approval_required": true,
+      "risk": "consequential",
+      "timeout_seconds": 60.0,
+      "verification": "registered verifier",
+      "verifier_id": "shell_exec.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "confirmation required before execution"
+      },
+      "local": true
+    },
+    {
+      "name": "skill_manage",
+      "available": true,
+      "reason": "",
+      "category": "skill",
+      "description": "Create, list, load, or delete agent-authored skills.",
+      "declared_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "canonical_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "skill_manage.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "text_to_speech",
+      "available": true,
+      "reason": "",
+      "category": "audio",
+      "description": "Convert text to spoken audio. Returns the file path to the generated audio file.",
+      "declared_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 120.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "think",
+      "available": true,
+      "reason": "",
+      "category": "reasoning",
+      "description": "A reasoning scratchpad. Think through a problem step by step. Input is echoed.",
+      "declared_capabilities": [],
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "user_profile_manage",
+      "available": true,
+      "reason": "",
+      "category": "memory",
+      "description": "Read, add, update, or remove entries in user profile.",
+      "declared_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "canonical_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "user_profile_manage.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "vision_screen",
+      "available": true,
+      "reason": "",
+      "category": "vision",
+      "description": "Look at the current screen on explicit request and answer a question about what is visible, using local OCR and the local vision model (Ollama). Use this when the user asks what is on their screen, to",
+      "declared_capabilities": [
+        "system:admin"
+      ],
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "consequential",
+      "timeout_seconds": 180.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "web_search",
+      "available": true,
+      "reason": "",
+      "category": "search",
+      "description": "Search the web for current information. Returns relevant search results.",
+      "declared_capabilities": [
+        "network:fetch"
+      ],
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 60.0,
+      "verification": "not verified",
+      "verifier_id": "",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": false
+    },
+    {
+      "name": "workspace_analyze",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Analyze an authorized workspace directory using actual observed files. Actions: 'discover' (project structure, manifests, entry points, tests, docs), 'code_graph' (bounded Python AST imports, classes,",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "workspace_analyze.state_read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "workspace_list",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "List files and directories inside an authorized workspace directory. Non-recursive by default; results are bounded and sensitive or generated directories are excluded.",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "workspace_list.state_read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "workspace_read",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Read bounded UTF-8 text from a file inside an authorized workspace directory. Rejects sensitive paths, symlinks, binary files, and reads outside allowed directories; reports byte and line truncation e",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "workspace_read.read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    },
+    {
+      "name": "workspace_search",
+      "available": true,
+      "reason": "",
+      "category": "filesystem",
+      "description": "Search file names and/or text content inside an authorized workspace directory. Skips sensitive files, binary files, symlinks, and generated/VCS directories; reports truncation explicitly. A successfu",
+      "declared_capabilities": [
+        "file:read"
+      ],
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "confirmation": false,
+      "approval_required": false,
+      "risk": "read",
+      "timeout_seconds": 30.0,
+      "verification": "registered verifier",
+      "verifier_id": "workspace_search.matches_read_back",
+      "evidence": "result only",
+      "failure_handling": {
+        "uncaught_exception": "executor records tool_error and a failed receipt",
+        "timeout": "executor-enforced",
+        "refusal": "no confirmation gate"
+      },
+      "local": true
+    }
+  ],
+  "defects": []
+}

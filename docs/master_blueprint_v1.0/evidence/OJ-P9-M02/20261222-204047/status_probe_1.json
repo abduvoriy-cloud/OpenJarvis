@@ -1,0 +1,105 @@
+﻿{
+    "schema_version":  1,
+    "generated_at":  1797954117.0256755,
+    "publisher_enabled":  true,
+    "overall":  "UNKNOWN",
+    "summary":  {
+                    "READY":  4,
+                    "STANDBY":  2,
+                    "DEGRADED":  0,
+                    "FAILED":  0,
+                    "UNKNOWN":  1
+                },
+    "components":  [
+                       {
+                           "name":  "api",
+                           "state":  "READY",
+                           "reason":  "server is responding",
+                           "updated_at":  1797954115.6140275,
+                           "ttl":  30.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+
+                                       }
+                       },
+                       {
+                           "name":  "ollama",
+                           "state":  "READY",
+                           "reason":  "Ollama responded to a live probe",
+                           "updated_at":  1797954115.620649,
+                           "ttl":  120.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+                                           "version":  "0.40.25"
+                                       }
+                       },
+                       {
+                           "name":  "gui",
+                           "state":  "UNKNOWN",
+                           "reason":  "no status published",
+                           "updated_at":  null,
+                           "ttl":  120.0,
+                           "age_seconds":  null,
+                           "stale":  false,
+                           "details":  {
+
+                                       }
+                       },
+                       {
+                           "name":  "wake",
+                           "state":  "STANDBY",
+                           "reason":  "wake listener is running (STANDBY)",
+                           "updated_at":  1797954115.620649,
+                           "ttl":  120.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+                                           "pid":  "18128",
+                                           "runtime_state":  "STANDBY",
+                                           "state":  "listening",
+                                           "state_age_seconds":  "0"
+                                       }
+                       },
+                       {
+                           "name":  "memory",
+                           "state":  "READY",
+                           "reason":  "automatic memory service enabled",
+                           "updated_at":  1797954115.620649,
+                           "ttl":  120.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+                                           "backend":  "local",
+                                           "db_exists":  "true"
+                                       }
+                       },
+                       {
+                           "name":  "browser",
+                           "state":  "STANDBY",
+                           "reason":  "Playwright installed; no browser session initialized",
+                           "updated_at":  1797954115.620649,
+                           "ttl":  120.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+                                           "available":  "true",
+                                           "backend":  "playwright",
+                                           "initialized":  "false"
+                                       }
+                       },
+                       {
+                           "name":  "vision",
+                           "state":  "READY",
+                           "reason":  "Windows OCR available (2 language(s))",
+                           "updated_at":  1797954115.620649,
+                           "ttl":  120.0,
+                           "age_seconds":  1.4,
+                           "stale":  false,
+                           "details":  {
+                                           "languages":  "2"
+                                       }
+                       }
+                   ]
+}

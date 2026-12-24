@@ -1,0 +1,114 @@
+{
+  "mission": "OJ-P11-M02",
+  "title": "Extensibility/plugin contract & MCP pilot",
+  "timestamp": "20261223-115919",
+  "generated_at_utc": "2026-12-23T07:20:51.921160+00:00",
+  "file_count": 21,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 4625,
+      "sha256": "724b60edd1d39ce206fb62511173a34b7723286d2aa1be3ba3611b9155cf8a69"
+    },
+    {
+      "name": "approval_receipt_log.jsonl",
+      "bytes": 2061,
+      "sha256": "2f323ee9d2fdd057a58543b8c6002582d45761c2f0aef0e818f522428bda78a6"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2158,
+      "sha256": "fdc1865b2bd5d1084283ac078e9b0ce625833221d40118f4015c7cf222b81862"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 2666,
+      "sha256": "4873948a12ebe5e7be471885d6a9f862feec4dc664c7e2568ee1d5289949ff1a"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4596,
+      "sha256": "fbc8e051c9cc8067c7a29a1ef66d8108fafe8a5a165840a72a632e8bc04d05ba"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 7742,
+      "sha256": "1da37c45e1e5bc83d2d94e9cbe33d0855e694f468952eaf9a8384b86faf6b8ed"
+    },
+    {
+      "name": "pilot_config.json",
+      "bytes": 208,
+      "sha256": "9c2a41563340717136edabc355bf39b331f229f3bff6af1dc0f50d8782d4f81f"
+    },
+    {
+      "name": "pilot_manifest.json",
+      "bytes": 1376,
+      "sha256": "bf257774944a39484278240cc5740e61036d5f22609328b877dadb444ca66228"
+    },
+    {
+      "name": "pilot_registry.json",
+      "bytes": 2052,
+      "sha256": "5f43944c8d7209be30b3646bf90a050a720b7b02b91508d38bf71281f09a96b1"
+    },
+    {
+      "name": "pilot_result.json",
+      "bytes": 9042,
+      "sha256": "9e5d4ac00dd4d0e6c81315cf2d03c62649e6c7b0e68132f50ecc42a347319472"
+    },
+    {
+      "name": "pilot_server.py",
+      "bytes": 4003,
+      "sha256": "0856f68cb64cc4398a38eeb843555406494443742fff8099cbf8a7381fe86655"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1096,
+      "sha256": "e666f1873aaa1f4d093ad310d6ad92bba60c3729d2bcfe2b9b9ed84bc4e5df2a"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 2843,
+      "sha256": "9411e5718e7eba5eb85f4954570b1a6b7ed1807d8887213bdcd313ac8ba5144d"
+    },
+    {
+      "name": "probe_mcp_pilot.log",
+      "bytes": 6173,
+      "sha256": "797f631c5795277c31ccffcc9b2c3409bf6ff483509fd8d33274b4bf93ca26fe"
+    },
+    {
+      "name": "probe_mcp_pilot.py",
+      "bytes": 12335,
+      "sha256": "117db8fab096642fabef2df23f0e74928a99f5d21fd715c1d544bad98fa55246"
+    },
+    {
+      "name": "probe_run.txt",
+      "bytes": 13432,
+      "sha256": "317d787d1ea9dc30d74e19b5e5ec9f374da576ab3fe9829afdc1e09008d8aa03"
+    },
+    {
+      "name": "pytest_before.txt",
+      "bytes": 4492,
+      "sha256": "aab06ff4dc6285bcd782101bffec0ad65b430e9af6ca6737412a8a15e1cef861"
+    },
+    {
+      "name": "pytest_broad.txt",
+      "bytes": 15372,
+      "sha256": "25c294ea8dad4904ff1072fe49d1a9f754f4f2f8851a89409125de1f783762d2"
+    },
+    {
+      "name": "pytest_regression.txt",
+      "bytes": 10112,
+      "sha256": "6776ee4df7d0fb005bfa836d91a81a2ba44f7d615a90d4ac4f89f267cb6bb9d4"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 2650,
+      "sha256": "0a118c4450b381d37de834fea092f4e7d7dd9403d51970ddb16972ed3b5c0df3"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 2840,
+      "sha256": "ee1cada1d006699ee134c7889d035abaa0ef17264faba5fdb93b7a527ec97c0e"
+    }
+  ]
+}

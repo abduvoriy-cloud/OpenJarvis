@@ -1,0 +1,237 @@
+started_at_utc=2026-12-23T09:49:45.160869+00:00
+
+==============================================================================
+tests/cli/test_serve_confirm_callback.py::test_confirm_callback_waits_for_gui_approval
+returncode=0
+.                                                                        [100%]
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 2 warnings in 17.49s
+
+
+==============================================================================
+tests/mcp/test_plugin_contract.py::TestPilotDiscovery::test_pilot_tools_visible_in_registry_and_undeclared_rejected
+returncode=0
+.                                                                        [100%]
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 2 warnings in 0.50s
+
+
+==============================================================================
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+returncode=1
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________ test_live_http_reports_a_tool_failure_instead_of_hiding_it __________
+tests\integration\test_live_http_execution.py:349: in test_live_http_reports_a_tool_failure_instead_of_hiding_it
+    assert "receipts" not in orch
+E   AssertionError: assert 'receipts' not in {'ok': False, 'tool_evidence': 'unverified', 'verified_tools': 0, 'failed_tools': 0, ...}
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:361: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:520: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:549: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it
+1 failed, 8 warnings in 7.52s
+
+
+==============================================================================
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+returncode=1
+F                                                                        [100%]
+================================== FAILURES ===================================
+_______ test_live_http_blocked_step_is_reported_with_a_blocked_receipt ________
+tests\integration\test_live_http_execution.py:444: in test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+    assert orch["receipts_summary"]["execution"] == {"blocked": 1}
+E   AssertionError: assert {'failed': 2, 'blocked': 1} == {'blocked': 1}
+E     
+E     Omitting 1 identical items, use -vv to show
+E     Left contains 1 more item:
+E     {'failed': 2}
+E     Use -v to get more diff
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:361: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+  C:\Users\i7\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:520: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+  C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:549: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt
+1 failed, 8 warnings in 5.71s
+
+
+==============================================================================
+tests/tools/test_app_intel.py::test_engine_is_callable_and_returns_context
+returncode=0
+.                                                                        [100%]
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 2 warnings in 0.46s
+
+
+==============================================================================
+tests/tools/test_tool_contract_matrix.py::test_generated_matrix_document_is_in_sync
+returncode=1
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________________ test_generated_matrix_document_is_in_sync __________________
+tests\tools\test_tool_contract_matrix.py:423: in test_generated_matrix_document_is_in_sync
+    assert actual == expected
+E   AssertionError: assert '# OpenJarvis...emas valid.\n' == '# OpenJarvis...emas valid.\n'
+E     
+E     Skipping 19202 identical leading characters in diff, use -v to show
+E     Skipping 2604 identical trailing characters in diff, use -v to show
+E     -  | valid (7 props / 
+E     ?           ^
+E     +  | valid (5 props / 
+E     ?           ^
+----------------------------- Captured log setup ------------------------------
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:331 Channel tool 'channel_list' instantiated without a channel — calls will fail with 'No channel backend configured'.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:331 Channel tool 'channel_send' instantiated without a channel — calls will fail with 'No channel backend configured'.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:331 Channel tool 'channel_status' instantiated without a channel — calls will fail with 'No channel backend configured'.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:323 Memory tool 'memory_index' instantiated without a backend — calls will return no results.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:323 Memory tool 'memory_retrieve' instantiated without a backend — calls will return no results.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:323 Memory tool 'memory_search' instantiated without a backend — calls will return no results.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:323 Memory tool 'memory_store' instantiated without a backend — calls will return no results.
+WARNING  openjarvis.agents.tool_resolver:tool_resolver.py:323 Memory tool 'retrieval' instantiated without a backend — calls will return no results.
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/tools/test_tool_contract_matrix.py::test_generated_matrix_document_is_in_sync
+1 failed, 2 warnings in 3.89s
+
+
+==============================================================================
+tests/vision/test_latency_reliability.py::test_desktop_backend_capture_region_validation_and_script_replacement
+returncode=0
+.                                                                        [100%]
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 2 warnings in 2.55s

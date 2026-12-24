@@ -1,0 +1,20 @@
+{
+  "scenario": "sse",
+  "prompt": "Reply with only: ok",
+  "model": "qwen3.5:4b",
+  "samples_ms": [
+    16399.1,
+    3482.3,
+    3654.2,
+    5176.2,
+    5949.0
+  ],
+  "p50_ms": 5176.2,
+  "p95_ms": 16399.1,
+  "mean_ms": 6932.2,
+  "min_ms": 3482.3,
+  "max_ms": 16399.1,
+  "budget_ms": 20000.0,
+  "within_budget": true,
+  "deviation_recorded": false
+}

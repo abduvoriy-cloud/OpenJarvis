@@ -1,0 +1,253 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "phase": "Phase 13",
+  "priority": "Critical",
+  "status": "BLOCKED",
+  "decision": "BLOCKED",
+  "decision_label": "RELEASE ACCEPTED EMAS",
+  "captured_at_utc": "2026-12-23T10:47:16.322955+00:00",
+  "captured_at_local": "2026-12-23T15:47:16+05:00",
+  "evidence_dir": "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/",
+  "dependency_gate": {
+    "required": [
+      "OJ-P13-M01"
+    ],
+    "status": {
+      "OJ-P13-M01": "DONE"
+    },
+    "gate_open": true,
+    "evidence": {
+      "OJ-P13-M01": "docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/"
+    }
+  },
+  "progress": {
+    "weighted_percent": 97.5,
+    "missions_total": 29,
+    "phases_total": 14,
+    "status_distribution": {
+      "DONE": 28,
+      "BLOCKED": 1,
+      "NEXT": 0,
+      "READY": 0,
+      "PLANNED": 0
+    },
+    "phase_13": {
+      "weight_percent": 5,
+      "missions": 2,
+      "done": 1,
+      "blocked": 1,
+      "completion_percent": 50.0,
+      "weighted": 2.5
+    },
+    "next_mission": null,
+    "next_mission_note": "Barcha 29 mission ko'rib chiqilgan; OJ-P13-M02 BLOCKED — qayta topshirish faqat FA-12 owner-run real-mic evidence yoki yozma accepted-riskga bog'liq."
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain": {
+      "total": 718,
+      "modified": 343,
+      "untracked": 375,
+      "staged": 0
+    },
+    "destructive_commands_used": false
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "unchanged": true
+  },
+  "routing_invariants": {
+    "all_true": true,
+    "count": 10,
+    "checks": {
+      "config_default_model_qwen3_5_4b": true,
+      "config_fast_lane_not_enabled": true,
+      "default_enable_fast_lane_false": true,
+      "fast_lane_enabled_runtime_false": true,
+      "measured_offload_exact": true,
+      "resolve_num_gpu_4b_is_0": true,
+      "resolve_num_gpu_4b_digest_is_0": true,
+      "filter_disabled_keeps_configured_4b_only": true,
+      "filter_enabled_keeps_4b_and_2b_no_9b": true,
+      "filter_deep_requires_explicit_allow": true
+    },
+    "summary": "qwen3.5:4b CPU-only default; qwen3.5:2b default-off; qwen3.5:9b explicit-only; Ollama localhost:11434; voice bm_george; wake --no-keep-awake"
+  },
+  "verification_summary": {
+    "preflight": {
+      "routing_invariants_all_true": true,
+      "test_files": 932,
+      "pyproject_addopts": "-m 'not live and not cloud and not hub'",
+      "ports": {
+        "api_8000_open": false,
+        "gui_5173_open": false,
+        "ollama_11434_open": true
+      },
+      "ollama_ps": {
+        "models": []
+      },
+      "wake_pids": [
+        4900,
+        26976
+      ]
+    },
+    "doctor": {
+      "returncode": 0,
+      "total": 81,
+      "ok": 16,
+      "warn": 62,
+      "info": 3,
+      "fail": 0
+    },
+    "status": {
+      "returncode": 0,
+      "readonly": true,
+      "overall_status": "unverified",
+      "components": [
+        "supervisor",
+        "recovery",
+        "model_runtime"
+      ],
+      "components_status": "unknown (runtime status directory is not present)"
+    },
+    "full_pytest": {
+      "command": ".\\.venv\\Scripts\\python.exe -X utf8 -m pytest tests -n auto -q --tb=short --junitxml=...",
+      "total": 15793,
+      "passed": 15574,
+      "failed": 0,
+      "skipped": 219,
+      "errors": 0,
+      "returncode": 0,
+      "pytest_elapsed_s": 313.0,
+      "driver_elapsed_s": 315.38,
+      "driver_elapsed_hms": "00:05:15",
+      "started_at_utc": "2026-12-23T10:34:31.772528+00:00",
+      "finished_at_utc": "2026-12-23T10:39:47.155765+00:00"
+    },
+    "failed_rerun_standalone": {
+      "mode": "sequential standalone rerun without xdist of the 7 formerly failing nodeids after root-cause fixes",
+      "total": 7,
+      "passed": 7,
+      "failed": 0
+    },
+    "skip_classification": {
+      "total": 219,
+      "platform_os_symlink": 140,
+      "optional_dependency": 48,
+      "credential_or_local_config": 22,
+      "expected_environment_state": 5,
+      "collector_skipped": 4
+    },
+    "traceability_22_sections": {
+      "sections_total": 22,
+      "all_numbered_1_22": true,
+      "status_counts": {
+        "BLOCKED": 1,
+        "PASS": 13,
+        "PASS_WITH_NOTES": 8
+      },
+      "open_release_blocker_sections": [
+        "20"
+      ]
+    },
+    "evidence_crosscheck": {
+      "mission_count": 29,
+      "status_counts": {
+        "DONE": 28,
+        "BLOCKED": 1
+      },
+      "dependency_gate_ok": true,
+      "dependency_issues": [],
+      "tracker_evidence_refs": 15,
+      "blueprint_evidence_refs": 14,
+      "missing_evidence_refs": [],
+      "manifest_mismatches": [
+        "OJ-P12-M02/20261222-214009: final_validation.json (historical, unchanged)"
+      ],
+      "manifest_missing_files": [],
+      "evidence_without_manifest": [
+        "OJ-P10-M02/20261222-201908",
+        "OJ-P12-M01/20261222-211031",
+        "OJ-P13-M02/20261223-101940",
+        "OJ-P9-M02/20261222-204047"
+      ]
+    },
+    "post_state": {
+      "live_config_unchanged": true,
+      "live_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+      "live_dbs_unchanged": true,
+      "live_db_snapshot_matches_p13m01": true,
+      "ports": {
+        "api_8000_open": false,
+        "gui_5173_open": false,
+        "ollama_11434_open": true
+      },
+      "ollama_ps_after": [],
+      "live_wake_listener_pids_after": [
+        4900,
+        26976
+      ],
+      "git_porcelain": {
+        "total": 718,
+        "modified": 343,
+        "untracked": 375,
+        "staged": 0
+      },
+      "isolated_home_removed": true
+    }
+  },
+  "final_acceptance_criteria": {
+    "FA-01": "PASS",
+    "FA-02": "PASS",
+    "FA-03": "PASS",
+    "FA-04": "PASS",
+    "FA-05": "PASS",
+    "FA-06": "PASS",
+    "FA-07": "PASS (asosiy; TTL/replay ochiq)",
+    "FA-08": "PASS",
+    "FA-09": "PASS",
+    "FA-10": "PASS",
+    "FA-11": "PASS (VLM live QA NOT VERIFIED)",
+    "FA-12": "PARTIAL",
+    "FA-13": "PASS",
+    "FA-14": "PASS",
+    "FA-15": "PASS",
+    "FA-16": "PASS",
+    "FA-17": "PASS",
+    "FA-18": "PASS",
+    "FA-19": "PLANNED / future (v1.0 scope'idan tashqari)",
+    "FA-20": "BLOCKED"
+  },
+  "blockers": {
+    "open": 1,
+    "critical": 1,
+    "high": 0,
+    "ids": [
+      "BLK-P13M02-01"
+    ],
+    "resolved_ids": [
+      "BLK-P13M02-02",
+      "BLK-P13M02-03"
+    ],
+    "detail_file": "blockers.json"
+  },
+  "rollback": {
+    "release_published": false,
+    "previous_stable_state_preserved": true,
+    "app_code_config_runtime_changed": false,
+    "blocker_recovery_source_test_changes": true,
+    "evidence_docs_location": "untracked under docs/",
+    "live_data_deleted": false
+  },
+  "not_verified": [
+    "Real-mic owner-run 10+ trials (FA-12) — NOT VERIFIED",
+    "VLM live QA — NOT VERIFIED",
+    "Credential-based channels/connectors/integrations — NOT VERIFIED",
+    "Tauri packaged desktop smoke — NOT VERIFIED",
+    "Multi-device expansion — PLANNED"
+  ]
+}

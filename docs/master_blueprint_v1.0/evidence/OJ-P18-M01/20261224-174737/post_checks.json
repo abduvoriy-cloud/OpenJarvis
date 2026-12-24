@@ -1,0 +1,20 @@
+{
+  "mission": "OJ-P18-M01",
+  "head": "debe66644223943788c843e1c5341b3e421c9f10",
+  "head_unchanged": true,
+  "porcelain_total": 742,
+  "porcelain_modified": 354,
+  "porcelain_untracked": 388,
+  "staged": 0,
+  "live_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "live_config_bytes": 1352,
+  "live_config_sha_unchanged": true,
+  "docs_consistency_passed": 41,
+  "docs_consistency_total": 41,
+  "docs_consistency_all": true,
+  "fixed_point": true,
+  "fixed_point_manifest_files": 41,
+  "fixed_point_mismatches": [],
+  "leftover_probe_ollama_serve_processes": 0,
+  "leftover_probe_temp_dirs": 0
+}

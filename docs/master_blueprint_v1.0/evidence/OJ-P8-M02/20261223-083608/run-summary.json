@@ -1,0 +1,114 @@
+{
+  "mission": "OJ-P8-M02",
+  "title": "Real-microphone acceptance, wake tuning & barge-in",
+  "status": "DONE",
+  "captured_at_utc": "2026-12-23T08:51:21.792378+00:00",
+  "dependencies": {
+    "OJ-P8-M01": "DONE",
+    "OJ-P9-M01": "DONE"
+  },
+  "results": {
+    "pytest_targeted": {
+      "command": "pytest tests/speech/test_wake_live.py -q",
+      "returncode": 0,
+      "summary": "21 passed, 1 warning in 8.76s",
+      "evidence": "pytest_targeted.txt"
+    },
+    "pytest_wake_regression": {
+      "command": "pytest tests/speech tests/observability tests/cli/test_wake_cmd.py -q",
+      "returncode": 0,
+      "summary": "1425 passed, 1 skipped, 1 warning in 86.66s (0:01:26)",
+      "evidence": "pytest_wake_regression.txt"
+    },
+    "ruff": {
+      "command": "ruff check --ignore E501 src/openjarvis/speech/_wake_runtime.py src/openjarvis/speech/_assistant_loop.py src/openjarvis/speech/_wake_acceptance.py src/openjarvis/observability/status_registry.py src/openjarvis/cli/wake_cmd.py tests/speech/test_wake_live.py",
+      "returncode": 0,
+      "summary": "All checks passed!",
+      "evidence": "ruff.txt"
+    },
+    "py_compile": {
+      "returncode": 0
+    },
+    "probe": {
+      "command": "python docs/master_blueprint_v1.0/evidence/OJ-P8-M02/20261223-083608/probe_wake_acceptance.py",
+      "returncode": 0,
+      "summary": "PROBE_OK",
+      "probe_ok": true,
+      "checks_passed": 11,
+      "checks_total": 11,
+      "simulated_hardware": true,
+      "real_microphone_opened": false,
+      "owner_run_10_plus_trials": "NOT VERIFIED",
+      "evidence": [
+        "probe_wake_acceptance.py",
+        "probe_result.json",
+        "probe.log"
+      ]
+    }
+  },
+  "config": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "unchanged": true
+  },
+  "git_post": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 715,
+    "modified": 341,
+    "untracked": 374,
+    "staged": 0
+  },
+  "acceptance": {
+    "historical_diagnostics_read_only": true,
+    "sessions": 22,
+    "wake_trials": 36,
+    "turns": 104,
+    "wake_score_min": 0.522,
+    "wake_score_median": 0.765,
+    "wake_score_max": 0.996,
+    "wake_below_default_threshold": 0,
+    "false_wake_proxy": 3,
+    "false_wake_pct_of_wake_trials": 8.33,
+    "false_wake_pct_of_turns": 2.88,
+    "stop_commands": 6,
+    "exit_commands": 8,
+    "wake_confirm_n": 30,
+    "wake_confirm_median_ms": 3258.0,
+    "session_end_records": 15,
+    "session_end_with_failures": 2,
+    "session_end_failures_total": 5,
+    "default_threshold": 0.5,
+    "default_confirm_phrase": "Yes?",
+    "threshold_sensitivity": {
+      "0.55": {
+        "would_miss": 4,
+        "would_miss_pct": 11.11
+      },
+      "0.60": {
+        "would_miss": 6,
+        "would_miss_pct": 16.67
+      },
+      "0.65": {
+        "would_miss": 8,
+        "would_miss_pct": 22.22
+      },
+      "0.70": {
+        "would_miss": 12,
+        "would_miss_pct": 33.33
+      }
+    }
+  },
+  "not_verified": [
+    "New 2026-12-23 protocol 10+ owner-run real-mic trials: not performed (owner-consent gate; agent does not open/occupy the microphone or stop the live wake listener)",
+    "Real acoustic mic-busy/DEGRADED and barge-in/stop-over-reply behaviour verified with simulated fake listener/capture/TTS edges only; real device confirmation remains with the owner",
+    "False-wake proxy (speech_detected=false + empty_reason='capture') cannot distinguish a silent user from a true false trigger",
+    "Threshold candidates above 0.5 were only characterized from historical scores; no new threshold was validated or adopted"
+  ],
+  "simulated_hardware_probe": true,
+  "real_microphone_opened": false,
+  "owner_run_10_plus_trials": "NOT VERIFIED",
+  "historical_diagnostics_used": true,
+  "fail_before_captured": false,
+  "notes": "Truthful status: implementation, targeted/regression tests and simulated probe PASS; historical owner-run real-mic diagnostics summarized read-only; new 10+ owner-run real-mic trials NOT VERIFIED; default threshold/confirm and config unchanged; no fail-before captured."
+}

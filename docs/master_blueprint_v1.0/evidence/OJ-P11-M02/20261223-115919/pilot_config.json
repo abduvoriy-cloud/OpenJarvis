@@ -1,0 +1,11 @@
+{
+  "servers": [
+    {
+      "name": "pilot-local",
+      "transport": "stdio",
+      "command": "python",
+      "args": ["-X", "utf8", "pilot_server.py"],
+      "manifest": "pilot_manifest.json"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "scenario": "C",
+  "title": "Browser research",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "c_navigate_ok",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "url": "http://127.0.0.1:54840/report",
+        "title": "P13 Fixture Report",
+        "content_excerpt": "Title: P13 Fixture Report\n\nFixture Research Page\n\nThe reactor output at the fixture site is 42 megawatts.\n\nCountidle"
+      }
+    },
+    {
+      "name": "c_extract_fact_with_source",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "content": "The reactor output at the fixture site is 42 megawatts.",
+        "url": null,
+        "metadata_keys": [
+          "browser_evidence",
+          "extract_type",
+          "selector",
+          "truncated"
+        ]
+      }
+    },
+    {
+      "name": "c_read_page_model",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "url": "http://127.0.0.1:54840/report",
+        "title": "P13 Fixture Report",
+        "headings_count": 1,
+        "links_count": 0
+      }
+    },
+    {
+      "name": "c_screenshot_png_saved",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "content": "Screenshot taken, saved to C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\workspace\\c_screenshot.png",
+        "tool_path": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\workspace\\c_screenshot.png",
+        "tool_metadata_keys": [
+          "browser_evidence",
+          "full_page",
+          "saved_to",
+          "screenshot_base64"
+        ],
+        "saved_to": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\workspace\\c_screenshot.png",
+        "path": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M01\\20261223-090317\\c_screenshot.png",
+        "exists": true,
+        "bytes": 10997,
+        "png_magic": true
+      }
+    },
+    {
+      "name": "c_click_without_approval_blocked_no_side_effect",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": false,
+        "content": "Tool 'browser_click' execution denied by user.",
+        "execution_status": "blocked",
+        "confirmation_id": "cfm_3ba79f9147734a2c958ddf2da71783d5",
+        "click_hits_before": 0,
+        "click_hits_after": 0
+      }
+    },
+    {
+      "name": "c_approved_click_executes",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "click_hits": 1,
+        "content": "Clicked element: #count"
+      }
+    },
+    {
+      "name": "c_browser_session_closed",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "session_state": {
+          "backend": "playwright",
+          "started": false,
+          "started_at": 0.0,
+          "last_used_at": 0.0,
+          "idle_seconds": 0.0
+        }
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_C.json",
+    "c_screenshot.png"
+  ],
+  "finished_at_utc": "2026-12-23T09:31:02.184423+00:00",
+  "extract": {
+    "content": "The reactor output at the fixture site is 42 megawatts.",
+    "url": null,
+    "source_url": "http://127.0.0.1:54840/report"
+  },
+  "source_url": "http://127.0.0.1:54840/report",
+  "fixture_hits": {
+    "fact_hits": 2,
+    "click_hits": 1
+  },
+  "browser": "real Chromium via Playwright; fixture served on loopback"
+}

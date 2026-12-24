@@ -1,0 +1,105 @@
+{
+  "mission_id": "OJ-P13-M01",
+  "generated_at_utc": "2026-12-23T09:33:13.997434+00:00",
+  "scenarios": [
+    {
+      "scenario": "A",
+      "title": "Chat / voice interaction",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 13,
+      "checks_total": 13,
+      "artifacts": [
+        "scenario_A.json",
+        "sse_stream.txt",
+        "voice_telemetry.jsonl"
+      ]
+    },
+    {
+      "scenario": "B",
+      "title": "Desktop + file multi-step",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 11,
+      "checks_total": 11,
+      "artifacts": [
+        "scenario_B.json",
+        "b_receipts/"
+      ]
+    },
+    {
+      "scenario": "C",
+      "title": "Browser research",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 7,
+      "checks_total": 7,
+      "artifacts": [
+        "scenario_C.json",
+        "c_screenshot.png"
+      ]
+    },
+    {
+      "scenario": "D",
+      "title": "Memory / context",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 9,
+      "checks_total": 9,
+      "artifacts": [
+        "scenario_D.json",
+        "d_memory_stats.json",
+        "d_project_context.json"
+      ]
+    },
+    {
+      "scenario": "E",
+      "title": "Security / approval",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 9,
+      "checks_total": 9,
+      "artifacts": [
+        "scenario_E.json"
+      ]
+    },
+    {
+      "scenario": "F",
+      "title": "GUI / API / CLI parity",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 8,
+      "checks_total": 8,
+      "artifacts": [
+        "scenario_F.json",
+        "f_routes.json",
+        "f_gui_chat.png",
+        "f_cli_status.json",
+        "gui_stdout.log",
+        "gui_stderr.log"
+      ]
+    },
+    {
+      "scenario": "G",
+      "title": "Recovery / performance / status",
+      "status": "PASS",
+      "critical_failed": [],
+      "checks_passed": 8,
+      "checks_total": 8,
+      "artifacts": [
+        "scenario_G.json",
+        "g_latency_samples.json",
+        "g_status.json"
+      ]
+    }
+  ],
+  "pass_count": 7,
+  "fail_count": 0,
+  "not_run_count": 0,
+  "all_pass": true,
+  "real_mic_owner_trials": "NOT VERIFIED (synthetic loop only; owner-run trials not performed)",
+  "simulated_labels": [
+    "B: FixtureDesktopBackend is a simulated desktop backend",
+    "A/G voice: synthetic listener/STT/TTS fakes"
+  ]
+}

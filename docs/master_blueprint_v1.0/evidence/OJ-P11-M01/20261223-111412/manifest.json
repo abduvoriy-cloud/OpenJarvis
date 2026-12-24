@@ -1,0 +1,104 @@
+{
+  "mission": "OJ-P11-M01",
+  "title": "Channels/connectors/MCP/skills inventory verification",
+  "timestamp": "20261223-111412",
+  "generated_at_utc": "2026-12-23T06:28:34.369770+00:00",
+  "file_count": 19,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 4481,
+      "sha256": "96ee4b86cbac90d89690ad1e76297bf9388cc75d176482b43bc7b98a40838011"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2040,
+      "sha256": "3e0ce6bf00985960ba8da831008b5f74a02940727f435ba3347a68ede28a8823"
+    },
+    {
+      "name": "channels_inventory.json",
+      "bytes": 20000,
+      "sha256": "d4c72b357f8651bb3b06b9a68bbf14f39a52237b1e39275e9474240a79eaa158"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 1588,
+      "sha256": "05b6b14d550506bfd4bb19bcc5dcfd0059ecf604b82d969c6afc7c9208049e99"
+    },
+    {
+      "name": "config_summary.json",
+      "bytes": 563,
+      "sha256": "4955994fb8abb97d9d942ee7a8a43e6d763d062be3813775f04fa660ee2245cd"
+    },
+    {
+      "name": "connectors_inventory.json",
+      "bytes": 12452,
+      "sha256": "ae8ad93fa31f9a6905e37ff5ffea086ad870a023db9a93a8903d77e515f0e231"
+    },
+    {
+      "name": "endpoints.json",
+      "bytes": 18818,
+      "sha256": "502c0a17fa8e96b5d5fb916fa895c41a8df5597e975aed568ac2b3108e8602b3"
+    },
+    {
+      "name": "endpoints_agent_manager.json",
+      "bytes": 14043,
+      "sha256": "9b9ed1ad29293f51bf4c3c9ae4a09b04135bfd08c2979218683fe7d7e9993a7e"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 5682,
+      "sha256": "aa2f2cbf30133733919222b0b37855f8a4e963ec175bdca786d87926d52e5860"
+    },
+    {
+      "name": "INVENTORY.md",
+      "bytes": 24818,
+      "sha256": "e82271625bafc902e606c612d76f601b4d6a96a2d887d633f1f85c802d8d50d5"
+    },
+    {
+      "name": "mcp_inventory.json",
+      "bytes": 2134,
+      "sha256": "406c723c5001ba094c11527771406dd7ecdf33ec4f3b4320a5ba6769bf1686fe"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 6891,
+      "sha256": "50e001a20e98a33977fcd41c29c629616c6371d6bd832279d600cc2cc76a552c"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 860,
+      "sha256": "9d16b84888dc668f1e557c38288f3d263828b1ffac58f7df5a102c8c6311afa4"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 1160,
+      "sha256": "5bd39201632a829ebf4d0b6b5e08b5b76a5081afd6f5ae8764b6bd932e8cbd11"
+    },
+    {
+      "name": "probe_summary.json",
+      "bytes": 682,
+      "sha256": "e82d34f955f2d6f80f00b90e6307104e286120f80fc8c8cacfb0c346e7ff1a63"
+    },
+    {
+      "name": "pytest_packages.txt",
+      "bytes": 3374,
+      "sha256": "22a2f6d95cb5370164558b419dfbc3b4db858e57a36397eb39c01e640d67b642"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 3262,
+      "sha256": "6b4ec2ffc2cd78617d9b6dbdd0d3a9a2f096062aa2ab83d132fcab8d3f350234"
+    },
+    {
+      "name": "skills_inventory.json",
+      "bytes": 12867,
+      "sha256": "6aa5ae2fc7cdc77c5e13adc87084081ac07b770e84f0c0ce7a028b4aa65f62b4"
+    },
+    {
+      "name": "tests_inventory.json",
+      "bytes": 4467,
+      "sha256": "ef0846e960740145b32400a83a4a8ea52f9e8340900b1974cf2f850924076049"
+    }
+  ]
+}

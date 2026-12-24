@@ -1,0 +1,104 @@
+{
+  "mission": "OJ-P16-M01",
+  "home_isolated": true,
+  "simulated_components": [
+    "system.ask stubbed for tick execution (no LLM call)"
+  ],
+  "checks": {
+    "discover_manifests": {
+      "ok": true,
+      "detail": "['denied_op', 'probe_op', 'sched_op']"
+    },
+    "capability_denied_blocks_activate": {
+      "ok": true,
+      "detail": ""
+    },
+    "capability_denied_no_task": {
+      "ok": true,
+      "detail": ""
+    },
+    "activate_allowed_operator": {
+      "ok": true,
+      "detail": "operator:probe_op"
+    },
+    "run_once_tick": {
+      "ok": true,
+      "detail": "probe-tick"
+    },
+    "heartbeat_recorded": {
+      "ok": true,
+      "detail": ""
+    },
+    "status_healthy_after_tick": {
+      "ok": true,
+      "detail": "healthy"
+    },
+    "rate_limit_throttles_second_tick": {
+      "ok": true,
+      "detail": "wait=1.00s"
+    },
+    "rate_limit_prevents_ask": {
+      "ok": true,
+      "detail": "1"
+    },
+    "scheduler_tick_success": {
+      "ok": true,
+      "detail": "probe-tick"
+    },
+    "scheduler_heartbeat_recorded": {
+      "ok": true,
+      "detail": ""
+    },
+    "scheduler_status_healthy": {
+      "ok": true,
+      "detail": "healthy"
+    },
+    "metrics_collected": {
+      "ok": true,
+      "detail": "{'total_calls': 0}"
+    },
+    "cli_list": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_info": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_status": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_logs": {
+      "ok": true,
+      "detail": "rc=0"
+    },
+    "cli_metrics": {
+      "ok": true,
+      "detail": "rc=0"
+    }
+  },
+  "all_pass": true,
+  "cli": {
+    "list": {
+      "rc": 0,
+      "output_ascii": "                                   Operators                                   \n\n ID              Name            Schedule        Tools           Version \n\n denied_op       Denied          interval:300    web_search      0.1.0   \n                 Operator                                                \n probe_op        Probe Operator  interval:300    think           0.1.0   \n sched_op        Scheduled       interval:300    think           0.1.0   \n                 Probe Operator                                          \n knowledge_cur  Knowledge       interval:7200   memory_search,  0.1.0   \n                 Curator                         knowledge_add          \n                 Operator                        knowledge_add          \n                                                 (+2)                    \n news_digest     News Digest     cron:0 8 * * *  web_search,     0.1.0   \n                 Operator                        memory_store,           \n                                                 memory_retrie          \n                                                 (+1)                    \n researcher      Research        interval:1800   web_search,     0.1.0   \n                 Operator                        memory_store,           \n                                                 memory_retrie          \n                                                 (+2)                    \n system_monitor  System Monitor  interval:300    think,          0.1.0   \n                 Operator                        memory_store,           \n                                                 memory_retrie          \n\n"
+    },
+    "info": {
+      "rc": 0,
+      "output_ascii": "Probe Operator (probe_op)\n  Version: 0.1.0\n  Author: unknown\n  Description: OJ-P16-M01 live probe operator\n  Schedule: interval = 300\n  Tools: think\n  Max turns: 20\n  Temperature: 0.3\n  Metrics: total_calls\n  Required capabilities: memory:read\n  Settings: rate_limit_rpm=60, rate_limit_burst=1, \nheartbeat_timeout_seconds=120\n  System prompt: Probe operator....\n"
+    },
+    "status": {
+      "rc": 0,
+      "output_ascii": "                                Operator Status                                \n\n                                                             Last      \n ID        Status    Health    Last run  Next run  Failures  error     \n\n denied_  registe  registe  never     -         0/0                 \n probe_op  active    pending   never     2026-12  0/0                 \n sched_op  active    healthy   2026-12  2026-12  0/0                 \n knowled  registe  registe  never     -         0/0                 \n news_di  registe  registe  never     -         0/0                 \n researc  registe  registe  never     -         0/0                 \n system_  registe  registe  never     -         0/0                 \n\n"
+    },
+    "logs": {
+      "rc": 0,
+      "output_ascii": "                               Logs for sched_op                               \n\n Started                   Finished                   Success  Result     \n\n 2026-12-24T12:09:08.578  2026-12-24T12:09:08.5781  yes      probe-tick \n\n"
+    },
+    "metrics": {
+      "rc": 0,
+      "output_ascii": "{\n  \"total_calls\": 0\n}\n"
+    }
+  }
+}

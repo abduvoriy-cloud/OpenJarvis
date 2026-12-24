@@ -1,0 +1,64 @@
+{
+  "mission": "OJ-P5-M02",
+  "title": "Vision latency & reliability hardening",
+  "phase": "Phase 5",
+  "priority": "Medium",
+  "timestamp": "20261223-080609",
+  "captured_at_utc": "2026-12-23T08:06:09.535403+00:00",
+  "dependencies": {
+    "OJ-P5-M01": {
+      "status": "DONE",
+      "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P5-M01/ (tracker DONE; evidence papkasi ushbu docs tree ichida alohida saqlanmagan - halol qayd)"
+    },
+    "OJ-P12-M01": {
+      "status": "DONE",
+      "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P12-M01/20261222-211031/"
+    }
+  },
+  "previous_mission": "OJ-P11-M02",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 712,
+    "modified": 341,
+    "untracked": 371,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "scope": [
+    "src/openjarvis/vision/capture.py",
+    "src/openjarvis/vision/ocr.py",
+    "src/openjarvis/vision/service.py",
+    "src/openjarvis/tools/desktop.py",
+    "src/openjarvis/tools/vision_tools.py",
+    "src/openjarvis/cli/vision_cmd.py",
+    "tests/vision/test_latency_reliability.py (new)",
+    "evidence/OJ-P5-M02/20261223-080609/ (benchmark + timeout probe)"
+  ],
+  "preflight_findings": [
+    "capture_screen() has no region/crop parameter; WindowsDesktopBackend.capture always captures the full virtual screen and scales it to max_width/max_height.",
+    "ocr normalization has no confidence field; VisionService has no OCR-first path or heuristic confidence threshold.",
+    "VisionService.analyze() has no timeout/deadline and no bounded retry loop around provider.understand(); capture/OCR timeouts are passed only as defaults.",
+    "VisionObservationResult has no latency breakdown/trace timings.",
+    "CLI `jarvis vision ask` and VisionScreenTool have no --region / --ocr-first / timeout options.",
+    "Existing vision tests: tests/vision (27 tests), tests/test_vision_system.py (22), tests/cli/test_ask_vision.py (8), tests/tools/test_open_app_and_screen_vision.py (7), tests/speech/test_vision_intent.py (5), tests/test_vision.py (6).",
+    "P5-M01 is marked DONE in tracker/blueprint; its evidence folder is not present in docs/master_blueprint_v1.0/evidence/ (recorded honestly). P12-M01 evidence present with vision component baseline 1298.8/1523.5 ms vs M6 129750 ms."
+  ],
+  "plan": {
+    "fail_before": [
+      "region crop API (missing parse_region/region kwargs)",
+      "OCR confidence + ocr_first path (missing)",
+      "timeout + bounded retry (missing VisionTimeoutError)",
+      "latency timings/trace in VisionObservationResult",
+      "CLI/tool region, ocr_first, timeout passthrough"
+    ],
+    "isolated_probe": "probe_vision_latency.py in evidence dir: real local screen capture full vs region (no screen content persisted), OCR-first deterministic pipeline timing, simulated slow-provider timeout + retry probe; no network/credentials.",
+    "simulated_label": "VLM/QA model inference latency is NOT run live (Ollama has no loaded model and a cold 4B CPU QA takes ~130 s); model path timeout/retry is deterministic simulated provider; capture/OCR measurements are real local components."
+  }
+}

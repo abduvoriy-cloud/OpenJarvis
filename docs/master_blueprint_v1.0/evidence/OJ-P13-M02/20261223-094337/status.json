@@ -1,0 +1,52 @@
+{
+  "components": [
+    {
+      "available": false,
+      "component_id": "supervisor",
+      "detail": "runtime status directory is not present (status unknown)",
+      "instance_id": "",
+      "reason": "missing",
+      "sequence": null,
+      "source": "runtime_status",
+      "status": "unknown",
+      "updated_at": null
+    },
+    {
+      "available": false,
+      "component_id": "recovery",
+      "detail": "no runtime status publisher is authorized for recovery in v1",
+      "instance_id": "",
+      "reason": "no_publisher",
+      "sequence": null,
+      "source": "runtime_status",
+      "status": "unknown",
+      "updated_at": null
+    },
+    {
+      "available": false,
+      "component_id": "model_runtime",
+      "detail": "runtime status directory is not present (status unknown)",
+      "instance_id": "",
+      "reason": "missing",
+      "sequence": null,
+      "source": "runtime_status",
+      "status": "unknown",
+      "updated_at": null
+    }
+  ],
+  "daemon": {
+    "host": "",
+    "log_file": "C:\\Users\\i7\\.openjarvis\\server.log",
+    "message": "Server is not running.",
+    "pid": null,
+    "port": null,
+    "ready": false,
+    "running": false,
+    "state": "not_running",
+    "uptime_seconds": null,
+    "url": ""
+  },
+  "kind": "jarvis_status",
+  "overall_status": "unverified",
+  "readonly": true
+}

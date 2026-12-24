@@ -1,0 +1,12 @@
+﻿[
+    {
+        "path":  "status\\browser_automation.json",
+        "size":  316,
+        "sha256":  "531922315B9BA2380B4E893F974A6FA719E70EFF71CAA42D369C6F4656BB8723"
+    },
+    {
+        "path":  "status\\computer_intelligence.json",
+        "size":  859,
+        "sha256":  "B9293BC7CD7B97748C680FA46AF507083C38293E8EDA08BBBAB881C87AC3F28D"
+    }
+]

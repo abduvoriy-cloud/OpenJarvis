@@ -1,0 +1,25 @@
+{
+  "mission": "OJ-P6-M02",
+  "simulated": true,
+  "receipt_id": "rcpt_537e3727ab9c4fe4ab0fd956fcf40153",
+  "receipt_status": "VERIFIED",
+  "action_status": "VERIFIED",
+  "action_verification": {
+    "status": "VERIFIED",
+    "verifier": "mission15.file_write_read_back",
+    "method": "written file was reopened through a validated handle and read back",
+    "evidence": {
+      "content_read_back_matched": true
+    }
+  },
+  "postconditions": [
+    {
+      "condition": "written content is reopened and read back consistently",
+      "status": "verified"
+    }
+  ],
+  "file_content_matches": true,
+  "content_absent_from_receipt": true,
+  "desktop_backend_actions": 0,
+  "temp_leftovers": []
+}

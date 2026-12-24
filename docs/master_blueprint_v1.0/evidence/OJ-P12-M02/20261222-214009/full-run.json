@@ -1,0 +1,367 @@
+{
+  "mission": "OJ-P12-M02",
+  "command": "pytest tests -n auto -q --tb=short --junitxml=junit.xml",
+  "started_at_utc": "2026-12-22T16:46:25.143453+00:00",
+  "finished_at_utc": "2026-12-22T17:03:46.949795+00:00",
+  "duration_s": 1041.81,
+  "returncode": 1,
+  "stdout_last_lines": [
+    "    @app.on_event(\"shutdown\")",
+    "",
+    "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+    "=========================== short test summary info ===========================",
+    "FAILED tests/integration/test_browser_intelligence_workflow.py::test_a_purchase_click_is_blocked_without_acting_or_verifying",
+    "FAILED tests/integration/test_desktop_workflow.py::test_tell_me_whether_the_action_succeeded",
+    "FAILED tests/tools/test_desktop_live.py::TestLivePointerReadback::test_cursor_position_and_same_point_move_verify",
+    "3 failed, 15396 passed, 218 skipped, 1014 warnings in 1035.00s (0:17:14)"
+  ],
+  "stderr_last_lines": [],
+  "junit": {
+    "tests_total": 15617,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 218,
+    "suites": [
+      {
+        "name": "pytest",
+        "tests": 15617,
+        "failures": 3,
+        "errors": 0,
+        "skipped": 218,
+        "time": 1034.673,
+        "timestamp": "2026-12-22T21:46:30.603424+05:00",
+        "hostname": "DESKTOP-7FD5FBN"
+      }
+    ],
+    "skipped_reason_counts": {
+      "filesystem does not permit creating symlinks": 52,
+      "POSIX quickstart": 27,
+      "could not import 'anthropic': No module named 'anthropic'": 24,
+      "POSIX shell script": 9,
+      "Requires Ollama with nomic-embed-text (start `ollama serve` then `ollama pull nomic-embed-text`)": 9,
+      "cryptography not installed": 7,
+      "fake sysfs uses ':' in directory names, which Windows forbids": 7,
+      "needs a POSIX bash to execute the release workflow step": 6,
+      "Native Windows uses the PowerShell installer": 6,
+      "needs a POSIX bash to run the sidecar download script": 5,
+      "Windows chmod cannot express mode bits; DACL coverage is in tests/core/test_file_permissions_windows.py": 5,
+      "collection skipped": 4,
+      "ATLASCLOUD_API_KEY not set": 4,
+      "could not import 'openjarvis.tools.storage.faiss_backend': faiss is required for FAISSMemory. Install it with: pip install faiss-cpu  (or faiss-gpu)": 3,
+      "could not import 'colbert': No module named 'colbert'": 3,
+      "host does not permit creating symbolic links": 3,
+      "HERMES_AGENT_PATH or OPENCLAW_PATH not set": 3,
+      "Unix permission bits are not checked on Windows": 3,
+      "MINIMAX_API_KEY not set": 3,
+      "No knowledge.db found": 2,
+      "POSIX-only": 2,
+      "Docker exec-form ENTRYPOINT semantics need a POSIX shell": 2,
+      "set OPENJARVIS_RUN_LIVE_COMPUTER_E2E=1 to run live desktop E2E tests": 2,
+      "could not import 'polars': No module named 'polars'": 2,
+      "textual not installed": 1,
+      "could not import 'cryptography': No module named 'cryptography'": 1,
+      "the hybrid agent's bash helper needs bash on PATH": 1,
+      "No Gmail credentials configured": 1,
+      "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\model-link')": 1,
+      "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_convert_refuses_empty_dir0\\\\empty-target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_convert_refuses_empty_dir0\\\\model-link')": 1,
+      "WebChatChannel is in-memory and always succeeds": 1,
+      "Linux procfs start times": 1,
+      "Requires macOS": 1,
+      "Requires Linux": 1,
+      "Bash writer": 1,
+      "could not import 'apple_fm_sdk': No module named 'apple_fm_sdk'": 1,
+      "Rust BM25Memory PyO3 bindings do not expose delete()": 1,
+      "Rust BM25Memory PyO3 bindings do not expose clear()": 1,
+      "could not import 'pearl_mining': No module named 'pearl_mining'": 1,
+      "torch is installed; cannot test missing-torch path": 1,
+      "wasmtime not installed": 1,
+      "POSIX symlink open": 1,
+      "kokoro installed (openjarvis[voice]); health() is True": 1,
+      "zeus-apple-silicon not installed": 1,
+      "Symlink permission semantics differ on Windows": 1,
+      "Creating directory symlinks is not permitted on this host": 1,
+      "resource limits and os.setsid are POSIX-only": 1,
+      "POSIX dir_fd race test": 1,
+      "this run was given --basetemp, so it cannot test its absence": 1
+    },
+    "failed_cases": [
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_a_purchase_click_is_blocked_without_acting_or_verifying",
+        "message": "KeyError: 'receipts'"
+      },
+      {
+        "test": "tests.integration.test_desktop_workflow::test_tell_me_whether_the_action_succeeded",
+        "message": "KeyError: 'receipts'"
+      },
+      {
+        "test": "tests.tools.test_desktop_live.TestLivePointerReadback::test_cursor_position_and_same_point_move_verify",
+        "message": "AssertionError: VerificationResult(status=<VerificationStatus.VERIFICATION_FAILED: 'verification_failed'>, verifier='desktop_move.cursor_position', evidence={'state_read_back_matched': False})\nassert <Verification...ation_failed'> == <Verification...D: 'verified'>\n  \n  #x1B[0m#x1B[91m- verified#x1B[39;49;00m#x1B[90m#x1B[39;49;00m\n  #x1B[92m+ verification_failed#x1B[39;49;00m#x1B[90m#x1B[39;49;00m"
+      }
+    ],
+    "error_cases": [],
+    "skipped_sample": [
+      {
+        "test": "::tests.evals.comparison.test_table_gen",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_colbert",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_embeddings",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_faiss",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "tests.cli.test_dashboard.TestDashboard::test_run_import",
+        "reason": "textual not installed"
+      },
+      {
+        "test": "tests.connectors.test_connector_health::test_knowledge_store_has_data",
+        "reason": "No knowledge.db found"
+      },
+      {
+        "test": "tests.connectors.test_connector_health::test_knowledge_store_sources_have_chunks",
+        "reason": "No knowledge.db found"
+      },
+      {
+        "test": "tests.cli.test_vault_cmd.TestVaultCmd::test_vault_roundtrip",
+        "reason": "could not import 'cryptography': No module named 'cryptography'"
+      },
+      {
+        "test": "tests.core.test_process_teardown.TestHardTimeoutHelpers::test_mini_swe_agent_helper_raises_timeout",
+        "reason": "the hybrid agent's bash helper needs bash on PATH"
+      },
+      {
+        "test": "tests.core.test_utils.TestProcessAlive::test_unreaped_zombie_is_not_alive",
+        "reason": "POSIX-only"
+      },
+      {
+        "test": "tests.core.test_utils.TestTerminateProcess::test_posix_escalates_to_sigkill",
+        "reason": "POSIX-only"
+      },
+      {
+        "test": "tests.channels.test_tier1_gmail.TestLive::test_gmail_send_live",
+        "reason": "No Gmail credentials configured"
+      },
+      {
+        "test": "tests.deploy.test_render_blueprint::test_render_selects_cloud_engine_through_the_serve_cli",
+        "reason": "Docker exec-form ENTRYPOINT semantics need a POSIX shell"
+      },
+      {
+        "test": "tests.deploy.test_render_blueprint::test_docker_and_compose_command_overrides_remain_jarvis_subcommands",
+        "reason": "Docker exec-form ENTRYPOINT semantics need a POSIX shell"
+      },
+      {
+        "test": "tests.deployment.test_desktop_notarization_preflight::test_preflight_handles_notarytool_exit_status[OK-0-Apple notarization preflight OK]",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.deployment.test_desktop_notarization_preflight::test_preflight_handles_notarytool_exit_status[Invalid credentials (401)-1-invalid credentials (HTTP 401)]",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.deployment.test_desktop_notarization_preflight::test_preflight_handles_notarytool_exit_status[Invalid or inaccessible developer team ID-1-APPLE_ID is not a member of team APPLE_TEAM_ID]",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.deployment.test_desktop_notarization_preflight::test_preflight_handles_notarytool_exit_status[required agreement-1-the team has no in-effect agreement]",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.deployment.test_desktop_notarization_preflight::test_preflight_handles_notarytool_exit_status[temporary network failure-1-failed after 3 attempts]",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.deployment.test_desktop_release_publish::test_download_aliases_copy_the_verified_versioned_files",
+        "reason": "needs a POSIX bash to execute the release workflow step"
+      },
+      {
+        "test": "tests.computer.test_live_e2e::test_live_observation_windows_inspect_plans_verify_with_audit_safe_receipt",
+        "reason": "set OPENJARVIS_RUN_LIVE_COMPUTER_E2E=1 to run live desktop E2E tests"
+      },
+      {
+        "test": "tests.computer.test_live_e2e::test_live_isolated_notepad_tab_e2e",
+        "reason": "set OPENJARVIS_RUN_LIVE_COMPUTER_E2E=1 to run live desktop E2E tests"
+      },
+      {
+        "test": "tests.cli.test_model_convert.TestModelConvert::test_force_replaces_symlink_without_touching_target",
+        "reason": "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-tem"
+      },
+      {
+        "test": "tests.cli.test_model_convert.TestModelConvert::test_convert_refuses_empty_directory_symlink_without_force",
+        "reason": "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1155\\\\popen-gw5\\\\test_convert_refuses_empty_dir0\\\\empty-target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pyte"
+      },
+      {
+        "test": "tests.channels.test_channel_contract::test_send_no_credentials_returns_false[webchat]",
+        "reason": "WebChatChannel is in-memory and always succeeds"
+      },
+      {
+        "test": "tests.cli.test_daemon_cmd.TestPidLiveness::test_pid_reused_after_registration_does_not_block_or_get_signaled",
+        "reason": "Linux procfs start times"
+      },
+      {
+        "test": "tests.integration.test_atlascloud_cloud.TestAtlasCloudIntegration::test_basic_chat",
+        "reason": "ATLASCLOUD_API_KEY not set"
+      },
+      {
+        "test": "tests.integration.test_atlascloud_cloud.TestAtlasCloudIntegration::test_streaming",
+        "reason": "ATLASCLOUD_API_KEY not set"
+      },
+      {
+        "test": "tests.integration.test_atlascloud_cloud.TestAtlasCloudIntegration::test_tool_calling",
+        "reason": "ATLASCLOUD_API_KEY not set"
+      },
+      {
+        "test": "tests.integration.test_atlascloud_cloud.TestAtlasCloudIntegration::test_health_and_list_models",
+        "reason": "ATLASCLOUD_API_KEY not set"
+      },
+      {
+        "test": "tests.hardware.test_hardware_profiles.TestTotalRamGb::test_total_ram_gb_darwin",
+        "reason": "Requires macOS"
+      },
+      {
+        "test": "tests.hardware.test_hardware_profiles.TestTotalRamGb::test_total_ram_gb_linux",
+        "reason": "Requires Linux"
+      },
+      {
+        "test": "tests.install.test_bg_state::test_bash_writer_and_python_reader_share_the_marker_protocol",
+        "reason": "Bash writer"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_node_is_rejected_before_npm_changes[18.20.0]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_node_is_rejected_before_npm_changes[20.19.0]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_node_is_rejected_before_npm_changes[22.21.9]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_node_is_rejected_before_npm_changes[23.10.0]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_node_is_rejected_before_npm_changes[25.0.0]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_python_is_rejected_before_any_install[3.10]",
+        "reason": "POSIX quickstart"
+      },
+      {
+        "test": "tests.install.test_quickstart_prerequisites::test_unsupported_python_is_rejected_before_any_install[3.14]",
+        "reason": "POSIX quickstart"
+      }
+    ],
+    "slowest_25": [
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_open_the_relevant_result_from_a_page_link",
+        "time_s": 139.57
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_search_this_page_for_a_term",
+        "time_s": 94.71
+      },
+      {
+        "test": "tests.analytics.test_project_key.TestNoDuplicateLiteral::test_the_key_exists_once_in_the_package",
+        "time_s": 52.33
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_find_the_official_documentation_with_configured_web_search",
+        "time_s": 51.8
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveLifecycle::test_timeout_is_honest_and_the_session_still_works",
+        "time_s": 51.1
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_open_this_website_and_summarize",
+        "time_s": 44.36
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_find_contact_information_on_a_page",
+        "time_s": 37.43
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveOpenAndRead::test_read_reports_the_live_dom_structure",
+        "time_s": 35.88
+      },
+      {
+        "test": "tests.cli.test_daemon_cmd::test_subprocess_registers_actual_python_pid",
+        "time_s": 35.09
+      },
+      {
+        "test": "tests.cli.test_cli.TestStartupResilience::test_importing_cli_does_not_import_numpy",
+        "time_s": 34.86
+      },
+      {
+        "test": "tests.integration.test_mission4_full_integration::test_h_restart_persistence_across_real_subprocesses",
+        "time_s": 34.2
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveOpenAndRead::test_open_reports_real_title_text_and_verified_evidence",
+        "time_s": 33.39
+      },
+      {
+        "test": "tests.channels.test_channel_contract::test_connect_no_credentials_no_crash[whatsapp_baileys]",
+        "time_s": 31.96
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveLifecycle::test_status_reports_the_live_page_without_page_content",
+        "time_s": 30.6
+      },
+      {
+        "test": "tests.deployment.test_packaging::test_sdist_omits_desktop_binaries_and_rebuilds_runtime_wheel",
+        "time_s": 30.24
+      },
+      {
+        "test": "tests.cli.test_digest_cmd::test_digest_process_does_not_exit_before_playback_finishes",
+        "time_s": 28.81
+      },
+      {
+        "test": "tests.orchestration.test_durable_orchestration::test_fresh_process_reads_persisted_orchestration_run",
+        "time_s": 27.62
+      },
+      {
+        "test": "tests.evals.test_benchmark_datasets.TestDatasetInstantiation::test_terminalbench",
+        "time_s": 19.1
+      },
+      {
+        "test": "tests.orchestration.test_mission91_integration::test_app_intel_is_the_only_application_context_implementation",
+        "time_s": 18.67
+      },
+      {
+        "test": "tests.speech.test_device_consistency::test_capture_opens_the_configured_device_not_the_host_default",
+        "time_s": 18.22
+      },
+      {
+        "test": "tests.speech.test_audio_device::test_import_does_not_open_a_stream",
+        "time_s": 16.29
+      },
+      {
+        "test": "tests.speech.test_duplicate_wake_real_model::test_real_model_one_clip_then_silence_yields_exactly_one_wake",
+        "time_s": 15.58
+      },
+      {
+        "test": "tests.memory.test_persistent_intelligence::test_fact_write_is_recalled_and_managed_by_fresh_processes",
+        "time_s": 13.62
+      },
+      {
+        "test": "tests.speech.test_wake_word::test_module_does_not_import_audio_or_network_libraries",
+        "time_s": 13.37
+      },
+      {
+        "test": "tests.orchestration.test_coordinator::test_failed_verification_triggers_exactly_one_recovery_attempt",
+        "time_s": 12.06
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "mission": "OJ-P5-M02",
+  "captured_at_utc": "2026-12-23T08:20:05.415491+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 712,
+    "modified": 341,
+    "untracked": 371,
+    "staged": 0
+  },
+  "source_files_modified_by_mission": [
+    "src/openjarvis/tools/desktop.py",
+    "src/openjarvis/vision/capture.py",
+    "src/openjarvis/vision/ocr.py",
+    "src/openjarvis/vision/service.py",
+    "src/openjarvis/tools/vision_tools.py",
+    "src/openjarvis/cli/vision_cmd.py"
+  ],
+  "source_files_added_by_mission": [
+    "tests/vision/test_latency_reliability.py"
+  ],
+  "docs_added_by_mission": [
+    "docs/master_blueprint_v1.0/evidence/OJ-P5-M02/20261223-080609/"
+  ],
+  "config_unchanged": true,
+  "runtime_policy_invariants_preserved": true,
+  "vlm_live_qa_verified": false,
+  "simulated_model_probe": true,
+  "real_capture_ocr_measured": true,
+  "screenshots_or_ocr_text_persisted": false,
+  "credentials_read_or_printed": false,
+  "external_writes_performed": false,
+  "fail_before_captured": false,
+  "fail_before_note": "New tests were written alongside the implementation; only the existing vision baseline (97 passed) was captured before edits.",
+  "production_config_unchanged": true
+}

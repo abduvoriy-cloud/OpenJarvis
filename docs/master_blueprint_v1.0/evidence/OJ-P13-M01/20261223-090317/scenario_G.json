@@ -1,0 +1,288 @@
+{
+  "scenario": "G",
+  "title": "Recovery / performance / status",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "g_status_publisher_honest",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "overall": "UNKNOWN",
+        "summary": {
+          "READY": 5,
+          "STANDBY": 1,
+          "DEGRADED": 0,
+          "FAILED": 0,
+          "UNKNOWN": 1
+        },
+        "component_count": 7,
+        "components": [
+          {
+            "name": "api",
+            "state": "READY",
+            "reason": "server is responding",
+            "stale": false
+          },
+          {
+            "name": "ollama",
+            "state": "READY",
+            "reason": "Ollama responded to a live probe",
+            "stale": false
+          },
+          {
+            "name": "gui",
+            "state": "READY",
+            "reason": "GUI requested status heartbeat",
+            "stale": false
+          },
+          {
+            "name": "wake",
+            "state": "UNKNOWN",
+            "reason": "no wake session record found",
+            "stale": false
+          },
+          {
+            "name": "memory",
+            "state": "READY",
+            "reason": "automatic memory service enabled",
+            "stale": false
+          },
+          {
+            "name": "browser",
+            "state": "STANDBY",
+            "reason": "Playwright installed; no browser session initialized",
+            "stale": false
+          },
+          {
+            "name": "vision",
+            "state": "READY",
+            "reason": "Windows OCR available (2 language(s))",
+            "stale": false
+          }
+        ],
+        "note": "overall UNKNOWN is honest when the isolated home has no wake session record"
+      }
+    },
+    {
+      "name": "g_status_wake_not_fabricated",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "wake": {
+          "name": "wake",
+          "state": "UNKNOWN",
+          "reason": "no wake session record found",
+          "stale": false
+        },
+        "note": "no wake listener runs in the isolated home; status must say UNKNOWN"
+      }
+    },
+    {
+      "name": "g_ollama_ps_cpu_only_size_vram_zero",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "loaded_models": [
+          {
+            "name": "qwen3.5:4b",
+            "size_vram": 0,
+            "size": 3661616904
+          }
+        ],
+        "found": true,
+        "size_vram": 0
+      }
+    },
+    {
+      "name": "g_api_stop_port_closed",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "tag": "api1",
+        "was_running": true,
+        "stopped": true,
+        "port_closed": true
+      }
+    },
+    {
+      "name": "g_api_recovers_after_restart",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "restart_s": 31.59,
+        "health": 200,
+        "info": {
+          "model": "qwen3.5:4b",
+          "agent": "jarvis",
+          "engine": "ollama"
+        }
+      }
+    },
+    {
+      "name": "g_sse_latency_samples_ok",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "samples_ms": [
+          16399.1,
+          3482.3,
+          3654.2,
+          5176.2,
+          5949.0
+        ],
+        "answers_ok": true
+      }
+    },
+    {
+      "name": "g_p95_within_budget_or_deviation_recorded",
+      "ok": true,
+      "critical": false,
+      "detail": {
+        "p95_ms": 16399.1,
+        "mean_ms": 6932.2,
+        "p50_ms": 5176.2,
+        "budget_ms": 20000.0,
+        "within_budget": true,
+        "deviation_recorded": false
+      }
+    },
+    {
+      "name": "g_ollama_unloaded_after_run",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "ps_after": []
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_G.json",
+    "g_latency_samples.json",
+    "g_status.json"
+  ],
+  "finished_at_utc": "2026-12-23T09:33:13.359667+00:00",
+  "status_report": {
+    "overall": "UNKNOWN",
+    "summary": {
+      "READY": 5,
+      "STANDBY": 1,
+      "DEGRADED": 0,
+      "FAILED": 0,
+      "UNKNOWN": 1
+    },
+    "components": [
+      {
+        "name": "api",
+        "state": "READY",
+        "reason": "server is responding",
+        "updated_at": 1798018314.9601161,
+        "ttl": 30.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {}
+      },
+      {
+        "name": "ollama",
+        "state": "READY",
+        "reason": "Ollama responded to a live probe",
+        "updated_at": 1798018314.9744503,
+        "ttl": 120.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {
+          "version": "0.40.25"
+        }
+      },
+      {
+        "name": "gui",
+        "state": "READY",
+        "reason": "GUI requested status heartbeat",
+        "updated_at": 1798018314.966929,
+        "ttl": 30.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {}
+      },
+      {
+        "name": "wake",
+        "state": "UNKNOWN",
+        "reason": "no wake session record found",
+        "updated_at": 1798018314.9744503,
+        "ttl": 120.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {}
+      },
+      {
+        "name": "memory",
+        "state": "READY",
+        "reason": "automatic memory service enabled",
+        "updated_at": 1798018314.9744503,
+        "ttl": 120.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {
+          "backend": "local",
+          "db_exists": "true"
+        }
+      },
+      {
+        "name": "browser",
+        "state": "STANDBY",
+        "reason": "Playwright installed; no browser session initialized",
+        "updated_at": 1798018314.9744503,
+        "ttl": 120.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {
+          "available": "true",
+          "backend": "playwright",
+          "initialized": "false"
+        }
+      },
+      {
+        "name": "vision",
+        "state": "READY",
+        "reason": "Windows OCR available (2 language(s))",
+        "updated_at": 1798018314.9744503,
+        "ttl": 120.0,
+        "age_seconds": 0.9,
+        "stale": false,
+        "details": {
+          "languages": "2"
+        }
+      }
+    ]
+  },
+  "api_ps_loaded": [
+    {
+      "name": "qwen3.5:4b",
+      "size_vram": 0,
+      "size": 3661616904
+    }
+  ],
+  "restart_s": 31.59,
+  "latency": {
+    "scenario": "sse",
+    "prompt": "Reply with only: ok",
+    "model": "qwen3.5:4b",
+    "samples_ms": [
+      16399.1,
+      3482.3,
+      3654.2,
+      5176.2,
+      5949.0
+    ],
+    "p50_ms": 5176.2,
+    "p95_ms": 16399.1,
+    "mean_ms": 6932.2,
+    "min_ms": 3482.3,
+    "max_ms": 16399.1,
+    "budget_ms": 20000.0,
+    "within_budget": true,
+    "deviation_recorded": false
+  }
+}

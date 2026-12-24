@@ -1,0 +1,62 @@
+{
+  "captured_at_utc": "2026-12-22T16:11:26.621985+00:00",
+  "host": "MSI Thin 15 B12UCX",
+  "git": {
+    "branch": "main",
+    "head": "debe666",
+    "porcelain_total": 705,
+    "modified": 339,
+    "untracked": 366,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mtime_utc": "2026-12-22T12:13:39.933544+00:00",
+    "bytes": 1352
+  },
+  "api": {
+    "health": {
+      "reachable": true,
+      "status_code": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    "info": {
+      "reachable": true,
+      "status_code": 200,
+      "body": {
+        "model": "qwen3.5:4b",
+        "agent": "jarvis",
+        "engine": "ollama"
+      }
+    }
+  },
+  "ollama_ps": {
+    "reachable": true,
+    "status_code": 200,
+    "body": {
+      "models": []
+    }
+  },
+  "wake_processes_raw": "{\"ProcessId\":28932,\"ParentProcessId\":17048,\"CommandLine\":\"\\\"C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\OpenJarvis\\\\src\\\\.venv\\\\Scripts\\\\python.exe\\\"  -m openjarvis.cli wake assist --no-keep-awake \"}",
+  "ram": {
+    "total_mb": 16087.7,
+    "used_mb": 13218.2,
+    "percent": 82.2
+  },
+  "listeners": [
+    {
+      "port": 11434,
+      "pid": 21076
+    },
+    {
+      "port": 8000,
+      "pid": 23788
+    }
+  ],
+  "api_pid": [
+    23788
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "mission_id": "OJ-P13-M01",
+  "generated_at_utc": "2026-12-23T09:33:16.297019+00:00",
+  "overall": "PASS",
+  "abort_reason": "",
+  "scenario_status": {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "D": "PASS",
+    "E": "PASS",
+    "F": "PASS",
+    "G": "PASS"
+  },
+  "post_state_ok": {
+    "live_config_unchanged": true,
+    "live_dbs_unchanged": true,
+    "api_port_closed": true,
+    "gui_port_closed": true,
+    "isolated_home_removed": true
+  },
+  "real_mic_owner_trials": "NOT VERIFIED (synthetic loop only; owner-run trials not performed)"
+}

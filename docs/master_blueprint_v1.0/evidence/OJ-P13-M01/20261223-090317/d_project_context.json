@@ -1,0 +1,11 @@
+{
+  "day1_fact_file": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\home\\facts_day1.jsonl",
+  "day1_fact_file_exists": true,
+  "projects_file": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\home\\projects_day1.json",
+  "projects": [
+    "p13alpha"
+  ],
+  "recalled_texts": [
+    "Project p13alpha uses a local-only SQLite store and never a cloud memory."
+  ]
+}

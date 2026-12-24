@@ -1,0 +1,269 @@
+{
+  "mission": "OJ-P11-M02",
+  "simulated": true,
+  "note": "Local stdio pilot server is a simulated plugin fixture; crash and timeout are simulated in-process (pilot_crash / pilot_slow).",
+  "captured_at_utc": "2026-12-23T07:10:40.004034+00:00",
+  "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\openjarvis-p11m02-dgpxs_m_\\home",
+  "tools": [
+    "pilot_crash",
+    "pilot_echo",
+    "pilot_note",
+    "pilot_slow"
+  ],
+  "clients": 1,
+  "checks": [
+    {
+      "name": "registry_declared_tools_only",
+      "passed": true,
+      "detail": [
+        "pilot_crash",
+        "pilot_echo",
+        "pilot_note",
+        "pilot_slow"
+      ]
+    },
+    {
+      "name": "adapter_untrusted_metadata",
+      "passed": true,
+      "detail": {
+        "untrusted": true,
+        "mcp_server": "pilot-local",
+        "risk": "read",
+        "plugin": "pilot-local",
+        "plugin_version": "1.0.0"
+      }
+    },
+    {
+      "name": "schema_validation_blocks_before_server",
+      "passed": true,
+      "detail": {
+        "success": false,
+        "content": "Invalid arguments for MCP tool 'pilot_echo': text: string shorter than minLength 1",
+        "metadata": {
+          "failure_category": "invalid_input",
+          "schema_validation_failed": true
+        },
+        "receipt_id": null
+      }
+    },
+    {
+      "name": "consequential_blocked_without_approval",
+      "passed": true,
+      "detail": {
+        "success": false,
+        "content": "Tool 'pilot_note' requires confirmation but no confirmation callback is available.",
+        "metadata": {
+          "blocked": true,
+          "refusal": "confirmation_unavailable",
+          "failure_category": "permission_denied"
+        },
+        "receipt_id": null
+      }
+    },
+    {
+      "name": "allowlisted_read_runs_without_prompt",
+      "passed": true,
+      "detail": {
+        "success": true,
+        "content": "pilot_echo:salom",
+        "metadata": {},
+        "receipt_id": null
+      }
+    },
+    {
+      "name": "interactive_approval_executes_and_records_receipt",
+      "passed": true,
+      "detail": {
+        "ts": "2026-12-23T07:10:38.169307+00:00",
+        "event": "approval",
+        "tool": "pilot_note",
+        "decision": "approved",
+        "prompt": "Allow execution of tool 'pilot_note' with args {'text': 'approved-1'}? (confirmation cfm_0322b25723df477caf02a3e3fabc93b8, expires in 300s)",
+        "confirmation": {
+          "confirmation_id": "cfm_0322b25723df477caf02a3e3fabc93b8",
+          "parent_task_id": "",
+          "operation_id": "81500f9daa134dd98a33efec7307b2fa",
+          "tool_name": "pilot_note",
+          "action": "pilot_note",
+          "target": "text=approved-1",
+          "risk": "consequential",
+          "created_at": 1798009838.167,
+          "expires_at": 1798010138.167,
+          "status": "used",
+          "decided_at": 1798009838.167,
+          "used_at": 1798009838.167,
+          "reason": ""
+        },
+        "confirmation_id": "cfm_0322b25723df477caf02a3e3fabc93b8",
+        "result": {
+          "success": true,
+          "content": "pilot_note:recorded:approved-1",
+          "metadata": {
+            "confirmation": {
+              "confirmation_id": "cfm_0322b25723df477caf02a3e3fabc93b8",
+              "parent_task_id": "",
+              "operation_id": "81500f9daa134dd98a33efec7307b2fa",
+              "tool_name": "pilot_note",
+              "action": "pilot_note",
+              "target": "text=approved-1",
+              "risk": "consequential",
+              "created_at": 1798009838.167,
+              "expires_at": 1798010138.167,
+              "status": "used",
+              "decided_at": 1798009838.167,
+              "used_at": 1798009838.167,
+              "reason": ""
+            },
+            "confirmation_id": "cfm_0322b25723df477caf02a3e3fabc93b8"
+          },
+          "receipt_id": null
+        }
+      }
+    },
+    {
+      "name": "denied_approval_blocks_execution",
+      "passed": true,
+      "detail": {
+        "success": false,
+        "content": "Tool 'pilot_note' execution denied by user.",
+        "metadata": {
+          "blocked": true,
+          "refusal": "denied",
+          "failure_category": "permission_denied",
+          "confirmation": {
+            "confirmation_id": "cfm_0a4705f4b4084cb3966a90c9f9ae3695",
+            "parent_task_id": "",
+            "operation_id": "51de149d23a8419fb8b11e6e3c081b77",
+            "tool_name": "pilot_note",
+            "action": "pilot_note",
+            "target": "text=denied",
+            "risk": "consequential",
+            "created_at": 1798009838.182,
+            "expires_at": 1798010138.182,
+            "status": "denied",
+            "decided_at": 1798009838.182,
+            "used_at": 0.0,
+            "reason": ""
+          },
+          "confirmation_id": "cfm_0a4705f4b4084cb3966a90c9f9ae3695"
+        },
+        "receipt_id": null
+      }
+    },
+    {
+      "name": "crash_isolated_next_call_works",
+      "passed": true,
+      "detail": {
+        "crash": {
+          "success": false,
+          "content": "MCP tool error: Tool execution error: simulated pilot crash",
+          "metadata": {
+            "failure_category": "mcp_error",
+            "mcp_error": true,
+            "confirmation": {
+              "confirmation_id": "cfm_b13dcf0fe9774dde8e939b19e3b456ad",
+              "parent_task_id": "",
+              "operation_id": "11bc2ee80ee04aef842e5cd6b32dc9b2",
+              "tool_name": "pilot_crash",
+              "action": "pilot_crash",
+              "target": "no arguments",
+              "risk": "consequential",
+              "created_at": 1798009838.183,
+              "expires_at": 1798010138.183,
+              "status": "used",
+              "decided_at": 1798009838.183,
+              "used_at": 1798009838.183,
+              "reason": ""
+            },
+            "confirmation_id": "cfm_b13dcf0fe9774dde8e939b19e3b456ad"
+          },
+          "receipt_id": null
+        },
+        "after": {
+          "success": true,
+          "content": "pilot_echo:after-crash",
+          "metadata": {},
+          "receipt_id": null
+        }
+      }
+    },
+    {
+      "name": "timeout_isolated_next_call_works",
+      "passed": true,
+      "detail": {
+        "slow": {
+          "success": false,
+          "content": "MCP tool error: Timed out waiting for MCP response id 7",
+          "metadata": {
+            "failure_category": "timeout",
+            "mcp_error": true,
+            "confirmation": {
+              "confirmation_id": "cfm_c703bb5bbc2c482580936e3bb6aede33",
+              "parent_task_id": "",
+              "operation_id": "463d3362332a43a095cf3a30830a104b",
+              "tool_name": "pilot_slow",
+              "action": "pilot_slow",
+              "target": "no arguments",
+              "risk": "consequential",
+              "created_at": 1798009838.184,
+              "expires_at": 1798010138.184,
+              "status": "used",
+              "decided_at": 1798009838.184,
+              "used_at": 1798009838.184,
+              "reason": ""
+            },
+            "confirmation_id": "cfm_c703bb5bbc2c482580936e3bb6aede33"
+          },
+          "receipt_id": null
+        },
+        "after": {
+          "success": true,
+          "content": "pilot_echo:after-timeout",
+          "metadata": {},
+          "receipt_id": null
+        }
+      }
+    },
+    {
+      "name": "manifest_capabilities_gate_execution",
+      "passed": true,
+      "detail": {
+        "denied": {
+          "success": false,
+          "content": "Capability 'file:write' denied for agent 'pilot' on tool 'pilot_note'.",
+          "metadata": {
+            "blocked": true,
+            "refusal": "capability_denied",
+            "failure_category": "permission_denied"
+          },
+          "receipt_id": null
+        },
+        "allowed": {
+          "success": true,
+          "content": "pilot_note:recorded:approved-2",
+          "metadata": {
+            "confirmation": {
+              "confirmation_id": "cfm_f76a28f38a804a78918973da851a128d",
+              "parent_task_id": "",
+              "operation_id": "ddd7f0e5d1e2467da7e0cf1779b4ae70",
+              "tool_name": "pilot_note",
+              "action": "pilot_note",
+              "target": "text=approved-2",
+              "risk": "consequential",
+              "created_at": 1798009839.99,
+              "expires_at": 1798010139.99,
+              "status": "used",
+              "decided_at": 1798009839.99,
+              "used_at": 1798009839.99,
+              "reason": ""
+            },
+            "confirmation_id": "cfm_f76a28f38a804a78918973da851a128d"
+          },
+          "receipt_id": null
+        }
+      }
+    }
+  ],
+  "all_passed": true,
+  "evidence_notes": "pilot_registry.json / approval_receipt_log.jsonl"
+}

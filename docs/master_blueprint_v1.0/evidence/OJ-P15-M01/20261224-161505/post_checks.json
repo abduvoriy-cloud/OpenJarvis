@@ -1,0 +1,34 @@
+{
+  "mission": "OJ-P15-M01",
+  "timestamp": "20261224-161505",
+  "head": "debe66644223943788c843e1c5341b3e421c9f10",
+  "git_porcelain": {
+    "total": 737,
+    "modified": 351,
+    "untracked": 386,
+    "staged": 0
+  },
+  "live_config": {
+    "path": "~/.openjarvis/config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "unchanged": true
+  },
+  "docs_consistency": {
+    "checks_passed": 41,
+    "checks_total": 41,
+    "all_consistent": true
+  },
+  "fixed_point": {
+    "FIXED_POINT": true,
+    "manifest_files": 41,
+    "manifest_hash_mismatches": []
+  },
+  "mojibake_scan": {
+    "scanned_text_files": 3173,
+    "files_with_mojibake": 0
+  },
+  "live_probes_ok": true,
+  "installer_smoke_ok": true,
+  "note": "Combined single pytest invocation was interrupted by console environment at ~73% with no failure summary; core (1222 passed) and CLI (1110 passed, 5 skipped) suites were re-run split and both returned rc 0."
+}

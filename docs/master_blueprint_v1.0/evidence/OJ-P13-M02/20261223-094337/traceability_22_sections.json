@@ -1,0 +1,272 @@
+{
+  "mission": "OJ-P13-M02",
+  "generated_at_utc": "2026-12-23T09:52:53.314470+00:00",
+  "evidence_dir": "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337",
+  "blueprint": "docs/master_blueprint_v1.0/OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md",
+  "section_count": 22,
+  "sections_expected": 22,
+  "sections_all_numbered_1_22": true,
+  "status_counts": {
+    "BLOCKED": 1,
+    "PARTIAL": 1,
+    "PASS": 12,
+    "PASS_WITH_NOTES": 8
+  },
+  "open_release_blocker_sections": [
+    "15",
+    "20"
+  ],
+  "sections": [
+    {
+      "section": 1,
+      "title": "Executive Summary",
+      "blueprint_line": 47,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_CURRENT_STATE.md",
+        "evidence/OJ-P13-M01/20261223-090317/",
+        "evidence/OJ-P13-M02/20261223-094337/"
+      ],
+      "notes": "Progress 97.50%; P13-M02 BLOCKED; release not accepted."
+    },
+    {
+      "section": 2,
+      "title": "Product Vision",
+      "blueprint_line": 100,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#2",
+        "evidence/OJ-P13-M01/20261223-090317/"
+      ],
+      "notes": "Capabilities implemented or explicitly marked PLANNED (multi-device out of v1.0 runtime scope)."
+    },
+    {
+      "section": 3,
+      "title": "Product Requirements",
+      "blueprint_line": 152,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#3",
+        "evidence/OJ-P11-M01/20261223-111412/",
+        "evidence/OJ-P13-M02/20261223-094337/full_pytest_run.json"
+      ],
+      "notes": "FR/NFR traced; credential-based integrations NOT VERIFIED; FA-12 remains PARTIAL."
+    },
+    {
+      "section": 4,
+      "title": "Current Verified State",
+      "blueprint_line": 190,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_CURRENT_STATE.md",
+        "evidence/OJ-P13-M02/20261223-094337/preflight.json",
+        "evidence/OJ-P13-M02/20261223-094337/doctor.json",
+        "evidence/OJ-P13-M02/20261223-094337/status.json"
+      ],
+      "notes": "Subsystem statuses updated with mission evidence; runtime status remains honest UNKNOWN."
+    },
+    {
+      "section": 5,
+      "title": "Hardware Constraints",
+      "blueprint_line": 269,
+      "trace_status": "PASS",
+      "evidence": [
+        "evidence/OJ-P13-M02/20261223-094337/preflight.json",
+        "evidence/OJ-P13-M01/20261223-090317/scenario_G.json"
+      ],
+      "notes": "Routing invariants 10/10 true; 4B CPU-only, 2B default-off, 9B explicit-only; current /api/ps empty, prior G run size_vram=0."
+    },
+    {
+      "section": 6,
+      "title": "Existing Repository Architecture",
+      "blueprint_line": 328,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#6",
+        "evidence/OJ-P13-M02/20261223-094337/preflight.json"
+      ],
+      "notes": "Repository map traced; current test inventory 932 test_*.py files."
+    },
+    {
+      "section": 7,
+      "title": "Target Architecture",
+      "blueprint_line": 437,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#7"
+      ],
+      "notes": "Target architecture traced to repository packages and mission roadmap; no new code in this sign-off mission."
+    },
+    {
+      "section": 8,
+      "title": "Component Specifications",
+      "blueprint_line": 520,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#13",
+        "evidence/OJ-P13-M01/20261223-090317/",
+        "evidence/OJ-P8-M02/20261223-083608/",
+        "evidence/OJ-P5-M02/20261223-080609/"
+      ],
+      "notes": "29 mission specs x 20 fields present; component caveats: real-mic owner trials, VLM live QA and real credentialed integrations NOT VERIFIED."
+    },
+    {
+      "section": 9,
+      "title": "Interfaces and Data Flow",
+      "blueprint_line": 685,
+      "trace_status": "PASS",
+      "evidence": [
+        "evidence/OJ-P13-M01/20261223-090317/scenarios_matrix.json",
+        "evidence/OJ-P13-M02/20261223-094337/preflight.json"
+      ],
+      "notes": "Interfaces/data flow covered by A-G 7/7, 65/65 checks including GUI/API/CLI parity."
+    },
+    {
+      "section": 10,
+      "title": "Security Architecture",
+      "blueprint_line": 798,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "evidence/OJ-P13-M01/20261223-090317/scenario_E.json",
+        "evidence/OJ-P6-M02/20261223-101840/",
+        "evidence/OJ-P7-M02/20261223-105130/",
+        "evidence/OJ-P9-M02/20261222-204047/"
+      ],
+      "notes": "Approval/plan-hash/security evidence present; TD-13 TTL/replay and audit-retention hardening remains open (Medium)."
+    },
+    {
+      "section": 11,
+      "title": "Performance Architecture",
+      "blueprint_line": 859,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "evidence/OJ-P12-M01/20261222-211031/",
+        "evidence/OJ-P13-M01/20261223-090317/scenario_G.json"
+      ],
+      "notes": "P95 regression gate PASS; A-G warm SSE 5606.6 ms and G P50/P95 5176.2/16399.1 ms within budget; CPU-only latency caveat documented."
+    },
+    {
+      "section": 12,
+      "title": "Mission Roadmap",
+      "blueprint_line": 921,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_MISSION_TRACKER.md",
+        "evidence/OJ-P13-M02/20261223-094337/evidence_crosscheck.json"
+      ],
+      "notes": "14 phases, 29 missions, 20 fields each; P13-M01 DONE, P13-M02 BLOCKED."
+    },
+    {
+      "section": 13,
+      "title": "Detailed Mission Specifications",
+      "blueprint_line": 991,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#13",
+        "evidence/OJ-P13-M02/20261223-094337/evidence_crosscheck.json"
+      ],
+      "notes": "All 29 mission specs traced; P13-M02 outcome is BLOCKED with documented blockers."
+    },
+    {
+      "section": 14,
+      "title": "Mission Dependency Graph",
+      "blueprint_line": 1818,
+      "trace_status": "PASS",
+      "evidence": [
+        "evidence/OJ-P13-M02/20261223-094337/evidence_crosscheck.json"
+      ],
+      "notes": "Dependency closure ok; 29 missions; dependency issues []; P13-M02 depends on DONE P13-M01."
+    },
+    {
+      "section": 15,
+      "title": "Acceptance and Testing Framework",
+      "blueprint_line": 1903,
+      "trace_status": "PARTIAL",
+      "evidence": [
+        "evidence/OJ-P13-M02/20261223-094337/full_pytest_run.json",
+        "evidence/OJ-P13-M02/20261223-094337/full_pytest_junit.xml",
+        "evidence/OJ-P13-M02/20261223-094337/pytest_failed_rerun.json",
+        "evidence/OJ-P13-M02/20261223-094337/skip_classification.json"
+      ],
+      "notes": "Fresh full suite: 7 failed / 15567 passed / 219 skipped; standalone rerun 4 passed, 3 deterministic failures; FA-12 PARTIAL. Full-suite 0-failed gate not met."
+    },
+    {
+      "section": 16,
+      "title": "Agent Operating Protocol",
+      "blueprint_line": 1980,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_AGENT_OPERATING_PROTOCOL.md",
+        "evidence/OJ-P13-M02/20261223-094337/post-state.json"
+      ],
+      "notes": "Operating protocol followed; non-destructive Git preserved (716 porcelain, 0 staged); live config/DB unchanged; no secrets in evidence."
+    },
+    {
+      "section": 17,
+      "title": "Progress Calculation",
+      "blueprint_line": 2101,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_MISSION_TRACKER.md",
+        "OPENJARVIS_CURRENT_STATE.md"
+      ],
+      "notes": "Weighted progress 97.50%; P13 score 50%; DONE=28, BLOCKED=1, NEXT=0; BLOCKED contributes 0 points."
+    },
+    {
+      "section": 18,
+      "title": "Known Technical Debt",
+      "blueprint_line": 2171,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#18",
+        "evidence/OJ-P13-M02/20261223-094337/blockers.json"
+      ],
+      "notes": "Open debt register retained; TD-12 (new owner-run real-mic trials) is a release blocker; TD-05/07/13/15/16/18/19/20 remain documented non-closing items."
+    },
+    {
+      "section": 19,
+      "title": "Risks and Recovery",
+      "blueprint_line": 2208,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_BACKUP_ROLLBACK_RUNBOOK.md",
+        "evidence/OJ-P0-M03/20261222-200531/",
+        "evidence/OJ-P13-M01/20261223-090317/scenario_G.json"
+      ],
+      "notes": "Backup/rollback rehearsal and recovery evidence present; blocked release keeps prior stable state; rollback ready."
+    },
+    {
+      "section": 20,
+      "title": "Final Product Acceptance",
+      "blueprint_line": 2280,
+      "trace_status": "BLOCKED",
+      "evidence": [
+        "evidence/OJ-P13-M02/20261223-094337/final_checklist.json",
+        "evidence/OJ-P13-M02/20261223-094337/blockers.json",
+        "evidence/OJ-P13-M02/20261223-094337/final_acceptance_report.md"
+      ],
+      "notes": "FA-12 PARTIAL and full-suite failures -> RELEASE ACCEPTED EMAS; P13-M02 BLOCKED; blockers and re-submission conditions documented."
+    },
+    {
+      "section": 21,
+      "title": "Glossary",
+      "blueprint_line": 2342,
+      "trace_status": "PASS",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#21"
+      ],
+      "notes": "Glossary covers model routing invariants, UNKNOWN, receipts and approval semantics."
+    },
+    {
+      "section": 22,
+      "title": "Appendix: Repository Map",
+      "blueprint_line": 2376,
+      "trace_status": "PASS_WITH_NOTES",
+      "evidence": [
+        "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md#22",
+        "evidence/OJ-P13-M02/20261223-094337/preflight.json"
+      ],
+      "notes": "Repository map updated to 932 test files; audit runtime snapshot is historical; current post-state recorded."
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "files": {
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md": {
+      "exists": true,
+      "bytes": 207292
+    },
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.pdf": {
+      "exists": true,
+      "bytes": 1083707
+    },
+    "OPENJARVIS_MISSION_TRACKER.md": {
+      "exists": true,
+      "bytes": 25071
+    },
+    "OPENJARVIS_CURRENT_STATE.md": {
+      "exists": true,
+      "bytes": 17039
+    },
+    "OPENJARVIS_AGENT_OPERATING_PROTOCOL.md": {
+      "exists": true,
+      "bytes": 16028
+    },
+    "OPENJARVIS_MASTER_CHANGELOG.md": {
+      "exists": true,
+      "bytes": 16019
+    }
+  },
+  "cover_title": "OPENJARVIS — MASTER DEVELOPMENT BLUEPRINT v1.0",
+  "top_level_section_count": 27,
+  "section_numbers_ok": true,
+  "pdf_pages": 69,
+  "pdf_chars": 187540,
+  "pdf_pages_in_range_40_80": true,
+  "section_headings_missing_in_pdf": [],
+  "cover_title_in_pdf": true,
+  "mission_ids_unique_md": 29,
+  "mission_ids_in_pdf": true,
+  "mission_inventory_by_phase": {
+    "P0": 3,
+    "P1": 2,
+    "P2": 2,
+    "P3": 2,
+    "P4": 2,
+    "P5": 2,
+    "P6": 2,
+    "P7": 2,
+    "P8": 2,
+    "P9": 2,
+    "P10": 2,
+    "P11": 2,
+    "P12": 2,
+    "P13": 2
+  },
+  "field_count": 20,
+  "field_label_min_in_md": 29,
+  "tracker_mission_ids": 29,
+  "tracker_has_70_50": true,
+  "state_has_70_50": true,
+  "tracker_has_next_p12_m01": true,
+  "state_has_next_p12_m01": true,
+  "state_has_session_defect": false,
+  "protocol_has_next_mission": true,
+  "changelog_has_v1": true,
+  "changelog_has_p10_m02": true,
+  "changelog_has_p9_m02": true,
+  "pdf_has::70.50%": true,
+  "pdf_has::OJ-P9-M02": true,
+  "pdf_has::OJ-P12-M01": true,
+  "pdf_has::OJ-P10-M02": true,
+  "pdf_has::OJ-P0-M03": true,
+  "pdf_has::RELEASE ACCEPTED EMAS": true,
+  "pdf_has::91 tool": true,
+  "pdf_has::size_vram=0": true,
+  "pdf_has::--no-keep-awake": true,
+  "pdf_has::bm_george": true,
+  "pdf_lacks_stale_68_50": true,
+  "evidence_files_missing": [],
+  "secret_scan_hits": [],
+  "porcelain_total": 703,
+  "porcelain_modified": 339,
+  "porcelain_untracked": 364,
+  "porcelain_staged": 0,
+  "docs_entries": [
+    "?? docs/master_blueprint_v1.0/"
+  ],
+  "mission_files_exist": {
+    "src/openjarvis/observability/status_registry.py": true,
+    "src/openjarvis/server/routes.py": true,
+    "src/openjarvis/cli/doctor_cmd.py": true,
+    "frontend/src/components/Chat/SystemPanel.tsx": true,
+    "tests/observability/test_status_registry.py": true,
+    "tests/server/test_status_routes.py": true,
+    "tests/cli/test_doctor_status.py": true
+  },
+  "mission_files_in_porcelain": {
+    "src/openjarvis/server/routes.py": true,
+    "src/openjarvis/cli/doctor_cmd.py": true,
+    "frontend/src/components/Chat/SystemPanel.tsx": true,
+    "tests/server/test_status_routes.py": true,
+    "tests/cli/test_doctor_status.py": true,
+    "observability_dir": true,
+    "tests_observability_dir": true
+  },
+  "git_baseline_preserved": true
+}

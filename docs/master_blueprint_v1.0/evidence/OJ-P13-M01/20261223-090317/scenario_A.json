@@ -1,0 +1,405 @@
+{
+  "scenario": "A",
+  "title": "Chat / voice interaction",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "api_info_model_qwen3_5_4b",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "model": "qwen3.5:4b"
+      }
+    },
+    {
+      "name": "api_info_agent_jarvis",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "agent": "jarvis"
+      }
+    },
+    {
+      "name": "api_info_engine_ollama",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "engine": "ollama"
+      }
+    },
+    {
+      "name": "sse_http_200",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "sse_done_marker",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "done": true
+      }
+    },
+    {
+      "name": "sse_answer_correct",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "answer": "ok"
+      }
+    },
+    {
+      "name": "sse_orchestration_present",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "orchestration": {
+          "ok": true,
+          "tool_evidence": "none",
+          "verified_tools": 0,
+          "failed_tools": 0,
+          "unverified_tools": 0,
+          "needs_attention": [],
+          "timings": {
+            "plan_ms": 53.961,
+            "steps_ms": 3381.469,
+            "synthesis_ms": 0.163,
+            "total_ms": 3435.593
+          },
+          "progress": {
+            "total": 1,
+            "completed": 1,
+            "blocked": 0,
+            "failed": 0,
+            "partial": false
+          },
+          "task_id": "c3f05e237669400d9755503717e93599",
+          "plan": {
+            "source": "heuristic",
+            "steps": [
+              {
+                "step": 1,
+                "goal": "Reply with only: ok",
+                "agent": "simple",
+                "kind": "general"
+              }
+            ],
+            "notes": "direct chat fast-path: planner bypassed for a simple conversational request"
+          },
+          "steps": [
+            {
+              "step": 1,
+              "agent": "simple",
+              "model": "qwen3.5:4b",
+              "verified_tools": 0,
+              "failed_tools": 0,
+              "unverified_tools": 0,
+              "recovered": false,
+              "blocked": false,
+              "cancelled": false,
+              "reassigned_from": "",
+              "prior_failure": "",
+              "abandoned_tool": false,
+              "claimed_tools": [],
+              "memory": {
+                "used": false
+              },
+              "error": "",
+              "tool_error": "",
+              "failure": {},
+              "recovery": {},
+              "correlation_id": "c3f05e237669400d9755503717e93599/step1",
+              "duration_ms": 334.234
+            }
+          ],
+          "memory": {
+            "used": false,
+            "resolution": "global",
+            "latency_ms": 0.39
+          },
+          "unavailable_agents": [
+            {
+              "agent": "advisors",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "archon",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "baseline_local",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "claude_code",
+              "reason": "the @anthropic-ai/claude-agent-sdk package is not installed"
+            },
+            {
+              "agent": "conductor",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "mini_swe_agent",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "minions",
+              "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+            },
+            {
+              "agent": "openhands",
+              "reason": "the openhands-sdk package is not installed"
+            }
+          ],
+          "limitations": [
+            "agent advisors was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent archon was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent baseline_local was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent claude_code was unavailable: the @anthropic-ai/claude-agent-sdk package is not installed",
+            "agent conductor was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent mini_swe_agent was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent minions was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+            "agent openhands was unavailable: the openhands-sdk package is not installed"
+          ]
+        }
+      }
+    },
+    {
+      "name": "sse_short_chat_no_tools",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "tool_evidence": "none",
+        "ok": true
+      }
+    },
+    {
+      "name": "sse_latency_recorded_and_classified",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "elapsed_ms": 5606.6,
+        "budget_ms": 20000.0,
+        "within_budget": true,
+        "deviation_recorded": false
+      }
+    },
+    {
+      "name": "agent_fast_path_heuristic",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "source": "heuristic",
+        "notes": "direct chat fast-path: planner bypassed for a simple conversational request"
+      }
+    },
+    {
+      "name": "short_chat_routes_to_simple_agent",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "step_agents": [
+          "simple"
+        ]
+      }
+    },
+    {
+      "name": "in_process_real_agent_answer_ok",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "answer": "ok"
+      }
+    },
+    {
+      "name": "voice_stop_over_reply",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "simulated": true,
+        "failures": 0,
+        "stop_commands": 1,
+        "turns_completed": 0,
+        "spoken": [
+          "answer"
+        ],
+        "manager_state": "WakeState.DISARMED",
+        "stop_classification": "stop",
+        "playback_status": "interrupted",
+        "llm_status": "completed",
+        "session_end_failures": 0,
+        "session_end_stop_commands": 1,
+        "real_mic_owner_trials": "NOT VERIFIED"
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_A.json",
+    "sse_stream.txt",
+    "voice_telemetry.jsonl"
+  ],
+  "finished_at_utc": "2026-12-23T09:30:57.173123+00:00",
+  "api_info": {
+    "model": "qwen3.5:4b",
+    "agent": "jarvis",
+    "engine": "ollama"
+  },
+  "sse": {
+    "status": 200,
+    "answer": "ok",
+    "warmup_elapsed_s": 27.905,
+    "elapsed_s": 5.607,
+    "elapsed_ms": 5606.6,
+    "budget_ms": 20000.0,
+    "within_budget": true,
+    "deviation_recorded": false,
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0
+    },
+    "orchestration": {
+      "ok": true,
+      "tool_evidence": "none",
+      "verified_tools": 0,
+      "failed_tools": 0,
+      "unverified_tools": 0,
+      "needs_attention": [],
+      "timings": {
+        "plan_ms": 53.961,
+        "steps_ms": 3381.469,
+        "synthesis_ms": 0.163,
+        "total_ms": 3435.593
+      },
+      "progress": {
+        "total": 1,
+        "completed": 1,
+        "blocked": 0,
+        "failed": 0,
+        "partial": false
+      },
+      "task_id": "c3f05e237669400d9755503717e93599",
+      "plan": {
+        "source": "heuristic",
+        "steps": [
+          {
+            "step": 1,
+            "goal": "Reply with only: ok",
+            "agent": "simple",
+            "kind": "general"
+          }
+        ],
+        "notes": "direct chat fast-path: planner bypassed for a simple conversational request"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "agent": "simple",
+          "model": "qwen3.5:4b",
+          "verified_tools": 0,
+          "failed_tools": 0,
+          "unverified_tools": 0,
+          "recovered": false,
+          "blocked": false,
+          "cancelled": false,
+          "reassigned_from": "",
+          "prior_failure": "",
+          "abandoned_tool": false,
+          "claimed_tools": [],
+          "memory": {
+            "used": false
+          },
+          "error": "",
+          "tool_error": "",
+          "failure": {},
+          "recovery": {},
+          "correlation_id": "c3f05e237669400d9755503717e93599/step1",
+          "duration_ms": 334.234
+        }
+      ],
+      "memory": {
+        "used": false,
+        "resolution": "global",
+        "latency_ms": 0.39
+      },
+      "unavailable_agents": [
+        {
+          "agent": "advisors",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "archon",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "baseline_local",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "claude_code",
+          "reason": "the @anthropic-ai/claude-agent-sdk package is not installed"
+        },
+        {
+          "agent": "conductor",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "mini_swe_agent",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "minions",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "openhands",
+          "reason": "the openhands-sdk package is not installed"
+        }
+      ],
+      "limitations": [
+        "agent advisors was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent archon was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent baseline_local was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent claude_code was unavailable: the @anthropic-ai/claude-agent-sdk package is not installed",
+        "agent conductor was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent mini_swe_agent was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent minions was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent openhands was unavailable: the openhands-sdk package is not installed"
+      ]
+    }
+  },
+  "in_process_agent": {
+    "engine_key": "ollama",
+    "elapsed_s": 15.627,
+    "answer": "ok",
+    "plan_source": "heuristic",
+    "plan_notes": "direct chat fast-path: planner bypassed for a simple conversational request",
+    "step_agents": [
+      "simple"
+    ],
+    "plan_ms": 51.694,
+    "total_ms": 6397.539,
+    "degraded": null
+  },
+  "voice_synthetic": {
+    "simulated": true,
+    "failures": 0,
+    "stop_commands": 1,
+    "turns_completed": 0,
+    "spoken": [
+      "answer"
+    ],
+    "manager_state": "WakeState.DISARMED",
+    "stop_classification": "stop",
+    "playback_status": "interrupted",
+    "llm_status": "completed",
+    "session_end_failures": 0,
+    "session_end_stop_commands": 1,
+    "real_mic_owner_trials": "NOT VERIFIED"
+  },
+  "real_mic_owner_trials": "NOT VERIFIED - the synthetic loop uses fake listener/STT/TTS; the real 10+ owner-run microphone trials require the owner at the machine"
+}

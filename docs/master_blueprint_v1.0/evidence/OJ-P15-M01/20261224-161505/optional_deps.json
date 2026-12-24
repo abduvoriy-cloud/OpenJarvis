@@ -1,0 +1,20 @@
+{
+  "modules": {
+    "playwright": true,
+    "faster_whisper": true,
+    "openwakeword": true,
+    "kokoro": true,
+    "sounddevice": true,
+    "onnxruntime": true,
+    "torch": true,
+    "cryptography": false,
+    "trustme": false
+  },
+  "binaries": {
+    "ffmpeg": false,
+    "docker": false,
+    "cloudflared": false,
+    "openssl": false
+  },
+  "note": "optional runtime modules/binaries probe; missing items are warnings in doctor"
+}

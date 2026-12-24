@@ -1,0 +1,94 @@
+{
+  "mission": "OJ-P7-M02",
+  "title": "Tool receipt, verification & synthesis consistency hardening",
+  "timestamp": "20261223-105130",
+  "generated_at_utc": "2026-12-23T06:10:30.883746+00:00",
+  "file_count": 17,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 4180,
+      "sha256": "01c73276aeeaf57878a35affd4ce4ba886848a374a38d3c4cac8e1b58ce45459"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 1945,
+      "sha256": "61e1ba8e1bcc201ac527eef7af04a78c3f1520c3ac0732f365b2a241b8d0fa1e"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 1307,
+      "sha256": "fd80c6184837bf9e530af5a38ba40a18cf17b417b0265fbd26f7d47255f08d09"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4679,
+      "sha256": "491d7a16c260d7e14031556126b69cc234127f12967a79fd19cc0c86e9302923"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 5683,
+      "sha256": "15a77863fe603b7cd76804464f506fa9f05586fa33dafdb11a3aca17ba12068e"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1990,
+      "sha256": "c5b87fa1147b8e73b5f186f1405414b34a5881121a6eaf68c9f640e4d71e5967"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 2632,
+      "sha256": "53dda2538e71bd67f0fa35aa2c277c5354d90ad56f7b18557c78f9dae9a71a55"
+    },
+    {
+      "name": "probe_receipt_consistency.log",
+      "bytes": 2340,
+      "sha256": "95cf3d7de872da47de798a61bda1623afc7ee8d93dc4cf794756a73a3a587b0c"
+    },
+    {
+      "name": "probe_receipt_consistency.py",
+      "bytes": 7049,
+      "sha256": "f06cf03427a1a2f8f2927e5327dc65f99b564be8296049bf5fbe23ae0297ee34"
+    },
+    {
+      "name": "py_compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest_before.txt",
+      "bytes": 15279,
+      "sha256": "c0786dd210d8e0c25736564f265067ef544acda7dd17ee2c72eefdfb38172191"
+    },
+    {
+      "name": "pytest_broad.txt",
+      "bytes": 1987,
+      "sha256": "2dc3bc252beee5ce9169833f73365000a3a6ddcd67001e2a299581644519e850"
+    },
+    {
+      "name": "pytest_regression.txt",
+      "bytes": 1491,
+      "sha256": "f5cd35c1f4545a651e714b700661d7bea5e76680f8b3e68a372f4b27eedd697c"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 1327,
+      "sha256": "73589351f32d0539d716e0953c5a1fae8fb2f1159e0587398d77a7809883ddc9"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 23,
+      "sha256": "e0af5e08a7ef46da5421b01a4ef0562a8b8873ea00d36522b4c928b565eef4dd"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 2814,
+      "sha256": "5049e7995bbb4875f3a9b8403b57fafaa1e7360489f3bdc61664d2c3b3de81e0"
+    },
+    {
+      "name": "test_diff.patch",
+      "bytes": 361162,
+      "sha256": "fa51f724fc3947939cfca78f9c3f9a7ab742885ed19e52e383fea82bc0c9fa9c"
+    }
+  ]
+}

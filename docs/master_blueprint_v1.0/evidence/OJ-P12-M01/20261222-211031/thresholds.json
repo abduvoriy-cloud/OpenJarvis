@@ -1,0 +1,11 @@
+{
+  "mission": "OJ-P12-M01",
+  "thresholds": {
+    "direct": 30000.0,
+    "sse": 20000.0,
+    "planner_tool": 180000.0,
+    "voice_synthetic": 60000.0,
+    "browser": 15000.0,
+    "vision": 180000.0
+  }
+}

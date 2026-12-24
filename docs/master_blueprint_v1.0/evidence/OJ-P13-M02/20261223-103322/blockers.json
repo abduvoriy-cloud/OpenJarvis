@@ -1,0 +1,66 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "generated_at_utc": "2026-12-23T10:47:16.322955+00:00",
+  "decision": "BLOCKED",
+  "release_accepted": false,
+  "decision_label": "RELEASE ACCEPTED EMAS",
+  "open_blocker_count": 1,
+  "critical_blocker_count": 1,
+  "high_blocker_count": 0,
+  "blockers": [
+    {
+      "id": "BLK-P13M02-01",
+      "severity": "Critical",
+      "title": "FA-12 owner-run real-mic acceptance NOT VERIFIED",
+      "acceptance_criterion": "FA-12 (Majburiy: Ha) — Voice sintetik sikl verified; real-mic acceptance",
+      "current_status": "PARTIAL",
+      "description": "OJ-P13-M01 A synthetic voice stop-over-reply PASS va OJ-P8-M02 tarixiy owner-run diagnostikasi (22 session / 36 wake trial / 104 turn; false-wake proxy 3 = 8.33%) o'zgartirilmagan holda amal qiladi. Biroq yangi 10+ owner-run real-mic trials NOT VERIFIED — mikrofon ochilmadi, live wake listener to'xtatilmadi (PIDs [4900, 26976]).",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/preflight.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/post-state.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P8-M02/20261223-083608/",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/",
+        "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md"
+      ],
+      "owner_action_required": true,
+      "owner_run_procedure": "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md — egasi 10+ real-mic trial'ni o'zi boshlaydi va natijalarni qayd etadi (mikrofon avtomatik ochilmaydi, wake listener PIDs to'xtatilmaydi, sintetik natija real-mic evidence o'rnini bosmaydi) yoki yozma accepted-risk tasdig'ini beradi.",
+      "re_submission_condition": "Egasi ishtirokida yangi 10+ owner-run real-mic trials bajarilib, natijalar docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md bo'yicha qayd etiladi yoki egasi yozma accepted-risk tasdig'ini beradi.",
+      "scope_note": "Blocker recovery doirasida minimal source/test o'zgarishlari qilindi; live muhit, config va DB o'zgartirilmadi."
+    }
+  ],
+  "resolved_blockers": [
+    {
+      "id": "BLK-P13M02-02",
+      "severity": "Critical",
+      "title": "Fresh full suite 0 failed talabi (resolved)",
+      "resolved": true,
+      "resolution": "Blocker recovery: xdist registry reload class identity + browser session singleton (core.registry.reload_preserving_identity, tool_resolver.ensure_registries_populated), module-scoped matrix fixture ordering, approval_store sqlite init lock, live HTTP execution receipt test expectations (test-only, P2-M02 early-failure contract). Fresh full suite: 0 failed, 15,574 passed, 219 skipped, 0 error (15,793 total, rc 0). Former failing 7 nodeid standalone rerun: 7 passed / 0 failed.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/full_pytest.log",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/full_pytest_junit.xml",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/full_pytest_run.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/pytest_failed_rerun.json"
+      ]
+    },
+    {
+      "id": "BLK-P13M02-03",
+      "severity": "High",
+      "title": "Tool capability matrix doc sync drifted (resolved)",
+      "resolved": true,
+      "resolution": "OPENJARVIS_TOOL_CAPABILITY_MATRIX.md scripts/tool_contract_matrix.py --markdown bilan qayta generatsiya qilindi (vision_screen 5 → 7 props, 1 qator diff); test_generated_matrix_document_is_in_sync passed.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-103322/pytest_failed_rerun.json",
+        "docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md"
+      ]
+    }
+  ],
+  "not_verified_items_preserved": [
+    "Real-mic owner-run 10+ trials (FA-12) — NOT VERIFIED",
+    "VLM live QA — NOT VERIFIED",
+    "Credential-based channels/connectors/integrations — NOT VERIFIED",
+    "Tauri packaged desktop smoke — NOT VERIFIED (TD-15)",
+    "Multi-device expansion — PLANNED (FA-19, v1.0 scope'idan tashqari)"
+  ],
+  "rollback_statement": "Release qilinmaydi; oldingi barqaror holat saqlanadi. Blocker recovery doirasida minimal source/test o'zgarishlari qilindi (core/registry.py, agents/tool_resolver.py, tools/approval_store.py, testlar, OPENJARVIS_TOOL_CAPABILITY_MATRIX.md); live config/DB, runtime policy va model routing o'zgartirilmadi; evidence va docs untracked docs/ ichida."
+}

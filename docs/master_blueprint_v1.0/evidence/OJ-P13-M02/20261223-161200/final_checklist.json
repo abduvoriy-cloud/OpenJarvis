@@ -1,0 +1,145 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "generated_at_utc": "2026-12-23T17:45:00+00:00",
+  "decision": "RELEASE ACCEPTED",
+  "decision_label": "RELEASE ACCEPTED",
+  "items_total": 20,
+  "items_pass": 20,
+  "items_fail": 0,
+  "gate_items_total": 6,
+  "gate_items_pass": 6,
+  "gate_items_fail": 0,
+  "checklist": [
+    {
+      "id": "CHK-01",
+      "item": "Dependency gate: OJ-P13-M01 DONE",
+      "status": "PASS",
+      "evidence": "preflight.json (dependency_gate), tracker row 28 DONE, evidence/OJ-P13-M01/20261223-090317/"
+    },
+    {
+      "id": "CHK-02",
+      "item": "Pre-flight captured: git/HEAD/porcelain, config hash, routing invariants, runtime ports, /api/ps, wake PIDs, test inventory",
+      "status": "PASS",
+      "evidence": "preflight.json (routing_invariants_all_true=true, 10/10, test_files=932, porcelain 718 = 343 modified / 375 untracked / 0 staged)"
+    },
+    {
+      "id": "CHK-03",
+      "item": "Read-only doctor and status diagnostics captured",
+      "status": "PASS",
+      "evidence": "doctor.json rc 0 (81 check: 16 ok / 62 warn / 3 info / 0 fail); status.json rc 0 (readonly=true, overall_status=unverified)"
+    },
+    {
+      "id": "CHK-04",
+      "item": "Final checklist mavjud va to'ldirilgan",
+      "status": "PASS",
+      "evidence": "final_checklist.json, final_checklist.md"
+    },
+    {
+      "id": "CHK-05",
+      "item": "22 blueprint bo'limi bo'yicha traceability (22/22)",
+      "status": "PASS",
+      "evidence": "traceability_22_sections.json / .md (sections_all_numbered_1_22=true; PASS 13, PASS_WITH_NOTES 9, BLOCKED 0; open sections [])"
+    },
+    {
+      "id": "CHK-06",
+      "item": "Barcha FA-01..FA-20 acceptance mezonlari ko'rib chiqilgan",
+      "status": "PASS",
+      "evidence": "final_acceptance_report.md; FA-12 PASS (owner accepted-risk note), FA-20 PASS; FA-04/FA-06/FA-18 PASS"
+    },
+    {
+      "id": "CHK-07",
+      "item": "Blocker ro'yxati (ID, severity, sabab, qayta topshirish sharti) tayyor",
+      "status": "PASS",
+      "evidence": "blockers.json (0 open blocker; BLK-P13M02-01 Critical owner accepted-risk, BLK-P13M02-02 Critical va BLK-P13M02-03 High resolved)"
+    },
+    {
+      "id": "CHK-08",
+      "item": "Release notes va changelog entry tayyor",
+      "status": "PASS",
+      "evidence": "release_notes.md, changelog_entry.md, OPENJARVIS_MASTER_CHANGELOG.md [1.0.0+OJ-P13-M02]"
+    },
+    {
+      "id": "CHK-09",
+      "item": "Final acceptance report (qaror va asos) tayyor",
+      "status": "PASS",
+      "evidence": "final_acceptance_report.md"
+    },
+    {
+      "id": "CHK-10",
+      "item": "Mission status snapshot tayyor",
+      "status": "PASS",
+      "evidence": "mission_status_snapshot.json"
+    },
+    {
+      "id": "CHK-11",
+      "item": "Barcha critical acceptance mezonlari PASS",
+      "status": "PASS",
+      "evidence": "FA-12 (Majburiy Ha) PASS with owner accepted-risk note — post-fix barge 3/3 diagnostics (session e8767a1b) + owner 5/5 attestation; post-fix 10+ wake/silent/mic-busy trials not separately re-measured; FA-20 PASS; FA-04/FA-18 PASS"
+    },
+    {
+      "id": "CHK-12",
+      "item": "0 critical blocker",
+      "status": "PASS",
+      "evidence": "blockers.json: 0 open blocker; BLK-P13M02-01 resolved via owner written accepted-risk + barge fix; BLK-P13M02-02/-03 resolved"
+    },
+    {
+      "id": "CHK-13",
+      "item": "Fresh full suite 0 failed, 0 collection error",
+      "status": "PASS",
+      "evidence": "full_pytest_run.json: 15,869 total; 0 failed, 15,650 passed, 219 skipped, 0 error (rc 0); speech suite 1315 passed / 1 skipped; former failing 7 nodeid standalone rerun 7 passed / 0 failed"
+    },
+    {
+      "id": "CHK-14",
+      "item": "4B CPU-only, 2B default-off, 9B explicit-only tasdiqlangan",
+      "status": "PASS",
+      "evidence": "preflight.json routing_invariants 10/10 true; config SHA-256 ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748"
+    },
+    {
+      "id": "CHK-15",
+      "item": "Rollback/backup tayyorligi tasdiqlangan",
+      "status": "PASS",
+      "evidence": "OPENJARVIS_BACKUP_ROLLBACK_RUNBOOK.md; OJ-P0-M03 evidence 20261222-200531; blocker recovery va barge fix source/test o'zgarishlari hujjatlashtirilgan; live config/DB unchanged"
+    },
+    {
+      "id": "CHK-16",
+      "item": "Hujjatlar (blueprint, tracker, state, protocol, changelog, PDF) bir-biriga mos",
+      "status": "PASS",
+      "evidence": "docs_consistency.json (all_consistent=true); final_validation.json (VALIDATION_OK); bp_render_checks.json"
+    },
+    {
+      "id": "CHK-17",
+      "item": "PDF qayta render va validation",
+      "status": "PASS",
+      "evidence": "render.log, bp_render_checks.json, final_validation.json (section_numbers_ok, mission_ids_in_pdf, field_label_min_in_md=29)"
+    },
+    {
+      "id": "CHK-18",
+      "item": "Evidence manifest fixed-point",
+      "status": "PASS",
+      "evidence": "manifest.json; final_validation.json (manifest_hash_mismatches=[], FIXED_POINT=True)"
+    },
+    {
+      "id": "CHK-19",
+      "item": "Secret scan 0 hit; live config/DB o'zgartirilmagan",
+      "status": "PASS",
+      "evidence": "final_validation.json (secret_scan_hits=[]); post-state.json (live_config_unchanged=true, live_dbs_unchanged=true, live_db_snapshot_matches_p13m01=true)"
+    },
+    {
+      "id": "CHK-20",
+      "item": "Yakuniy qaror yozildi: RELEASE ACCEPTED",
+      "status": "PASS",
+      "evidence": "final_acceptance_report.md, decision=RELEASE ACCEPTED, release_accepted=true (owner written authorization + accepted-risk note)"
+    }
+  ],
+  "gate_summary": {
+    "critical_acceptance_criteria_all_pass": true,
+    "zero_critical_blockers": true,
+    "full_suite_zero_failed": true,
+    "routing_invariants_verified": true,
+    "rollback_ready": true,
+    "docs_consistent": true,
+    "release_accepted": true,
+    "decision": "RELEASE ACCEPTED"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "mission": "OJ-P6-M02",
+  "title": "File/workspace/app automation safety hardening",
+  "phase": "Phase 6",
+  "dependencies": {
+    "OJ-P6-M01": "DONE",
+    "OJ-P4-M01": "DONE"
+  },
+  "captured_at_utc": "2026-12-23T05:21:38.655807+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 707,
+    "modified": 339,
+    "untracked": 368,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "test_files": 927,
+  "scope": [
+    "src/openjarvis/tools/_safe_file_write.py",
+    "src/openjarvis/tools/_workspace.py",
+    "src/openjarvis/tools/_paths.py",
+    "src/openjarvis/computer/files.py",
+    "src/openjarvis/security/file_policy.py",
+    "src/openjarvis/tools/file_write.py (atomic write caller)",
+    "tests/tools/test_safe_file_write.py"
+  ],
+  "preflight_findings": [
+    "SafeFileService.write and FileWriteTool overwrite target non-atomically (ftruncate before write); an error mid-write can destroy the original.",
+    "SafeFileService.write accepted NTFS alternate data stream path base.txt:ads and wrote hidden stream data.",
+    "Approval plan-hash binding and traversal/symlink guards exist; mission will add dedicated regression/contract tests."
+  ],
+  "plan": {
+    "fail_before": [
+      "atomic write preserves original on fsync/replace failure (FileWriteTool and SafeFileService)",
+      "Windows NTFS alternate data stream path blocked",
+      "NUL byte in allowed_dirs rejected"
+    ],
+    "isolated_probe": "workspace-only SafeFileService + FixtureDesktopBackend; no real user files or desktop touched",
+    "simulated_label": "All tests and probe use temporary fixture directories; no real user data."
+  }
+}

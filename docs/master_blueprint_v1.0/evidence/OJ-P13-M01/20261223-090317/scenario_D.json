@@ -1,0 +1,259 @@
+{
+  "scenario": "D",
+  "title": "Memory / context",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "d_api_memory_store",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "body": {
+          "status": "stored"
+        }
+      }
+    },
+    {
+      "name": "d_api_memory_recall",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "result_count": 1,
+        "matched": true,
+        "score": 4.375e-06,
+        "content": "Project p13alpha launch fact: the launch code is ZEBRA-42 and it stays local."
+      }
+    },
+    {
+      "name": "d_provenance_visible",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "trust": "untrusted",
+        "project": "p13alpha",
+        "source": "p13m01-scenario-d",
+        "metadata_keys": [
+          "project",
+          "source",
+          "trust"
+        ]
+      }
+    },
+    {
+      "name": "d_api_memory_stats",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "stats": {
+          "entries": 1,
+          "backend": "sqlite"
+        }
+      }
+    },
+    {
+      "name": "d_isolated_local_db_exists",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "isolated_db": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\home\\memory.db",
+        "exists": true,
+        "bytes": 4096
+      }
+    },
+    {
+      "name": "d_project_fact_written",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "written": true,
+        "quarantined": false,
+        "record_id": null,
+        "project": "p13alpha",
+        "trust": "trusted"
+      }
+    },
+    {
+      "name": "d_project_context_recalled_in_new_conversation",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "project": "p13alpha",
+        "texts": [
+          "Project p13alpha uses a local-only SQLite store and never a cloud memory."
+        ],
+        "items": 1,
+        "withheld": 0,
+        "projects_registered": [
+          "p13alpha"
+        ]
+      }
+    },
+    {
+      "name": "d_project_scope_isolation",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "other_project_items": 0
+      }
+    },
+    {
+      "name": "d_chat_with_project_context",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "answer": "ok",
+        "elapsed_s": 7.649,
+        "orchestration_project": "p13alpha",
+        "orchestration_keys": [
+          "failed_tools",
+          "limitations",
+          "memory",
+          "needs_attention",
+          "ok",
+          "plan",
+          "progress",
+          "project",
+          "steps",
+          "task_id",
+          "timings",
+          "tool_evidence",
+          "unavailable_agents",
+          "unverified_tools",
+          "verified_tools"
+        ]
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_D.json",
+    "d_memory_stats.json",
+    "d_project_context.json"
+  ],
+  "finished_at_utc": "2026-12-23T09:31:11.947999+00:00",
+  "api_memory_config": {
+    "backend_type": "sqlite",
+    "available": true,
+    "context_from_memory": true,
+    "context_top_k": 5
+  },
+  "project_chat": {
+    "answer": "ok",
+    "elapsed_s": 7.649,
+    "orchestration": {
+      "ok": true,
+      "tool_evidence": "none",
+      "verified_tools": 0,
+      "failed_tools": 0,
+      "unverified_tools": 0,
+      "needs_attention": [],
+      "timings": {
+        "plan_ms": 51.985,
+        "steps_ms": 5424.431,
+        "synthesis_ms": 0.161,
+        "total_ms": 5476.577
+      },
+      "progress": {
+        "total": 1,
+        "completed": 1,
+        "blocked": 0,
+        "failed": 0,
+        "partial": false
+      },
+      "task_id": "c010502267fe4073ab80cd3092c864dd",
+      "project": "p13alpha",
+      "plan": {
+        "source": "heuristic",
+        "steps": [
+          {
+            "step": 1,
+            "goal": "Reply with only: ok",
+            "agent": "simple",
+            "kind": "general"
+          }
+        ],
+        "notes": "direct chat fast-path: planner bypassed for a simple conversational request"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "agent": "simple",
+          "model": "qwen3.5:4b",
+          "verified_tools": 0,
+          "failed_tools": 0,
+          "unverified_tools": 0,
+          "recovered": false,
+          "blocked": false,
+          "cancelled": false,
+          "reassigned_from": "",
+          "prior_failure": "",
+          "abandoned_tool": false,
+          "claimed_tools": [],
+          "memory": {
+            "used": false
+          },
+          "error": "",
+          "tool_error": "",
+          "failure": {},
+          "recovery": {},
+          "correlation_id": "c010502267fe4073ab80cd3092c864dd/step1",
+          "duration_ms": 2118.847
+        }
+      ],
+      "memory": {
+        "used": false,
+        "project": "p13alpha",
+        "resolution": "explicit",
+        "latency_ms": 0.312
+      },
+      "unavailable_agents": [
+        {
+          "agent": "advisors",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "archon",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "baseline_local",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "claude_code",
+          "reason": "the @anthropic-ai/claude-agent-sdk package is not installed"
+        },
+        {
+          "agent": "conductor",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "mini_swe_agent",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "minions",
+          "reason": "hybrid local+cloud bench harness; needs a cloud provider"
+        },
+        {
+          "agent": "openhands",
+          "reason": "the openhands-sdk package is not installed"
+        }
+      ],
+      "limitations": [
+        "agent advisors was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent archon was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent baseline_local was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent claude_code was unavailable: the @anthropic-ai/claude-agent-sdk package is not installed",
+        "agent conductor was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent mini_swe_agent was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent minions was unavailable: hybrid local+cloud bench harness; needs a cloud provider",
+        "agent openhands was unavailable: the openhands-sdk package is not installed"
+      ]
+    }
+  }
+}

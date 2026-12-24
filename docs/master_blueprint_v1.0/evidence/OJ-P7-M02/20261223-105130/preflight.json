@@ -1,0 +1,55 @@
+{
+  "mission": "OJ-P7-M02",
+  "title": "Tool receipt, verification & synthesis consistency hardening",
+  "phase": "Phase 7",
+  "dependencies": {
+    "OJ-P7-M01": "DONE",
+    "OJ-P9-M01": "DONE"
+  },
+  "captured_at_utc": "2026-12-23T05:51:40.413193+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "scope": [
+    "src/openjarvis/core/verification.py",
+    "src/openjarvis/orchestration/consistency.py",
+    "src/openjarvis/orchestration/coordinator.py",
+    "src/openjarvis/orchestration/research.py",
+    "src/openjarvis/orchestration/relevance.py",
+    "src/openjarvis/orchestration/summary.py",
+    "src/openjarvis/agents/jarvis.py (orchestration metadata field only)",
+    "src/openjarvis/traces/collector.py",
+    "tests/orchestration/test_receipts.py"
+  ],
+  "preflight_findings": [
+    "consistency.py checks numeric synthesis but no rule links receipt status (verified_tools=0) to verification claims in the final answer.",
+    "research.py flags citations found only in search results but not URLs cited in the answer that appeared in no provenance at all.",
+    "relevance.py attach_claims ignores unknown cited URLs and can fall through to 'supported' from an unrelated source.",
+    "traces/collector.py persists no bounded evidence block in Trace.metadata.",
+    "Existing tests orchestration 16 consistency tests pass; test_receipts.py does not exist."
+  ],
+  "plan": {
+    "fail_before": [
+      "verification_claim_allowed / verification_status_label in core.verification",
+      "check_verification_claims: verified_tools=0 with 'verified' claim -> unsupported",
+      "coordinator end-to-end: no verified receipt + verified claim -> final answer note + result.verification_claims",
+      "research unknown citation (URL never in provenance) -> unknown_citations + caveat",
+      "relevance unknown cited URL -> cited_unretrieved, not supported by unrelated source",
+      "trace evidence block in Trace.metadata via TraceCollector"
+    ],
+    "isolated_probe": "ScriptedEngine + temporary TraceStore; real calculator recompute receipt; no network, no desktop, no user files.",
+    "simulated_label": "All tests use temporary fixture directories and scripted engines; no real user data."
+  }
+}

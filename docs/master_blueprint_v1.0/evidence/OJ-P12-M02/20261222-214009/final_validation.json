@@ -1,0 +1,216 @@
+{
+  "files": {
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.md": {
+      "exists": true,
+      "bytes": 209628
+    },
+    "OPENJARVIS_MASTER_DEVELOPMENT_BLUEPRINT_v1.0.pdf": {
+      "exists": true,
+      "bytes": 1100231
+    },
+    "OPENJARVIS_MISSION_TRACKER.md": {
+      "exists": true,
+      "bytes": 26614
+    },
+    "OPENJARVIS_CURRENT_STATE.md": {
+      "exists": true,
+      "bytes": 25019
+    },
+    "OPENJARVIS_AGENT_OPERATING_PROTOCOL.md": {
+      "exists": true,
+      "bytes": 16317
+    },
+    "OPENJARVIS_MASTER_CHANGELOG.md": {
+      "exists": true,
+      "bytes": 25426
+    }
+  },
+  "cover_title": "OPENJARVIS — MASTER DEVELOPMENT BLUEPRINT v1.0",
+  "top_level_section_count": 27,
+  "section_numbers_ok": true,
+  "pdf_pages": 69,
+  "pdf_chars": 189870,
+  "pdf_pages_in_range_40_80": true,
+  "section_headings_missing_in_pdf": [],
+  "cover_title_in_pdf": true,
+  "mission_ids_unique_md": 29,
+  "mission_ids_in_pdf": true,
+  "mission_inventory_by_phase": {
+    "P0": 3,
+    "P1": 2,
+    "P2": 2,
+    "P3": 2,
+    "P4": 2,
+    "P5": 2,
+    "P6": 2,
+    "P7": 2,
+    "P8": 2,
+    "P9": 2,
+    "P10": 2,
+    "P11": 2,
+    "P12": 2,
+    "P13": 2
+  },
+  "field_count": 20,
+  "field_label_min_in_md": 29,
+  "tracker_mission_ids": 29,
+  "tracker_has_73_00": true,
+  "state_has_73_00": true,
+  "md_has_73_00": true,
+  "protocol_has_73_00": false,
+  "stale_72_00_absent_in_primary_docs": true,
+  "tracker_next_p2_m02": true,
+  "tracker_p12_m02_evidence_done": true,
+  "tracker_board_p2_m02_next": true,
+  "tracker_board_p12_m02_done": true,
+  "tracker_status_distribution": true,
+  "state_next_p2_m02": true,
+  "state_last_result_p12_m02": true,
+  "protocol_has_next_mission": true,
+  "protocol_section13_p2_m02": true,
+  "changelog_has_v1": true,
+  "changelog_has_p12_m02": true,
+  "changelog_has_p12_m01": true,
+  "changelog_has_p10_m02": true,
+  "changelog_has_p9_m02": true,
+  "stale_70_50_absent": true,
+  "stale_68_50_absent": true,
+  "md_spec_p2_m02_next": true,
+  "md_spec_p12_m02_done": true,
+  "md_no_stale_next_p12_m02": true,
+  "md_no_stale_next_p2_m02_ready": true,
+  "md_p2_m02_row_next": true,
+  "md_p12_m02_row_done": true,
+  "md_td08_closed": true,
+  "md_p12_m02_evidence_path": true,
+  "md_p2_m02_next_spec_evidence": true,
+  "pdf_has::73.00%": true,
+  "pdf_has::OJ-P12-M02": true,
+  "pdf_has::OJ-P2-M02": true,
+  "pdf_has::OJ-P12-M01": true,
+  "pdf_has::OJ-P9-M02": true,
+  "pdf_has::OJ-P10-M02": true,
+  "pdf_has::OJ-P0-M03": true,
+  "pdf_has::RELEASE ACCEPTED EMAS": true,
+  "pdf_has::91 tool": true,
+  "pdf_has::size_vram=0": true,
+  "pdf_has::--no-keep-awake": true,
+  "pdf_has::bm_george": true,
+  "pdf_has::20261222-214009": true,
+  "pdf_has::20261222-211031": true,
+  "pdf_has::TD-08 (CLOSED)": true,
+  "pdf_has::15,400 passed": true,
+  "pdf_lacks_stale_72_00": true,
+  "pdf_lacks_stale_70_50": true,
+  "pdf_lacks_stale_68_50": true,
+  "evidence_files_missing": [],
+  "evidence_full_rerun_mission": "OJ-P12-M02",
+  "evidence_full_rerun_returncode": 0,
+  "evidence_full_rerun_junit": {
+    "tests_total": 15618,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 218
+  },
+  "evidence_full_rerun_duration_s": 801.15,
+  "evidence_initial_junit": {
+    "tests_total": 15617,
+    "failures": 3,
+    "errors": 0,
+    "skipped": 218
+  },
+  "evidence_initial_failed_preserved": true,
+  "evidence_skip_total": 218,
+  "evidence_skip_summary": {
+    "platform_os_symlink": 139,
+    "optional_dependency": 48,
+    "credential_or_local_config": 22,
+    "collector_skipped": 4,
+    "expected_environment_state": 5
+  },
+  "evidence_recovery": {
+    "api_cycles": 2,
+    "api_ready": [
+      true,
+      true
+    ],
+    "api_port_closed": [
+      true,
+      true
+    ],
+    "gui_cycles": 2,
+    "gui_ready": [
+      true,
+      true
+    ],
+    "gui_port_closed": [
+      true,
+      true
+    ],
+    "playwright_clean": [
+      true,
+      true
+    ],
+    "config_unchanged": true
+  },
+  "evidence_post_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "evidence_post_ollama_models": [
+    {
+      "name": "qwen3.5:4b",
+      "model": "qwen3.5:4b",
+      "size": 3661616904,
+      "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+      "details": {
+        "parent_model": "",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "4.2B",
+        "quantization_level": "Q4_K_M"
+      },
+      "expires_at": "2026-12-23T08:43:48.6003901+05:00",
+      "size_vram": 0,
+      "context_length": 16384,
+      "runner": "llamacpp"
+    }
+  ],
+  "evidence_post_wake_processes": [
+    {
+      "pid": 4900,
+      "cmdline": "C:\\Users\\i7\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\\pythonw.exe -m openjarvis.cli wake assist --no-keep-awake"
+    },
+    {
+      "pid": 26976,
+      "cmdline": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\pythonw.exe -m openjarvis.cli wake assist --no-keep-awake"
+    }
+  ],
+  "evidence_manifest_files": 34,
+  "secret_scan_hits": [],
+  "porcelain_total": 705,
+  "porcelain_modified": 339,
+  "porcelain_untracked": 366,
+  "porcelain_staged": 0,
+  "docs_entries": [
+    "?? docs/master_blueprint_v1.0/"
+  ],
+  "mission_files_exist": {
+    "src/openjarvis/cli/ask.py": true,
+    "src/openjarvis/agents/jarvis.py": true,
+    "src/openjarvis/intelligence/pipeline.py": true,
+    "tests/orchestration/test_direct_chat_fast_path.py": true,
+    "tests/tools/test_desktop_live.py": true
+  },
+  "mission_files_dirty": {
+    "src/openjarvis/cli/ask.py": true,
+    "src/openjarvis/agents/jarvis.py": true,
+    "src/openjarvis/intelligence/pipeline.py": true,
+    "tests/orchestration/test_direct_chat_fast_path.py": true,
+    "tests/tools/test_desktop_live.py": true
+  },
+  "fix_explicit_tools_present": true,
+  "fix_regression_test_present": true,
+  "fix_desktop_retry_present": true,
+  "git_baseline_preserved": true
+}

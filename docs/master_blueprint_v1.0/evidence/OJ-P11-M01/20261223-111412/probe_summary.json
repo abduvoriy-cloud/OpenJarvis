@@ -1,0 +1,32 @@
+{
+  "mission": "OJ-P11-M01",
+  "timestamp": "20261223-111412",
+  "evidence_dir": "docs/master_blueprint_v1.0/evidence/OJ-P11-M01/20261223-111412",
+  "channels": {
+    "registry_count": 30,
+    "source_files": 42
+  },
+  "connectors": {
+    "registry_count": 27
+  },
+  "mcp_modules": 6,
+  "skills": {
+    "bundled_count": 20,
+    "discovered": 20
+  },
+  "endpoints": {
+    "/v1/channels/status": 200,
+    "/v1/channels": 200,
+    "/v1/connectors": 200,
+    "/v1/skills": 200,
+    "/v1/templates": 200,
+    "/v1/tools": 200
+  },
+  "tests": {
+    "channels": 35,
+    "connectors": 47,
+    "mcp": 11,
+    "skills": 22
+  },
+  "live_api_reachable": false
+}

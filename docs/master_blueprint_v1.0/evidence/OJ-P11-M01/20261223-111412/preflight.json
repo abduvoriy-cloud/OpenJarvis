@@ -1,0 +1,39 @@
+{
+  "mission": "OJ-P11-M01",
+  "title": "Channels/connectors/MCP/skills inventory verification",
+  "phase": "Phase 11",
+  "priority": "Medium",
+  "timestamp": "20261223-111412",
+  "captured_at_utc": "2026-12-23T06:14:14.629067+00:00",
+  "dependencies": {
+    "OJ-P2-M01": {
+      "status": "DONE",
+      "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P2-M01/20261222-155908/"
+    }
+  },
+  "previous_mission": {
+    "id": "OJ-P7-M02",
+    "status": "DONE",
+    "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P7-M02/20261223-105130/"
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "live_api": {
+    "url": "http://127.0.0.1:8000",
+    "reachable": false
+  },
+  "scope": "read-only inventory; no credential entry, no OAuth, no external writes"
+}

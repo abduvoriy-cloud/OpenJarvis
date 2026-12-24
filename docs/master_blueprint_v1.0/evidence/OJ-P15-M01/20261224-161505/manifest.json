@@ -1,0 +1,116 @@
+{
+  "mission": "OJ-P15-M01",
+  "title": "Incomplete capability hardening",
+  "timestamp": "20261224-161505",
+  "status": "DONE",
+  "decision_label": "INCOMPLETE_CAPABILITY_HARDENING_ACCEPTED",
+  "generated_at_utc": "2026-12-24T11:26:41+00:00",
+  "file_count": 21,
+  "files": [
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 4936,
+      "sha256": "d0e6c71791c9eebae15fbf694acd164ba011a0d3d8a79d5325a4e2e804897770"
+    },
+    {
+      "name": "acceptance.md",
+      "bytes": 11295,
+      "sha256": "8f19c1185ed66e018401da30a6a597cd2652455381b47b5be2d473aa6d9601e2"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 4978,
+      "sha256": "997ed10ebffe9f9852f9a5241aac679392b7e59bc369e0b0421ddf0019d7ea83"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "fcb9e1c36e0a5635ddced8867bb04c927b8e74dc992f720e5727c1c40d9ee128"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1340,
+      "sha256": "24eecd0666666331b35172a7fd0a0fff3763d902f4b71b403eaa27a517fab720"
+    },
+    {
+      "name": "installer_smoke.json",
+      "bytes": 2370,
+      "sha256": "a80a1c5f19bf4432f65cdd5e31d11f11d68525325398f45e86c91ceff5244ea3"
+    },
+    {
+      "name": "live_probes.json",
+      "bytes": 5220,
+      "sha256": "1068a58228f95f6fda70bbfcaa51d23a4b1240e6ae73a3d0260cf61ff74dcc60"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "0250bb4a1752085b9c8ed1981eec721384902aa71df7e76237c546de9dafe367"
+    },
+    {
+      "name": "optional_deps.json",
+      "bytes": 457,
+      "sha256": "80484c5b6ba73fe2a40d2f17dd41c5c08c0206f23323f3df3ef7de8c6d2f3441"
+    },
+    {
+      "name": "post_checks.json",
+      "bytes": 1019,
+      "sha256": "a41b9780ffcd15206c1f4e2d0ae24b465ee6986bb60d4ab29459a6fb0dfd35ca"
+    },
+    {
+      "name": "py_compile.out",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest_approval_suite.out",
+      "bytes": 3526,
+      "sha256": "798460ce33590391aacfb07c13df219a3f70f8bdcafbf03f189c01363e7c4424"
+    },
+    {
+      "name": "pytest_browser_suite.out",
+      "bytes": 3322,
+      "sha256": "67cd6666fb1324b496a5452d8a61ed295cee0ffb3b4396470632f68109fa1342"
+    },
+    {
+      "name": "pytest_cli.out",
+      "bytes": 12200,
+      "sha256": "36d64a4082b10fc49f7164a2105503cfc3d40d37550f1bfbb6b48b55c399191b"
+    },
+    {
+      "name": "pytest_hardening_targeted.out",
+      "bytes": 3522,
+      "sha256": "95b471ec884cee4a760d266333c97764547177fa9f1c72543f2b94d9c8574575"
+    },
+    {
+      "name": "pytest_regression_combined_partial.out",
+      "bytes": 4008,
+      "sha256": "ad02198d15d9d7b5cba0c6644cc9e1ee88598e8ead4057164ea56b14af092a69"
+    },
+    {
+      "name": "pytest_regression_core.out",
+      "bytes": 15186,
+      "sha256": "283defa33eabbc2093db9611499a868694f342f52d0d2058e39a877af99f4190"
+    },
+    {
+      "name": "pytest_speech.out",
+      "bytes": 5594,
+      "sha256": "b6845eb90dac79374d2ddff6b195cf4665924a4842cce76f1d53ede027905d17"
+    },
+    {
+      "name": "ruff_changed_select.out",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    },
+    {
+      "name": "ruff_new_files.out",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    }
+  ]
+}

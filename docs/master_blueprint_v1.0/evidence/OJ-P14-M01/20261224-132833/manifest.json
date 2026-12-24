@@ -1,0 +1,51 @@
+{
+  "mission": "OJ-P14-M01",
+  "title": "Multi-device expansion runtime acceptance (A2A remote node)",
+  "timestamp": "20261224-132833",
+  "status": "DONE",
+  "decision_label": "REMOTE_NODE_RUNTIME_ACCEPTED",
+  "generated_at_utc": "2026-12-24T08:46:11+00:00",
+  "file_count": 8,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 5556,
+      "sha256": "9c52f1bdb0b24614598939a98d149deee88fde8f388474aa6e23e209e5c625ad"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 3379,
+      "sha256": "d6f3e76d9b02972dc6f2291d400aaee8815e71e683e8299bb9338ce5d6648d7a"
+    },
+    {
+      "name": "live_probe.json",
+      "bytes": 2239,
+      "sha256": "2aa6e4d4b3a4eee4a23bd1c45864cc530653850c37346c754e8a25742d329dc5"
+    },
+    {
+      "name": "live_probe_agent_handler.json",
+      "bytes": 674,
+      "sha256": "f37c1696d8ebb8ba763b1899fbd641b25b5f45c6098d8a5c33d8d84b462f66d2"
+    },
+    {
+      "name": "py_compile.out",
+      "bytes": 36,
+      "sha256": "0df4aebf3c488bef8a296471b0c9842343e6b844abf2e5d21e9e27e049441251"
+    },
+    {
+      "name": "pytest_a2a_regression.out",
+      "bytes": 4942,
+      "sha256": "324d7ae21871b16e1a8569e9fb7b02d9835c00801998bc3cede0231eec1377fd"
+    },
+    {
+      "name": "pytest_sdk.out",
+      "bytes": 2814,
+      "sha256": "f73f41538be0a6884daeb947a724f2853476aa8fe8bb3977dbbe974d08406f54"
+    },
+    {
+      "name": "ruff.out",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    }
+  ]
+}

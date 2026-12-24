@@ -1,0 +1,96 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "generated_at_utc": "2026-12-23T10:00:00+00:00",
+  "decision": "BLOCKED",
+  "release_accepted": false,
+  "decision_label": "RELEASE ACCEPTED EMAS",
+  "open_blocker_count": 3,
+  "critical_blocker_count": 2,
+  "high_blocker_count": 1,
+  "blockers": [
+    {
+      "id": "BLK-P13M02-01",
+      "severity": "Critical",
+      "title": "FA-12 owner-run real-mic acceptance NOT VERIFIED",
+      "acceptance_criterion": "FA-12 (Majburiy: Ha) — Voice sintetik sikl verified; real-mic acceptance",
+      "current_status": "PARTIAL",
+      "description": "OJ-P13-M01 A synthetic voice stop-over-reply PASS va OJ-P8-M02 tarixiy owner-run diagnostikasi (22 session / 36 wake trial / 104 turn; false-wake proxy 3 = 8.33%) o'zgartirilmagan holda amal qiladi. Biroq yangi 10+ owner-run real-mic trials NOT VERIFIED — mikrofon ochilmadi, live wake listener to'xtatilmadi.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/preflight.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P8-M02/20261223-083608/",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M01/20261223-090317/",
+        "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md"
+      ],
+      "owner_action_required": true,
+      "re_submission_condition": "Egasi ishtirokida yangi 10+ owner-run real-mic trials bajarilib, natijalar docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md bo'yicha qayd etiladi yoki egasi yozma accepted-risk tasdig'ini beradi.",
+      "scope_note": "OJ-P13-M02 acceptance/sign-off missioni; yangi implementation yoki live muhit o'zgartirish scope'idan tashqari."
+    },
+    {
+      "id": "BLK-P13M02-02",
+      "severity": "Critical",
+      "title": "Fresh full suite 0 failed talabi qondirilmadi",
+      "acceptance_criterion": "Barcha critical acceptance mezonlari PASS; 0 critical blocker; full suite 0 failed; FA-04 (Majburiy: Ha) full regression 0 failed, 0 collection error",
+      "current_status": "PARTIAL",
+      "description": "OJ-P13-M02 fresh full suite (pytest tests -n auto -q --tb=short --junitxml=...) 15,793 test: 7 failed, 15,567 passed, 219 skipped, 0 error (285.65 s / 4:45 pytest; driver 288.38 s / 4:48; rc 1). Standalone (xdist'siz) rerun: 4 passed (xdist/shared-state flaky), 3 deterministik failure qoldi.",
+      "deterministic_failures": [
+        {
+          "nodeid": "tests/integration/test_live_http_execution.py::test_live_http_reports_a_tool_failure_instead_of_hiding_it",
+          "failure": "assert \"receipts\" not in orch",
+          "cause": "orchestration/summary.py operation_receipts() va tools/_stubs.py early failure operation receipt chiqaradi (P2-M02 xulqi); test eski kutilmaga tayanadi.",
+          "category": "live_http_execution_receipt_contract_drift"
+        },
+        {
+          "nodeid": "tests/integration/test_live_http_execution.py::test_live_http_blocked_step_is_reported_with_a_blocked_receipt",
+          "failure": "assert orch[\"receipts_summary\"][\"execution\"] == {\"blocked\": 1}; actual {\"failed\": 2, \"blocked\": 1}",
+          "cause": "Early failure operation receipt qo'shilib receipts_summary.execution ichida failed ham paydo bo'ladi.",
+          "category": "live_http_execution_receipt_contract_drift"
+        },
+        {
+          "nodeid": "tests/tools/test_tool_contract_matrix.py::test_generated_matrix_document_is_in_sync",
+          "failure": "OPENJARVIS_TOOL_CAPABILITY_MATRIX.md vision_screen 5 props vs live registry 7 props",
+          "cause": "P5-M02 qo'shgan region/ocr_first props hujjatga qayta generatsiya qilinmagan.",
+          "category": "capability_matrix_doc_sync"
+        }
+      ],
+      "xdist_flaky_standalone_pass": [
+        "tests/cli/test_serve_confirm_callback.py::test_confirm_callback_waits_for_gui_approval",
+        "tests/mcp/test_plugin_contract.py::TestPilotDiscovery::test_pilot_tools_visible_in_registry_and_undeclared_rejected",
+        "tests/tools/test_app_intel.py::test_engine_is_callable_and_returns_context",
+        "tests/vision/test_latency_reliability.py::test_desktop_backend_capture_region_validation_and_script_replacement"
+      ],
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/full_pytest.log",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/full_pytest_junit.xml",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/full_pytest_run.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/pytest_failed_rerun.txt",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/pytest_failed_rerun.json",
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/skip_classification.json"
+      ],
+      "re_submission_condition": "3 deterministik failure alohida remediation mission'da tuzatilishi (P13-M02 scope'ida kod/test o'zgartirilmadi); keyin fresh full suite 0 failed (yoki flaky'lar standalone pass + deterministik 0 failure) bo'lishi.",
+      "scope_note": "OJ-P13-M02 acceptance/sign-off missioni; yangi implementation out-of-scope."
+    },
+    {
+      "id": "BLK-P13M02-03",
+      "severity": "High",
+      "title": "Tool capability matrix doc sync drifted",
+      "acceptance_criterion": "FA-06 (Majburiy: Ha) 91 tool ro'yxati va enabled 28 tool contract matritsasi bilan; docs consistency",
+      "current_status": "OPEN",
+      "description": "docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md vision_screen uchun 5 props ko'rsatadi, live registry 7 props (P5-M02 region/ocr_first qo'shgan). test_generated_matrix_document_is_in_sync deterministik fail.",
+      "evidence": [
+        "docs/master_blueprint_v1.0/evidence/OJ-P13-M02/20261223-094337/pytest_failed_rerun.json",
+        "docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md"
+      ],
+      "re_submission_condition": "Matrix hujjatni live registry bo'yicha qayta generatsiya qilish (alohida remediation mission).",
+      "scope_note": "Hujjat qayta generatsiyasi P13-M02 scope'ida bajarilmadi, chunki u acceptance/sign-off emas, code/doc sync remediation ishi."
+    }
+  ],
+  "not_verified_items_preserved": [
+    "Real-mic owner-run 10+ trials (FA-12) — NOT VERIFIED",
+    "VLM live QA — NOT VERIFIED",
+    "Credential-based channels/connectors/integrations — NOT VERIFIED",
+    "Tauri packaged desktop smoke — NOT VERIFIED (TD-15)",
+    "Multi-device expansion — PLANNED (FA-19, v1.0 scope'idan tashqari)"
+  ],
+  "rollback_statement": "Release qilinmaydi; oldingi barqaror holat saqlanadi. App source code, config va runtime policy o'zgartirilmagan; evidence va docs untracked docs/ ichida; live config/DB'ga yozilmadi."
+}

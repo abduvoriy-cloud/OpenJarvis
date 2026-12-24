@@ -1,0 +1,64 @@
+{
+  "captured_at_utc": "2026-12-23T03:17:06.477349+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe666",
+    "porcelain_total": 705,
+    "modified": 339,
+    "untracked": 366,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352
+  },
+  "ports": {
+    "8000": false,
+    "5173": false,
+    "11434": true
+  },
+  "ollama_ps": {
+    "reachable": true,
+    "status_code": 200,
+    "body": {
+      "models": [
+        {
+          "name": "qwen3.5:4b",
+          "model": "qwen3.5:4b",
+          "size": 3661616904,
+          "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "4.2B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-23T08:43:48.6003901+05:00",
+          "size_vram": 0,
+          "context_length": 16384,
+          "runner": "llamacpp"
+        }
+      ]
+    }
+  },
+  "api_health": {
+    "reachable": false,
+    "error": "ConnectTimeout: HTTPConnectionPool(host='127.0.0.1', port=8000): Max retries exceeded with url: /health (Caused by ConnectTimeoutError(<HTTPConnection(host='127.0.0.1', port=8000) at 0x19016e105c0>, 'Connection to 127.0.0.1 timed out. (connect timeout=2)'))"
+  },
+  "wake_processes": [
+    {
+      "pid": 4900,
+      "cmdline": "C:\\Users\\i7\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.12_qbz5n2kfra8p0\\pythonw.exe -m openjarvis.cli wake assist --no-keep-awake"
+    },
+    {
+      "pid": 26976,
+      "cmdline": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\pythonw.exe -m openjarvis.cli wake assist --no-keep-awake"
+    }
+  ],
+  "ram_percent": 79.0
+}

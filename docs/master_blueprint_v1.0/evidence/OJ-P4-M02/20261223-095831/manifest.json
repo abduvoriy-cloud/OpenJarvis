@@ -1,0 +1,89 @@
+{
+  "mission": "OJ-P4-M02",
+  "title": "Desktop UIA grounding, stale-ID recovery & retry policy",
+  "timestamp": "20261223-095831",
+  "generated_at_utc": "2026-12-23T05:18:07.367093+00:00",
+  "file_count": 16,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 4176,
+      "sha256": "06a0a0103d1cf2ba933111c24fa6ab3d2a846661f20117ace5343ac855172023"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 1758,
+      "sha256": "3563343344872caa5d1db3d91668e11b6f9ff4ad4c8fa89b1bef544226d01265"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 3692,
+      "sha256": "17627cdfeca4d27e29d4e25d8370c59c620d58d949416f21cca725ed369d1c2b"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4199,
+      "sha256": "af5134d09bf55da62b46caf98cbd22896d0d7636c16a0f9aa0255ffcf96d0b99"
+    },
+    {
+      "name": "isolated_probe.log",
+      "bytes": 1010,
+      "sha256": "e6895b0e70342ed3152be342cfa5906f6c728125e8c58f6fe0b40fe2a2be0fa4"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 9335,
+      "sha256": "471af754955548aadc2c24d90a8f9e7867c9bbeefe2b7059146d41a290eb9377"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 2655,
+      "sha256": "7b15669dc33d416409a270a790948be4e7dc22b9d92c11e528a48fee95c614dd"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 599,
+      "sha256": "f50a330ebe534afea95557c2c0f8ddc7d127f719f6214682c448d008391cb40d"
+    },
+    {
+      "name": "probe_fail_recover.py",
+      "bytes": 4824,
+      "sha256": "bdb32ada10f5b8b64d8662fe31ac0e067130d9936a73225a1957e1b39aa4f5a5"
+    },
+    {
+      "name": "pytest_before.txt",
+      "bytes": 10488,
+      "sha256": "9065d753858a957b33038f01c1966be982c0087e3fd985fdf1c57b861fdbc87f"
+    },
+    {
+      "name": "pytest_computer.txt",
+      "bytes": 1582,
+      "sha256": "4a316327582f1da4beba99ed93d9d220da4168ddec5903c56285f1e39fb91925"
+    },
+    {
+      "name": "pytest_desktop_tools.txt",
+      "bytes": 1571,
+      "sha256": "17ffda84b10806bc108f21f0650bd5b889351cbd84ff9c629cbc7fc3e88f9f26"
+    },
+    {
+      "name": "pytest_tools_regression.txt",
+      "bytes": 3539,
+      "sha256": "6454168adf5f103bcc6bd6d12f053cbe64f9ed748e05803009ef3255a07c67a5"
+    },
+    {
+      "name": "retry_policy.md",
+      "bytes": 5355,
+      "sha256": "95c9739a3f751ba7288c7113af9090f826c2cd720a3eb08a48169a5bef66443a"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 2655,
+      "sha256": "7b15669dc33d416409a270a790948be4e7dc22b9d92c11e528a48fee95c614dd"
+    },
+    {
+      "name": "test_diff.patch",
+      "bytes": 26684,
+      "sha256": "9d82624314bfb131d31f979508551abb6a6759f65ccc606bc4c1c4660d6a5a92"
+    }
+  ]
+}

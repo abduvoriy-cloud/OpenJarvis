@@ -1,0 +1,644 @@
+{
+  "transport": "in-process TestClient (real create_app factory)",
+  "/v1/channels/status": {
+    "status_code": 200,
+    "body": {
+      "status": "not_configured",
+      "adapters": []
+    }
+  },
+  "/v1/channels": {
+    "status_code": 200,
+    "body": {
+      "channels": [],
+      "message": "Channel bridge not configured"
+    }
+  },
+  "/v1/connectors": {
+    "status_code": 200,
+    "body": {
+      "connectors": [
+        {
+          "connector_id": "apple_calendar",
+          "display_name": "Apple Calendar",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "apple_contacts",
+          "display_name": "Apple Contacts",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "apple_health",
+          "display_name": "Apple Health",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "apple_music",
+          "display_name": "Apple Music",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "apple_notes",
+          "display_name": "Apple Notes",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "dropbox",
+          "display_name": "Dropbox",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "gcalendar",
+          "display_name": "Google Calendar",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "gcontacts",
+          "display_name": "Google Contacts",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "gdrive",
+          "display_name": "Google Drive",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "github_notifications",
+          "display_name": "GitHub Notifications",
+          "auth_type": "token",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "gmail",
+          "display_name": "Gmail",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "gmail_imap",
+          "display_name": "Gmail (IMAP)",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "google_tasks",
+          "display_name": "Google Tasks",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "granola",
+          "display_name": "Granola",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "hackernews",
+          "display_name": "Hacker News",
+          "auth_type": "local",
+          "connected": true,
+          "chunks": 0
+        },
+        {
+          "connector_id": "imap",
+          "display_name": "Email (IMAP)",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "imessage",
+          "display_name": "iMessage",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "news_rss",
+          "display_name": "News / RSS",
+          "auth_type": "local",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "notion",
+          "display_name": "Notion",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "obsidian",
+          "display_name": "Obsidian / Markdown",
+          "auth_type": "filesystem",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "oura",
+          "display_name": "Oura Ring",
+          "auth_type": "token",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "outlook",
+          "display_name": "Outlook / Microsoft 365",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "slack",
+          "display_name": "Slack",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "spotify",
+          "display_name": "Spotify",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "strava",
+          "display_name": "Strava",
+          "auth_type": "oauth",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "weather",
+          "display_name": "Weather",
+          "auth_type": "token",
+          "connected": false,
+          "chunks": 0
+        },
+        {
+          "connector_id": "whatsapp",
+          "display_name": "WhatsApp",
+          "auth_type": "filesystem",
+          "connected": false,
+          "chunks": 0
+        }
+      ]
+    }
+  },
+  "/v1/skills": {
+    "status_code": 200,
+    "body": {
+      "skills": []
+    }
+  },
+  "/v1/templates": {
+    "status_code": 200,
+    "body": {
+      "non_json": "<!DOCTYPE html>\r\n<html lang=\"en\">\r\n<head>\r\n  <meta charset=\"UTF-8\" />\r\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\r\n  <meta name=\"theme-color\" content=\"#070b11\" />\r\n  <m"
+    }
+  },
+  "/v1/tools": {
+    "status_code": 200,
+    "body": {
+      "non_json": "<!DOCTYPE html>\r\n<html lang=\"en\">\r\n<head>\r\n  <meta charset=\"UTF-8\" />\r\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\r\n  <meta name=\"theme-color\" content=\"#070b11\" />\r\n  <m"
+    }
+  },
+  "connector_details": {
+    "apple_calendar": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "apple_calendar",
+        "display_name": "Apple Calendar",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "calendar_upcoming",
+          "calendar_search"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "apple_contacts": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "apple_contacts",
+        "display_name": "Apple Contacts",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "contacts_search",
+          "contacts_get_contact"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "apple_health": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "apple_health",
+        "display_name": "Apple Health",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "apple_music": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "apple_music",
+        "display_name": "Apple Music",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "apple_notes": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "apple_notes",
+        "display_name": "Apple Notes",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "notes_search",
+          "notes_get_note"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "dropbox": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "dropbox",
+        "display_name": "Dropbox",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://www.dropbox.com/oauth2/authorize?client_id=&response_type=code&token_access_type=offline&scope=files.metadata.read+files.content.read",
+        "mcp_tools": [
+          "dropbox_search_files",
+          "dropbox_get_file",
+          "dropbox_list_recent"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "gcalendar": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "gcalendar",
+        "display_name": "Google Calendar",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://console.cloud.google.com/apis/credentials",
+        "mcp_tools": [
+          "calendar_get_events_today",
+          "calendar_search_events",
+          "calendar_next_meeting"
+        ],
+        "oauth_setup": {
+          "provider": "google",
+          "setup_url": "https://console.cloud.google.com/apis/credentials",
+          "setup_hint": "Create an OAuth 2.0 Client ID (Desktop app type)",
+          "has_credentials": false
+        }
+      }
+    },
+    "gcontacts": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "gcontacts",
+        "display_name": "Google Contacts",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://console.cloud.google.com/apis/credentials",
+        "mcp_tools": [
+          "contacts_find",
+          "contacts_get_info"
+        ],
+        "oauth_setup": {
+          "provider": "google",
+          "setup_url": "https://console.cloud.google.com/apis/credentials",
+          "setup_hint": "Create an OAuth 2.0 Client ID (Desktop app type)",
+          "has_credentials": false
+        }
+      }
+    },
+    "gdrive": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "gdrive",
+        "display_name": "Google Drive",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://console.cloud.google.com/apis/credentials",
+        "mcp_tools": [
+          "gdrive_search_files",
+          "gdrive_get_document",
+          "gdrive_list_recent"
+        ],
+        "oauth_setup": {
+          "provider": "google",
+          "setup_url": "https://console.cloud.google.com/apis/credentials",
+          "setup_hint": "Create an OAuth 2.0 Client ID (Desktop app type)",
+          "has_credentials": false
+        }
+      }
+    },
+    "github_notifications": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "github_notifications",
+        "display_name": "GitHub Notifications",
+        "auth_type": "token",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "gmail": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "gmail",
+        "display_name": "Gmail",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=&redirect_uri=http%3A%2F%2Flocalhost%3A8789%2Fcallback&response_type=code&scope=openid+email+profile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcontacts.readonly+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.modify+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Ftasks.readonly&access_type=offline&prompt=consent",
+        "mcp_tools": [
+          "gmail_search_emails",
+          "gmail_get_thread",
+          "gmail_list_unread"
+        ],
+        "oauth_setup": {
+          "provider": "google",
+          "setup_url": "https://console.cloud.google.com/apis/credentials",
+          "setup_hint": "Create an OAuth 2.0 Client ID (Desktop app type)",
+          "has_credentials": false
+        }
+      }
+    },
+    "gmail_imap": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "gmail_imap",
+        "display_name": "Gmail (IMAP)",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://myaccount.google.com/apppasswords",
+        "mcp_tools": [
+          "gmail_search_emails",
+          "gmail_list_unread"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "google_tasks": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "google_tasks",
+        "display_name": "Google Tasks",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": {
+          "provider": "google",
+          "setup_url": "https://console.cloud.google.com/apis/credentials",
+          "setup_hint": "Create an OAuth 2.0 Client ID (Desktop app type)",
+          "has_credentials": false
+        }
+      }
+    },
+    "granola": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "granola",
+        "display_name": "Granola",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://www.granola.ai — open the Granola desktop app and go to Settings → API to create your API key (Business or Enterprise plan required).",
+        "mcp_tools": [
+          "granola_search_notes",
+          "granola_get_note"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "hackernews": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "hackernews",
+        "display_name": "Hacker News",
+        "auth_type": "local",
+        "connected": true,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "imap": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "imap",
+        "display_name": "Email (IMAP)",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "",
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "imessage": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "imessage",
+        "display_name": "iMessage",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "imessage_search_messages",
+          "imessage_get_conversation"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "news_rss": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "news_rss",
+        "display_name": "News / RSS",
+        "auth_type": "local",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "notion": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "notion",
+        "display_name": "Notion",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://www.notion.so/my-integrations",
+        "mcp_tools": [
+          "notion_search_pages",
+          "notion_get_page"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "obsidian": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "obsidian",
+        "display_name": "Obsidian / Markdown",
+        "auth_type": "filesystem",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "obsidian_search_notes"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "oura": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "oura",
+        "display_name": "Oura Ring",
+        "auth_type": "token",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "outlook": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "outlook",
+        "display_name": "Outlook / Microsoft 365",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://account.microsoft.com/security",
+        "mcp_tools": [
+          "gmail_search_emails",
+          "gmail_list_unread"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "slack": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "slack",
+        "display_name": "Slack",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://slack.com/oauth/v2/authorize?client_id=&user_scope=channels%3Aread%2Cchannels%3Ahistory%2Cgroups%3Aread%2Cgroups%3Ahistory%2Cim%3Aread%2Cim%3Ahistory%2Cmpim%3Aread%2Cmpim%3Ahistory%2Cusers%3Aread&redirect_uri=http%3A%2F%2Flocalhost%3A8789%2Fcallback",
+        "mcp_tools": [
+          "slack_search_messages",
+          "slack_get_thread",
+          "slack_list_channels"
+        ],
+        "oauth_setup": null
+      }
+    },
+    "spotify": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "spotify",
+        "display_name": "Spotify",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://developer.spotify.com/dashboard",
+        "mcp_tools": [],
+        "oauth_setup": {
+          "provider": "spotify",
+          "setup_url": "https://developer.spotify.com/dashboard",
+          "setup_hint": "Create an app, add redirect URI: http://127.0.0.1:8888/callback",
+          "has_credentials": false
+        }
+      }
+    },
+    "strava": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "strava",
+        "display_name": "Strava",
+        "auth_type": "oauth",
+        "connected": false,
+        "auth_url": "https://www.strava.com/settings/api",
+        "mcp_tools": [],
+        "oauth_setup": {
+          "provider": "strava",
+          "setup_url": "https://www.strava.com/settings/api",
+          "setup_hint": "Create an API Application (callback domain: localhost)",
+          "has_credentials": false
+        }
+      }
+    },
+    "weather": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "weather",
+        "display_name": "Weather",
+        "auth_type": "token",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [],
+        "oauth_setup": null
+      }
+    },
+    "whatsapp": {
+      "status_code": 200,
+      "body": {
+        "connector_id": "whatsapp",
+        "display_name": "WhatsApp",
+        "auth_type": "filesystem",
+        "connected": false,
+        "auth_url": null,
+        "mcp_tools": [
+          "whatsapp_search_messages",
+          "whatsapp_get_chat"
+        ],
+        "oauth_setup": null
+      }
+    }
+  }
+}

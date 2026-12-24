@@ -1,0 +1,219 @@
+{
+  "mission": "OJ-P8-M02",
+  "title": "Real-microphone acceptance, wake tuning & barge-in",
+  "phase": "Phase 8",
+  "priority": "Medium",
+  "timestamp": "20261223-083608",
+  "captured_at_utc": "2026-12-23T08:36:13.366505+00:00",
+  "dependencies": {
+    "OJ-P8-M01": {
+      "status": "DONE",
+      "note": "tracker jadvalida DONE"
+    },
+    "OJ-P9-M01": {
+      "status": "DONE",
+      "note": "tracker jadvalida DONE"
+    }
+  },
+  "previous_mission": "OJ-P5-M02",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 715,
+    "modified": 341,
+    "untracked": 374,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "live_wake_session_snapshot": {
+    "session_id": "efe493defa194467872d2af562540c33",
+    "pid": 4900,
+    "state": "listening",
+    "runtime_state": "STANDBY",
+    "microphone": "open",
+    "microphone_owner": "wake-listener",
+    "paused": false,
+    "keep_awake": false,
+    "keep_awake_note": "disabled",
+    "last_event": "listening",
+    "wakes": 1,
+    "failures": 0,
+    "warmup_completed": true,
+    "started_at": 1797995546.2455797,
+    "updated_at": 1798014973.6093063,
+    "exists": true
+  },
+  "historical_diagnostics_summary": {
+    "records_total": 257,
+    "sessions": 22,
+    "events": {
+      "session_end": 15,
+      "session_stop": 15,
+      "turn": 104,
+      "wake": 36,
+      "wake_confirm": 30,
+      "warmup": 57
+    },
+    "wake_trials": 36,
+    "wake_scores": {
+      "count": 36,
+      "min": 0.522,
+      "median": 0.765,
+      "mean": 0.763,
+      "max": 0.996,
+      "default_threshold": 0.5,
+      "below_default_threshold": 0
+    },
+    "wake_confirm": {
+      "count": 30,
+      "wake_to_confirm_ms": {
+        "count": 30,
+        "min": 187.0,
+        "median": 3258.0,
+        "mean": 3338.833,
+        "max": 9453.0
+      },
+      "wake_to_capture_ms": {
+        "count": 30,
+        "min": 515.0,
+        "median": 3258.0,
+        "mean": 3404.0,
+        "max": 9453.0
+      }
+    },
+    "turns": {
+      "total": 104,
+      "speech_detected_true": 101,
+      "speech_detected_false": 3,
+      "speech_detected_unknown": 0,
+      "error_turns": 6,
+      "interrupted_turns": 3,
+      "stop_classification": {
+        "exit": 8,
+        "none": 90,
+        "stop": 6
+      },
+      "empty_reason": {
+        "": 82,
+        "capture": 3,
+        "stt": 19
+      },
+      "capture_reason": {
+        "max-duration": 10,
+        "speech-then-silence": 91,
+        "startup-timeout": 3
+      },
+      "transcript_category": {
+        "empty": 30,
+        "successful": 74
+      },
+      "error_stage": {
+        "": 98,
+        "assistant": 1,
+        "tts": 5
+      },
+      "playback_status": {
+        "completed": 54,
+        "failed": 5,
+        "interrupted": 3,
+        "skipped": 42
+      },
+      "stt_status": {
+        "completed": 74,
+        "empty": 27,
+        "skipped": 3
+      },
+      "llm_status": {
+        "completed": 60,
+        "failed": 1,
+        "skipped": 43
+      },
+      "tts_status": {
+        "completed": 54,
+        "failed": 5,
+        "interrupted": 3,
+        "skipped": 42
+      }
+    },
+    "stop_commands": 6,
+    "exit_commands": 8,
+    "wake_turns": 90,
+    "false_wake_proxy": {
+      "definition": "turn record with speech_detected is False and empty_reason == 'capture' (wake fired, capture opened, no speech crossed the gate; proxy only)",
+      "count": 3,
+      "rate_of_wake_trials": 0.0833,
+      "pct_of_wake_trials": 8.33,
+      "rate_of_turns": 0.0288,
+      "pct_of_turns": 2.88
+    },
+    "threshold_sensitivity": [
+      {
+        "threshold": 0.5,
+        "observed_wakes": 36,
+        "would_miss": 0,
+        "would_miss_pct": 0.0
+      },
+      {
+        "threshold": 0.55,
+        "observed_wakes": 36,
+        "would_miss": 4,
+        "would_miss_pct": 11.11
+      },
+      {
+        "threshold": 0.6,
+        "observed_wakes": 36,
+        "would_miss": 6,
+        "would_miss_pct": 16.67
+      },
+      {
+        "threshold": 0.65,
+        "observed_wakes": 36,
+        "would_miss": 8,
+        "would_miss_pct": 22.22
+      },
+      {
+        "threshold": 0.7,
+        "observed_wakes": 36,
+        "would_miss": 12,
+        "would_miss_pct": 33.33
+      }
+    ],
+    "session_end": {
+      "records": 15,
+      "with_failures": 2,
+      "failures_total": 5
+    },
+    "malformed": 0,
+    "source_bytes": 167269
+  },
+  "scope": [
+    "src/openjarvis/speech/_wake_runtime.py",
+    "src/openjarvis/speech/_assistant_loop.py",
+    "src/openjarvis/observability/status_registry.py",
+    "src/openjarvis/cli/wake_cmd.py",
+    "src/openjarvis/speech/_wake_acceptance.py (new)",
+    "tests/speech/test_wake_live.py (new)",
+    "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md (new)",
+    "evidence/OJ-P8-M02/20261223-083608/"
+  ],
+  "preflight_findings": [
+    "Microphone busy/missing/denied (ListenerUnavailable) previously emitted only failed + ERROR; no persisted DEGRADED state existed.",
+    "probe_wake could not tell a clean inability to listen (busy/held mic) apart from a crash, and returned STAND BY after the process exited.",
+    "wake status had no degraded field/line for post-exit diagnosis.",
+    "No privacy-safe module existed to compute false-wake proxy or threshold sensitivity from voice-diagnostics.jsonl.",
+    "Default wake threshold is 0.5 with spoken confirmation 'Yes?'; keep-awake is opt-in and --no-keep-awake is the live invariant.",
+    "Real microphone acceptance needs the owner; agent must not open/stop the microphone or start a new physical trial.",
+    "Existing live wake listener snapshot observed read-only (keep_awake=false); left running untouched."
+  ],
+  "acceptance_protocol": "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md",
+  "plan": {
+    "simulated_probe": "probe_wake_acceptance.py: temp-dir probes with fake listener/capture/TTS only (mic busy -> DEGRADED, silent capture, stop-over-reply, keep_system_awake(False), probe_wake, CLI status); read-only historical summary.",
+    "owner_run": "10+ real-mic trials NOT VERIFIED; owner-consent gate; no config/threshold/model/device change."
+  }
+}

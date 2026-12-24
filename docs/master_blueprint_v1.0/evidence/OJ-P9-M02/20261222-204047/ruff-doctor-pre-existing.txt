@@ -1,0 +1,12 @@
+﻿E501 Line too long (92 > 88)
+   --> src\openjarvis\cli\doctor_cmd.py:467:89
+    |
+465 |             "fail",
+466 |             f"Unreadable: {status['reason']}",
+467 |             details="The file was left untouched. Fix the key or restore it before saving.",
+    |                                                                                         ^^^^
+468 |         )
+469 |     if not Path(status["path"]).exists():
+    |
+
+Found 1 error.

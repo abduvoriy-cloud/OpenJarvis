@@ -1,0 +1,50 @@
+Mission: OJ-P10-M02 - Session API repair & canonical session-store parity
+Timestamp: 20261222-201908
+
+[1] Targeted tests
+Command: .venv\Scripts\python.exe -X utf8 -m pytest tests/server/test_api_routes.py tests/sessions -q --no-header -p no:cacheprovider
+Result: 60 passed, 2 warnings in 11.05s
+Result (re-run after ruff line-wrap fix): 60 passed, 2 warnings in 11.05s
+
+[2] Regression subset
+Command: .venv\Scripts\python.exe -X utf8 -m pytest tests/server tests/sessions tests/cli/test_serve_channel_wiring.py -q --no-header -p no:cacheprovider
+Result: 710 passed, 842 warnings in 105.10s (0:01:45)
+
+[3] Lint
+Command: ruff check src/openjarvis/sessions/session.py src/openjarvis/server/api_routes.py tests/server/test_api_routes.py tests/sessions/test_session.py
+Result: All checks passed!
+
+[4] Compile
+Command: python -m py_compile <changed python files>
+Result: py_compile_rc=0
+
+[5] Live before probe
+GET /v1/sessions -> 200 {"sessions":[],"error":"No module named 'openjarvis.sessions.store'"}
+GET /v1/sessions/__probe_nonexistent__ -> 500 (empty body)
+
+[6] Live after probe (API restarted)
+GET /v1/sessions -> 200 {"sessions":[]}
+GET /v1/sessions/__probe_nonexistent__ -> 404 {"detail":"Session not found"}
+GET /health -> 200 {"status":"ok"}
+GET /v1/info -> 200 {"model":"qwen3.5:4b","agent":"jarvis","engine":"ollama"}
+GET http://127.0.0.1:11434/api/ps -> 200 {"models":[]}
+C:/Users/i7/.openjarvis/sessions.db exists before probe: False
+C:/Users/i7/.openjarvis/sessions.db exists after probe: False
+
+[7] Canonical import check
+Static grep in src/openjarvis/server/api_routes.py: openjarvis.sessions.store occurrences = 0
+Python import check rc 0: canonical_import_ok=True; has_list_sessions_route=True; has_get_session_route=True
+
+[8] New/changed test coverage
+- tests/server/test_api_routes.py::TestSessionRoutes:
+  - test_list_sessions_empty_store_is_error_free
+  - test_canonical_session_roundtrip
+  - test_missing_session_returns_404
+  - test_create_get_delete_roundtrip
+  - test_list_sessions_surfaces_backend_errors
+  - test_routes_use_canonical_store_import
+- tests/sessions/test_session.py::TestSessionStore:
+  - test_get_returns_session_with_messages
+  - test_list_sessions_can_include_messages
+  - test_delete_removes_session_and_messages
+  - test_to_dict_shape

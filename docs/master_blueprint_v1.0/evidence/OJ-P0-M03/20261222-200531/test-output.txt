@@ -1,0 +1,12 @@
+Mission: OJ-P0-M03
+Timestamp: 20261222-200531
+Allowlisted files backed up: 44
+Archive: openjarvis_home_backup_20261222-200531.zip (251049 bytes, sha256 short c41df876c9345cba)
+Archive ACL restricted: True
+Restored file hashes ok: True
+Restored config expectations ok: True
+Restored SQLite integrity ok: True
+Isolated OpenJarvis load_config ok: True
+Isolated CLI memory stats ok: True
+Live allowlisted files unchanged: True (changed=0, new=0)
+SQLite snapshot count: 12

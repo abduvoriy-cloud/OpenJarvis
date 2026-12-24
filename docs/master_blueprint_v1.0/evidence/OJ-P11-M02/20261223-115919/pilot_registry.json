@@ -1,0 +1,77 @@
+{
+  "tools": [
+    {
+      "name": "pilot_echo",
+      "description": "Echo text back (read-only, allowlisted)",
+      "risk": "read",
+      "requires_confirmation": false,
+      "timeout_seconds": 1.0,
+      "required_capabilities": [
+        "tool:invoke"
+      ],
+      "is_local": false,
+      "metadata": {
+        "untrusted": true,
+        "mcp_server": "pilot-local",
+        "risk": "read",
+        "plugin": "pilot-local",
+        "plugin_version": "1.0.0"
+      }
+    },
+    {
+      "name": "pilot_note",
+      "description": "Append a note to the pilot state file (consequential)",
+      "risk": "consequential",
+      "requires_confirmation": true,
+      "timeout_seconds": 1.0,
+      "required_capabilities": [
+        "tool:invoke",
+        "file:write"
+      ],
+      "is_local": false,
+      "metadata": {
+        "untrusted": true,
+        "mcp_server": "pilot-local",
+        "risk": "consequential",
+        "plugin": "pilot-local",
+        "plugin_version": "1.0.0"
+      }
+    },
+    {
+      "name": "pilot_slow",
+      "description": "Slow read-only tool used for timeout simulation",
+      "risk": "read",
+      "requires_confirmation": true,
+      "timeout_seconds": 1.0,
+      "required_capabilities": [
+        "tool:invoke"
+      ],
+      "is_local": false,
+      "metadata": {
+        "untrusted": true,
+        "mcp_server": "pilot-local",
+        "risk": "read",
+        "plugin": "pilot-local",
+        "plugin_version": "1.0.0"
+      }
+    },
+    {
+      "name": "pilot_crash",
+      "description": "Raises an error to simulate a crashing plugin tool",
+      "risk": "consequential",
+      "requires_confirmation": true,
+      "timeout_seconds": 1.0,
+      "required_capabilities": [
+        "tool:invoke"
+      ],
+      "is_local": false,
+      "metadata": {
+        "untrusted": true,
+        "mcp_server": "pilot-local",
+        "risk": "consequential",
+        "plugin": "pilot-local",
+        "plugin_version": "1.0.0"
+      }
+    }
+  ]
+}

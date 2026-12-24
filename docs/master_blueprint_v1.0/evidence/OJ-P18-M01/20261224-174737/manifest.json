@@ -1,0 +1,81 @@
+{
+  "mission": "OJ-P18-M01",
+  "title": "Persisted operator heartbeat",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-174737",
+  "decision_label": "OPERATOR_RUNTIME_PERSISTENCE_ACCEPTED",
+  "generated_at_utc": "2026-12-24T12:56:25+00:00",
+  "file_count": 14,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 6810,
+      "sha256": "cc08d2b2f5382fa337b313c6eca9faa9cc5bda83af59f435de4897296ca7a582"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "90bef2cb9149854d0d9d2f9aa6ec4f2c80bc640a908f217f825f3f7975a7a7b7"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1340,
+      "sha256": "65e9184e81e8eaa86910d4b441cd84e6147e65c7b9f0ae342f904dc062d56403"
+    },
+    {
+      "name": "live_probe.json",
+      "bytes": 1130,
+      "sha256": "6a8b516dd8a2aa54b0c2ab17c51923fa7020e6f962f9d5d54455f903cee3e8a4"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 2622,
+      "sha256": "9bafcd55bfce753d47ed48f482e0efcbfab67fc373656334608eb59ba02da762"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "17a386e33e6df085245738b71db604424c9919291acc1937a56fb8151999b9d3"
+    },
+    {
+      "name": "post_checks.json",
+      "bytes": 653,
+      "sha256": "72e99184b0c5c6c33354e82308e673f57b35e929777bab1209d68ffa955ae138"
+    },
+    {
+      "name": "py_compile.out",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest_cli.out",
+      "bytes": 12202,
+      "sha256": "96990ed975b2f6d35d5091e17ead7bbac27c1da3aaeb2fa1931bc7217984434a"
+    },
+    {
+      "name": "pytest_hardening.out",
+      "bytes": 2650,
+      "sha256": "c6baf8d0688ab55b947d836d820766274acc7e0b30734ea0c50d3496952454e8"
+    },
+    {
+      "name": "pytest_operators_scheduler_recipes.out",
+      "bytes": 3802,
+      "sha256": "e92ba1cb5e79464941088dd240f79fd9301f8951d03d97e4b4f857c4549168ec"
+    },
+    {
+      "name": "ruff_full.out",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    },
+    {
+      "name": "ruff_select_FE9.out",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    }
+  ]
+}

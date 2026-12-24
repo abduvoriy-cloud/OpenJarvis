@@ -1,0 +1,42 @@
+{
+  "mission": "OJ-P18-M01",
+  "llm_called": false,
+  "simulated_components": [
+    "tick results recorded directly via OperatorManager.record_tick"
+  ],
+  "checks": {
+    "phase1_persisted_failures": {
+      "ok": true,
+      "detail": "ticks=2 failures=2 row=True"
+    },
+    "phase1_status_degraded": {
+      "ok": true,
+      "detail": "health=degraded status=active"
+    },
+    "phase2_restart_restores_counters": {
+      "ok": true,
+      "detail": "ticks=2 failures=2 error=phase1 tick failed"
+    },
+    "phase2_restart_health_degraded": {
+      "ok": true,
+      "detail": "health=degraded"
+    },
+    "phase3_success_resets_consecutive": {
+      "ok": true,
+      "detail": "ticks=3 failures=0 error=''"
+    },
+    "phase4_restart_restores_success_state": {
+      "ok": true,
+      "detail": "ticks=3 failures=0"
+    },
+    "phase4_restart_health_healthy": {
+      "ok": true,
+      "detail": "health=healthy"
+    },
+    "cli_status_shows_restored_operator": {
+      "ok": true,
+      "detail": "rc=0 has_id=True has_health=True has_failures=True"
+    }
+  },
+  "all_pass": true
+}

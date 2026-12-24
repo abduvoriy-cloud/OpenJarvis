@@ -1,0 +1,46 @@
+{
+  "mission": "OJ-P17-M01",
+  "cdp_live": true,
+  "browser_kind": "edge",
+  "browser_version": "Edg/159.0.4402.78",
+  "extension_bridge": "not_in_repo",
+  "checks": {
+    "installed_browser_found": {
+      "ok": true,
+      "detail": "kind=edge"
+    },
+    "cdp_endpoint_ready": {
+      "ok": true,
+      "detail": "Edg/159.0.4402.78"
+    },
+    "capability_reports_cdp": {
+      "ok": true,
+      "detail": "transport=cdp simulated=False"
+    },
+    "session_transport_cdp": {
+      "ok": true,
+      "detail": "transport=cdp cdp_attached=True"
+    },
+    "page_navigation_over_cdp": {
+      "ok": true,
+      "detail": "title='Example Domain' chars=917 body_head='This domain is for use in documentation examples without needing permission. Thi' first_url=edge://sync-confirmation-dialog/"
+    },
+    "existing_tab_reused_and_kept_open": {
+      "ok": true,
+      "detail": "reused=True browser_tabs=9"
+    },
+    "browser_navigate_tool_over_cdp": {
+      "ok": true,
+      "detail": "success=True failure= chars=940"
+    },
+    "session_state_after_tool": {
+      "ok": true,
+      "detail": "transport=cdp cdp_attached=True"
+    },
+    "browser_process_survives_session_close": {
+      "ok": true,
+      "detail": "browser_pid_alive=True"
+    }
+  },
+  "all_pass": true
+}

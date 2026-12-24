@@ -1,0 +1,87 @@
+{
+  "base_url": "http://127.0.0.1:5173",
+  "routes": [
+    {
+      "route": "/",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "Select model ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Good afternoon Ask anything. Your AI runs locally — private, fast, and always available. Connect Data Sources Set Up Messaging Channels Deep Research Enter to send · Shift+Enter for new line SYSTEM SESS",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/dashboard",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "Select model ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started System Overview 2026-12-23 09:31:36 UTC Live telemetry for the on-device inference engine — power draw, token throughput, and cost savings versus cloud APIs. Energy Monitoring awaiting telemetry stream…",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/dashboard",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/settings",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Settings App preferences — appearance, model defaults, keyboard shortcuts, and data management. Appearance Theme Choose how OpenJarvis looks Light Dark System Font size Small Default Large Time zone Dates",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/settings",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/get-started",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started OpenJarvis Private AI that runs on your hardware. Chat, tools, agents, and energy profiling — no cloud required. v2.8 Desktop App One-click install. Bundles Ollama and the server — no setup required. Down",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/get-started",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/data-sources",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory Connected",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/data-sources",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/agents",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Agents New Agent Long-running autonomous agents that can monitor sources, run tasks on a schedule, and message you through connected channels. No agents yet Create your first agent to get started with aut",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/agents",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    },
+    {
+      "route": "/logs",
+      "ok": true,
+      "title": "OpenJarvis",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Logs 0 entries Copy All Clear Recent activity — chat events, model switches, tool calls, and system messages from this session. No log entries yet. Logs appear as you chat, switch models, and interact wit",
+      "http_status": 200,
+      "final_url": "http://127.0.0.1:5173/logs",
+      "console_errors": 0,
+      "page_errors": 0,
+      "http_errors": 0
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": [],
+  "screenshot": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M01\\20261223-090317\\f_gui_chat.png",
+  "screenshot_taken": true
+}

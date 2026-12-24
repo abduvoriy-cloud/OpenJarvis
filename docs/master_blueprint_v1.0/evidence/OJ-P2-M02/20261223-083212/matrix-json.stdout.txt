@@ -1,0 +1,2505 @@
+{
+  "mission": "OJ-P2-M02",
+  "contract": "openjarvis-tool-capability-matrix-v1",
+  "summary": {
+    "advertised_total": 91,
+    "rows_total": 91,
+    "by_source": {
+      "tool": 61,
+      "channel": 30
+    },
+    "registry_tools_total": 81,
+    "channel_adapters_total": 30,
+    "direct_tool_rows": 59,
+    "aggregate_rows": 2,
+    "channel_rows": 30,
+    "dangerous_total": 61,
+    "read_only_total": 30,
+    "approval_required_total": 6,
+    "schema_valid_total": 59,
+    "schema_invalid_total": 0
+  },
+  "checks": {
+    "ok": true,
+    "defect_count": 0,
+    "defects": []
+  },
+  "rows": [
+    {
+      "name": "apply_patch",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Apply a unified diff patch to a file. Supports standard unified diff format with context lines, additions, and removals.",
+      "capabilities": [
+        "file:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "cc8064cbbc64efb7ceec7197ee899ad97c05047b488ba148b9b6d1068a974a87",
+      "schema_required": [
+        "patch"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "audio_transcribe",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "media",
+      "description": "Transcribe an audio file to text. Supports mp3, wav, m4a, ogg, flac, and webm formats.",
+      "capabilities": [
+        "file:read",
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "cbfa7c63299edfd083e87946544d9b426f1dfba96cf38d6c756264c517f0d579",
+      "schema_required": [
+        "file_path"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "bluebubbles",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Bluebubbles messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "browser",
+      "source": "tool",
+      "dispatch_kind": "aggregate",
+      "category": "browser",
+      "description": "Web browser automation (navigate, click, type, screenshot, extract)",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "aggregate_no_tool_spec",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [
+        "browser_axtree",
+        "browser_click",
+        "browser_extract",
+        "browser_fill",
+        "browser_navigate",
+        "browser_open",
+        "browser_read",
+        "browser_screenshot",
+        "browser_search",
+        "browser_status",
+        "browser_type"
+      ],
+      "children": [
+        {
+          "name": "browser_axtree",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_click",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_extract",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_fill",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_navigate",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_open",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_read",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_screenshot",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_search",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_status",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "read",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "browser_type",
+          "available": true,
+          "capabilities": [
+            "network:fetch"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        }
+      ]
+    },
+    {
+      "name": "calculator",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "math",
+      "description": "Evaluate a mathematical expression safely. Supports arithmetic, math functions (sqrt, log, sin, cos), and constants.",
+      "capabilities": [],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "07b4c721de4a57c10606824d49a79da490c5e5d1dc0ac926587ec63af8c2af0e",
+      "schema_required": [
+        "expression"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "calendar_search",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge",
+      "description": "Search Apple Calendar events by title keyword.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "c545ca98e28e41166f1d4d898b1b233e3115c1be61a6ef2cfee7ede7d15045c3",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "calendar_upcoming",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge",
+      "description": "Return upcoming Apple Calendar events. Reads directly from the local macOS Calendar database.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "028b3ae259b4c44ace2f2d0676e49f26087d101b64ca4bc385ca260b524bb125",
+      "schema_required": [],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "channel_list",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "channel",
+      "description": "List available messaging channels.",
+      "capabilities": [
+        "system:admin"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "channel_send",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "channel",
+      "description": "Send a message to a channel (Telegram, Discord, Slack, etc.).",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "channel:send"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "e201b993772287de23a0bc1f53154c30ff0890c6d0d48ef505f85d0e0ba7e5f6",
+      "schema_required": [
+        "channel",
+        "content"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "channel_status",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "channel",
+      "description": "Check the connection status of the messaging channel.",
+      "capabilities": [
+        "system:admin"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "check_permission",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "proactive",
+      "description": "Check whether the user has a remembered permission decision for an action pattern. Returns 'always_approve', 'always_deny', or 'unknown'.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "d5b7a2d7136dc3511aed5bb3034e83acb0d989beaddfcb61d570a60eadaf6ad8",
+      "schema_required": [
+        "permission_key"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "code_interpreter",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "code",
+      "description": "Execute Python code and return what it prints (use print() to see results). Code is AST-validated and runs in a hardened, isolated subprocess (no imports of os/sys/subprocess/network, no file IO, no eval/exec).",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "8240749fad1885d5b9075941496d9f1cb4665567c102660820fd3df02473a13d",
+      "schema_required": [
+        "code"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "code_interpreter_docker",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "code",
+      "description": "Execute Python code in an isolated Docker container. Provides sandboxed execution with resource limits (512MB memory, 1 CPU, no network, PID limit 100).",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "8240749fad1885d5b9075941496d9f1cb4665567c102660820fd3df02473a13d",
+      "schema_required": [
+        "code"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "db_query",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "database",
+      "description": "Execute a SQL query against a SQLite or PostgreSQL database. Returns results as a formatted table.",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "74e2360ef93bdb621d30d45efdeb271c8deff56a94b765f464b9a02abb76981b",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "desktop",
+      "source": "tool",
+      "dispatch_kind": "aggregate",
+      "category": "desktop",
+      "description": "Desktop screen observation and controlled interaction (capture, understand, click, type, scroll, activate)",
+      "capabilities": [
+        "system:admin"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "aggregate_no_tool_spec",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [
+        "desktop_activate",
+        "desktop_capture",
+        "desktop_click",
+        "desktop_context",
+        "desktop_move",
+        "desktop_open_app",
+        "desktop_screen",
+        "desktop_scroll",
+        "desktop_status",
+        "desktop_type",
+        "desktop_understand"
+      ],
+      "children": [
+        {
+          "name": "desktop_activate",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_capture",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_click",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_context",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_move",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_open_app",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_screen",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_scroll",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_status",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_type",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": true,
+          "schema_status": "valid"
+        },
+        {
+          "name": "desktop_understand",
+          "available": true,
+          "capabilities": [
+            "system:admin"
+          ],
+          "risk": "consequential",
+          "approval_required": false,
+          "schema_status": "valid"
+        }
+      ]
+    },
+    {
+      "name": "digest_collect",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "data",
+      "description": "Fetch recent data from configured connectors (email, calendar, health, tasks, etc.) and return a structured, human-readable summary grouped by section (Health, Messages, Calendar, Music) for digest synthesis.",
+      "capabilities": [
+        "memory:read",
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "704418d4969c0605f6144ba593dabb660da22a6ffd11cbd0b03127fb75f4e37a",
+      "schema_required": [
+        "sources"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "discord",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Discord messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "docker_shell_exec",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "system",
+      "description": "Execute a shell command inside the task's Linux container (the /app working directory is mounted and writable). Use this for ALL filesystem operations, running scripts, and installing packages. Returns stdout/stderr/exit-code.",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "9a597634a2088c7c6c537f4b23725769a4e41f2cbb0aaac201884d2606f56e65",
+      "schema_required": [
+        "command"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "email",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Email messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "execute_pending_actions",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "proactive",
+      "description": "Execute all approved actions in the queue. Returns a JSON summary of what succeeded and what failed.",
+      "capabilities": [
+        "channel:send",
+        "network:fetch",
+        "system:admin"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "channel:send",
+        "network:fetch",
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "a34923086f9ab4d20e72c06663d23ed5bbf8a3d1c1a7de639a17852d7ddd2373",
+      "schema_required": [],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "feishu",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Feishu messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "file_read",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Read the contents of a file. Returns the text content.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "f4b234c5fcc413e41628f50c2a79ce35b4db1cef93d0622c4c608ab441261358",
+      "schema_required": [
+        "path"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "file_write",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Write content to a file. Supports write and append modes.",
+      "capabilities": [
+        "file:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "d66b3e80a95a54462f49429319ecb2f5962d95a6f75d929d0f3ed829740fd717",
+      "schema_required": [
+        "path",
+        "content"
+      ],
+      "schema_property_count": 6,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "fx_macro_data",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "finance",
+      "description": "Official central-bank and statistics-office data for 22 currencies: an indicator's release history (CPI, policy rate, payrolls, GDP...), the upcoming release calendar, the list of indicators for a currency, and daily FX rates. USD releases from the last 90 days, the USD calendar and every catalogue work without an API key; other currencies, full history and FX rates need FXMACRODATA_API_KEY.",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "5daf4789b4a7509a3fb36c786b6c1f7878d3e643e83696221a4d6cb3e8ae44ba",
+      "schema_required": [
+        "action"
+      ],
+      "schema_property_count": 8,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "get_pending_actions",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "proactive",
+      "description": "Return all pending actions awaiting user approval as a JSON list.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "efddc7bd8bbcef73a14eb1ace1ffdaec81e518ef1e13c1e9271d0b8acb694a49",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "get_weather",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "weather",
+      "description": "Get current weather and an optional forecast for a dynamic city, region, or 'city,country-code' location. Pass the location requested by the user; descriptions use the requested language.",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "b96229e14742447f387a22445aefc490b1d42c2a5e9c6579f0e2d36f68845edc",
+      "schema_required": [],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "git_commit",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "vcs",
+      "description": "Stage files and create a git commit. Optionally stage specific files before committing.",
+      "capabilities": [
+        "file:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "32c4e5865d121e32878d086f77f369a323ec1420050842862651214da61ca130",
+      "schema_required": [
+        "message"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "git_diff",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "vcs",
+      "description": "Show changes in the working tree or staging area. Use staged=true for staged changes.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "0e65e6fe55404288b970b86adfc3d9a733f11b677bdbd9d02d227b92b01fedbc",
+      "schema_required": [],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "git_log",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "vcs",
+      "description": "Show recent commit history of a git repository. Returns the last N commits.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "a2d55f5645af72a7efe6ff9ebee4840e2c44cd25469267b150b5d04cf5b67208",
+      "schema_required": [],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "git_status",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "vcs",
+      "description": "Show the working tree status of a git repository. Returns porcelain-format output.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "d0b74e81757e1f0823d7c3594fc0f98420d744c177af302771199d734a4eb281",
+      "schema_required": [],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "gmail",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Gmail messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "google_chat",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Google Chat messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "http_request",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "network",
+      "description": "Make an HTTP request to a URL. Supports GET, POST, PUT, DELETE, PATCH, and HEAD methods. Includes SSRF protection against private IPs and cloud metadata.",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "924663cebee31fbcf96aa2eb1e810b8111ce46b000b81d2e8bc1929e871c2fc5",
+      "schema_required": [
+        "url"
+      ],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "image_generate",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "media",
+      "description": "Generate an image from a text description. Returns the image URL.",
+      "capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "fa5f3dc617ae2cbf3af593bae43772837a74eb7e56cc4509ac7ab75d42232940",
+      "schema_required": [
+        "prompt"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "irc",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Irc messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "kg_add_entity",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge_graph",
+      "description": "Add an entity to the knowledge graph.",
+      "capabilities": [
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "99b6678ee149601bab59fcea02898473a9a2121c12642904a4053eac09ce09a1",
+      "schema_required": [
+        "entity_id",
+        "entity_type",
+        "name"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "kg_add_relation",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge_graph",
+      "description": "Add a relation between two entities in the knowledge graph.",
+      "capabilities": [
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "6522aaf2b48395fa62ed703b9546c33f0dd981108393e7984dc3afb9c9a3e227",
+      "schema_required": [
+        "source_id",
+        "target_id",
+        "relation_type"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "kg_neighbors",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge_graph",
+      "description": "Find entities connected to a given entity.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "9572fede798311384636edeae310224dadae41f1aab5726b2e0b9d9707d3ae5f",
+      "schema_required": [
+        "entity_id"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "kg_query",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge_graph",
+      "description": "Query the knowledge graph by entity or relation type.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "e9211312500c8893cd3759e8d1697860c9054cfe9582c6f858576b874efa615c",
+      "schema_required": [],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "knowledge_search",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge",
+      "description": "Search ingested personal knowledge (emails, Slack messages, documents) using full-text BM25 retrieval with optional filters for source, type, author, and date range.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "10ceed23d03378ac70e5452ca9d80f79b33ecb50bc52a32909ec539f36e64bc2",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 7,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "knowledge_sql",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge",
+      "description": "Run a read-only SQL SELECT query against the knowledge_chunks table. Use for counting, ranking, aggregation, and filtering. Table: knowledge_chunks\nColumns: id, content, source, doc_type, doc_id, title, author, participants, timestamp, thread_id, url, metadata, chunk_index, created_at, deleted_at (NULL for active rows)",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "81592a4bf420bcd70c8e6ba8031af2d9026df0bfcd54185b12f0ad9613fdb452",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "line",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Line messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "llm",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "inference",
+      "description": "Send a prompt to a language model. Useful for sub-queries or summarization.",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "ce87f85e06c4e8ffb5f28cb10101a649ada5ad6a0914ff6fb135335e63269084",
+      "schema_required": [
+        "prompt"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "mastodon",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Mastodon messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "matrix",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Matrix messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "mattermost",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Mattermost messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "memory_index",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "storage",
+      "description": "Index a file or directory into the memory backend.",
+      "capabilities": [
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "3086bed027fca3ad93d5bfcb8a5bf36cd3155abc3c7f1e98f15d573b7f1d47c5",
+      "schema_required": [
+        "path"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "memory_manage",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "memory",
+      "description": "Read, add, update, or remove entries in persistent agent memory.",
+      "capabilities": [
+        "memory:read",
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read",
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "f27eae21be2cad2690c3bab546237610fe37323ff0deaaa9104816d3c74e10b3",
+      "schema_required": [
+        "action"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "memory_retrieve",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "storage",
+      "description": "Retrieve relevant content from the memory backend.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "e6d3a65c43434fdd31977558c75ba2153bbdc78ab621cc4eaedebe5881d5f470",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "memory_search",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "storage",
+      "description": "Search memory for content relevant to a query. Returns results with scores and sources.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "79089230e10144c4435f65b67b36903f22c4fa6a0622aa2b15eb7f337ddcefc8",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "memory_store",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "storage",
+      "description": "Store content in the memory backend for later retrieval.",
+      "capabilities": [
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "23abb12c6ef178efa754914fb82187f40f8016d6bb402727792c416945f27d3a",
+      "schema_required": [
+        "content"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "messenger",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Messenger messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "nostr",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Nostr messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "pdf_extract",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "media",
+      "description": "Extract text from a PDF file. Returns the extracted text content.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "7652a87cbb35f23cffdbe15a14a9371f237f5720c4ed8f3d3e350d710e1d7fe6",
+      "schema_required": [
+        "file_path"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "queue_action",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "proactive",
+      "description": "Queue a proposed action. Tier controls whether user approval is required:\n  'trivial' — execute immediately, no approval needed\n  'low'     — ask once per pattern, then remember\n  'medium'  — ask each time unless user said 'always'\n  'high'    — always ask, never auto-remember\nReturns the action_id so you can reference it in notifications.",
+      "capabilities": [
+        "memory:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "f9cc893473c08f0f59bf9f60d7ab43d81f3a758d738c380bfba52b648132bdd7",
+      "schema_required": [
+        "action_type",
+        "description",
+        "payload",
+        "permission_key",
+        "tier"
+      ],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "record_decision",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "proactive",
+      "description": "Record the user's approval or denial for a pending action. Set remember=true to save the decision to permission memory so the same pattern is handled automatically in future.",
+      "capabilities": [
+        "memory:write",
+        "system:admin"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:write",
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "4f0355236363ab46a0b1f97d417b7b357d7756cfff64b331bd13293275053236",
+      "schema_required": [
+        "action_id",
+        "approved"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "reddit",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Reddit messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "reminder_cancel",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "productivity",
+      "description": "Cancel a pending reminder. Get the id from reminder_list; an unknown id is reported as an error rather than silently doing nothing.",
+      "capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "588cbe79b992d3216154da0fabb6f4801de2ed728fbf3eee4a007956e6a9de9f",
+      "schema_required": [
+        "reminder_id"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "reminder_create",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "productivity",
+      "description": "Save a reminder for a future time. Use this for anything the user wants to be reminded of ('remind me to call Sara at 6pm'). The reminder is stored locally and survives restarts; it becomes due while JARVIS is running, and stays visible afterwards even if the app was closed.",
+      "capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "21102201d3c2231c19b2b9ed5c45fffd7ca013a934d7c271674843bec0865e15",
+      "schema_required": [
+        "text",
+        "when"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "reminder_due",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "productivity",
+      "description": "Report which reminders are due right now: ones that already fired (with when they fired) and ones that came due while JARVIS was closed. Call this when the user asks 'what's due', 'any reminders?', or at the start of a session.",
+      "capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "7336a9c533a4c135b21d418abd6477cf656b5f9c2106990267a423ac81db7cbd",
+      "schema_required": [],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "reminder_list",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "productivity",
+      "description": "List pending reminders with their ids and due times. Use before cancelling or rescheduling so the id is real.",
+      "capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "schedule:create"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "3cfed706f1378bcdb644870d61663ccc8a6ec7d44ba9a99a7153cff1f723e6c5",
+      "schema_required": [],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "repl",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "code",
+      "description": "Execute Python code in a persistent REPL session. Variables, functions, and imports persist across calls within the same session.",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "bdd1c7845a18e73c7e2745d11e2984e3b2eb5c94b291a471f5eddb86048d9544",
+      "schema_required": [
+        "code"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "retrieval",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "memory",
+      "description": "Search the knowledge base for relevant information. Returns context with sources.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "5585b263d7fb6a087c603af317fb74f0cbceed21acbe1765216eec5b7afe128e",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "rocketchat",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Rocketchat messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "scan_chunks",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "knowledge",
+      "description": "Semantic search — feeds chunks from the knowledge store to an LM that reads the actual text looking for relevant information. Use when keyword search (knowledge_search) misses semantic matches (e.g. searching for 'VCs' when text says 'fundraising round'). Slower but catches what BM25 misses. Filters: source, doc_type, since, until.",
+      "capabilities": [
+        "memory:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "memory:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "b628d0efdfb8cae3a7c5975682271ee577fc9401185d8c6c367087447ffe5517",
+      "schema_required": [
+        "question"
+      ],
+      "schema_property_count": 6,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "sendblue",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Sendblue messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "shell_exec",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "system",
+      "description": "Execute a shell command and return its stdout/stderr. Runs with a minimal environment for security.",
+      "capabilities": [
+        "code:execute"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "code:execute"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": true,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "2db549f2c9bc2532ba86def1de6262dcea48dc19437cba37b364a71402f2c233",
+      "schema_required": [
+        "command"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "signal",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Signal messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "skill_manage",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "skill",
+      "description": "Create, list, load, or delete agent-authored skills.",
+      "capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "cfb3509bb560ae2b8f630cb9b91eb042834cb167a85f40b139f98a4a8b47ef1a",
+      "schema_required": [
+        "action"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "slack",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Slack messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "teams",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Teams messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "telegram",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Telegram messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "text_to_speech",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "audio",
+      "description": "Convert text to spoken audio. Returns the file path to the generated audio file.",
+      "capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:write",
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "621da0cac906e5c8ae1ba26e77024467e4d6ad924ec42a7cdcd920fad743a1a6",
+      "schema_required": [
+        "text"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "think",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "reasoning",
+      "description": "A reasoning scratchpad. Think through a problem step by step. Input is echoed.",
+      "capabilities": [],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "af0eca450e30e3f7f776a1dbf7c8afe5830ac0b0b4e8f48da14b67e64d37b759",
+      "schema_required": [
+        "thought"
+      ],
+      "schema_property_count": 1,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "twilio",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Twilio messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "twitch",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Twitch messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "twitter",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Twitter messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "user_profile_manage",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "memory",
+      "description": "Read, add, update, or remove entries in user profile.",
+      "capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read",
+        "file:write"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "773a7c2f9c54aaaa9cecc734772da26f321590a16d71d51b9d52423ea3955355",
+      "schema_required": [
+        "action"
+      ],
+      "schema_property_count": 3,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "viber",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Viber messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "vision_screen",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "vision",
+      "description": "Look at the current screen on explicit request and answer a question about what is visible, using local OCR and the local vision model (Ollama). Use this when the user asks what is on their screen, to read the screen, or to explain a visible error or window. Captures one frame in memory only; never records continuously or uses a cloud vision API.",
+      "capabilities": [
+        "system:admin"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "system:admin"
+      ],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "274036961a3ef37d37289028aee836f99d9fb1cb40cb5fbde3857523bdb7ace5",
+      "schema_required": [],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "web_search",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "search",
+      "description": "Search the web for current information. Returns relevant search results.",
+      "capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "network:fetch"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "ceec77bc615961434d41fcd8576878392e5707663a1fe9360f98112a29833ff3",
+      "schema_required": [
+        "query"
+      ],
+      "schema_property_count": 2,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "webchat",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Webchat messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "webhook",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Webhook messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "whatsapp",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Whatsapp messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "whatsapp_baileys",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Whatsapp Baileys messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "workspace_analyze",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Analyze an authorized workspace directory using actual observed files. Actions: 'discover' (project structure, manifests, entry points, tests, docs), 'code_graph' (bounded Python AST imports, classes, functions, registrations), 'traceability' (evidence-backed test-to-implementation links), 'map' (refreshable component map), 'investigate' (answer a question with cited file paths and line ranges). Read-only; every conclusion is grounded in inspected files.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "15caecc8000ec55fd32feea7793e8b8c10e52d4aed67c3a417eb3b3978dd153f",
+      "schema_required": [],
+      "schema_property_count": 7,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "workspace_list",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "List files and directories inside an authorized workspace directory. Non-recursive by default; results are bounded and sensitive or generated directories are excluded.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "7d6ea7c6bc5bae3c935656c4ad651f3f395152353b616c71beecd661912183ff",
+      "schema_required": [],
+      "schema_property_count": 5,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "workspace_read",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Read bounded UTF-8 text from a file inside an authorized workspace directory. Rejects sensitive paths, symlinks, binary files, and reads outside allowed directories; reports byte and line truncation explicitly.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "fc870072b440c6d64f2cc9db704052ce44c5dc90d2dbfdda880e50072c6e815b",
+      "schema_required": [
+        "path"
+      ],
+      "schema_property_count": 4,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "workspace_search",
+      "source": "tool",
+      "dispatch_kind": "tool",
+      "category": "filesystem",
+      "description": "Search file names and/or text content inside an authorized workspace directory. Skips sensitive files, binary files, symlinks, and generated/VCS directories; reports truncation explicitly. A successful search with zero matches is still a successful result.",
+      "capabilities": [
+        "file:read"
+      ],
+      "capabilities_source": "tool_spec",
+      "canonical_capabilities": [
+        "file:read"
+      ],
+      "capabilities_agree": true,
+      "risk": "read",
+      "approval_required": false,
+      "schema_status": "valid",
+      "schema_errors": [],
+      "schema_sha256": "9809487a1037c04b0938add78fb3fc0457d57f9255380cf8876d15e56ee6bea2",
+      "schema_required": [],
+      "schema_property_count": 10,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "xmpp",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Xmpp messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    },
+    {
+      "name": "zulip",
+      "source": "channel",
+      "dispatch_kind": "channel_adapter",
+      "category": "communication",
+      "description": "Zulip messaging channel",
+      "capabilities": [
+        "channel:send"
+      ],
+      "capabilities_source": "advertised_surface",
+      "canonical_capabilities": [],
+      "capabilities_agree": true,
+      "risk": "consequential",
+      "approval_required": false,
+      "schema_status": "not_applicable_channel_adapter",
+      "schema_errors": [],
+      "schema_sha256": "",
+      "schema_required": [],
+      "schema_property_count": 0,
+      "child_tools": [],
+      "children": []
+    }
+  ]
+}

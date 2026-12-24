@@ -1,0 +1,45 @@
+{
+  "name": "pilot-local",
+  "version": "1.0.0",
+  "description": "Local stdio MCP pilot for OJ-P11-M02 (simulated plugin fixture, loopback only)",
+  "permissions": ["tool:invoke"],
+  "timeout_seconds": 1.0,
+  "allow_read_only": ["pilot_echo"],
+  "tools": [
+    {
+      "name": "pilot_echo",
+      "description": "Echo text back (read-only, allowlisted)",
+      "risk": "read",
+      "input_schema": {
+        "type": "object",
+        "properties": {"text": {"type": "string", "minLength": 1}},
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pilot_note",
+      "description": "Append a note to the pilot state file (consequential)",
+      "risk": "consequential",
+      "required_capabilities": ["file:write"],
+      "input_schema": {
+        "type": "object",
+        "properties": {"text": {"type": "string", "minLength": 1}},
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "pilot_slow",
+      "description": "Slow read-only tool used for timeout simulation",
+      "risk": "read",
+      "input_schema": {"type": "object", "properties": {}}
+    },
+    {
+      "name": "pilot_crash",
+      "description": "Raises an error to simulate a crashing plugin tool",
+      "risk": "consequential",
+      "input_schema": {"type": "object", "properties": {}}
+    }
+  ]
+}

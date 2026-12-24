@@ -1,0 +1,8 @@
+Channel tool 'channel_list' instantiated without a channel — calls will fail with 'No channel backend configured'.
+Channel tool 'channel_send' instantiated without a channel — calls will fail with 'No channel backend configured'.
+Channel tool 'channel_status' instantiated without a channel — calls will fail with 'No channel backend configured'.
+Memory tool 'memory_index' instantiated without a backend — calls will return no results.
+Memory tool 'memory_retrieve' instantiated without a backend — calls will return no results.
+Memory tool 'memory_search' instantiated without a backend — calls will return no results.
+Memory tool 'memory_store' instantiated without a backend — calls will return no results.
+Memory tool 'retrieval' instantiated without a backend — calls will return no results.

@@ -1,0 +1,150 @@
+﻿E501 Line too long (89 > 88)
+   --> src\openjarvis\agents\jarvis.py:222:89
+    |
+220 |             selected_model = routed_model if route_can_apply else self._model
+221 |             prepared.routing["applied"] = (
+222 |                 route_can_apply and selected_model == routed_model and bool(routed_model)
+    |                                                                                         ^
+223 |             )
+224 |             self.effective_model = selected_model
+    |
+
+E501 Line too long (91 > 88)
+  --> src\openjarvis\cli\ask.py:72:89
+   |
+70 |         else VerificationStatus.NOT_VERIFIED.value
+71 |     )
+72 |     if getattr(tool_result, "success", None) is not True or status not in allowed_statuses:
+   |                                                                                         ^^^
+73 |         status = VerificationStatus.NOT_VERIFIED.value
+   |
+
+E501 Line too long (92 > 88)
+   --> src\openjarvis\cli\ask.py:176:89
+    |
+174 |         if step.get("error"):
+175 |             details.append(f"error: {step['error']}")
+176 |         lines.append(head + (" тАФ " + ", ".join(details) if details else " тАФ no tool calls"))
+    |                                                                                         ^^^^
+177 |
+178 |     evidence = summary.get("tool_evidence", "none")
+    |
+
+E501 Line too long (96 > 88)
+   --> src\openjarvis\cli\ask.py:186:89
+    |
+184 |         )
+185 |     elif evidence == "failed":
+186 |         lines.append(f"Evidence: FAILED ({summary.get('failed_tools', 0)} tool call(s) failed)")
+    |                                                                                         ^^^^^^^^
+187 |     elif evidence == "unverified":
+188 |         if summary.get("unverified_tools", 0):
+    |
+
+E501 Line too long (91 > 88)
+   --> src\openjarvis\cli\ask.py:190:89
+    |
+188 |         if summary.get("unverified_tools", 0):
+189 |             lines.append(
+190 |                 f"Evidence: unverified ({summary.get('unverified_tools', 0)} tool call(s) "
+    |                                                                                         ^^^
+191 |                 "ran with no independent check)"
+192 |             )
+    |
+
+E501 Line too long (93 > 88)
+   --> src\openjarvis\cli\ask.py:203:89
+    |
+201 |             )
+202 |     else:
+203 |         lines.append("Evidence: none (answer came from the model, not a verified tool call)")
+    |                                                                                         ^^^^^
+204 |     if summary.get("abandoned_steps"):
+205 |         lines.append(
+    |
+
+E501 Line too long (97 > 88)
+   --> src\openjarvis\cli\ask.py:206:89
+    |
+204 |     if summary.get("abandoned_steps"):
+205 |         lines.append(
+206 |             f"  {summary['abandoned_steps']} step(s) dropped their tool; that prose is not proof"
+    |                                                                                         ^^^^^^^^^
+207 |         )
+    |
+
+E501 Line too long (89 > 88)
+   --> src\openjarvis\cli\ask.py:229:89
+    |
+227 |             parts.append(
+228 |                 "execution "
+229 |                 + ", ".join(f"{key} {value}" for key, value in sorted(execution.items()))
+    |                                                                                         ^
+230 |             )
+231 |         verification = receipts.get("verification") or {}
+    |
+
+E501 Line too long (95 > 88)
+   --> src\openjarvis\cli\ask.py:245:89
+    |
+243 |         by_category = failures.get("by_category") or {}
+244 |         if by_category:
+245 |             listed = ", ".join(f"{key} x{value}" for key, value in sorted(by_category.items()))
+    |                                                                                         ^^^^^^^
+246 |             line = f"Failures: {listed}"
+247 |             if failures.get("recovered"):
+    |
+
+I001 [*] Import block is un-sorted or un-formatted
+    --> src\openjarvis\cli\ask.py:1442:9
+     |
+1440 |       vision_ocr_records: list[dict[str, Any]] = []
+1441 |       if capture_screen or capture_camera:
+1442 | /         from openjarvis.vision.capture import (
+1443 | |             capture_camera as capture_camera_image,
+1444 | |             capture_screen as capture_screen_image,
+1445 | |             check_image_batch,
+1446 | |         )
+1447 | |         from openjarvis.vision.capture import VisionCaptureError
+     | |________________________________________________________________^
+1448 |
+1449 |           try:
+     |
+help: Organize imports
+     |
+1442 |         from openjarvis.vision.capture import (
+1443 +             VisionCaptureError,
+1444 +             check_image_batch,
+1445 +         )
+1446 +         from openjarvis.vision.capture import (
+1447 |             capture_camera as capture_camera_image,
+1448 +         )
+1449 +         from openjarvis.vision.capture import (
+1450 |             capture_screen as capture_screen_image,
+     -             check_image_batch,
+1451 |         )
+     -         from openjarvis.vision.capture import VisionCaptureError
+1452 |
+     |
+
+E501 Line too long (89 > 88)
+   --> tests\orchestration\test_direct_chat_fast_path.py:105:89
+    |
+103 |     specialist = _register_specialist()
+104 |     plan = json.dumps(
+105 |         {"steps": [{"goal": "open the browser", "agent": specialist, "kind": "general"}]}
+    |                                                                                         ^
+106 |     )
+107 |     engine = ScriptedEngine([plan])
+    |
+
+E501 Line too long (91 > 88)
+   --> tests\tools\test_desktop_live.py:247:89
+    |
+245 |         assert list(tmp_path.iterdir()) == before
+246 |         assert "image_base64" not in result.metadata
+247 |         assert backend.capability()["backend"] == desktop_module.WindowsDesktopBackend.name
+    |                                                                                         ^^^
+
+Found 12 errors.
+[*] 1 fixable with `--fix`.

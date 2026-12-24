@@ -1,0 +1,72 @@
+{
+  "mission": "OJ-P16-M01",
+  "stamp": "20261224-170605",
+  "file_count": 13,
+  "files": [
+    {
+      "path": "acceptance.md",
+      "size": 7587,
+      "sha256": "7ed1e041a8076871c5d295d6f4cd06870b7255e7197d5f80e901dc7b1adec14f"
+    },
+    {
+      "path": "commands.log",
+      "size": 2008,
+      "sha256": "2eeaa17e97ffbe9e319f933cad4b6dc65cdfb7c11602b3976f29c76ae98567db"
+    },
+    {
+      "path": "docs_consistency.json",
+      "size": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "path": "fixed_point.out",
+      "size": 1340,
+      "sha256": "cb869cbdb26bd3ba060fe24195b59014a61402ca7134dc9f3af6cd0d442a0863"
+    },
+    {
+      "path": "live_probe.json",
+      "size": 5090,
+      "sha256": "045483510fa1fc634eb3009a784c2d21b51cf0d123af7ca8dd04ed1cce031fe4"
+    },
+    {
+      "path": "MISSION_REPORT.md",
+      "size": 2827,
+      "sha256": "017bef35f38c53b46b60fa8a5b19754ae4b4eebed9702312d87bd17586bd7253"
+    },
+    {
+      "path": "mojibake_scan.out",
+      "size": 102,
+      "sha256": "f936fa12c58442779853f5eb8b05c2e80cce63bfa931c2ae7c995dd70f3a2456"
+    },
+    {
+      "path": "post_checks.json",
+      "size": 469,
+      "sha256": "a7625aceffa34422d75b5de1d9125e1c7d8cc2522abc7f7e5ace132d976890ee"
+    },
+    {
+      "path": "py_compile.out",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "pytest_cli.out",
+      "size": 12202,
+      "sha256": "0bac1b60290cf53fc1df955a3c35cb2aa07b8704bb60847b45d3ebb30961ac6a"
+    },
+    {
+      "path": "pytest_hardening.out",
+      "size": 2650,
+      "sha256": "4bd7efee14cfc1140a1daffa989c19f2eb23c877d145c9652bbeb0414747e199"
+    },
+    {
+      "path": "pytest_operators_scheduler_recipes.out",
+      "size": 3802,
+      "sha256": "9f5597d3f22c4d584e8b355ae72525ee2cce165b21d52c97231359cc873f969f"
+    },
+    {
+      "path": "ruff.out",
+      "size": 82,
+      "sha256": "970b87e87522de32a4bff86435045bf4f3e9c5c560443cd281a0b6def297c5e3"
+    }
+  ]
+}

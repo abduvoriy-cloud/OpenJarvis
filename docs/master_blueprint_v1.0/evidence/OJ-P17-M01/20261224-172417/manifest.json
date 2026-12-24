@@ -1,0 +1,86 @@
+{
+  "mission": "OJ-P17-M01",
+  "title": "Deferred constraint closure",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-172417",
+  "decision_label": "DEFERRED_CONSTRAINT_CLOSURE_ACCEPTED",
+  "generated_at_utc": "2026-12-24T12:42:49+00:00",
+  "file_count": 15,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 10274,
+      "sha256": "36b163f5f8c7a363c7f13560cfb7e4f98edcb02aa58f6fc01ddc8f6cf4b2a617"
+    },
+    {
+      "name": "cdp_live_probe.json",
+      "bytes": 1320,
+      "sha256": "b7ce216b79889be41c765753b44781285109a24e3b299ee6dc20e07092ae976c"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "e9c4ec33e0b3cdc48519e06a87e7a0a400f89f7ecbcdb1a53de543febc990dab"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "doctor_optional_deps.json",
+      "bytes": 700,
+      "sha256": "1059bbce8498e98d7a0ad46d442c134e1f66736bbde4382883fb687ea649482e"
+    },
+    {
+      "name": "environment_probe.json",
+      "bytes": 2777,
+      "sha256": "add318ce9c7381c155202e6d1e035b9e378a189cdca28e1a3ab2f930abef9fe6"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1340,
+      "sha256": "cb869cbdb26bd3ba060fe24195b59014a61402ca7134dc9f3af6cd0d442a0863"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 4010,
+      "sha256": "77d3b40171205cd2ff356890e2299e40e0206324388fd9540a3ca60cfc3059a2"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "3aec2b65857ad28f174c86abe49ecbac8cc2eef43333ce0b7b1f402edf2342ec"
+    },
+    {
+      "name": "post_checks.json",
+      "bytes": 689,
+      "sha256": "71b7bfe6ba84ed82e4be3cf07862606955f55dcb97de3960a17925b1da4c9c4f"
+    },
+    {
+      "name": "py_compileall.out",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest_a2a.out",
+      "bytes": 3362,
+      "sha256": "c03ad3157bed8c95fb5341bbba8e97450244363ec32e03f56d720aabbb77e67b"
+    },
+    {
+      "name": "pytest_cdp_micbusy_doctor.out",
+      "bytes": 2652,
+      "sha256": "ccb7b7cac44f5b3a2aecd49d0335aa565039174dd36360bd34348e81c5ccd066"
+    },
+    {
+      "name": "ruff_repo_wide_FE9.out",
+      "bytes": 159958,
+      "sha256": "e34765af6dc845334d1e7416d8128ebb420fa8ca1609281582e7593f68ca73f8"
+    },
+    {
+      "name": "tls_live_probe.json",
+      "bytes": 1663,
+      "sha256": "83058b96b51a004925aa8a3616860f97b49f6de300869dcd0990431423baa7db"
+    }
+  ]
+}

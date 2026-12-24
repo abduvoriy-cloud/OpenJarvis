@@ -1,0 +1,197 @@
+{
+  "scenario": "B",
+  "title": "Desktop + file multi-step",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "b_plan_requires_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": "AWAITING_APPROVAL",
+        "requires_approval": true,
+        "plan_hash": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3"
+      }
+    },
+    {
+      "name": "b_run_refused_before_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "raised": true,
+        "opened_apps": [
+          "notepad"
+        ],
+        "actions": [
+          [
+            "open_app",
+            "notepad"
+          ],
+          [
+            "click",
+            140,
+            115,
+            "left",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "b_approval_bound_to_plan_hash",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": "APPROVED",
+        "approval": {
+          "approver": "p13-runner",
+          "plan_hash": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3",
+          "approval_id": "apr_8e1e52ca75c14b4f9705c076e1fd7ea4",
+          "binding": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3"
+        }
+      }
+    },
+    {
+      "name": "b_desktop_run_verified_with_receipt",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": "VERIFIED",
+        "opened_apps": [
+          "notepad"
+        ],
+        "receipt_id": "rcpt_7bea1f252694413fb5f2d30ae501601e",
+        "receipt_file": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\b\\open\\computer\\receipts\\rcpt_7bea1f252694413fb5f2d30ae501601e.json",
+        "receipt_persisted": true,
+        "plan_hash": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3"
+      }
+    },
+    {
+      "name": "b_desktop_type_verified_and_redacted",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": "VERIFIED",
+        "typed_matches": true,
+        "redacted_in_receipt": true,
+        "redacted_in_stored_file": true
+      }
+    },
+    {
+      "name": "b_stale_id_recovery_verified",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status": "VERIFIED",
+        "grounding": {
+          "element_id": "hwnd:101:e2",
+          "attempts": 2,
+          "retries": 1,
+          "retry_policy": "bounded_reobserve",
+          "reobserved": true,
+          "retry_reasons": [
+            {
+              "attempt": 1,
+              "code": "stale_element_id",
+              "stage": "grounding",
+              "reason": "Element reference [hwnd:101:e2] is stale: it was not found with the expected identity in the fresh observation and no unique exact match for 'Cancel' exists. Re-observe and retry with a fresh reference. No action was taken.",
+              "action": "invalidate_observation_cache_then_reobserve",
+              "cache_epoch": 1,
+              "observation_sha256": "cdc9982e0b81acefbb4fd4f22e92ed85b72f6ab088c7f2e6049239a8d79fee4c"
+            }
+          ]
+        },
+        "actions": [
+          [
+            "click",
+            240,
+            115,
+            "left",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "b_stale_id_plan_hash_unchanged",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "before": "9f3d25b03c0a4af5fcfe3dda731c7f17994c809651c15d84e1d09ff0db86010f",
+        "after": "9f3d25b03c0a4af5fcfe3dda731c7f17994c809651c15d84e1d09ff0db86010f"
+      }
+    },
+    {
+      "name": "b_file_write_requires_approval",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "state": "APPROVAL_REQUIRED",
+        "note_exists_before_approval": false,
+        "pending_actions": [
+          "a1"
+        ],
+        "plan_hash": "5e2c3ccb59eed3db76a28c14b1ac14882e26d7c467d6d16f155bd31afb5cf452"
+      }
+    },
+    {
+      "name": "b_file_write_read_back_verified",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "state": "COMPLETED",
+        "note_exists": true,
+        "read_back_matched": true,
+        "verification_status": "verified",
+        "receipt_verification": {
+          "evidence": {
+            "content_read_back_matched": true
+          },
+          "receipt_id": "561e198ef16a42b29f5f4b686f4d99ca",
+          "status": "verified",
+          "verified": true
+        },
+        "evidence": {
+          "context_refs": [],
+          "input_refs": [
+            "C:/Users/i7/AppData/Local/Temp/oj-p13m01-o_6r1gsd/b/workspace/note.txt"
+          ],
+          "operation_id": "21790835d48849c6af8d857b46c1b393",
+          "output_refs": [
+            "C:/Users/i7/AppData/Local/Temp/oj-p13m01-o_6r1gsd/b/workspace/note.txt"
+          ],
+          "verification_receipt_id": "561e198ef16a42b29f5f4b686f4d99ca"
+        }
+      }
+    },
+    {
+      "name": "b_file_read_back_matches",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "state": "COMPLETED",
+        "result_preview": "p13m01 verified note",
+        "read_plan_state": "APPROVED"
+      }
+    },
+    {
+      "name": "b_file_write_tool_readback_verified",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "success": true,
+        "verification": "verified",
+        "evidence": {
+          "content_read_back_matched": true
+        }
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_B.json",
+    "b_receipts/"
+  ],
+  "finished_at_utc": "2026-12-23T09:30:58.791920+00:00",
+  "desktop_backend": "FixtureDesktopBackend (simulated desktop backend, not a real screen)"
+}

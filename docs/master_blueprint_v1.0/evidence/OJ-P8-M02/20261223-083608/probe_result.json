@@ -1,0 +1,133 @@
+{
+  "mission": "OJ-P8-M02",
+  "probe_ok": true,
+  "checks_passed": 11,
+  "checks_total": 11,
+  "simulated_hardware": true,
+  "real_microphone_opened": false,
+  "owner_run_10_plus_trials": "NOT VERIFIED",
+  "checks": [
+    {
+      "name": "mic_unavailable_degraded_event",
+      "ok": true,
+      "detail": {
+        "events": [
+          "degraded",
+          "failed",
+          "ready",
+          "stopped"
+        ],
+        "failures": 0,
+        "disarmed": true
+      }
+    },
+    {
+      "name": "mic_unavailable_runtime_persisted",
+      "ok": true,
+      "detail": {
+        "degraded": true,
+        "runtime_state": "SHUTTING_DOWN",
+        "last_error": "microphone unavailable"
+      }
+    },
+    {
+      "name": "probe_wake_degraded_after_finish",
+      "ok": true,
+      "detail": {
+        "status": "DEGRADED",
+        "final_state": "stopped",
+        "final_degraded": true,
+        "degraded_reason": "microphone unavailable",
+        "reason_has_no_detail": true
+      }
+    },
+    {
+      "name": "prepare_failure_degrades",
+      "ok": true,
+      "detail": {
+        "failures": 0,
+        "disarmed": true
+      }
+    },
+    {
+      "name": "ready_clears_degraded",
+      "ok": true,
+      "detail": {
+        "before_degraded": true,
+        "after_degraded": false,
+        "after_runtime_state": "STANDBY"
+      }
+    },
+    {
+      "name": "silent_capture_empty_not_failure",
+      "ok": true,
+      "detail": {
+        "wakes": 1,
+        "failures": 0,
+        "empty_captures": 1,
+        "stt_calls": 0,
+        "speech_detected": false,
+        "empty_reason": "capture",
+        "capture_reason": "startup-timeout"
+      }
+    },
+    {
+      "name": "stop_over_reply_cancels_and_ends",
+      "ok": true,
+      "detail": {
+        "failures": 0,
+        "stop_commands": 1,
+        "turns_completed": 0,
+        "stop_classification": "stop",
+        "playback_status": "interrupted",
+        "llm_status": "completed",
+        "session_end_failures": 0
+      }
+    },
+    {
+      "name": "keep_awake_false_disabled",
+      "ok": true,
+      "detail": {
+        "note": "disabled",
+        "power_calls": 0
+      }
+    },
+    {
+      "name": "degraded_reason_sanitised_and_cli_surfaces",
+      "ok": true,
+      "detail": {
+        "degraded_reason": "microphone unavailablesecond",
+        "cli_json_degraded": true,
+        "cli_text_has_degraded": true
+      }
+    },
+    {
+      "name": "historical_summary_privacy_safe",
+      "ok": true,
+      "detail": {
+        "malformed": 0,
+        "sessions": 22,
+        "wake_trials": 36,
+        "wake_score_min": 0.522,
+        "wake_score_max": 0.996,
+        "false_wake_proxy": 3,
+        "false_wake_pct_of_wake_trials": 8.33,
+        "threshold_0_55_would_miss": 4,
+        "threshold_0_70_would_miss": 12
+      }
+    },
+    {
+      "name": "aggregator_never_copies_private_text",
+      "ok": true,
+      "detail": {
+        "sessions": 1,
+        "events": {
+          "session_end": 1,
+          "turn": 1,
+          "wake": 1
+        },
+        "false_wake_proxy": 1
+      }
+    }
+  ]
+}

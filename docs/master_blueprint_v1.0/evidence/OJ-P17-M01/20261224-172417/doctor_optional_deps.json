@@ -1,0 +1,26 @@
+{
+  "mission": "OJ-P17-M01",
+  "doctor_rc": 0,
+  "temp_home_used": true,
+  "optional_binaries": [
+    {
+      "check": "Optional: FFmpeg audio/video conversion",
+      "binary": "ffmpeg",
+      "status": "ok",
+      "found": true
+    },
+    {
+      "check": "Optional: Docker sandbox / eval environments",
+      "binary": "docker",
+      "status": "warn",
+      "found": false
+    },
+    {
+      "check": "Optional: Cloudflare tunnel (cloudflared)",
+      "binary": "cloudflare",
+      "status": "ok",
+      "found": true
+    }
+  ],
+  "note": "Paths omitted; FFmpeg and cloudflared installed user-scope via winget during OJ-P17. Docker still warning (admin/WSL2 required)."
+}

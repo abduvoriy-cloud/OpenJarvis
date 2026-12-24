@@ -1,0 +1,94 @@
+{
+  "mission": "OJ-P5-M02",
+  "title": "Vision latency & reliability hardening",
+  "timestamp": "20261223-080609",
+  "generated_at_utc": "2026-12-23T08:23:27.322312+00:00",
+  "file_count": 17,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 7292,
+      "sha256": "8bc8ba13bb5df2434eca9ffee3ecb8753ce1da7ffc14db1184493d40cda75c45"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2250,
+      "sha256": "d2469073f208b1b3eb177266c8973bf195616c424ac3053359abde19f28679ae"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 2890,
+      "sha256": "e0556d32b1f399b55088f99111e19a7ea20edd403ec21bd054010b705caf2410"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 5737,
+      "sha256": "d9d5e58942217bc3b422aaabb58cec2a8d2c4eb6d62e186673c3c687ef8d4dca"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 9544,
+      "sha256": "dcd7888da97dbecf0fc22d02f24363fe22b02a0cc5311c143335f068d9b01b5d"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1515,
+      "sha256": "b48f1d348fa3ad8b2c67c9dc0b689ba58ea0a1ee11efb410234b53e7f88fe4f0"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 3431,
+      "sha256": "16fbd53ebc59c48bc3e62c44c0b381b58c508750cdf47958c7750e44f2edcc5b"
+    },
+    {
+      "name": "probe.log",
+      "bytes": 583,
+      "sha256": "849a3749f75c08b8d7cac95e0233f656d410af688dc5b650eac1d40f53c1c770"
+    },
+    {
+      "name": "probe_result.json",
+      "bytes": 584,
+      "sha256": "ca8b203fc478455682eb33b3156021fb6f03cc06357dd7abbb95516bff9a46a9"
+    },
+    {
+      "name": "probe_vision_latency.py",
+      "bytes": 13410,
+      "sha256": "3059dd75e94e5321b8fd439a060754129decd89de61177b4f05996993697922e"
+    },
+    {
+      "name": "pytest_before_existing.txt",
+      "bytes": 2814,
+      "sha256": "131c0e8c8fceca3f485348a2c88f6c9190427cbe1e1d80c573212c8f464e0f18"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 2652,
+      "sha256": "5c98e30301b8710504c523bfc146b90de441448409c41e67b01b1f8ce65c81d6"
+    },
+    {
+      "name": "pytest_vision_regression.txt",
+      "bytes": 2816,
+      "sha256": "b43c44529694e8e93536b00e05131890ae195ec45f9c28f763078582942c7210"
+    },
+    {
+      "name": "render.log",
+      "bytes": 5004,
+      "sha256": "2124ddbd5e7eedcdd0fc3c9815f316838ca760c90c293bb92e659c1958d0350c"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 3773,
+      "sha256": "98a4abb91925d22c03242b0058c52d7941f250607cfd23759ea9923eebe4f011"
+    },
+    {
+      "name": "vision_benchmark.json",
+      "bytes": 2990,
+      "sha256": "5aecbaa5ca403917cb7b32da264293667a494f49d44a9247be6735c9434ca06a"
+    }
+  ]
+}

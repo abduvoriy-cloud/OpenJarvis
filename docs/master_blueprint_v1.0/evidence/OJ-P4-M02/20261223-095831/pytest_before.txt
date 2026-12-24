@@ -1,0 +1,223 @@
+FFFFFFF                                                                  [100%]
+================================== FAILURES ===================================
+________ test_ground_element_stale_id_is_distinct_from_missing_target _________
+
+    def test_ground_element_stale_id_is_distinct_from_missing_target():
+        observer = _observer()
+        fresh, _ = observer.observe_raw(include_ocr=False)
+        stale = copy.deepcopy(fresh)
+        # Simulate a stale observation where hwnd:101:e2 now points at a different
+        # control and the expected target is absent from the narrowed window.
+        window = stale["windows"][0]
+        window["elements"] = [
+            element for element in window["elements"] if element["name"] != "Cancel"
+        ]
+        mismatched = observer.ground_element(
+            stale,
+            element_id="hwnd:101:e2",
+            target="Cancel",
+            window_id="hwnd:101",
+        )
+        assert mismatched["ok"] is False
+>       assert mismatched["code"] == "stale_element_id"
+E       AssertionError: assert 'not_found' == 'stale_element_id'
+E         
+E         - stale_element_id
+E         + not_found
+
+tests\computer\test_observer.py:259: AssertionError
+_________ test_ground_element_never_acts_on_reindexed_wrong_identity __________
+
+    def test_ground_element_never_acts_on_reindexed_wrong_identity():
+        observer = _observer()
+        fresh, _ = observer.observe_raw(include_ocr=False)
+        reindexed = copy.deepcopy(fresh)
+        window = reindexed["windows"][0]
+        for element in window["elements"]:
+            if element["element_id"] == "hwnd:101:e2":
+                element["name"] = "Placeholder"
+                element["automation_id"] = "placeholder"
+            elif element["element_id"] == "hwnd:101:e1":
+                element["name"] = "Cancel"
+                element["automation_id"] = "cancelButton"
+        recovered = observer.ground_element(
+            reindexed,
+            element_id="hwnd:101:e2",
+            target="Cancel",
+            window_id="hwnd:101",
+        )
+        assert recovered["ok"] is True
+>       assert recovered["element_id"] == "hwnd:101:e1"
+E       AssertionError: assert 'hwnd:101:e2' == 'hwnd:101:e1'
+E         
+E         - hwnd:101:e1
+E         ?           ^
+E         + hwnd:101:e2
+E         ?           ^
+
+tests\computer\test_observer.py:296: AssertionError
+__ test_stale_element_id_reobserves_and_recovers_without_changing_plan_hash ___
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1172/test_stale_element_id_reobserv0')
+
+    def test_stale_element_id_reobserves_and_recovers_without_changing_plan_hash(tmp_path):
+        backend = _StaleOnceBackend()
+        activate_state_change(backend)
+        engine, _, _ = make_engine(tmp_path, backend=backend)
+        plan = engine.plan(
+            "click Cancel by element id",
+            plan_id="plan_stale_recover",
+            plan_data={
+                "goal": "click Cancel by element id",
+                "steps": [
+                    {
+                        "type": "click",
+                        "element_id": "hwnd:101:e2",
+                        "window_id": "hwnd:101",
+                        "target": "Cancel",
+                    }
+                ],
+            },
+        )
+        plan_hash = plan.plan_hash
+        receipt = engine.run("plan_stale_recover")
+        assert receipt.status == PlanStatus.VERIFIED.value
+        action = receipt.actions[0]
+        assert action.grounding["element_id"] == "hwnd:101:e2"
+>       assert action.grounding["attempts"] == 2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'attempts'
+
+tests\computer\test_engine.py:566: KeyError
+_________ test_reindexed_identity_is_never_clicked_and_retry_recovers _________
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1172/test_reindexed_identity_is_nev0')
+
+    def test_reindexed_identity_is_never_clicked_and_retry_recovers(tmp_path):
+        backend = _ReorderedFirstBackend()
+        activate_state_change(backend)
+        engine, _, _ = make_engine(tmp_path, backend=backend)
+        plan = engine.plan(
+            "click Cancel safely",
+            plan_id="plan_reindexed",
+            plan_data={
+                "goal": "click Cancel safely",
+                "steps": [
+                    {
+                        "type": "click",
+                        "element_id": "hwnd:101:e2",
+                        "window_id": "hwnd:101",
+                        "target": "Cancel",
+                    }
+                ],
+            },
+        )
+        plan_hash = plan.plan_hash
+        receipt = engine.run("plan_reindexed")
+        assert receipt.status == PlanStatus.VERIFIED.value
+        action = receipt.actions[0]
+>       assert action.grounding["attempts"] == 2
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'attempts'
+
+tests\computer\test_engine.py:604: KeyError
+_____ test_exhausted_stale_grounding_is_blocked_not_verified_and_bounded ______
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1172/test_exhausted_stale_grounding0')
+
+    def test_exhausted_stale_grounding_is_blocked_not_verified_and_bounded(tmp_path):
+        backend = _AlwaysStaleBackend()
+        engine, _, _ = make_engine(tmp_path, backend=backend)
+        plan = engine.plan(
+            "click Cancel by stale element id",
+            plan_id="plan_stale_blocked",
+            plan_data={
+                "goal": "click Cancel by stale element id",
+                "steps": [
+                    {
+                        "type": "click",
+                        "element_id": "hwnd:101:e2",
+                        "window_id": "hwnd:101",
+                        "target": "Cancel",
+                    }
+                ],
+            },
+        )
+        plan_hash = plan.plan_hash
+        receipt = engine.run("plan_stale_blocked")
+>       assert receipt.status == PlanStatus.BLOCKED.value
+E       AssertionError: assert 'UNVERIFIED' == 'BLOCKED'
+E         
+E         - BLOCKED
+E         + UNVERIFIED
+
+tests\computer\test_engine.py:636: AssertionError
+___________ test_focused_type_precheck_retries_transient_focus_loss ___________
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1172/test_focused_type_precheck_ret0')
+
+    def test_focused_type_precheck_retries_transient_focus_loss(tmp_path):
+        backend = _FocusLostOnceBackend()
+        backend.active_field = "focused"
+        engine, _, _ = make_engine(tmp_path, backend=backend)
+        secret_text = "fixture focus text"
+        engine.plan(
+            "type into focused field",
+            plan_id="plan_focus_retry",
+            plan_data={
+                "goal": "type into focused field",
+                "steps": [{"type": "type_text", "text": secret_text}],
+            },
+        )
+        receipt = engine.run("plan_focus_retry")
+>       assert receipt.status == PlanStatus.VERIFIED.value
+E       AssertionError: assert 'FAILED' == 'VERIFIED'
+E         
+E         - VERIFIED
+E         + FAILED
+
+tests\computer\test_engine.py:672: AssertionError
+__________ test_focus_precheck_exhaustion_is_blocked_without_typing ___________
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1172/test_focus_precheck_exhaustion0')
+
+    def test_focus_precheck_exhaustion_is_blocked_without_typing(tmp_path):
+        backend = _NoFocusedBackend()
+        backend.active_field = "focused"
+        engine, _, _ = make_engine(tmp_path, backend=backend)
+        engine.plan(
+            "type into focused field",
+            plan_id="plan_no_focus",
+            plan_data={
+                "goal": "type into focused field",
+                "steps": [{"type": "type_text", "text": "fixture focus text"}],
+            },
+        )
+        receipt = engine.run("plan_no_focus")
+>       assert receipt.status == PlanStatus.BLOCKED.value
+E       AssertionError: assert 'FAILED' == 'BLOCKED'
+E         
+E         - BLOCKED
+E         + FAILED
+
+tests\computer\test_engine.py:698: AssertionError
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/computer/test_observer.py::test_ground_element_stale_id_is_distinct_from_missing_target
+FAILED tests/computer/test_observer.py::test_ground_element_never_acts_on_reindexed_wrong_identity
+FAILED tests/computer/test_engine.py::test_stale_element_id_reobserves_and_recovers_without_changing_plan_hash
+FAILED tests/computer/test_engine.py::test_reindexed_identity_is_never_clicked_and_retry_recovers
+FAILED tests/computer/test_engine.py::test_exhausted_stale_grounding_is_blocked_not_verified_and_bounded
+FAILED tests/computer/test_engine.py::test_focused_type_precheck_retries_transient_focus_loss
+FAILED tests/computer/test_engine.py::test_focus_precheck_exhaustion_is_blocked_without_typing
+7 failed, 46 deselected, 2 warnings in 1.30s
+

@@ -1,0 +1,194 @@
+{
+  "mission_id": "OJ-P13-M01",
+  "generated_at_utc": "2026-12-23T09:05:05.258533+00:00",
+  "generated_at_local": "2026-12-23T14:05:05.258533+05:00",
+  "host_os": "win32",
+  "python": "3.12.10",
+  "venv_python": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+  "git": {
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "branch": "main",
+    "porcelain_total": 715,
+    "porcelain_modified": 341,
+    "porcelain_untracked": 374,
+    "staged": 0,
+    "unified": " .github/workflows/ci.yml                           |   62 +\n .gitignore                                         |   18 +\n configs/openjarvis/config.toml                     |    4 +-\n deploy/windows/"
+  },
+  "dependency_gate": {
+    "required": [
+      "OJ-P2-M02",
+      "OJ-P4-M02",
+      "OJ-P5-M02",
+      "OJ-P6-M02",
+      "OJ-P7-M02",
+      "OJ-P8-M02",
+      "OJ-P9-M02",
+      "OJ-P10-M02",
+      "OJ-P11-M02",
+      "OJ-P12-M02"
+    ],
+    "statuses": {
+      "OJ-P2-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P4-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P5-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P6-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P7-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P8-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P9-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P10-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P11-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P12-M02": {
+        "blueprint_status": "DONE",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      },
+      "OJ-P13-M01": {
+        "blueprint_status": "NEXT",
+        "evidence_dir_exists": true,
+        "evidence_run_count": 1
+      }
+    }
+  },
+  "config_protected": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "policy": "read-only; isolated evidence home uses a separate minimal config; live config is never copied or modified"
+  },
+  "runtime_ports": {
+    "api_8000_open": false,
+    "gui_5173_open": false,
+    "ollama_11434_open": true
+  },
+  "ollama": {
+    "tags": [
+      {
+        "name": "qwen3.5:4b",
+        "parameter_size": "4.2B",
+        "size": 3324173934
+      },
+      {
+        "name": "qwen3.5:9b",
+        "parameter_size": "9.0B",
+        "size": 6550825550
+      },
+      {
+        "name": "qwen3.5:2b",
+        "parameter_size": "1.9B",
+        "size": 2683396812
+      }
+    ],
+    "ps_initial": []
+  },
+  "live_wake_listeners": [
+    {
+      "pid": 4900,
+      "name": "pythonw3.12.exe",
+      "module": "openjarvis.cli wake assist",
+      "no_keep_awake": true,
+      "created": 1797995471.8373349
+    },
+    {
+      "pid": 26976,
+      "name": "pythonw.exe",
+      "module": "openjarvis.cli wake assist",
+      "no_keep_awake": true,
+      "created": 1797995471.39684
+    }
+  ],
+  "live_home_snapshot": {
+    "memory.db": {
+      "size": 45056,
+      "mtime_ns": 1797166595911166400
+    },
+    "sessions.db": null,
+    "approvals.db": {
+      "size": 4096,
+      "mtime_ns": 1795855426771895600
+    },
+    "server.pid": {
+      "size": 5,
+      "mtime_ns": 1797959400531036100
+    },
+    "server.json": {
+      "size": 61,
+      "mtime_ns": 1797959400541060200
+    },
+    "config.toml": {
+      "size": 1352,
+      "mtime_ns": 1797941619933543800
+    }
+  },
+  "tooling": {
+    "node": "C:\\Program Files\\nodejs\\node.EXE",
+    "playwright_import": "ok",
+    "playwright_browsers": [
+      ".links",
+      "chromium-1254",
+      "chromium_headless_shell-1254",
+      "ffmpeg-1013",
+      "winldd-1007"
+    ],
+    "vite_entry": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\node_modules\\vite\\bin\\vite.js",
+    "vite_entry_exists": true
+  },
+  "scope": {
+    "in_scope": [
+      "A chat/voice: fast-path SSE real Ollama qwen3.5:4b + in-process JarvisAgent heuristic plan (agent=simple) + synthetic voice stop loop",
+      "B desktop+file multi-step: isolated workspace, ComputerEngine + FixtureDesktopBackend (explicitly simulated desktop backend), approval, read-back verification, stale-ID recovery",
+      "C browser research: real Chromium against loopback HTTP fixture, navigate/read/extract/screenshot, source URL, approval gate blocks unapproved click",
+      "D memory/context: isolated memory DB store/recall, project context, provenance, local DB path inside isolated home",
+      "E security/approval: unknown primitive BLOCKED, risky file write reject/approve, plan-hash/approval binding change requires fresh approval",
+      "F GUI/API/CLI parity: 7 GUI routes via real Vite+Chromium, 0 HTTP>=400/console/page errors, /v1/sessions parity, /v1/tools, CLI status --json exit 0",
+      "G recovery/performance/status: API restart smoke, honest status publisher, /api/ps size_vram=0, P95 latency vs budget"
+    ],
+    "out_of_scope": [
+      "new features",
+      "modifying real user documents",
+      "mandatory cloud dependency",
+      "opening the real microphone / stopping the live wake listener"
+    ],
+    "simulated_features": [
+      "Scenario B desktop backend is FixtureDesktopBackend (in-memory deterministic fixture, not a real desktop)",
+      "Scenario A/G voice uses synthetic loop (fake listener/stt/tts) - real 10+ owner-run microphone trials remain NOT VERIFIED"
+    ],
+    "real_mic_owner_trials": "NOT VERIFIED - requires the owner at the machine; no microphone is opened"
+  },
+  "evidence_dir": "docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M01\\20261223-090317"
+}

@@ -1,0 +1,74 @@
+{
+  "mission": "OJ-P17-M01",
+  "is_admin": false,
+  "binary_sources": {
+    "ffmpeg": "installed via winget Gyan.FFmpeg (user scope) during OJ-P17",
+    "cloudflared": "installed via winget Cloudflare.cloudflared (user scope) during OJ-P17",
+    "docker": "not installed: requires admin/WSL2; deferred",
+    "openssl": "Git-bundled OpenSSL found; not on PATH; used by absolute path for TLS live probe"
+  },
+  "binaries": {
+    "ffmpeg": {
+      "on_path": true,
+      "version_check_ok": true,
+      "version": "ffmpeg version 9.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers"
+    },
+    "cloudflared": {
+      "on_path": true,
+      "version_check_ok": true,
+      "version": "cloudflared version 2026.12.2 (built 2026-12-17T05:15 UTC)"
+    },
+    "docker": {
+      "on_path": false,
+      "version_check_ok": false,
+      "version": ""
+    },
+    "openssl": {
+      "on_path": false,
+      "version_check_ok": false,
+      "version": ""
+    },
+    "winget": {
+      "on_path": true,
+      "version_check_ok": true,
+      "version": "v1.30.320"
+    },
+    "openssl_git_bundled": {
+      "exists": true,
+      "version": "OpenSSL 3.5.9 29 Sep 2026 (Library: OpenSSL 3.5.9 29 Sep 2026)"
+    }
+  },
+  "installers": {
+    "msi": {
+      "relative_path": "frontend/src-tauri/target/release/bundle/msi/OpenJarvis_1.0.1_x64_en-US.msi",
+      "exists": true,
+      "expected_matches_oj_p15_evidence": true,
+      "bytes": 9527296,
+      "sha256": "1bc0a50459970cd7e743c4aefea66a1e90f5d195022e2898ce18f19f9c28e0ea",
+      "signature_status": "NotSigned"
+    },
+    "nsis": {
+      "relative_path": "frontend/src-tauri/target/release/bundle/nsis/OpenJarvis_1.0.1_x64-setup.exe",
+      "exists": true,
+      "expected_matches_oj_p15_evidence": true,
+      "bytes": 7071098,
+      "sha256": "c7604b00f98b675508ffadbdef0f249cf4d4df2b67ef3f8deb77400159347f60",
+      "signature_status": "NotSigned"
+    },
+    "built_exe": {
+      "relative_path": "frontend/src-tauri/target/release/openjarvis-desktop.exe",
+      "exists": true,
+      "expected_matches_oj_p15_evidence": true,
+      "bytes": 22392832,
+      "sha256": "f256ccfc62cbca18a3a41d6e802785adc8e500c462c31cda7d25ed1507e24e44",
+      "signature_status": "NotSigned"
+    }
+  },
+  "installer_system_install_run": false,
+  "installer_notes": "MSI system-wide install requires administrator rights; admin=False on this host. Installers were not re-run in OJ-P17; OJ-P15 installer_smoke.json remains the administrative-extract/NSIS temp smoke evidence. No code-signing certificate or signtool present, so installers are unsigned.",
+  "microphone_opened": false,
+  "optional_python": {
+    "cryptography": false,
+    "trustme": false
+  }
+}

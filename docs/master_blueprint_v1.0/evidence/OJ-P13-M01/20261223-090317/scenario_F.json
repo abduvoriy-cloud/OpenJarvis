@@ -1,0 +1,244 @@
+{
+  "scenario": "F",
+  "title": "GUI / API / CLI parity",
+  "status": "PASS",
+  "critical_failed": [],
+  "checks": [
+    {
+      "name": "f_session_create_list_get_parity",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "create_status": 200,
+        "session_id": "8a0f46a077ab4013",
+        "listed": true,
+        "list_count": 1,
+        "get_status": 200,
+        "get_user_id": "p13m01-user",
+        "list_user_ids": [
+          "p13m01-user"
+        ]
+      }
+    },
+    {
+      "name": "f_session_delete_parity",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "delete_status": 200,
+        "delete_body": {
+          "session_id": "8a0f46a077ab4013",
+          "deleted": true
+        },
+        "get_after_delete": 404,
+        "delete_line": "{\"session_id\":\"8a0f46a077ab4013\",\"deleted\":true}"
+      }
+    },
+    {
+      "name": "f_api_tools_list",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "status_code": 200,
+        "tool_count": 91,
+        "missing": [],
+        "sample": [
+          "calculator",
+          "think",
+          "retrieval",
+          "llm",
+          "file_read",
+          "workspace_list",
+          "workspace_search",
+          "workspace_read",
+          "workspace_analyze",
+          "web_search",
+          "get_weather",
+          "fx_macro_data"
+        ]
+      }
+    },
+    {
+      "name": "f_cli_status_json",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "exit_code": 0,
+        "kind": "jarvis_status",
+        "readonly": true,
+        "overall_status": "unverified",
+        "daemon": {
+          "host": "127.0.0.1",
+          "log_file": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\home\\server.log",
+          "message": "Server is running (PID 27220).",
+          "pid": 27220,
+          "port": 8000,
+          "ready": true,
+          "running": true,
+          "state": "running",
+          "uptime_seconds": 125.84857606887817,
+          "url": "http://127.0.0.1:8000"
+        }
+      }
+    },
+    {
+      "name": "f_vite_gui_ready",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "ready": true,
+        "port": 5173,
+        "stderr_tail": ""
+      }
+    },
+    {
+      "name": "f_gui_seven_routes_reachable",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "probe_exit": 0,
+        "routes": [
+          {
+            "route": "/",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/dashboard",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/settings",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/get-started",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/data-sources",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/agents",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          },
+          {
+            "route": "/logs",
+            "ok": true,
+            "status": 200,
+            "title": "OpenJarvis",
+            "console_errors": 0,
+            "page_errors": 0,
+            "http_errors": 0
+          }
+        ],
+        "probe_stdout": "{\"routes\": 7, \"ok_routes\": 7, \"console_errors\": 0, \"page_errors\": 0, \"http_errors\": 0, \"screenshot_taken\": true}\n",
+        "probe_stderr": ""
+      }
+    },
+    {
+      "name": "f_gui_zero_http_console_page_errors",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "http_errors": [],
+        "console_errors": [],
+        "page_errors": []
+      }
+    },
+    {
+      "name": "f_gui_screenshot_saved",
+      "ok": true,
+      "critical": true,
+      "detail": {
+        "path": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M01\\20261223-090317\\f_gui_chat.png",
+        "exists": true,
+        "bytes": 137777
+      }
+    }
+  ],
+  "artifacts": [
+    "scenario_F.json",
+    "f_routes.json",
+    "f_gui_chat.png",
+    "f_cli_status.json",
+    "gui_stdout.log",
+    "gui_stderr.log"
+  ],
+  "finished_at_utc": "2026-12-23T09:31:54.952584+00:00",
+  "tools_count": 91,
+  "gui": {
+    "vite_pid": 13280,
+    "routes": [
+      {
+        "route": "/",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/dashboard",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/settings",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/get-started",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/data-sources",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/agents",
+        "ok": true,
+        "title": "OpenJarvis"
+      },
+      {
+        "route": "/logs",
+        "ok": true,
+        "title": "OpenJarvis"
+      }
+    ],
+    "http_errors": 0,
+    "console_errors": 0,
+    "page_errors": 0,
+    "screenshot": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P13-M01\\20261223-090317\\f_gui_chat.png"
+  }
+}

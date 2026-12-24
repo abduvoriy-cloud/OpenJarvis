@@ -1,0 +1,1290 @@
+{
+  "mission_id": "OJ-P0-M03",
+  "timestamp": "20261222-200531",
+  "created_at": "2026-12-22T20:05:40",
+  "repository": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src",
+  "live_home": "C:\\Users\\i7\\.openjarvis",
+  "archive": {
+    "name": "openjarvis_home_backup_20261222-200531.zip",
+    "path": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj_p0_m03\\backup\\openjarvis_home_backup_20261222-200531.zip",
+    "size": 251049,
+    "sha256": "c41df876c9345cba42a8cc0fdd02fec8839e4dd986c3f230d2e04633cc9ec694",
+    "sha256_short": "c41df876c9345cba",
+    "acl_restricted": {
+      "attempted": true,
+      "ok": true,
+      "detail": "icacls applied to archive and backup directory"
+    }
+  },
+  "allowlist": {
+    "top_level_patterns": [
+      "config.toml",
+      "config.toml.bak-*",
+      "*.db",
+      "traces.db.verification-key",
+      "goals.json",
+      "goals.json.bak",
+      "memory_facts.jsonl",
+      "frontend.json",
+      "server.json",
+      "version-check.json"
+    ],
+    "subdirs": [
+      "status",
+      "verifier_health",
+      "computer"
+    ],
+    "excluded": {
+      "models/": "large model cache; not required for config/state rollback",
+      "run/": "ephemeral wake/voice runtime; can be regenerated; may contain private audio diagnostics",
+      "*.db-wal, *.db-shm": "SQLite sidecars; excluded because consistent SQLite snapshots are created via backup API",
+      "*.lock, *.pid": "ephemeral process locks",
+      "server.log": "log file; not needed for rollback and may contain conversation metadata"
+    }
+  },
+  "files": [
+    {
+      "path": "agents.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "agents.db",
+        "size": 4096,
+        "mtime_ns": 1795854611269655400,
+        "sha256": "42f67cde08aaa4db17432058fdd3521a7199a1dfd4afe740ca486d6b49226302"
+      },
+      "snapshot": {
+        "path": "agents.db",
+        "size": 53248,
+        "mtime_ns": 1797951931844718100,
+        "sha256": "7c2ad122666f9086e734c32c21e187644f816a0b6f3250d795ba40657865470d"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "agent_checkpoints": 0,
+          "agent_learning_log": 0,
+          "agent_messages": 0,
+          "agent_tasks": 0,
+          "channel_bindings": 0,
+          "managed_agents": 1
+        },
+        "size": 53248,
+        "sha256": "7c2ad122666f9086e734c32c21e187644f816a0b6f3250d795ba40657865470d"
+      }
+    },
+    {
+      "path": "approvals.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "approvals.db",
+        "size": 4096,
+        "mtime_ns": 1795855426771895600,
+        "sha256": "42f67cde08aaa4db17432058fdd3521a7199a1dfd4afe740ca486d6b49226302"
+      },
+      "snapshot": {
+        "path": "approvals.db",
+        "size": 20480,
+        "mtime_ns": 1797951931859761800,
+        "sha256": "509a9c23d76ed236341a0e0e95432379dc44febc50a7933971e5e1b06d0eedd9"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "pending_actions": 3,
+          "permission_memory": 0
+        },
+        "size": 20480,
+        "sha256": "509a9c23d76ed236341a0e0e95432379dc44febc50a7933971e5e1b06d0eedd9"
+      }
+    },
+    {
+      "path": "audit.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "audit.db",
+        "size": 69632,
+        "mtime_ns": 1797949891376250000,
+        "sha256": "759ef1ab772c6558de533bccf6b3b7f071e869d2464da02d28fac879637438da"
+      },
+      "snapshot": {
+        "path": "audit.db",
+        "size": 69632,
+        "mtime_ns": 1797951931872868700,
+        "sha256": "b574200d3ec2202e42e2800a8ae4226f72a097cb6d85ad1b3ef5e5af6d1797b4"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "security_events": 264,
+          "workspace_audit_events": 0
+        },
+        "size": 69632,
+        "sha256": "b574200d3ec2202e42e2800a8ae4226f72a097cb6d85ad1b3ef5e5af6d1797b4"
+      }
+    },
+    {
+      "path": "computer/plans/plan_f30b0a6c700745c68871daef43e7b5e0.json",
+      "category": "state_json",
+      "source": {
+        "path": "computer/plans/plan_f30b0a6c700745c68871daef43e7b5e0.json",
+        "size": 1787,
+        "mtime_ns": 1797936806187788000,
+        "sha256": "a79c50af40643c05f74b95a283e9d8eb2289c27dfbef7a76d59ead26ffe68edb"
+      },
+      "snapshot": {
+        "path": "computer/plans/plan_f30b0a6c700745c68871daef43e7b5e0.json",
+        "size": 1787,
+        "mtime_ns": 1797936806187788000,
+        "sha256": "a79c50af40643c05f74b95a283e9d8eb2289c27dfbef7a76d59ead26ffe68edb"
+      }
+    },
+    {
+      "path": "computer/receipts/rcpt_eac1578b2d1c431d80d8b86c6cb1f130.json",
+      "category": "state_json",
+      "source": {
+        "path": "computer/receipts/rcpt_eac1578b2d1c431d80d8b86c6cb1f130.json",
+        "size": 3994,
+        "mtime_ns": 1797936806181217200,
+        "sha256": "6f662fb41bf420f5ba495af1664ce98cf2f211861e9add82be390ec397d7e110"
+      },
+      "snapshot": {
+        "path": "computer/receipts/rcpt_eac1578b2d1c431d80d8b86c6cb1f130.json",
+        "size": 3994,
+        "mtime_ns": 1797936806181217200,
+        "sha256": "6f662fb41bf420f5ba495af1664ce98cf2f211861e9add82be390ec397d7e110"
+      }
+    },
+    {
+      "path": "config.toml",
+      "category": "live_config",
+      "source": {
+        "path": "config.toml",
+        "size": 1352,
+        "mtime_ns": 1797941619933543800,
+        "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748"
+      },
+      "snapshot": {
+        "path": "config.toml",
+        "size": 1352,
+        "mtime_ns": 1797941619933543800,
+        "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748"
+      }
+    },
+    {
+      "path": "config.toml.bak-20261214-212731",
+      "category": "config_backup",
+      "source": {
+        "path": "config.toml.bak-20261214-212731",
+        "size": 506,
+        "mtime_ns": 1797166779442798500,
+        "sha256": "3bae8c98fbd988509bdcbce9c9f82360620a1336fa6563429442f0dabe51cfd5"
+      },
+      "snapshot": {
+        "path": "config.toml.bak-20261214-212731",
+        "size": 506,
+        "mtime_ns": 1797166779442798500,
+        "sha256": "3bae8c98fbd988509bdcbce9c9f82360620a1336fa6563429442f0dabe51cfd5"
+      }
+    },
+    {
+      "path": "config.toml.bak-20261222-162557",
+      "category": "config_backup",
+      "source": {
+        "path": "config.toml.bak-20261222-162557",
+        "size": 1273,
+        "mtime_ns": 1797937223748086800,
+        "sha256": "1a02c90ad987af553fb225bb78745a339b34043bac6c9cf82829a0330d8b3fa1"
+      },
+      "snapshot": {
+        "path": "config.toml.bak-20261222-162557",
+        "size": 1273,
+        "mtime_ns": 1797937223748086800,
+        "sha256": "1a02c90ad987af553fb225bb78745a339b34043bac6c9cf82829a0330d8b3fa1"
+      }
+    },
+    {
+      "path": "config.toml.bak-voice-20261222_170853",
+      "category": "config_backup",
+      "source": {
+        "path": "config.toml.bak-voice-20261222_170853",
+        "size": 1350,
+        "mtime_ns": 1797939147564561200,
+        "sha256": "57f1f169fd2842ba419542ed38a0a55796b440810933df5d1c3f8171b9c0c1fd"
+      },
+      "snapshot": {
+        "path": "config.toml.bak-voice-20261222_170853",
+        "size": 1350,
+        "mtime_ns": 1797939147564561200,
+        "sha256": "57f1f169fd2842ba419542ed38a0a55796b440810933df5d1c3f8171b9c0c1fd"
+      }
+    },
+    {
+      "path": "digest.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "digest.db",
+        "size": 12288,
+        "mtime_ns": 1797909483703853400,
+        "sha256": "ed70563c6f863e3ac973293e8602d53efd4ec6dbbc792f8598126af72b580ccb"
+      },
+      "snapshot": {
+        "path": "digest.db",
+        "size": 12288,
+        "mtime_ns": 1797951931904987300,
+        "sha256": "1002711c3f245fb4978c9832ff436e419beebdcb1fc0b86f462621fd8ab9d937"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "digests": 0
+        },
+        "size": 12288,
+        "sha256": "1002711c3f245fb4978c9832ff436e419beebdcb1fc0b86f462621fd8ab9d937"
+      }
+    },
+    {
+      "path": "frontend.json",
+      "category": "state_json",
+      "source": {
+        "path": "frontend.json",
+        "size": 661,
+        "mtime_ns": 1797949958772176100,
+        "sha256": "5a644e042388451504c4276925b1d75beee410f780992aa3f9b9281a09836d83"
+      },
+      "snapshot": {
+        "path": "frontend.json",
+        "size": 661,
+        "mtime_ns": 1797949958772176100,
+        "sha256": "5a644e042388451504c4276925b1d75beee410f780992aa3f9b9281a09836d83"
+      }
+    },
+    {
+      "path": "goals.json",
+      "category": "state_json",
+      "source": {
+        "path": "goals.json",
+        "size": 36971,
+        "mtime_ns": 1797840621136213700,
+        "sha256": "906b94b1cc062916ef12e271909029ff6b7642fdca0324236971af972756723c"
+      },
+      "snapshot": {
+        "path": "goals.json",
+        "size": 36971,
+        "mtime_ns": 1797840621136213700,
+        "sha256": "906b94b1cc062916ef12e271909029ff6b7642fdca0324236971af972756723c"
+      }
+    },
+    {
+      "path": "goals.json.bak",
+      "category": "state_file",
+      "source": {
+        "path": "goals.json.bak",
+        "size": 32033,
+        "mtime_ns": 1797840621133226200,
+        "sha256": "9dbcc9ecf75e39c3162a688c193c686a4b5433cee446b25925d30a42041cb86c"
+      },
+      "snapshot": {
+        "path": "goals.json.bak",
+        "size": 32033,
+        "mtime_ns": 1797840621133226200,
+        "sha256": "9dbcc9ecf75e39c3162a688c193c686a4b5433cee446b25925d30a42041cb86c"
+      }
+    },
+    {
+      "path": "history.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "history.db",
+        "size": 28672,
+        "mtime_ns": 1797909483608786500,
+        "sha256": "62fd1bf680a4fd0b319c9b662e6162a0aa420349c9bb89160f3d2f5fc199f719"
+      },
+      "snapshot": {
+        "path": "history.db",
+        "size": 28672,
+        "mtime_ns": 1797951931952456000,
+        "sha256": "61758e2026c58117f855b3281443776e08a8a5f40d8f906eacb8d4b0ec9da7de"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "operation_receipts": 4
+        },
+        "size": 28672,
+        "sha256": "61758e2026c58117f855b3281443776e08a8a5f40d8f906eacb8d4b0ec9da7de"
+      }
+    },
+    {
+      "path": "knowledge.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "knowledge.db",
+        "size": 65536,
+        "mtime_ns": 1795855426871451300,
+        "sha256": "93bfcd14746f04bbe326526111451011a09c92fec210685cb5f06514667c6eab"
+      },
+      "snapshot": {
+        "path": "knowledge.db",
+        "size": 65536,
+        "mtime_ns": 1797951931972132000,
+        "sha256": "91f278811723a63232000463c631eaae2fb42f8ddd866791fd6273d030e20b24"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "knowledge_chunks": 0,
+          "knowledge_fts": 0,
+          "knowledge_fts_config": 1,
+          "knowledge_fts_data": 2,
+          "knowledge_fts_docsize": 0,
+          "knowledge_fts_idx": 0
+        },
+        "size": 65536,
+        "sha256": "91f278811723a63232000463c631eaae2fb42f8ddd866791fd6273d030e20b24"
+      }
+    },
+    {
+      "path": "memory.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "memory.db",
+        "size": 45056,
+        "mtime_ns": 1797166595911166400,
+        "sha256": "84768b9f95d4be69ae7fc57c8d0671406fe6909c855c232b44be8709cac2acfd"
+      },
+      "snapshot": {
+        "path": "memory.db",
+        "size": 45056,
+        "mtime_ns": 1797951931985422600,
+        "sha256": "b05b804ab527e9be3b1252c3846abf63f8157999b9d87debbbf91d24b73915ce"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 8,
+        "row_counts": {
+          "documents": 0,
+          "documents_fts": 0,
+          "documents_fts_config": 1,
+          "documents_fts_content": 0,
+          "documents_fts_data": 2,
+          "documents_fts_docsize": 0,
+          "documents_fts_idx": 0,
+          "memory_schema": 1
+        },
+        "size": 45056,
+        "sha256": "b05b804ab527e9be3b1252c3846abf63f8157999b9d87debbbf91d24b73915ce"
+      }
+    },
+    {
+      "path": "memory_facts.jsonl",
+      "category": "state_json",
+      "source": {
+        "path": "memory_facts.jsonl",
+        "size": 19810,
+        "mtime_ns": 1797949899034021400,
+        "sha256": "3fc4c168b70e74ae939d280815a7f5cf87713a0ed8e658883e3c66a70705a108"
+      },
+      "snapshot": {
+        "path": "memory_facts.jsonl",
+        "size": 19810,
+        "mtime_ns": 1797949899034021400,
+        "sha256": "3fc4c168b70e74ae939d280815a7f5cf87713a0ed8e658883e3c66a70705a108"
+      }
+    },
+    {
+      "path": "scheduler.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "scheduler.db",
+        "size": 20480,
+        "mtime_ns": 1796708269620609200,
+        "sha256": "818d3ba4b4d3943c67e9b04f63e37c9107116a2d15e06c989a134c3886811241"
+      },
+      "snapshot": {
+        "path": "scheduler.db",
+        "size": 20480,
+        "mtime_ns": 1797951932013784900,
+        "sha256": "fc2104d0855af3c92025e6b5c4b4e18bc6a4a66d5ca0eb9003172108d4995d9e"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "scheduled_tasks": 0,
+          "task_run_logs": 0
+        },
+        "size": 20480,
+        "sha256": "fc2104d0855af3c92025e6b5c4b4e18bc6a4a66d5ca0eb9003172108d4995d9e"
+      }
+    },
+    {
+      "path": "server.json",
+      "category": "state_json",
+      "source": {
+        "path": "server.json",
+        "size": 61,
+        "mtime_ns": 1797944108107490800,
+        "sha256": "9c88f0dcb7ce0970fae13d2f8594f0d5d4309857705ab35942cec2bdd3cbcb2f"
+      },
+      "snapshot": {
+        "path": "server.json",
+        "size": 61,
+        "mtime_ns": 1797944108107490800,
+        "sha256": "9c88f0dcb7ce0970fae13d2f8594f0d5d4309857705ab35942cec2bdd3cbcb2f"
+      }
+    },
+    {
+      "path": "status/browser_automation.json",
+      "category": "state_json",
+      "source": {
+        "path": "status/browser_automation.json",
+        "size": 316,
+        "mtime_ns": 1797861125379981000,
+        "sha256": "531922315b9ba2380b4e893f974a6fa719e70eff71caa42d369c6f4656bb8723"
+      },
+      "snapshot": {
+        "path": "status/browser_automation.json",
+        "size": 316,
+        "mtime_ns": 1797861125379981000,
+        "sha256": "531922315b9ba2380b4e893f974a6fa719e70eff71caa42d369c6f4656bb8723"
+      }
+    },
+    {
+      "path": "status/computer_intelligence.json",
+      "category": "state_json",
+      "source": {
+        "path": "status/computer_intelligence.json",
+        "size": 859,
+        "mtime_ns": 1797863064236495400,
+        "sha256": "b9293bc7cd7b97748c680fa46af507083c38293e8eda08bbbab881c87ac3f28d"
+      },
+      "snapshot": {
+        "path": "status/computer_intelligence.json",
+        "size": 859,
+        "mtime_ns": 1797863064236495400,
+        "sha256": "b9293bc7cd7b97748c680fa46af507083c38293e8eda08bbbab881c87ac3f28d"
+      }
+    },
+    {
+      "path": "sync_state.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "sync_state.db",
+        "size": 12288,
+        "mtime_ns": 1795966269151451700,
+        "sha256": "b218f02e0466da385939a086f8dee044dc46f2cbbbcfd4d602a29a93a8c255a2"
+      },
+      "snapshot": {
+        "path": "sync_state.db",
+        "size": 12288,
+        "mtime_ns": 1797951932046112500,
+        "sha256": "2e170f830a99e6fa2d0b1ce214ff34e141c10d2285cacb8e325169642ef24b0d"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "sync_state": 0
+        },
+        "size": 12288,
+        "sha256": "2e170f830a99e6fa2d0b1ce214ff34e141c10d2285cacb8e325169642ef24b0d"
+      }
+    },
+    {
+      "path": "tasks.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "tasks.db",
+        "size": 61440,
+        "mtime_ns": 1797949800026240600,
+        "sha256": "852289a997a15a74a9ea4a553f9388f686cf5786c1fa992481f9af719686723a"
+      },
+      "snapshot": {
+        "path": "tasks.db",
+        "size": 61440,
+        "mtime_ns": 1797951932067112900,
+        "sha256": "0e4cfa246177fbc5560d9ad874329120cde261997ccefcd0339b87d98f0d1206"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 4,
+        "row_counts": {
+          "task_actions": 0,
+          "task_events": 0,
+          "task_receipts": 0,
+          "tasks": 0
+        },
+        "size": 61440,
+        "sha256": "0e4cfa246177fbc5560d9ad874329120cde261997ccefcd0339b87d98f0d1206"
+      }
+    },
+    {
+      "path": "telemetry.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "telemetry.db",
+        "size": 106496,
+        "mtime_ns": 1797344504629407600,
+        "sha256": "5647cf59213ac33fdb39a0273ff67b5f43a38650e4d52f9e0a21b0dd712b431f"
+      },
+      "snapshot": {
+        "path": "telemetry.db",
+        "size": 114688,
+        "mtime_ns": 1797951932080658300,
+        "sha256": "452707bcdeafad7ae571af544a99801739cd59f06a08bf5c4f32a320ba5bd638"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "mining_stats": 0,
+          "telemetry": 401
+        },
+        "size": 114688,
+        "sha256": "452707bcdeafad7ae571af544a99801739cd59f06a08bf5c4f32a320ba5bd638"
+      }
+    },
+    {
+      "path": "traces.db",
+      "category": "sqlite_db_snapshot",
+      "source": {
+        "path": "traces.db",
+        "size": 626688,
+        "mtime_ns": 1797344504616162300,
+        "sha256": "fd65d6b84e92cc6afe312a0f0a70943a6349ff4a531d9a4c92fb59a69420c1b9"
+      },
+      "snapshot": {
+        "path": "traces.db",
+        "size": 692224,
+        "mtime_ns": 1797951932098883700,
+        "sha256": "24c7d4508e312ab53178533a5741543b36d3838518e18309fbc66ce1cb4796ef"
+      },
+      "sqlite": {
+        "method": "sqlite_backup_api_read_only",
+        "error": null,
+        "integrity": "ok",
+        "tables": 7,
+        "row_counts": {
+          "trace_steps": 821,
+          "traces": 122,
+          "traces_fts": 122,
+          "traces_fts_config": 1,
+          "traces_fts_data": 14,
+          "traces_fts_docsize": 122,
+          "traces_fts_idx": 12
+        },
+        "size": 692224,
+        "sha256": "24c7d4508e312ab53178533a5741543b36d3838518e18309fbc66ce1cb4796ef"
+      }
+    },
+    {
+      "path": "traces.db.verification-key",
+      "category": "verification_key",
+      "source": {
+        "path": "traces.db.verification-key",
+        "size": 64,
+        "mtime_ns": 1796402161690539400,
+        "sha256": "fcc9090f6f6d624394248c3de0e223b80c992cd2526f8c2fce222daf33c3b117"
+      },
+      "snapshot": {
+        "path": "traces.db.verification-key",
+        "size": 64,
+        "mtime_ns": 1796402161690539400,
+        "sha256": "fcc9090f6f6d624394248c3de0e223b80c992cd2526f8c2fce222daf33c3b117"
+      }
+    },
+    {
+      "path": "verifier_health/1240.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/1240.json",
+        "size": 330,
+        "mtime_ns": 1797758794299783000,
+        "sha256": "b384aa8a9cd793c912ee9c7de96fc1917e22d03067261d2b37bcfbf41ab8662c"
+      },
+      "snapshot": {
+        "path": "verifier_health/1240.json",
+        "size": 330,
+        "mtime_ns": 1797758794299783000,
+        "sha256": "b384aa8a9cd793c912ee9c7de96fc1917e22d03067261d2b37bcfbf41ab8662c"
+      }
+    },
+    {
+      "path": "verifier_health/13960.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/13960.json",
+        "size": 234,
+        "mtime_ns": 1797758781300654000,
+        "sha256": "4b9337dbf6271895d8a323ce5b2aca980d8ca7fb837f89ca673607bad2c4c1b3"
+      },
+      "snapshot": {
+        "path": "verifier_health/13960.json",
+        "size": 234,
+        "mtime_ns": 1797758781300654000,
+        "sha256": "4b9337dbf6271895d8a323ce5b2aca980d8ca7fb837f89ca673607bad2c4c1b3"
+      }
+    },
+    {
+      "path": "verifier_health/14196.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/14196.json",
+        "size": 190,
+        "mtime_ns": 1797861142062194700,
+        "sha256": "a566a5c185ca798b3572efab0d5a3590573227a5b7e1031ef375f5fbe3d506f4"
+      },
+      "snapshot": {
+        "path": "verifier_health/14196.json",
+        "size": 190,
+        "mtime_ns": 1797861142062194700,
+        "sha256": "a566a5c185ca798b3572efab0d5a3590573227a5b7e1031ef375f5fbe3d506f4"
+      }
+    },
+    {
+      "path": "verifier_health/14920.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/14920.json",
+        "size": 795,
+        "mtime_ns": 1797862161628432100,
+        "sha256": "cb71aff034f9dfbfd8e802ecf29b7f467ef3be56936ecc59a3a476b233785fcd"
+      },
+      "snapshot": {
+        "path": "verifier_health/14920.json",
+        "size": 795,
+        "mtime_ns": 1797862161628432100,
+        "sha256": "cb71aff034f9dfbfd8e802ecf29b7f467ef3be56936ecc59a3a476b233785fcd"
+      }
+    },
+    {
+      "path": "verifier_health/16308.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/16308.json",
+        "size": 388,
+        "mtime_ns": 1797668622852036700,
+        "sha256": "5cc225628da57d27772ee8a1868b9977cb0c118e3ff5612cc6c38c9a86934ab0"
+      },
+      "snapshot": {
+        "path": "verifier_health/16308.json",
+        "size": 388,
+        "mtime_ns": 1797668622852036700,
+        "sha256": "5cc225628da57d27772ee8a1868b9977cb0c118e3ff5612cc6c38c9a86934ab0"
+      }
+    },
+    {
+      "path": "verifier_health/20800.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/20800.json",
+        "size": 130,
+        "mtime_ns": 1797860927394215900,
+        "sha256": "76f6a2f76baec036e1ffd5a3574104fe428bf6d936489c0878e23765e04836c9"
+      },
+      "snapshot": {
+        "path": "verifier_health/20800.json",
+        "size": 130,
+        "mtime_ns": 1797860927394215900,
+        "sha256": "76f6a2f76baec036e1ffd5a3574104fe428bf6d936489c0878e23765e04836c9"
+      }
+    },
+    {
+      "path": "verifier_health/21668.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/21668.json",
+        "size": 139,
+        "mtime_ns": 1797754644132314500,
+        "sha256": "b9e946c3395e40396bd3f1886f62725f298c3472eb8357ba2553c5561ca37b02"
+      },
+      "snapshot": {
+        "path": "verifier_health/21668.json",
+        "size": 139,
+        "mtime_ns": 1797754644132314500,
+        "sha256": "b9e946c3395e40396bd3f1886f62725f298c3472eb8357ba2553c5561ca37b02"
+      }
+    },
+    {
+      "path": "verifier_health/23376.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/23376.json",
+        "size": 389,
+        "mtime_ns": 1797671458062620600,
+        "sha256": "8fb72ed49cd63b671267496d3115a4a64ebc6a094dc79bf2d460782cbed30992"
+      },
+      "snapshot": {
+        "path": "verifier_health/23376.json",
+        "size": 389,
+        "mtime_ns": 1797671458062620600,
+        "sha256": "8fb72ed49cd63b671267496d3115a4a64ebc6a094dc79bf2d460782cbed30992"
+      }
+    },
+    {
+      "path": "verifier_health/25116.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/25116.json",
+        "size": 146,
+        "mtime_ns": 1797754554126253600,
+        "sha256": "03a532c021bd484c8da1d75068df31dce964da492caf072030a69094518fbec6"
+      },
+      "snapshot": {
+        "path": "verifier_health/25116.json",
+        "size": 146,
+        "mtime_ns": 1797754554126253600,
+        "sha256": "03a532c021bd484c8da1d75068df31dce964da492caf072030a69094518fbec6"
+      }
+    },
+    {
+      "path": "verifier_health/27168.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/27168.json",
+        "size": 191,
+        "mtime_ns": 1797949891359426900,
+        "sha256": "c9fa3ecb1afd95e6143329ea905b1b080ff3ede07f762f5dfd48137bfb7e11c6"
+      },
+      "snapshot": {
+        "path": "verifier_health/27168.json",
+        "size": 191,
+        "mtime_ns": 1797949891359426900,
+        "sha256": "c9fa3ecb1afd95e6143329ea905b1b080ff3ede07f762f5dfd48137bfb7e11c6"
+      }
+    },
+    {
+      "path": "verifier_health/29348.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/29348.json",
+        "size": 518,
+        "mtime_ns": 1797942845182937500,
+        "sha256": "7821dca460600a7dc87f4f89b6b2d92f97380ebf08ebef4faa20201046a34697"
+      },
+      "snapshot": {
+        "path": "verifier_health/29348.json",
+        "size": 518,
+        "mtime_ns": 1797942845182937500,
+        "sha256": "7821dca460600a7dc87f4f89b6b2d92f97380ebf08ebef4faa20201046a34697"
+      }
+    },
+    {
+      "path": "verifier_health/3264.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/3264.json",
+        "size": 335,
+        "mtime_ns": 1797754733446156800,
+        "sha256": "d78e4c4c114b5fde4c8e3440dc68fbdc32fec0faa69c5849d23976f678cd0d00"
+      },
+      "snapshot": {
+        "path": "verifier_health/3264.json",
+        "size": 335,
+        "mtime_ns": 1797754733446156800,
+        "sha256": "d78e4c4c114b5fde4c8e3440dc68fbdc32fec0faa69c5849d23976f678cd0d00"
+      }
+    },
+    {
+      "path": "verifier_health/32708.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/32708.json",
+        "size": 390,
+        "mtime_ns": 1797600702220945100,
+        "sha256": "d95303347dbd31a3582b2f67d304f046ed29c380ccd528eb27ad2e2d122f39bb"
+      },
+      "snapshot": {
+        "path": "verifier_health/32708.json",
+        "size": 390,
+        "mtime_ns": 1797600702220945100,
+        "sha256": "d95303347dbd31a3582b2f67d304f046ed29c380ccd528eb27ad2e2d122f39bb"
+      }
+    },
+    {
+      "path": "verifier_health/34784.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/34784.json",
+        "size": 390,
+        "mtime_ns": 1797668873131548600,
+        "sha256": "d403bc6dffe1cd10679df77a93a8fe47e6db9583f36fb16a017426a846af6a52"
+      },
+      "snapshot": {
+        "path": "verifier_health/34784.json",
+        "size": 390,
+        "mtime_ns": 1797668873131548600,
+        "sha256": "d403bc6dffe1cd10679df77a93a8fe47e6db9583f36fb16a017426a846af6a52"
+      }
+    },
+    {
+      "path": "verifier_health/35276.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/35276.json",
+        "size": 191,
+        "mtime_ns": 1797861078792979700,
+        "sha256": "aa099672f9032760586779289c8f29683dac2e15dcb2df2dfffbd5a4cf9bfba2"
+      },
+      "snapshot": {
+        "path": "verifier_health/35276.json",
+        "size": 191,
+        "mtime_ns": 1797861078792979700,
+        "sha256": "aa099672f9032760586779289c8f29683dac2e15dcb2df2dfffbd5a4cf9bfba2"
+      }
+    },
+    {
+      "path": "verifier_health/35836.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/35836.json",
+        "size": 190,
+        "mtime_ns": 1797861102890988000,
+        "sha256": "03b365db4c6deee83ef72c33feb28306c54eed02b9578a1b8ab4dbb3fe08002d"
+      },
+      "snapshot": {
+        "path": "verifier_health/35836.json",
+        "size": 190,
+        "mtime_ns": 1797861102890988000,
+        "sha256": "03b365db4c6deee83ef72c33feb28306c54eed02b9578a1b8ab4dbb3fe08002d"
+      }
+    },
+    {
+      "path": "verifier_health/8724.json",
+      "category": "state_json",
+      "source": {
+        "path": "verifier_health/8724.json",
+        "size": 389,
+        "mtime_ns": 1797671594165386400,
+        "sha256": "0b5b99ce68907549cf4d30ca4c63dc6a4f3417e86e2d0e340239f60bc3f9f3e8"
+      },
+      "snapshot": {
+        "path": "verifier_health/8724.json",
+        "size": 389,
+        "mtime_ns": 1797671594165386400,
+        "sha256": "0b5b99ce68907549cf4d30ca4c63dc6a4f3417e86e2d0e340239f60bc3f9f3e8"
+      }
+    },
+    {
+      "path": "version-check.json",
+      "category": "state_json",
+      "source": {
+        "path": "version-check.json",
+        "size": 115,
+        "mtime_ns": 1797866450686015200,
+        "sha256": "b748c2d759f4e91c3e224db83ef59356299f2f5ce6eefd20ba2844791829d25a"
+      },
+      "snapshot": {
+        "path": "version-check.json",
+        "size": 115,
+        "mtime_ns": 1797866450686015200,
+        "sha256": "b748c2d759f4e91c3e224db83ef59356299f2f5ce6eefd20ba2844791829d25a"
+      }
+    }
+  ],
+  "restore": {
+    "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj_p0_m03\\work\\20261222-200531\\restore\\openjarvis_home",
+    "file_checks": [
+      {
+        "path": "agents.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "approvals.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "audit.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "computer/plans/plan_f30b0a6c700745c68871daef43e7b5e0.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "computer/receipts/rcpt_eac1578b2d1c431d80d8b86c6cb1f130.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "config.toml",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "config.toml.bak-20261214-212731",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "config.toml.bak-20261222-162557",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "config.toml.bak-voice-20261222_170853",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "digest.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "frontend.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "goals.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "goals.json.bak",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "history.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "knowledge.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "memory.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "memory_facts.jsonl",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "scheduler.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "server.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "status/browser_automation.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "status/computer_intelligence.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "sync_state.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "tasks.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "telemetry.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "traces.db",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "traces.db.verification-key",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/1240.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/13960.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/14196.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/14920.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/16308.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/20800.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/21668.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/23376.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/25116.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/27168.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/29348.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/3264.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/32708.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/34784.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/35276.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/35836.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "verifier_health/8724.json",
+        "exists": true,
+        "sha256_match": true
+      },
+      {
+        "path": "version-check.json",
+        "exists": true,
+        "sha256_match": true
+      }
+    ],
+    "file_hashes_ok": true,
+    "config_safe_fields": {
+      "default_model": "qwen3.5:4b",
+      "speech_backend": "faster-whisper",
+      "speech_model": "small.en",
+      "voice_id": "bm_george",
+      "memory_enabled": true,
+      "memory_backend": "local",
+      "server_host": null,
+      "server_port": null,
+      "enabled_tools_count": 28,
+      "fast_lane_enabled": false
+    },
+    "config_expectations_ok": true,
+    "sqlite": {
+      "agents.db": {
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "agent_checkpoints": 0,
+          "agent_learning_log": 0,
+          "agent_messages": 0,
+          "agent_tasks": 0,
+          "channel_bindings": 0,
+          "managed_agents": 1
+        }
+      },
+      "approvals.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "pending_actions": 3,
+          "permission_memory": 0
+        }
+      },
+      "audit.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "security_events": 264,
+          "workspace_audit_events": 0
+        }
+      },
+      "digest.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "digests": 0
+        }
+      },
+      "history.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "operation_receipts": 4
+        }
+      },
+      "knowledge.db": {
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "knowledge_chunks": 0,
+          "knowledge_fts": 0,
+          "knowledge_fts_config": 1,
+          "knowledge_fts_data": 2,
+          "knowledge_fts_docsize": 0,
+          "knowledge_fts_idx": 0
+        }
+      },
+      "memory.db": {
+        "integrity": "ok",
+        "tables": 8,
+        "row_counts": {
+          "documents": 0,
+          "documents_fts": 0,
+          "documents_fts_config": 1,
+          "documents_fts_content": 0,
+          "documents_fts_data": 2,
+          "documents_fts_docsize": 0,
+          "documents_fts_idx": 0,
+          "memory_schema": 1
+        }
+      },
+      "scheduler.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "scheduled_tasks": 0,
+          "task_run_logs": 0
+        }
+      },
+      "sync_state.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "sync_state": 0
+        }
+      },
+      "tasks.db": {
+        "integrity": "ok",
+        "tables": 4,
+        "row_counts": {
+          "task_actions": 0,
+          "task_events": 0,
+          "task_receipts": 0,
+          "tasks": 0
+        }
+      },
+      "telemetry.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "mining_stats": 0,
+          "telemetry": 401
+        }
+      },
+      "traces.db": {
+        "integrity": "ok",
+        "tables": 7,
+        "row_counts": {
+          "trace_steps": 821,
+          "traces": 122,
+          "traces_fts": 122,
+          "traces_fts_config": 1,
+          "traces_fts_data": 14,
+          "traces_fts_docsize": 122,
+          "traces_fts_idx": 12
+        }
+      }
+    },
+    "sqlite_integrity_ok": true,
+    "openjarvis_load_config_rc": 0,
+    "openjarvis_load_config_ok": true,
+    "openjarvis_memory_stats_rc": 0,
+    "openjarvis_memory_stats_ok": true
+  },
+  "live_home_unchanged": {
+    "allowlisted_files_before": 44,
+    "allowlisted_files_after": 44,
+    "changed": [],
+    "new_files": [],
+    "unchanged": true
+  },
+  "safety": {
+    "no_live_home_write_operations": true,
+    "secret_values_printed": false,
+    "archive_kept_outside_repo": true
+  },
+  "evidence_retention": {
+    "evidence_dir": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P0-M03\\20261222-200531",
+    "rule": "Evidence root docs/master_blueprint_v1.0/evidence/<MISSION_ID>/<YYYYMMDD-HHMMSS>/; sanitized only; backup archives stay outside repo with user-only ACL; restore temp dirs removed after validation.",
+    "backup_retention_days": 30
+  }
+}

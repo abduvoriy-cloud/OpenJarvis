@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P11-M02",
+  "title": "Extensibility/plugin contract & MCP pilot",
+  "phase": "Phase 11",
+  "priority": "Medium",
+  "timestamp": "20261223-115919",
+  "captured_at_utc": "2026-12-23T06:59:57.282815+00:00",
+  "dependencies": {
+    "OJ-P11-M01": {
+      "status": "DONE",
+      "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P11-M01/20261223-111412/"
+    },
+    "OJ-P9-M01": {
+      "status": "DONE",
+      "evidence": "docs/master_blueprint_v1.0/evidence/OJ-P9-M01/"
+    }
+  },
+  "previous_mission": "OJ-P11-M01",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "scope": [
+    "src/openjarvis/mcp/manifest.py (new)",
+    "src/openjarvis/mcp/loader.py",
+    "src/openjarvis/tools/mcp_adapter.py",
+    "tests/mcp/test_plugin_contract.py (new)",
+    "docs/master_blueprint_v1.0/OPENJARVIS_PLUGIN_MCP_CONTRACT.md (new)",
+    "evidence/OJ-P11-M02/20261223-115919/ (pilot config + server + probe)"
+  ],
+  "preflight_findings": [
+    "No plugin/MCP manifest contract exists: server config only has name/url/token/command/args/include_tools/exclude_tools.",
+    "MCPToolAdapter.spec inherits ToolSpec(requires_confirmation=False) from MCPClient.list_tools() - remote consequential tools do not require approval.",
+    "MCPClient.list_tools() sets timeout_seconds=600 for every remote tool - unbounded vs local pilot policy.",
+    "MCPToolAdapter.execute() does not validate arguments against the advertised inputSchema before calling the server.",
+    "MCPToolAdapter is_local defaults True - remote output is not treated as untrusted by ToolExecutor injection scan / boundary guard.",
+    "Existing tests: tests/mcp 11 files, tests/tools/test_mcp_adapter.py; loader tests assert StdioTransport/StreamableHTTPTransport call with only legacy kwargs."
+  ],
+  "plan": {
+    "fail_before": [
+      "manifest validation + loader integration (missing module)",
+      "adapter schema validation and untrusted default requires_confirmation",
+      "approval gate for consequential MCP tool; read allowlist executes without prompt",
+      "capability mapping from manifest permissions",
+      "timeout + crash isolation"
+    ],
+    "isolated_probe": "local stdio pilot server (evidence/pilot_server.py) + manifest/config JSON; isolated temp OPENJARVIS_HOME; no network; no credentials.",
+    "simulated_label": "Pilot server is local fixture (simulated plugin); crash/timeout transports are simulated in tests."
+  }
+}

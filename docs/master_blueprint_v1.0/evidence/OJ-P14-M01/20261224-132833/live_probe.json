@@ -1,0 +1,94 @@
+{
+  "mission": "OJ-P14-M01",
+  "title": "Multi-device expansion runtime acceptance (A2A remote node)",
+  "captured_at_utc": "2026-12-24T08:29:28+00:00",
+  "protocol": "a2a-jsonrpc-2.0-over-http",
+  "topology": "loopback two-client (CLI + Python SDK tool) -> jarvis a2a serve node",
+  "fake_data": true,
+  "secrets_recorded": false,
+  "checks": {
+    "node_started": true,
+    "discover_card_ok": true,
+    "http_no_token_401": true,
+    "http_wrong_token_401": true,
+    "cli_card_ok": true,
+    "cli_send_completed": true,
+    "cli_get_ok": true,
+    "cli_cancel_ok": true,
+    "cli_unauthorized_rejected": true,
+    "sdk_tool_ok": true,
+    "serve_refuses_unauthenticated": true,
+    "serve_refuses_non_loopback_unauthenticated": true,
+    "node_stopped": true
+  },
+  "checks_passed": 13,
+  "checks_total": 13,
+  "all_passed": true,
+  "durations_ms": {
+    "discover_http_ms": 583.6,
+    "cli_card_ms": 6339.1,
+    "cli_send_ms": 6580.9,
+    "cli_get_ms": 6259.9,
+    "cli_cancel_ms": 6883.0,
+    "sdk_tool_ms": 2115.5
+  },
+  "steps": {
+    "card": {
+      "name": "Jarvis Remote Node",
+      "auth_schemes": [
+        "bearer"
+      ],
+      "capabilities": [
+        "text"
+      ]
+    },
+    "http_no_token": {
+      "status": 401,
+      "error_code": -32001
+    },
+    "http_wrong_token": {
+      "status": 401,
+      "error_code": -32001
+    },
+    "cli_card": {
+      "rc": 0,
+      "name": "Jarvis Remote Node",
+      "auth_schemes": [
+        "bearer"
+      ]
+    },
+    "cli_send": {
+      "rc": 0,
+      "state": "completed",
+      "output_matches_echo": true,
+      "has_task_id": true
+    },
+    "cli_get": {
+      "rc": 0,
+      "state": "completed",
+      "same_task": true
+    },
+    "cli_cancel": {
+      "rc": 0,
+      "state": "canceled"
+    },
+    "cli_unauthorized": {
+      "rc": 1,
+      "mentions_unauthorized": true
+    },
+    "sdk_tool": {
+      "rc": 0,
+      "success": true,
+      "content_matches": true
+    },
+    "serve_refuse_no_token": {
+      "rc": 1,
+      "mentions_refusing": true
+    },
+    "serve_refuse_non_loopback": {
+      "rc": 1,
+      "mentions_refusing": true
+    },
+    "node_stopped": true
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "mission": "OJ-P5-M02",
+  "title": "Vision latency & reliability hardening",
+  "status": "DONE",
+  "captured_at_utc": "2026-12-23T08:20:05.415491+00:00",
+  "dependencies": {
+    "OJ-P5-M01": "DONE",
+    "OJ-P12-M01": "DONE"
+  },
+  "results": {
+    "pytest_before_existing": {
+      "command": "pytest tests/vision tests/test_vision_system.py tests/cli/test_ask_vision.py tests/tools/test_open_app_and_screen_vision.py tests/speech/test_vision_intent.py tests/test_vision.py -q (before tests/vision/test_latency_reliability.py was added)",
+      "returncode": 0,
+      "summary": "97 passed, 2 warnings in 14.75s",
+      "evidence": "pytest_before_existing.txt"
+    },
+    "pytest_targeted": {
+      "command": "pytest tests/vision/test_latency_reliability.py -q",
+      "returncode": 0,
+      "summary": "39 passed, 2 warnings in 10.94s",
+      "evidence": "pytest_targeted.txt"
+    },
+    "pytest_vision_regression": {
+      "command": "pytest tests/vision tests/test_vision_system.py tests/cli/test_ask_vision.py tests/tools/test_open_app_and_screen_vision.py tests/speech/test_vision_intent.py tests/test_vision.py -q",
+      "returncode": 0,
+      "summary": "136 passed, 2 warnings in 25.92s",
+      "evidence": "pytest_vision_regression.txt"
+    },
+    "ruff": {
+      "command": "ruff check --ignore E501 src/openjarvis/vision/capture.py src/openjarvis/vision/ocr.py src/openjarvis/vision/service.py src/openjarvis/tools/desktop.py src/openjarvis/tools/vision_tools.py src/openjarvis/cli/vision_cmd.py tests/vision/test_latency_reliability.py",
+      "returncode": 0,
+      "summary": "All checks passed!",
+      "evidence": "ruff.txt"
+    },
+    "py_compile": {
+      "returncode": 0
+    },
+    "probe": {
+      "command": "python docs/master_blueprint_v1.0/evidence/OJ-P5-M02/20261223-080609/probe_vision_latency.py",
+      "returncode": 0,
+      "summary": "PROBE_OK",
+      "probe_ok": true,
+      "checks_passed": 11,
+      "checks_total": 11,
+      "real_capture_ocr_measured": true,
+      "simulated_model_probe": true,
+      "evidence": [
+        "probe_vision_latency.py",
+        "vision_benchmark.json",
+        "probe_result.json",
+        "probe.log"
+      ]
+    }
+  },
+  "config": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "unchanged": true
+  },
+  "git_post": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 712,
+    "modified": 341,
+    "untracked": 371,
+    "staged": 0
+  },
+  "latency": {
+    "real_local_component_p95_ms": 3016.0,
+    "real_local_p95_within_120s": true,
+    "p12_m01_vision_component_p50_ms": 1298.846,
+    "p12_m01_vision_component_p95_ms": 1523.511,
+    "baseline_m6_ms": 129750.0,
+    "baseline_m6_deviation_ms": 9750.0,
+    "baseline_m6_deviation_pct": 8.13,
+    "baseline_m6_within_120s": false
+  },
+  "not_verified": [
+    "VLM live QA latency and answer quality on a real screen: Ollama /api/ps reported {\"models\":[]} (no model loaded) and cold qwen3.5:4b CPU QA takes ~129.75 s per P12-M01",
+    "OCR-first fallback combined with a real live vision model (verified with deterministic simulated provider only)",
+    "M6 CPU-only baseline 129.75 s is +8.13% over the 120 s budget (documented deviation; no new model loaded / no GPU offload)",
+    "small sample: real capture 3 full + 3 region runs, OCR 1 run; P95 = max of runs (conservative)"
+  ],
+  "simulated_model_probe": true,
+  "fail_before_captured": false,
+  "notes": "Truthful status: implementation, targeted/vision regression tests and probe PASS; real capture/OCR measured locally; VLM model inference live QA NOT VERIFIED; no fail-before captured."
+}

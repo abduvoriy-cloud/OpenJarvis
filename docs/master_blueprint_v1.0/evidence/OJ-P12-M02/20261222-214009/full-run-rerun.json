@@ -1,0 +1,354 @@
+{
+  "mission": "OJ-P12-M02",
+  "command": "pytest tests -n auto -q --tb=short --junitxml=junit.xml",
+  "started_at_utc": "2026-12-23T03:03:00.118907+00:00",
+  "finished_at_utc": "2026-12-23T03:16:21.272528+00:00",
+  "duration_s": 801.15,
+  "returncode": 0,
+  "stdout_last_lines": [
+    "  ",
+    "          Read more about it in the",
+    "          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).",
+    "          ",
+    "    @app.on_event(\"shutdown\")",
+    "",
+    "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+    "15400 passed, 218 skipped, 1014 warnings in 791.37s (0:13:11)"
+  ],
+  "stderr_last_lines": [],
+  "junit": {
+    "tests_total": 15618,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 218,
+    "suites": [
+      {
+        "name": "pytest",
+        "tests": 15618,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 218,
+        "time": 790.598,
+        "timestamp": "2026-12-23T08:03:08.153340+05:00",
+        "hostname": "DESKTOP-7FD5FBN"
+      }
+    ],
+    "skipped_reason_counts": {
+      "filesystem does not permit creating symlinks": 52,
+      "POSIX quickstart": 27,
+      "could not import 'anthropic': No module named 'anthropic'": 24,
+      "POSIX shell script": 9,
+      "Requires Ollama with nomic-embed-text (start `ollama serve` then `ollama pull nomic-embed-text`)": 9,
+      "cryptography not installed": 7,
+      "fake sysfs uses ':' in directory names, which Windows forbids": 7,
+      "needs a POSIX bash to execute the release workflow step": 6,
+      "Native Windows uses the PowerShell installer": 6,
+      "needs a POSIX bash to run the sidecar download script": 5,
+      "Windows chmod cannot express mode bits; DACL coverage is in tests/core/test_file_permissions_windows.py": 5,
+      "collection skipped": 4,
+      "ATLASCLOUD_API_KEY not set": 4,
+      "could not import 'openjarvis.tools.storage.faiss_backend': faiss is required for FAISSMemory. Install it with: pip install faiss-cpu  (or faiss-gpu)": 3,
+      "could not import 'colbert': No module named 'colbert'": 3,
+      "Unix permission bits are not checked on Windows": 3,
+      "host does not permit creating symbolic links": 3,
+      "HERMES_AGENT_PATH or OPENCLAW_PATH not set": 3,
+      "MINIMAX_API_KEY not set": 3,
+      "No knowledge.db found": 2,
+      "set OPENJARVIS_RUN_LIVE_COMPUTER_E2E=1 to run live desktop E2E tests": 2,
+      "POSIX-only": 2,
+      "Docker exec-form ENTRYPOINT semantics need a POSIX shell": 2,
+      "could not import 'polars': No module named 'polars'": 2,
+      "textual not installed": 1,
+      "could not import 'cryptography': No module named 'cryptography'": 1,
+      "No Gmail credentials configured": 1,
+      "could not import 'apple_fm_sdk': No module named 'apple_fm_sdk'": 1,
+      "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1163\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1163\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\model-link')": 1,
+      "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1163\\\\popen-gw5\\\\test_convert_refuses_empty_dir0\\\\empty-target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1163\\\\popen-gw5\\\\test_convert_refuses_empty_dir0\\\\model-link')": 1,
+      "Linux procfs start times": 1,
+      "the hybrid agent's bash helper needs bash on PATH": 1,
+      "WebChatChannel is in-memory and always succeeds": 1,
+      "torch is installed; cannot test missing-torch path": 1,
+      "could not import 'pearl_mining': No module named 'pearl_mining'": 1,
+      "Rust BM25Memory PyO3 bindings do not expose delete()": 1,
+      "Rust BM25Memory PyO3 bindings do not expose clear()": 1,
+      "wasmtime not installed": 1,
+      "Symlink permission semantics differ on Windows": 1,
+      "Requires macOS": 1,
+      "Requires Linux": 1,
+      "Bash writer": 1,
+      "POSIX symlink open": 1,
+      "kokoro installed (openjarvis[voice]); health() is True": 1,
+      "this run was given --basetemp, so it cannot test its absence": 1,
+      "zeus-apple-silicon not installed": 1,
+      "Creating directory symlinks is not permitted on this host": 1,
+      "resource limits and os.setsid are POSIX-only": 1,
+      "POSIX dir_fd race test": 1
+    },
+    "failed_cases": [],
+    "error_cases": [],
+    "skipped_sample": [
+      {
+        "test": "::tests.evals.comparison.test_table_gen",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_colbert",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_embeddings",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "::tests.memory.test_faiss",
+        "reason": "collection skipped"
+      },
+      {
+        "test": "tests.cli.test_dashboard.TestDashboard::test_run_import",
+        "reason": "textual not installed"
+      },
+      {
+        "test": "tests.connectors.test_connector_health::test_knowledge_store_has_data",
+        "reason": "No knowledge.db found"
+      },
+      {
+        "test": "tests.connectors.test_connector_health::test_knowledge_store_sources_have_chunks",
+        "reason": "No knowledge.db found"
+      },
+      {
+        "test": "tests.cli.test_vault_cmd.TestVaultCmd::test_vault_roundtrip",
+        "reason": "could not import 'cryptography': No module named 'cryptography'"
+      },
+      {
+        "test": "tests.channels.test_tier1_gmail.TestLive::test_gmail_send_live",
+        "reason": "No Gmail credentials configured"
+      },
+      {
+        "test": "tests.deployment.test_windows_arm64_desktop::test_stages_arm64_runtime_even_from_emulated_git_bash[True]",
+        "reason": "needs a POSIX bash to run the sidecar download script"
+      },
+      {
+        "test": "tests.deployment.test_windows_arm64_desktop::test_stages_arm64_runtime_even_from_emulated_git_bash[False]",
+        "reason": "needs a POSIX bash to run the sidecar download script"
+      },
+      {
+        "test": "tests.deployment.test_windows_arm64_desktop::test_rejects_arm64_archive_without_inference_runtime",
+        "reason": "needs a POSIX bash to run the sidecar download script"
+      },
+      {
+        "test": "tests.deployment.test_windows_arm64_desktop::test_old_binary_only_cache_is_restaged",
+        "reason": "needs a POSIX bash to run the sidecar download script"
+      },
+      {
+        "test": "tests.deployment.test_windows_arm64_desktop::test_explicit_x64_target_wins_over_arm_host",
+        "reason": "needs a POSIX bash to run the sidecar download script"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-4-6-True-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-4-6-True-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-4-6-True-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-4-5-20251001-True-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-4-5-20251001-True-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-4-5-20251001-True-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-7-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-7-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-7-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-8-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-8-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-4-8-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-5-5-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-5-5-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-opus-5-5-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-5-5-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-5-5-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-sonnet-5-5-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-fable-5-1-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-fable-5-1-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-fable-5-1-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-5-5-False-generate]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-5-5-False-stream]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_anthropic_sdk_compat::test_anthropic_sdk_sampling_parameters[claude-haiku-5-5-False-stream_full]",
+        "reason": "could not import 'anthropic': No module named 'anthropic'"
+      },
+      {
+        "test": "tests.engine.test_apple_fm_engine.TestOnRealHardware::test_generates_with_real_token_counts",
+        "reason": "could not import 'apple_fm_sdk': No module named 'apple_fm_sdk'"
+      },
+      {
+        "test": "tests.cli.test_model_convert.TestModelConvert::test_force_replaces_symlink_without_touching_target",
+        "reason": "host cannot create symlinks ([WinError 1314] A required privilege is not held by the client: 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-temproot\\\\pytest-of-i7\\\\pytest-1163\\\\popen-gw5\\\\test_force_replaces_symlink_wi0\\\\target' -> 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\openjarvis-pytest-tem"
+      }
+    ],
+    "slowest_25": [
+      {
+        "test": "tests.analytics.test_project_key.TestNoDuplicateLiteral::test_the_key_exists_once_in_the_package",
+        "time_s": 62.2
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_open_this_website_and_summarize",
+        "time_s": 59.41
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_find_the_official_documentation_with_configured_web_search",
+        "time_s": 57.99
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveOpenAndRead::test_open_reports_real_title_text_and_verified_evidence",
+        "time_s": 37.66
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_open_the_relevant_result_from_a_page_link",
+        "time_s": 35.33
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_search_this_page_for_a_term",
+        "time_s": 34.08
+      },
+      {
+        "test": "tests.speech.test_device_consistency::test_capture_opens_the_configured_device_not_the_host_default",
+        "time_s": 31.3
+      },
+      {
+        "test": "tests.integration.test_mission4_full_integration::test_h_restart_persistence_across_real_subprocesses",
+        "time_s": 30.47
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveOpenAndRead::test_read_reports_the_live_dom_structure",
+        "time_s": 29.39
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveSearch::test_web_search_navigates_a_configured_template_and_searches",
+        "time_s": 25.57
+      },
+      {
+        "test": "tests.channels.test_channel_contract::test_connect_no_credentials_no_crash[whatsapp_baileys]",
+        "time_s": 25.37
+      },
+      {
+        "test": "tests.deployment.test_packaging::test_sdist_omits_desktop_binaries_and_rebuilds_runtime_wheel",
+        "time_s": 18.6
+      },
+      {
+        "test": "tests.orchestration.test_durable_orchestration::test_fresh_process_reads_persisted_orchestration_run",
+        "time_s": 17.1
+      },
+      {
+        "test": "tests.cli.test_daemon_cmd::test_subprocess_registers_actual_python_pid",
+        "time_s": 16.36
+      },
+      {
+        "test": "tests.cli.test_cli.TestStartupResilience::test_importing_cli_does_not_import_numpy",
+        "time_s": 15.81
+      },
+      {
+        "test": "tests.speech.test_duplicate_wake_real_model::test_real_model_one_clip_then_silence_yields_exactly_one_wake",
+        "time_s": 14.95
+      },
+      {
+        "test": "tests.cli.test_digest_cmd::test_digest_process_does_not_exit_before_playback_finishes",
+        "time_s": 14.87
+      },
+      {
+        "test": "tests.channels.test_channel_contract::test_connect_reports_status_instead_of_raising_for_a_missing_extra[telegram]",
+        "time_s": 14.02
+      },
+      {
+        "test": "tests.orchestration.test_mission91_integration::test_app_intel_is_the_only_application_context_implementation",
+        "time_s": 13.73
+      },
+      {
+        "test": "tests.integration.test_browser_intelligence_workflow::test_find_contact_information_on_a_page",
+        "time_s": 12.03
+      },
+      {
+        "test": "tests.speech.test_audio_device::test_importing_audio_modules_does_not_touch_sounddevice",
+        "time_s": 11.71
+      },
+      {
+        "test": "tests.speech.test_wake_word::test_module_does_not_import_audio_or_network_libraries",
+        "time_s": 10.39
+      },
+      {
+        "test": "tests.tools.test_browser_intelligence_live.TestLiveFill::test_fill_ordinary_field_is_read_back_and_never_recorded",
+        "time_s": 10.35
+      },
+      {
+        "test": "tests.tools.test_browser_live.TestFailures::test_a_hanging_page_times_out_with_a_timeout_category",
+        "time_s": 9.2
+      },
+      {
+        "test": "tests.speech.test_audio_device::test_import_does_not_open_a_stream",
+        "time_s": 9.12
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "mission": "OJ-P4-M02",
+  "title": "Desktop UIA grounding, stale-ID recovery & retry policy",
+  "phase": "Phase 4",
+  "started_at": "2026-12-23T05:04:00Z",
+  "git_head": "debe66644223943788c843e1c5341b3e421c9f10",
+  "git_porcelain_count": 707,
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_bytes": 1352,
+  "dependency_gate": {
+    "mission": "OJ-P4-M01",
+    "status": "DONE"
+  },
+  "test_files": 927,
+  "services_required": [],
+  "simulated_backend": "FixtureDesktopBackend (mocked-interface; no real user desktop touched)"
+}

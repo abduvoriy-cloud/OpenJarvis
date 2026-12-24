@@ -1,0 +1,29 @@
+{
+  "mission": "OJ-P14-M01",
+  "title": "A2A remote node agent-backed handler acceptance",
+  "captured_at_utc": "2026-12-24T08:41:17+00:00",
+  "handler": "jarvis",
+  "model": "qwen3.5:2b",
+  "engine": "ollama",
+  "simulated": false,
+  "secrets_recorded": false,
+  "checks": {
+    "agent_node_started": true,
+    "agent_task_completed": true,
+    "agent_node_stopped": true
+  },
+  "checks_passed": 3,
+  "checks_total": 3,
+  "all_passed": true,
+  "durations_ms": {
+    "cli_send_agent_ms": 7536.1
+  },
+  "steps": {
+    "agent_send": {
+      "rc": 0,
+      "state": "completed",
+      "output_length": 2,
+      "output_contains_ok": true
+    }
+  }
+}

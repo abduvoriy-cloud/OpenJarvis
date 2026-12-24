@@ -1,0 +1,159 @@
+{
+  "mission_id": "OJ-P0-M03",
+  "timestamp": "20261222-200531",
+  "isolated_restore": {
+    "openjarvis_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj_p0_m03\\work\\20261222-200531\\restore\\openjarvis_home",
+    "config_safe_fields": {
+      "default_model": "qwen3.5:4b",
+      "speech_backend": "faster-whisper",
+      "speech_model": "small.en",
+      "voice_id": "bm_george",
+      "memory_enabled": true,
+      "memory_backend": "local",
+      "server_host": null,
+      "server_port": null,
+      "enabled_tools_count": 28,
+      "fast_lane_enabled": false
+    },
+    "config_expectations_ok": true,
+    "file_hashes_ok": true,
+    "sqlite_integrity_ok": true,
+    "sqlite": {
+      "agents.db": {
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "agent_checkpoints": 0,
+          "agent_learning_log": 0,
+          "agent_messages": 0,
+          "agent_tasks": 0,
+          "channel_bindings": 0,
+          "managed_agents": 1
+        }
+      },
+      "approvals.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "pending_actions": 3,
+          "permission_memory": 0
+        }
+      },
+      "audit.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "security_events": 264,
+          "workspace_audit_events": 0
+        }
+      },
+      "digest.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "digests": 0
+        }
+      },
+      "history.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "operation_receipts": 4
+        }
+      },
+      "knowledge.db": {
+        "integrity": "ok",
+        "tables": 6,
+        "row_counts": {
+          "knowledge_chunks": 0,
+          "knowledge_fts": 0,
+          "knowledge_fts_config": 1,
+          "knowledge_fts_data": 2,
+          "knowledge_fts_docsize": 0,
+          "knowledge_fts_idx": 0
+        }
+      },
+      "memory.db": {
+        "integrity": "ok",
+        "tables": 8,
+        "row_counts": {
+          "documents": 0,
+          "documents_fts": 0,
+          "documents_fts_config": 1,
+          "documents_fts_content": 0,
+          "documents_fts_data": 2,
+          "documents_fts_docsize": 0,
+          "documents_fts_idx": 0,
+          "memory_schema": 1
+        }
+      },
+      "scheduler.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "scheduled_tasks": 0,
+          "task_run_logs": 0
+        }
+      },
+      "sync_state.db": {
+        "integrity": "ok",
+        "tables": 1,
+        "row_counts": {
+          "sync_state": 0
+        }
+      },
+      "tasks.db": {
+        "integrity": "ok",
+        "tables": 4,
+        "row_counts": {
+          "task_actions": 0,
+          "task_events": 0,
+          "task_receipts": 0,
+          "tasks": 0
+        }
+      },
+      "telemetry.db": {
+        "integrity": "ok",
+        "tables": 2,
+        "row_counts": {
+          "mining_stats": 0,
+          "telemetry": 401
+        }
+      },
+      "traces.db": {
+        "integrity": "ok",
+        "tables": 7,
+        "row_counts": {
+          "trace_steps": 821,
+          "traces": 122,
+          "traces_fts": 122,
+          "traces_fts_config": 1,
+          "traces_fts_data": 14,
+          "traces_fts_docsize": 122,
+          "traces_fts_idx": 12
+        }
+      }
+    },
+    "openjarvis_load_config": {
+      "rc": 0,
+      "ok": true
+    },
+    "openjarvis_memory_stats": {
+      "rc": 0,
+      "ok": true
+    }
+  },
+  "live_home_unchanged": {
+    "allowlisted_files_before": 44,
+    "allowlisted_files_after": 44,
+    "changed": [],
+    "new_files": [],
+    "unchanged": true
+  },
+  "archive": {
+    "name": "openjarvis_home_backup_20261222-200531.zip",
+    "size": 251049,
+    "sha256_short": "c41df876c9345cba",
+    "acl_ok": true
+  }
+}

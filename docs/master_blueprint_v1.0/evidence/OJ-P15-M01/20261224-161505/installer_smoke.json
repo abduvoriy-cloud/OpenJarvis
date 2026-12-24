@@ -1,0 +1,75 @@
+{
+  "mission": "OJ-P15-M01",
+  "scope": "TD-15 installer smoke",
+  "method": {
+    "msi": "msiexec /a administrative extraction to temp (no system install)",
+    "nsis": "silent install to temp dir, then silent uninstall",
+    "gui_app_launched": false,
+    "system_program_files_modified": false
+  },
+  "installers": {
+    "msi": {
+      "exists": true,
+      "bytes": 9527296,
+      "sha256": "1bc0a50459970cd7e743c4aefea66a1e90f5d195022e2898ce18f19f9c28e0ea"
+    },
+    "nsis": {
+      "exists": true,
+      "bytes": 7071098,
+      "sha256": "c7604b00f98b675508ffadbdef0f249cf4d4df2b67ef3f8deb77400159347f60"
+    },
+    "built_exe": {
+      "exists": true,
+      "bytes": 22392832,
+      "sha256": "f256ccfc62cbca18a3a41d6e802785adc8e500c462c31cda7d25ed1507e24e44",
+      "metadata": {
+        "ProductName": "OpenJarvis",
+        "FileVersion": "1.0.1",
+        "CompanyName": "openjarvis",
+        "SignatureStatus": "NotSigned"
+      },
+      "modified": "2026-12-24T13:15:33"
+    }
+  },
+  "msi_extract_rc": 0,
+  "msi_extracted_exe": {
+    "relative_path": "PFiles\\OpenJarvis\\openjarvis-desktop.exe",
+    "bytes": 22392832,
+    "sha256": "abb50d7c39da7f4d6d39c1b774fd00ae959237c79d7a024ef6f59f5efa3a01db",
+    "metadata": {
+      "ProductName": "OpenJarvis",
+      "FileVersion": "1.0.1",
+      "CompanyName": "openjarvis",
+      "SignatureStatus": "NotSigned"
+    }
+  },
+  "nsis_install_rc": 0,
+  "nsis_uninstall_rc": 0,
+  "nsis": {
+    "install_dir_created": true,
+    "files": [
+      "openjarvis-desktop.exe",
+      "uninstall.exe"
+    ],
+    "exe": {
+      "bytes": 22392832,
+      "sha256": "51ac9c59375cf301f27e0e6f2bf9169ab4773d6ae9ef4664c4714b21ff0adac3",
+      "metadata": {
+        "ProductName": "OpenJarvis",
+        "FileVersion": "1.0.1",
+        "CompanyName": "openjarvis",
+        "SignatureStatus": "NotSigned"
+      }
+    },
+    "install_dir_exists_after_uninstall": false
+  },
+  "hash_comparison": {
+    "built_vs_msi_equal": false,
+    "built_vs_nsis_equal": false,
+    "sizes_equal": true,
+    "note": "Hashes differ across the three copies while file size and version metadata match. The cause was not independently verified; the copies are produced by separate packaging/extraction passes."
+  },
+  "versions_match": true,
+  "file_version": "1.0.1",
+  "ok": true
+}

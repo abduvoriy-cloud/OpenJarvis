@@ -1,0 +1,46 @@
+{
+  "mission": "OJ-P8-M02",
+  "captured_at_utc": "2026-12-23T08:51:21.792378+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 715,
+    "modified": 341,
+    "untracked": 374,
+    "staged": 0
+  },
+  "source_files_modified_by_mission": [
+    "src/openjarvis/speech/_wake_runtime.py",
+    "src/openjarvis/speech/_assistant_loop.py",
+    "src/openjarvis/observability/status_registry.py",
+    "src/openjarvis/cli/wake_cmd.py"
+  ],
+  "source_files_added_by_mission": [
+    "src/openjarvis/speech/_wake_acceptance.py",
+    "tests/speech/test_wake_live.py"
+  ],
+  "docs_added_by_mission": [
+    "docs/architecture/OJ-P8-M02_REAL_MIC_ACCEPTANCE_PROTOCOL.md",
+    "docs/master_blueprint_v1.0/evidence/OJ-P8-M02/20261223-083608/"
+  ],
+  "config_unchanged": true,
+  "runtime_policy_invariants_preserved": true,
+  "new_owner_run_real_mic_trials_verified": false,
+  "owner_run_10_plus_trials": "NOT VERIFIED",
+  "simulated_hardware_probe": true,
+  "real_microphone_opened": false,
+  "historical_diagnostics_used": true,
+  "transcripts_or_audio_persisted": false,
+  "credentials_read_or_printed": false,
+  "external_writes_performed": false,
+  "live_wake_listener_stopped_or_restarted": false,
+  "production_config_unchanged": true,
+  "fail_before_captured": false,
+  "fail_before_note": "New tests were written alongside the implementation; no fail-before snapshot was captured. Existing speech/observability/wake CLI suites were run as regression evidence."
+}

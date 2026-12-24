@@ -1,0 +1,94 @@
+{
+  "mission": "OJ-P11-M01",
+  "title": "Channels/connectors/MCP/skills inventory verification",
+  "phase": "Phase 11",
+  "generated_at_utc": "2026-12-23T06:20:00+00:00",
+  "read_only": true,
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "results": {
+    "pytest_packages": {
+      "returncode": 0,
+      "command": ".venv\\Scripts\\python.exe -X utf8 -m pytest tests/channels tests/connectors tests/mcp tests/skills -q -p no:cacheprovider",
+      "summary": "1948 passed, 6 skipped, 10 deselected, 2 warnings in 163.23s (0:02:43)",
+      "skipped_or_deselected": "NOT VERIFIED (live/credential dependent)"
+    },
+    "inventory": {
+      "channels_registry": 30,
+      "channels_source_files": 42,
+      "connectors_registry": 27,
+      "connectors_source_files": 41,
+      "mcp_modules": 6,
+      "skills_bundled": 20,
+      "skills_discovered": 20,
+      "test_files": {
+        "channels": 35,
+        "connectors": 47,
+        "mcp": 11,
+        "skills": 22,
+        "server_related": 5
+      }
+    },
+    "endpoints_in_process": {
+      "/v1/channels/status": 200,
+      "/v1/channels": 200,
+      "/v1/connectors": 200,
+      "/v1/connectors/{id}": "200 (27/27)",
+      "/v1/skills": 200,
+      "/v1/templates": 200,
+      "/v1/tools": 200,
+      "with_agent_manager": {
+        "/v1/templates": "4 templates",
+        "/v1/tools": "89 tools",
+        "/v1/skills": "empty"
+      }
+    },
+    "live_api": {
+      "url": "http://127.0.0.1:8000",
+      "reachable": false,
+      "status": "NOT VERIFIED (connection refused)"
+    },
+    "connectors_connected_false": 26,
+    "connectors_connected_true": 1,
+    "connectors_connected_true_ids": ["hackernews"],
+    "connectors_with_chunks": 0,
+    "credentialed_integrations_configured": 0
+  },
+  "not_verified": [
+    "live API port 8000 reachability",
+    "real credential channel connections (27 channels)",
+    "real credential connectors (oauth 14, token 3)",
+    "OAuth flows (google, strava, spotify)",
+    "MCP server connection (no servers configured)",
+    "skills live execution",
+    "skipped/deselected pytest tests"
+  ],
+  "gap_findings": [
+    "/v1/skills does not list 20 bundled skills (SkillRegistry empty; skills_dir missing)",
+    "/v1/templates and /v1/tools return SPA HTML 200 when agent_manager is absent",
+    "live API port 8000 not running during mission",
+    "no credentialed integration configured (channel bridge off, no connector credentials, no MCP servers, no user skills dir; hackernews local connector reports connected=true with chunks=0)",
+    "channels file count 42 vs spec 37 (37 Python + 5 Node bridge files)",
+    "real-credential integrations NOT VERIFIED (read-only scope)"
+  ],
+  "progress_after": {
+    "weighted_percent": 84.50,
+    "p11_score_percent": 50.0,
+    "p11_weighted": 3.00,
+    "distribution": {"DONE": 24, "NEXT": 1, "READY": 0, "PLANNED": 4},
+    "next_mission": "OJ-P11-M02"
+  }
+}

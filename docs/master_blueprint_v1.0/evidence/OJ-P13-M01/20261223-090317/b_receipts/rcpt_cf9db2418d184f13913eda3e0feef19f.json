@@ -1,0 +1,252 @@
+{
+  "actions": [
+    {
+      "action_id": "a1",
+      "approval": null,
+      "description": "Open allowlisted application notepad",
+      "failure_reason": "",
+      "grounding": {
+        "app_id": "notepad",
+        "executable": "notepad.exe",
+        "observed": false,
+        "ok": true,
+        "source": "allowlist"
+      },
+      "index": 1,
+      "postconditions": [
+        {
+          "condition": "new desktop state observed after launch",
+          "status": "verified"
+        }
+      ],
+      "preconditions": [
+        {
+          "condition": "application is on the harmless local allowlist",
+          "detail": "",
+          "satisfied": true
+        },
+        {
+          "condition": "launched without a shell and without arguments",
+          "detail": "",
+          "satisfied": true
+        }
+      ],
+      "requires_approval": false,
+      "result": {
+        "app_id": "notepad",
+        "attempts": 1,
+        "changed": true,
+        "executable": "notepad.exe",
+        "executed": true,
+        "launched": true,
+        "pid": 5501,
+        "post_observe_ok": true,
+        "state_sha256_after": "29731d2872bb0de5a80daac62abde431fad55c30cbe9ea53b2620aa5a4b64410",
+        "state_sha256_before": "64ee1f10718f28ba5ddc5b7498b647d126f9f61f3bb0ab9681d3334a8e19fea5",
+        "success": true,
+        "waited_ms": 1.15,
+        "window_id": "hwnd:501"
+      },
+      "safety_level": 1,
+      "simulated": true,
+      "status": "VERIFIED",
+      "target": "notepad",
+      "timestamp": 1798017191.772,
+      "timestamps": {
+        "completed_at": 1798017191.776,
+        "duration_ms": 3.2,
+        "started_at": 1798017191.772
+      },
+      "type": "open_app",
+      "verification": {
+        "baseline_sha256": "64ee1f10718f28ba5ddc5b7498b647d126f9f61f3bb0ab9681d3334a8e19fea5",
+        "evidence": {
+          "state_read_back_matched": true
+        },
+        "method": "a new desktop state was observed after launch and re-read consistently",
+        "observation_sha256": "29731d2872bb0de5a80daac62abde431fad55c30cbe9ea53b2620aa5a4b64410",
+        "status": "VERIFIED",
+        "verifier": "mission15.open_app_state_change"
+      }
+    },
+    {
+      "action_id": "a2",
+      "approval": {
+        "approval_id": "apr_ff33acd5844544c5b2b346b83a149830",
+        "approved_at": 1798017191.733,
+        "approver": "p13-runner",
+        "binding": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3",
+        "plan_hash": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3",
+        "reason": "reviewed step list",
+        "scope": "computer_plan"
+      },
+      "description": "Click Save",
+      "failure_reason": "",
+      "grounding": {
+        "app": "fixtureapp",
+        "attempts": 1,
+        "automation_id": "saveButton",
+        "bounds": {
+          "height": 30,
+          "width": 80,
+          "x": 100,
+          "y": 100
+        },
+        "cache_epoch": 4,
+        "confidence": 1.0,
+        "element_id": "hwnd:101:e1",
+        "is_password": false,
+        "match_count": 1,
+        "matched_by": "exact_name_or_automation_id",
+        "max_attempts": 3,
+        "name": "Save",
+        "observed": true,
+        "ok": true,
+        "point": {
+          "x": 140,
+          "y": 115
+        },
+        "recovered_from_element_id": "",
+        "reobserved": false,
+        "retries": 0,
+        "retry_enabled": true,
+        "retry_policy": "bounded_reobserve",
+        "retry_reasons": [],
+        "role": "Button",
+        "source": "uia",
+        "stale_element_id": false,
+        "window_id": "hwnd:101",
+        "window_title": "Settings — Jarvis Fixture"
+      },
+      "index": 2,
+      "postconditions": [
+        {
+          "condition": "fresh post-action observation re-read",
+          "status": "verified"
+        },
+        {
+          "condition": "observable state change verified",
+          "status": "verified"
+        }
+      ],
+      "preconditions": [
+        {
+          "condition": "target element or coordinates uniquely grounded in a fresh observation",
+          "detail": "",
+          "satisfied": true
+        },
+        {
+          "condition": "safe-interaction click policy permits the target",
+          "detail": "",
+          "satisfied": true
+        }
+      ],
+      "requires_approval": true,
+      "result": {
+        "button": "left",
+        "changed": true,
+        "count": 1,
+        "element_id": "hwnd:101:e1",
+        "evidence": {
+          "action": "click",
+          "app": "fixtureapp",
+          "backend": "fixture",
+          "button": "left",
+          "captured_at": 1798017191.779,
+          "changed": true,
+          "contract_id": "desktop-observation-v1",
+          "count": 1,
+          "post_observe_ok": true,
+          "role": "Button",
+          "state_sha256_after": "7d3c3f65142a1b43077f70091c7ba70280e800e232089b68bc6a813a48563b16",
+          "state_sha256_before": "29731d2872bb0de5a80daac62abde431fad55c30cbe9ea53b2620aa5a4b64410",
+          "target": "hwnd:101:e1",
+          "window_id": "hwnd:101",
+          "x": 140,
+          "y": 115
+        },
+        "message": "Clicked [hwnd:101:e1] Button \"Save\" at (140, 115) with a left 1x click.\nThe desktop observation changed after the click.",
+        "role": "Button",
+        "success": true,
+        "window_id": "hwnd:101",
+        "x": 140,
+        "y": 115
+      },
+      "safety_level": 2,
+      "simulated": true,
+      "status": "VERIFIED",
+      "target": "Save",
+      "timestamp": 1798017191.776,
+      "timestamps": {
+        "completed_at": 1798017191.78,
+        "duration_ms": 3.39,
+        "started_at": 1798017191.776
+      },
+      "type": "click",
+      "verification": {
+        "evidence": {
+          "state_read_back_matched": true
+        },
+        "reason": "",
+        "status": "VERIFIED",
+        "verifier": "desktop_click.state_digest"
+      }
+    }
+  ],
+  "backend": {
+    "available": true,
+    "backend": "fixture",
+    "ocr_available": true,
+    "platform": "fixture",
+    "reason": "",
+    "simulated": true
+  },
+  "cancellation": null,
+  "completed_at": 1798017191.78,
+  "failure_reason": "",
+  "final_observation": {
+    "element_count": 11,
+    "foreground_app": "notepad",
+    "foreground_title": "Untitled - Notepad",
+    "foreground_window_id": "hwnd:501",
+    "observation_sha256": "7d3c3f65142a1b43077f70091c7ba70280e800e232089b68bc6a813a48563b16",
+    "ocr_available": false,
+    "ocr_line_count": 0,
+    "window_count": 4,
+    "windows_truncated": false
+  },
+  "goal": "open notepad, click Save",
+  "limitations": [
+    "Verification relies on UI Automation state and observed desktop digests; screenshots alone are never treated as proof.",
+    "OCR text and typed input text are deliberately excluded from receipts."
+  ],
+  "plan_hash": "e5b6cf9afd22765c384b4a518717a0d20fa09eba22f20ff8094f2f0a0980a1f3",
+  "plan_id": "p13_plan_approval",
+  "project": "",
+  "receipt_id": "rcpt_cf9db2418d184f13913eda3e0feef19f",
+  "resumed_from": "",
+  "run_id": "run_78190c133c604e16876adeebd8ef45b8",
+  "schema": "openjarvis.computer.receipt.v1",
+  "started_at": 1798017191.766,
+  "status": "VERIFIED",
+  "summary": {
+    "blocked_actions": 0,
+    "cancelled_actions": 0,
+    "failed_actions": 0,
+    "status_counts": {
+      "VERIFIED": 2
+    },
+    "total_actions": 2,
+    "unverified_actions": 0,
+    "verified_actions": 2
+  },
+  "task_id": "",
+  "timings_ms": {
+    "action": 1.49,
+    "grounding": 0.26,
+    "observe": 1.23,
+    "total": 14.57,
+    "verification": 1.81,
+    "wait": 1.17
+  }
+}

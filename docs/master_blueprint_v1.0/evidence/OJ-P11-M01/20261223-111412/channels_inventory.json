@@ -1,0 +1,716 @@
+{
+  "registry_count": 30,
+  "source_files": [
+    "src/openjarvis/channels/__init__.py",
+    "src/openjarvis/channels/_stubs.py",
+    "src/openjarvis/channels/approvals.py",
+    "src/openjarvis/channels/bluebubbles.py",
+    "src/openjarvis/channels/discord_channel.py",
+    "src/openjarvis/channels/email_channel.py",
+    "src/openjarvis/channels/feishu.py",
+    "src/openjarvis/channels/gmail.py",
+    "src/openjarvis/channels/google_chat.py",
+    "src/openjarvis/channels/imessage_daemon.py",
+    "src/openjarvis/channels/inbound.py",
+    "src/openjarvis/channels/irc_channel.py",
+    "src/openjarvis/channels/line_channel.py",
+    "src/openjarvis/channels/mastodon_channel.py",
+    "src/openjarvis/channels/matrix_channel.py",
+    "src/openjarvis/channels/mattermost.py",
+    "src/openjarvis/channels/messenger_channel.py",
+    "src/openjarvis/channels/nostr_channel.py",
+    "src/openjarvis/channels/reddit_channel.py",
+    "src/openjarvis/channels/rocketchat_channel.py",
+    "src/openjarvis/channels/sendblue.py",
+    "src/openjarvis/channels/signal_channel.py",
+    "src/openjarvis/channels/slack.py",
+    "src/openjarvis/channels/slack_daemon.py",
+    "src/openjarvis/channels/teams.py",
+    "src/openjarvis/channels/telegram.py",
+    "src/openjarvis/channels/turn.py",
+    "src/openjarvis/channels/twilio_sms.py",
+    "src/openjarvis/channels/twitch_channel.py",
+    "src/openjarvis/channels/twitter_channel.py",
+    "src/openjarvis/channels/viber_channel.py",
+    "src/openjarvis/channels/webchat.py",
+    "src/openjarvis/channels/webhook.py",
+    "src/openjarvis/channels/whatsapp.py",
+    "src/openjarvis/channels/whatsapp_baileys.py",
+    "src/openjarvis/channels/whatsapp_baileys_bridge/dist/bridge.js",
+    "src/openjarvis/channels/whatsapp_baileys_bridge/package-lock.json",
+    "src/openjarvis/channels/whatsapp_baileys_bridge/package.json",
+    "src/openjarvis/channels/whatsapp_baileys_bridge/src/bridge.ts",
+    "src/openjarvis/channels/whatsapp_baileys_bridge/tsconfig.json",
+    "src/openjarvis/channels/xmpp_channel.py",
+    "src/openjarvis/channels/zulip_channel.py"
+  ],
+  "channels": [
+    {
+      "key": "bluebubbles",
+      "class": "BlueBubblesChannel",
+      "channel_id": "bluebubbles",
+      "module": "src/openjarvis/channels/bluebubbles.py",
+      "doc": "BlueBubbles (iMessage bridge) channel adapter.",
+      "env_vars": [
+        "BLUEBUBBLES_PASSWORD",
+        "BLUEBUBBLES_URL"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "bluebubbles"
+      ]
+    },
+    {
+      "key": "discord",
+      "class": "DiscordChannel",
+      "channel_id": "discord",
+      "module": "src/openjarvis/channels/discord_channel.py",
+      "doc": "Native Discord channel adapter using the Discord REST API.",
+      "env_vars": [
+        "DISCORD_BOT_TOKEN"
+      ],
+      "third_party_imports": [
+        "discord",
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "discord"
+      ]
+    },
+    {
+      "key": "email",
+      "class": "EmailChannel",
+      "channel_id": "email",
+      "module": "src/openjarvis/channels/email_channel.py",
+      "doc": "Email channel adapter using stdlib ``smtplib`` and ``imaplib``.",
+      "env_vars": [
+        "EMAIL_PASSWORD",
+        "EMAIL_USERNAME"
+      ],
+      "third_party_imports": [],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "email"
+      ]
+    },
+    {
+      "key": "feishu",
+      "class": "FeishuChannel",
+      "channel_id": "feishu",
+      "module": "src/openjarvis/channels/feishu.py",
+      "doc": "Feishu (Lark) channel adapter.",
+      "env_vars": [
+        "FEISHU_APP_ID",
+        "FEISHU_APP_SECRET"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "feishu"
+      ]
+    },
+    {
+      "key": "gmail",
+      "class": "GmailChannel",
+      "channel_id": "gmail",
+      "module": "src/openjarvis/channels/gmail.py",
+      "doc": "Native Gmail channel adapter using the Gmail API with OAuth2.",
+      "env_vars": [
+        "GMAIL_CREDENTIALS_PATH",
+        "GMAIL_TOKEN_PATH"
+      ],
+      "third_party_imports": [
+        "google",
+        "google_auth_oauthlib",
+        "googleapiclient"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "inbox"
+      ]
+    },
+    {
+      "key": "google_chat",
+      "class": "GoogleChatChannel",
+      "channel_id": "google_chat",
+      "module": "src/openjarvis/channels/google_chat.py",
+      "doc": "Google Chat webhook channel adapter (send-only).",
+      "env_vars": [
+        "GOOGLE_CHAT_WEBHOOK_URL"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "google_chat"
+      ]
+    },
+    {
+      "key": "irc",
+      "class": "IRCChannel",
+      "channel_id": "irc",
+      "module": "src/openjarvis/channels/irc_channel.py",
+      "doc": "IRC channel adapter using stdlib socket (send-only).",
+      "env_vars": [
+        "IRC_NICK",
+        "IRC_PASSWORD",
+        "IRC_PORT",
+        "IRC_SERVER"
+      ],
+      "third_party_imports": [],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "irc"
+      ]
+    },
+    {
+      "key": "line",
+      "class": "LineChannel",
+      "channel_id": "line",
+      "module": "src/openjarvis/channels/line_channel.py",
+      "doc": "LINE messaging channel adapter.",
+      "env_vars": [
+        "LINE_CHANNEL_ACCESS_TOKEN",
+        "LINE_CHANNEL_SECRET"
+      ],
+      "third_party_imports": [
+        "linebot"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "line"
+      ]
+    },
+    {
+      "key": "mastodon",
+      "class": "MastodonChannel",
+      "channel_id": "mastodon",
+      "module": "src/openjarvis/channels/mastodon_channel.py",
+      "doc": "Mastodon messaging channel adapter.",
+      "env_vars": [
+        "MASTODON_ACCESS_TOKEN",
+        "MASTODON_API_BASE_URL"
+      ],
+      "third_party_imports": [
+        "mastodon"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "mastodon"
+      ]
+    },
+    {
+      "key": "matrix",
+      "class": "MatrixChannel",
+      "channel_id": "matrix",
+      "module": "src/openjarvis/channels/matrix_channel.py",
+      "doc": "Matrix homeserver channel adapter.",
+      "env_vars": [
+        "MATRIX_ACCESS_TOKEN",
+        "MATRIX_HOMESERVER"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "matrix"
+      ]
+    },
+    {
+      "key": "mattermost",
+      "class": "MattermostChannel",
+      "channel_id": "mattermost",
+      "module": "src/openjarvis/channels/mattermost.py",
+      "doc": "Mattermost channel adapter using the REST API.",
+      "env_vars": [
+        "MATTERMOST_TOKEN",
+        "MATTERMOST_URL"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "mattermost"
+      ]
+    },
+    {
+      "key": "messenger",
+      "class": "MessengerChannel",
+      "channel_id": "messenger",
+      "module": "src/openjarvis/channels/messenger_channel.py",
+      "doc": "Facebook Messenger channel adapter.",
+      "env_vars": [
+        "MESSENGER_ACCESS_TOKEN"
+      ],
+      "third_party_imports": [
+        "pymessenger"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "messenger"
+      ]
+    },
+    {
+      "key": "nostr",
+      "class": "NostrChannel",
+      "channel_id": "nostr",
+      "module": "src/openjarvis/channels/nostr_channel.py",
+      "doc": "Nostr decentralized messaging channel adapter.",
+      "env_vars": [
+        "NOSTR_PRIVATE_KEY",
+        "NOSTR_RELAYS"
+      ],
+      "third_party_imports": [
+        "pynostr"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "nostr"
+      ]
+    },
+    {
+      "key": "reddit",
+      "class": "RedditChannel",
+      "channel_id": "reddit",
+      "module": "src/openjarvis/channels/reddit_channel.py",
+      "doc": "Reddit messaging channel adapter.",
+      "env_vars": [
+        "REDDIT_CLIENT_ID",
+        "REDDIT_CLIENT_SECRET",
+        "REDDIT_PASSWORD",
+        "REDDIT_USERNAME",
+        "REDDIT_USER_AGENT"
+      ],
+      "third_party_imports": [
+        "praw"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "reddit"
+      ]
+    },
+    {
+      "key": "rocketchat",
+      "class": "RocketChatChannel",
+      "channel_id": "rocketchat",
+      "module": "src/openjarvis/channels/rocketchat_channel.py",
+      "doc": "Rocket.Chat messaging channel adapter.",
+      "env_vars": [
+        "ROCKETCHAT_AUTH_TOKEN",
+        "ROCKETCHAT_PASSWORD",
+        "ROCKETCHAT_URL",
+        "ROCKETCHAT_USER",
+        "ROCKETCHAT_USER_ID"
+      ],
+      "third_party_imports": [
+        "rocketchat_API"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "rocketchat"
+      ]
+    },
+    {
+      "key": "sendblue",
+      "class": "SendBlueChannel",
+      "channel_id": "sendblue",
+      "module": "src/openjarvis/channels/sendblue.py",
+      "doc": "SendBlue iMessage/SMS channel adapter.",
+      "env_vars": [
+        "SENDBLUE_API_KEY_ID",
+        "SENDBLUE_API_SECRET_KEY",
+        "SENDBLUE_FROM_NUMBER"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "sendblue"
+      ]
+    },
+    {
+      "key": "signal",
+      "class": "SignalChannel",
+      "channel_id": "signal",
+      "module": "src/openjarvis/channels/signal_channel.py",
+      "doc": "Signal channel adapter via signal-cli REST API (send-only).",
+      "env_vars": [
+        "SIGNAL_API_URL",
+        "SIGNAL_PHONE_NUMBER"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "signal"
+      ]
+    },
+    {
+      "key": "slack",
+      "class": "SlackChannel",
+      "channel_id": "slack",
+      "module": "src/openjarvis/channels/slack.py",
+      "doc": "Native Slack channel adapter using the Slack Web API.",
+      "env_vars": [
+        "SLACK_APP_TOKEN",
+        "SLACK_BOT_TOKEN"
+      ],
+      "third_party_imports": [
+        "httpx",
+        "slack_sdk"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "slack"
+      ]
+    },
+    {
+      "key": "teams",
+      "class": "TeamsChannel",
+      "channel_id": "teams",
+      "module": "src/openjarvis/channels/teams.py",
+      "doc": "Microsoft Teams channel adapter using the Bot Framework REST API.",
+      "env_vars": [
+        "TEAMS_APP_ID",
+        "TEAMS_APP_PASSWORD",
+        "TEAMS_SERVICE_URL"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "teams"
+      ]
+    },
+    {
+      "key": "telegram",
+      "class": "TelegramChannel",
+      "channel_id": "telegram",
+      "module": "src/openjarvis/channels/telegram.py",
+      "doc": "Native Telegram channel adapter using the Bot API.",
+      "env_vars": [
+        "TELEGRAM_BOT_TOKEN"
+      ],
+      "third_party_imports": [
+        "httpx",
+        "telegram"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "telegram"
+      ]
+    },
+    {
+      "key": "twilio",
+      "class": "TwilioSMSChannel",
+      "channel_id": "twilio",
+      "module": "src/openjarvis/channels/twilio_sms.py",
+      "doc": "Send and receive SMS via Twilio.",
+      "env_vars": [
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_PHONE_NUMBER"
+      ],
+      "third_party_imports": [
+        "twilio"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "twilio"
+      ]
+    },
+    {
+      "key": "twitch",
+      "class": "TwitchChannel",
+      "channel_id": "twitch",
+      "module": "src/openjarvis/channels/twitch_channel.py",
+      "doc": "Twitch chat messaging channel adapter.",
+      "env_vars": [
+        "TWITCH_ACCESS_TOKEN",
+        "TWITCH_CHANNELS",
+        "TWITCH_CLIENT_ID",
+        "TWITCH_NICK"
+      ],
+      "third_party_imports": [
+        "httpx",
+        "twitchio"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "twitch"
+      ]
+    },
+    {
+      "key": "twitter",
+      "class": "TwitterChannel",
+      "channel_id": "twitter",
+      "module": "src/openjarvis/channels/twitter_channel.py",
+      "doc": "Native Twitter/X channel adapter using the v2 API.",
+      "env_vars": [
+        "TWITTER_ACCESS_SECRET",
+        "TWITTER_ACCESS_TOKEN",
+        "TWITTER_API_KEY",
+        "TWITTER_API_SECRET",
+        "TWITTER_BEARER_TOKEN",
+        "TWITTER_BOT_USER_ID"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "twitter"
+      ]
+    },
+    {
+      "key": "viber",
+      "class": "ViberChannel",
+      "channel_id": "viber",
+      "module": "src/openjarvis/channels/viber_channel.py",
+      "doc": "Viber messaging channel adapter.",
+      "env_vars": [
+        "VIBER_AUTH_TOKEN",
+        "VIBER_BOT_AVATAR",
+        "VIBER_BOT_NAME"
+      ],
+      "third_party_imports": [
+        "viberbot"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "viber"
+      ]
+    },
+    {
+      "key": "webchat",
+      "class": "WebChatChannel",
+      "channel_id": "webchat",
+      "module": "src/openjarvis/channels/webchat.py",
+      "doc": "In-memory webchat channel for testing and embedded web UIs.",
+      "env_vars": [],
+      "third_party_imports": [],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "webchat"
+      ]
+    },
+    {
+      "key": "webhook",
+      "class": "WebhookChannel",
+      "channel_id": "webhook",
+      "module": "src/openjarvis/channels/webhook.py",
+      "doc": "Generic outbound webhook channel (send-only).",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "webhook"
+      ]
+    },
+    {
+      "key": "whatsapp",
+      "class": "WhatsAppChannel",
+      "channel_id": "whatsapp",
+      "module": "src/openjarvis/channels/whatsapp.py",
+      "doc": "WhatsApp Cloud API channel adapter (send-only).",
+      "env_vars": [
+        "WHATSAPP_ACCESS_TOKEN",
+        "WHATSAPP_PHONE_NUMBER_ID"
+      ],
+      "third_party_imports": [
+        "httpx"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "whatsapp"
+      ]
+    },
+    {
+      "key": "whatsapp_baileys",
+      "class": "WhatsAppBaileysChannel",
+      "channel_id": "whatsapp_baileys",
+      "module": "src/openjarvis/channels/whatsapp_baileys.py",
+      "doc": "Bidirectional WhatsApp channel using the Baileys protocol.",
+      "env_vars": [],
+      "third_party_imports": [],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "whatsapp_baileys"
+      ]
+    },
+    {
+      "key": "xmpp",
+      "class": "XMPPChannel",
+      "channel_id": "xmpp",
+      "module": "src/openjarvis/channels/xmpp_channel.py",
+      "doc": "XMPP (Jabber) messaging channel adapter.",
+      "env_vars": [
+        "XMPP_JID",
+        "XMPP_PASSWORD",
+        "XMPP_PORT",
+        "XMPP_SERVER"
+      ],
+      "third_party_imports": [
+        "slixmpp"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "xmpp"
+      ]
+    },
+    {
+      "key": "zulip",
+      "class": "ZulipChannel",
+      "channel_id": "zulip",
+      "module": "src/openjarvis/channels/zulip_channel.py",
+      "doc": "Zulip messaging channel adapter.",
+      "env_vars": [
+        "ZULIP_API_KEY",
+        "ZULIP_EMAIL",
+        "ZULIP_RC",
+        "ZULIP_SITE"
+      ],
+      "third_party_imports": [
+        "zulip"
+      ],
+      "constructible": true,
+      "initial_status": "disconnected",
+      "initial_reason": "",
+      "inbound": false,
+      "outbound": false,
+      "list_channels": [
+        "zulip"
+      ]
+    }
+  ]
+}

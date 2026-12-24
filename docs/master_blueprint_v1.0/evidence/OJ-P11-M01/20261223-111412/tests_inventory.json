@@ -1,0 +1,163 @@
+{
+  "channels": {
+    "dir_exists": true,
+    "test_file_count": 35,
+    "files": [
+      "test_agent_channel_e2e.py",
+      "test_bluebubbles.py",
+      "test_channel_approvals.py",
+      "test_channel_config.py",
+      "test_channel_contract.py",
+      "test_channel_registry.py",
+      "test_channel_turn.py",
+      "test_channels_phase21.py",
+      "test_config.py",
+      "test_discord_channel.py",
+      "test_email_channel.py",
+      "test_feishu.py",
+      "test_google_chat.py",
+      "test_imessage_daemon.py",
+      "test_irc_channel.py",
+      "test_matrix_channel.py",
+      "test_mattermost.py",
+      "test_registry_recovery.py",
+      "test_sendblue.py",
+      "test_signal_channel.py",
+      "test_slack.py",
+      "test_slack_messaging.py",
+      "test_stubs.py",
+      "test_teams.py",
+      "test_telegram.py",
+      "test_tier1_gmail.py",
+      "test_twilio_sms.py",
+      "test_twitter_bot_e2e.py",
+      "test_twitter_channel.py",
+      "test_webchat.py",
+      "test_webhook.py",
+      "test_whatsapp.py",
+      "test_whatsapp_baileys.py",
+      "test_whatsapp_baileys_bridge.py",
+      "test_wire_channel_approvals.py"
+    ]
+  },
+  "connectors": {
+    "dir_exists": true,
+    "test_file_count": 47,
+    "files": [
+      "test_apple_calendar.py",
+      "test_apple_contacts.py",
+      "test_apple_health.py",
+      "test_apple_music.py",
+      "test_apple_notes.py",
+      "test_attachment_store.py",
+      "test_chunker.py",
+      "test_connector_health.py",
+      "test_connectors_architecture_doc.py",
+      "test_connectors_router_oauth.py",
+      "test_dropbox.py",
+      "test_embedding_store.py",
+      "test_embeddings.py",
+      "test_gcalendar.py",
+      "test_gcontacts.py",
+      "test_gdrive.py",
+      "test_github_notifications.py",
+      "test_gmail.py",
+      "test_gmail_rate_limits.py",
+      "test_google_tasks.py",
+      "test_granola.py",
+      "test_hackernews.py",
+      "test_hybrid_search.py",
+      "test_imap.py",
+      "test_imessage.py",
+      "test_incremental_sync.py",
+      "test_integration.py",
+      "test_live_smoke.py",
+      "test_new_connectors_live.py",
+      "test_news_rss.py",
+      "test_notion.py",
+      "test_oauth_flow.py",
+      "test_obsidian.py",
+      "test_oura.py",
+      "test_outlook.py",
+      "test_pipeline.py",
+      "test_pipeline_attachments.py",
+      "test_retriever.py",
+      "test_scheduler.py",
+      "test_slack_connector.py",
+      "test_spotify.py",
+      "test_store.py",
+      "test_strava.py",
+      "test_stubs.py",
+      "test_sync_engine.py",
+      "test_weather.py",
+      "test_whatsapp.py"
+    ]
+  },
+  "mcp": {
+    "dir_exists": true,
+    "test_file_count": 11,
+    "files": [
+      "test_client.py",
+      "test_client_extended.py",
+      "test_discovery.py",
+      "test_loader.py",
+      "test_mcp_tools_matrix.py",
+      "test_protocol.py",
+      "test_resolve_mcp_servers.py",
+      "test_server.py",
+      "test_server_upgrade.py",
+      "test_streamable_http_transport.py",
+      "test_transport.py"
+    ]
+  },
+  "skills": {
+    "dir_exists": true,
+    "test_file_count": 22,
+    "files": [
+      "test_bundled_skills.py",
+      "test_cli_install.py",
+      "test_dependency.py",
+      "test_importer.py",
+      "test_index.py",
+      "test_integration_live.py",
+      "test_loader_discover.py",
+      "test_loader_markdown.py",
+      "test_manager.py",
+      "test_manager_discover_from_traces.py",
+      "test_native_react_few_shot.py",
+      "test_overlay.py",
+      "test_parser.py",
+      "test_security.py",
+      "test_skill_tool_metadata_tagging.py",
+      "test_skill_trace_tagging_integration.py",
+      "test_skills.py",
+      "test_source_refresh_fallback.py",
+      "test_sources.py",
+      "test_sources_git_hardening.py",
+      "test_tool_adapter_v2.py",
+      "test_tool_translator.py"
+    ]
+  },
+  "server_related": [
+    {
+      "file": "tests/server/test_channel_routes.py",
+      "exists": true
+    },
+    {
+      "file": "tests/server/test_connectors_router.py",
+      "exists": true
+    },
+    {
+      "file": "tests/server/test_connector_test_isolation.py",
+      "exists": true
+    },
+    {
+      "file": "tests/server/test_agent_manager_routes.py",
+      "exists": true
+    },
+    {
+      "file": "tests/server/test_api_routes.py",
+      "exists": true
+    }
+  ]
+}

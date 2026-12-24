@@ -1,0 +1,50 @@
+{
+  "generated_at_utc": "2026-12-23T09:33:14.085210+00:00",
+  "live_config_unchanged": true,
+  "live_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "live_snapshot_before": {
+    "config.toml": {
+      "size": 1352,
+      "mtime_ns": 1797941619933543800
+    },
+    "memory.db": {
+      "size": 45056,
+      "mtime_ns": 1797166595911166400
+    },
+    "sessions.db": null,
+    "approvals.db": {
+      "size": 4096,
+      "mtime_ns": 1795855426771895600
+    },
+    "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748"
+  },
+  "live_snapshot_after": {
+    "config.toml": {
+      "size": 1352,
+      "mtime_ns": 1797941619933543800
+    },
+    "memory.db": {
+      "size": 45056,
+      "mtime_ns": 1797166595911166400
+    },
+    "sessions.db": null,
+    "approvals.db": {
+      "size": 4096,
+      "mtime_ns": 1795855426771895600
+    },
+    "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748"
+  },
+  "live_dbs_unchanged": true,
+  "ports": {
+    "api_8000_open": false,
+    "gui_5173_open": false,
+    "ollama_11434_open": true
+  },
+  "ollama_ps_after": [],
+  "live_wake_listener_pids_after": [
+    4900,
+    26976
+  ],
+  "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\oj-p13m01-o_6r1gsd\\home",
+  "isolated_home_removed": true
+}

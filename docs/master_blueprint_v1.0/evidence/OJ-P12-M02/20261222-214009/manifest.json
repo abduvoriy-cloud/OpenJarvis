@@ -1,0 +1,179 @@
+{
+  "mission": "OJ-P12-M02",
+  "title": "Reliability, flake recovery & full regression gate",
+  "timestamp": "20261222-214009",
+  "generated_at_utc": "2026-12-23T03:26:13.175908+00:00",
+  "file_count": 34,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 5525,
+      "sha256": "9b7f4f1f8e0447f0a2f054c8360ee3cdb00d8b1360b4bff966f48d105df88ea3"
+    },
+    {
+      "name": "api_cycle1_stderr.log",
+      "bytes": 446,
+      "sha256": "164b2030cf546d16e7f4d28827ee29b34239bc2ba15f003ea941de4f42d2cb05"
+    },
+    {
+      "name": "api_cycle1_stdout.log",
+      "bytes": 671,
+      "sha256": "3f6e420af8d9aa0ab998c5388478b257841d615cca51c9fad783af77d59b7da9"
+    },
+    {
+      "name": "api_cycle2_stderr.log",
+      "bytes": 446,
+      "sha256": "e9fbd5c35d0563352f1abf9ff87136fef386f610819a9ad66dc97d3318d7c800"
+    },
+    {
+      "name": "api_cycle2_stdout.log",
+      "bytes": 6833,
+      "sha256": "fb995c8edff90fa194ae0cba57d7e40021a932da7bf18983970479b48c3e3b2a"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 1664,
+      "sha256": "4b31733640b3c36bd77f3a5d1fe67bf5c740d8728a0428581a76abcafe147901"
+    },
+    {
+      "name": "collect-only.txt",
+      "bytes": 1468711,
+      "sha256": "07799d280e06fd35e37b775ca96746391d1d9c01dcc9b4ab50b8deab7854640f"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 4582,
+      "sha256": "d2f6d1ba3dc694ca2dc24f4ca98ce256c4b86f9c66de4519518cbc1bb4ffb9cc"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 6177,
+      "sha256": "0da544352dc242ce1962b7f628622b6a39ec4d67283bab18f0e77d0e1cd17dfa"
+    },
+    {
+      "name": "full-run-rerun.json",
+      "bytes": 17470,
+      "sha256": "68e2b362a7dc40bba872c88cb0797daf614fe43a271f6da1eb9f42106dc5e7d7"
+    },
+    {
+      "name": "full-run.json",
+      "bytes": 18149,
+      "sha256": "9100410380e129c81126e68e8351cb0f3f7e3ceb1f738a4cd871103dde4acfce"
+    },
+    {
+      "name": "gui_cycle1.png",
+      "bytes": 162246,
+      "sha256": "60df5eafc83645f102f106b093309ee30d059a8428c482fe943d8420aa24030a"
+    },
+    {
+      "name": "gui_cycle1_stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "gui_cycle1_stdout.log",
+      "bytes": 160,
+      "sha256": "b7b7f9dedaa75d935085a4f3e9453338c712c0a7e0566dde92598caab0fc8283"
+    },
+    {
+      "name": "gui_cycle2.png",
+      "bytes": 163025,
+      "sha256": "5f16c958af2d786f5c02aebc1981a0d2e2481ba2d4ba22c51d8080c2e3971c80"
+    },
+    {
+      "name": "gui_cycle2_stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "gui_cycle2_stdout.log",
+      "bytes": 159,
+      "sha256": "3f3fc1e6010b24a6435d08070b4593e71be22cfe76ae87b1d06cf95ba78c8262"
+    },
+    {
+      "name": "junit-rerun.xml",
+      "bytes": 2122486,
+      "sha256": "14117a70e6c83cae207660fba62e02e325603766d42a24a454db5df6711dc7d8"
+    },
+    {
+      "name": "junit.xml",
+      "bytes": 2124308,
+      "sha256": "48780e364434d81abe5eb48b7effe94ea93ab0ad4fb1a1a3d1b1630564dfe925"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 12469,
+      "sha256": "10232cfcd3f464fb52faa633ff40292583ef53c1df623a9514eaab6ee2d1e332"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 2023,
+      "sha256": "afd53c7c035aa29b4f7d988504cef93d19554302c7476bc9d13f825859be2fe0"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 2138,
+      "sha256": "6fd7c701fb044940ee0e7993c86288c3374a95b8555765376b9606b11156c038"
+    },
+    {
+      "name": "recovery-smoke.json",
+      "bytes": 16370,
+      "sha256": "49381816e0635e7efdc32633168958a86e3d2fe8a0df0c5bcdbd84a258be7914"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 6095,
+      "sha256": "1b95d9ef420292dc50c98493d43977c9f8cd17cea4b2bc0df653272367d55a3f"
+    },
+    {
+      "name": "skip-classification.json",
+      "bytes": 7736,
+      "sha256": "6028606e23063d943bdc1137cfa8355145f99e1151296d7db1d9f247bea4f4b6"
+    },
+    {
+      "name": "test-output-desktop-cursor-run1.txt",
+      "bytes": 1326,
+      "sha256": "a9d8e3ca65656ad93e0cc4a1cc4076ef1b859d86c5386ed6b4b549a46675493a"
+    },
+    {
+      "name": "test-output-desktop-cursor-run2.txt",
+      "bytes": 1326,
+      "sha256": "d4436f03005c6d2e7c942118429fe313130f05fc23ed8f8703ddb19dba46cfcc"
+    },
+    {
+      "name": "test-output-desktop-cursor-run3.txt",
+      "bytes": 1326,
+      "sha256": "a6b34bce39495f3d2e3c4994cddb29cf126829a94c1fa0f0c246a82214d687a4"
+    },
+    {
+      "name": "test-output-desktop-live-after-fix.txt",
+      "bytes": 1328,
+      "sha256": "857b16e668d78f09e6f258748c2d51e1fc0ffecb51734b9a5bc305e964b0efb8"
+    },
+    {
+      "name": "test-output-full-rerun.txt",
+      "bytes": 27168,
+      "sha256": "adffdfc17437156359dad013f28f2700d53ecd8e7c8dfc084bf330d76687df68"
+    },
+    {
+      "name": "test-output-full.txt",
+      "bytes": 29517,
+      "sha256": "4e0133b21d3d39ae119a5225ffaf971535665cb4dbca0dae9e1e491faa41ce1f"
+    },
+    {
+      "name": "test-output-regression-fix.txt",
+      "bytes": 1328,
+      "sha256": "3e644ba8edad91283b1836547caffda1dc7ebb20e58b1faac37bdf06aaa4f82f"
+    },
+    {
+      "name": "test-output-standalone-rerun.txt",
+      "bytes": 2969,
+      "sha256": "103de22845ce2ce812e9c1b919213d0a6b9179ac501e37a2788c1b547f9cc536"
+    },
+    {
+      "name": "test-output-wake-recovery.txt",
+      "bytes": 1327,
+      "sha256": "a5d23974aabfb4f65bc09ec06711c4160f46c3606c96aa30e77afc37d84c8280"
+    }
+  ]
+}

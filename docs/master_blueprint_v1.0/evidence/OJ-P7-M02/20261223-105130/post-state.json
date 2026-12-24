@@ -1,0 +1,38 @@
+{
+  "mission": "OJ-P7-M02",
+  "title": "Tool receipt, verification & synthesis consistency hardening",
+  "captured_at_utc": "2026-12-23T06:05:42.039131+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "touched_file_git_status": {
+    "src/openjarvis/core/verification.py": "?? src/openjarvis/core/verification.py",
+    "src/openjarvis/orchestration/consistency.py": "?? src/openjarvis/orchestration/consistency.py",
+    "src/openjarvis/orchestration/research.py": "?? src/openjarvis/orchestration/research.py",
+    "src/openjarvis/orchestration/relevance.py": "?? src/openjarvis/orchestration/relevance.py",
+    "src/openjarvis/orchestration/coordinator.py": "?? src/openjarvis/orchestration/coordinator.py",
+    "src/openjarvis/orchestration/summary.py": "?? src/openjarvis/orchestration/summary.py",
+    "src/openjarvis/agents/jarvis.py": "?? src/openjarvis/agents/jarvis.py",
+    "src/openjarvis/traces/collector.py": "M src/openjarvis/traces/collector.py",
+    "tests/orchestration/test_receipts.py": "?? tests/orchestration/test_receipts.py"
+  },
+  "destructive_git_used": false,
+  "simulated_probe": true,
+  "notes": [
+    "All tests and the probe use isolated temp directories and fixture agents/engines; no live Ollama call, no real user data and no production config were touched.",
+    "The probe drives the real coordinator/consistency/summary/trace code paths; verified receipts are minted with the real _issue_verification_receipt helper.",
+    "Existing untouched dirty files were not modified; touched files were already modified/untracked before this mission."
+  ]
+}

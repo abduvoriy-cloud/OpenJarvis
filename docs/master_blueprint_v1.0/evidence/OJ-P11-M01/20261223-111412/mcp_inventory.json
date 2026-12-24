@@ -1,0 +1,78 @@
+{
+  "source_files": [
+    "src/openjarvis/mcp/__init__.py",
+    "src/openjarvis/mcp/client.py",
+    "src/openjarvis/mcp/loader.py",
+    "src/openjarvis/mcp/protocol.py",
+    "src/openjarvis/mcp/server.py",
+    "src/openjarvis/mcp/transport.py"
+  ],
+  "modules": {
+    "__init__.py": {
+      "bytes": 653,
+      "classes": [],
+      "top_level_functions": [],
+      "env_vars": [],
+      "first_line": "\"\"\"MCP (Model Context Protocol) layer for OpenJarvis.\"\"\""
+    },
+    "client.py": {
+      "bytes": 5629,
+      "classes": [
+        "MCPClient"
+      ],
+      "top_level_functions": [],
+      "env_vars": [],
+      "first_line": "\"\"\"MCP Client — connects to MCP servers and discovers/calls tools.\"\"\""
+    },
+    "loader.py": {
+      "bytes": 6785,
+      "classes": [],
+      "top_level_functions": [
+        "load_mcp_tools_from_config"
+      ],
+      "env_vars": [],
+      "first_line": "\"\"\"Shared helper for loading MCP server tools from a TOML config blob."
+    },
+    "protocol.py": {
+      "bytes": 3808,
+      "classes": [
+        "MCPRequest",
+        "MCPResponse",
+        "MCPNotification",
+        "MCPError"
+      ],
+      "top_level_functions": [],
+      "env_vars": [],
+      "first_line": "\"\"\"MCP JSON-RPC 2.0 protocol message types.\"\"\""
+    },
+    "server.py": {
+      "bytes": 13465,
+      "classes": [
+        "MCPServer"
+      ],
+      "top_level_functions": [],
+      "env_vars": [],
+      "first_line": "\"\"\"MCP Server — wraps OpenJarvis tools as MCP-discoverable tools.\"\"\""
+    },
+    "transport.py": {
+      "bytes": 14942,
+      "classes": [
+        "MCPTransport",
+        "InProcessTransport",
+        "StdioTransport",
+        "StreamableHTTPTransport"
+      ],
+      "top_level_functions": [],
+      "env_vars": [],
+      "first_line": "\"\"\"MCP transport implementations.\"\"\""
+    }
+  },
+  "live_config": {
+    "enabled": true,
+    "servers_configured": false,
+    "servers_blob_is_empty": true,
+    "server_count": 0,
+    "server_names": [],
+    "config_section_present_in_toml": false
+  }
+}

@@ -1,0 +1,575 @@
+{
+  "mission": "OJ-P12-M02",
+  "started_at_utc": "2026-12-22T17:09:14.069755+00:00",
+  "config_before": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "mtime_utc": "2026-12-22T12:13:39.933544+00:00"
+  },
+  "pre": {
+    "ports": {
+      "8000": false,
+      "5173": false,
+      "11434": true
+    },
+    "wake_processes": [],
+    "wake_status": {
+      "returncode": 0,
+      "enabled": false,
+      "armed": false,
+      "runtime_state": "DISABLED",
+      "keep_awake": false,
+      "microphone_owned": false,
+      "paused": false,
+      "session_pid": null,
+      "session_id": null,
+      "session_state": null,
+      "failures": null
+    },
+    "ollama_ps": {
+      "reachable": true,
+      "status_code": 200,
+      "body": {
+        "models": []
+      }
+    }
+  },
+  "api_cycles": [
+    {
+      "start": {
+        "action": "api_start",
+        "cycle": 1,
+        "popen_pid": 17216,
+        "listener_pids": [
+          22396
+        ],
+        "ready": true,
+        "startup_seconds": 23.87,
+        "proc_returncode": null
+      },
+      "health": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "info": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "model": "qwen3.5:4b",
+          "agent": "jarvis",
+          "engine": "ollama"
+        }
+      },
+      "status": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "schema_version": 1,
+          "generated_at": 1797959383.307171,
+          "publisher_enabled": true,
+          "overall": "UNKNOWN",
+          "summary": {
+            "READY": 4,
+            "STANDBY": 2,
+            "DEGRADED": 0,
+            "FAILED": 0,
+            "UNKNOWN": 1
+          },
+          "components": [
+            {
+              "name": "api",
+              "state": "READY",
+              "reason": "server is responding",
+              "updated_at": 1797959381.8961773,
+              "ttl": 30.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {}
+            },
+            {
+              "name": "ollama",
+              "state": "READY",
+              "reason": "Ollama responded to a live probe",
+              "updated_at": 1797959381.9006574,
+              "ttl": 120.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {
+                "version": "0.40.25"
+              }
+            },
+            {
+              "name": "gui",
+              "state": "UNKNOWN",
+              "reason": "stale: last update 5130s ago exceeds ttl 30s",
+              "updated_at": 1797954252.998879,
+              "ttl": 30.0,
+              "age_seconds": 5130.3,
+              "stale": true,
+              "details": {}
+            },
+            {
+              "name": "wake",
+              "state": "STANDBY",
+              "reason": "wake listener is not running",
+              "updated_at": 1797959381.9006574,
+              "ttl": 120.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {
+                "pid": "18128",
+                "runtime_state": "STANDBY",
+                "state": "listening",
+                "state_age_seconds": "1457"
+              }
+            },
+            {
+              "name": "memory",
+              "state": "READY",
+              "reason": "automatic memory service enabled",
+              "updated_at": 1797959381.9006574,
+              "ttl": 120.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {
+                "backend": "local",
+                "db_exists": "true"
+              }
+            },
+            {
+              "name": "browser",
+              "state": "STANDBY",
+              "reason": "Playwright installed; no browser session initialized",
+              "updated_at": 1797959381.9006574,
+              "ttl": 120.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {
+                "available": "true",
+                "backend": "playwright",
+                "initialized": "false"
+              }
+            },
+            {
+              "name": "vision",
+              "state": "READY",
+              "reason": "Windows OCR available (2 language(s))",
+              "updated_at": 1797959381.9006574,
+              "ttl": 120.0,
+              "age_seconds": 1.4,
+              "stale": false,
+              "details": {
+                "languages": "2"
+              }
+            }
+          ]
+        }
+      },
+      "stop": {
+        "action": "api_stop",
+        "cycle": 1,
+        "killed_pids": [
+          17216,
+          22396
+        ],
+        "port_8000_closed": true,
+        "listener_pids": []
+      }
+    },
+    {
+      "start": {
+        "action": "api_start",
+        "cycle": 2,
+        "popen_pid": 29928,
+        "listener_pids": [
+          26392
+        ],
+        "ready": true,
+        "startup_seconds": 16.75,
+        "proc_returncode": null
+      },
+      "health": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "info": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "model": "qwen3.5:4b",
+          "agent": "jarvis",
+          "engine": "ollama"
+        }
+      },
+      "status": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "schema_version": 1,
+          "generated_at": 1797959402.5898817,
+          "publisher_enabled": true,
+          "overall": "UNKNOWN",
+          "summary": {
+            "READY": 4,
+            "STANDBY": 2,
+            "DEGRADED": 0,
+            "FAILED": 0,
+            "UNKNOWN": 1
+          },
+          "components": [
+            {
+              "name": "api",
+              "state": "READY",
+              "reason": "server is responding",
+              "updated_at": 1797959401.1069975,
+              "ttl": 30.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {}
+            },
+            {
+              "name": "ollama",
+              "state": "READY",
+              "reason": "Ollama responded to a live probe",
+              "updated_at": 1797959401.1089966,
+              "ttl": 120.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {
+                "version": "0.40.25"
+              }
+            },
+            {
+              "name": "gui",
+              "state": "UNKNOWN",
+              "reason": "stale: last update 5150s ago exceeds ttl 30s",
+              "updated_at": 1797954252.998879,
+              "ttl": 30.0,
+              "age_seconds": 5149.6,
+              "stale": true,
+              "details": {}
+            },
+            {
+              "name": "wake",
+              "state": "STANDBY",
+              "reason": "wake listener is not running",
+              "updated_at": 1797959401.1089966,
+              "ttl": 120.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {
+                "pid": "18128",
+                "runtime_state": "STANDBY",
+                "state": "listening",
+                "state_age_seconds": "1476"
+              }
+            },
+            {
+              "name": "memory",
+              "state": "READY",
+              "reason": "automatic memory service enabled",
+              "updated_at": 1797959401.1089966,
+              "ttl": 120.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {
+                "backend": "local",
+                "db_exists": "true"
+              }
+            },
+            {
+              "name": "browser",
+              "state": "STANDBY",
+              "reason": "Playwright installed; no browser session initialized",
+              "updated_at": 1797959401.1089966,
+              "ttl": 120.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {
+                "available": "true",
+                "backend": "playwright",
+                "initialized": "false"
+              }
+            },
+            {
+              "name": "vision",
+              "state": "READY",
+              "reason": "Windows OCR available (2 language(s))",
+              "updated_at": 1797959401.1089966,
+              "ttl": 120.0,
+              "age_seconds": 1.5,
+              "stale": false,
+              "details": {
+                "languages": "2"
+              }
+            }
+          ]
+        }
+      },
+      "stop": {
+        "action": "api_stop",
+        "cycle": 2,
+        "killed_pids": [
+          26392,
+          29928
+        ],
+        "port_8000_closed": true,
+        "listener_pids": []
+      }
+    }
+  ],
+  "gui_cycles": [
+    {
+      "start": {
+        "action": "gui_start",
+        "cycle": 1,
+        "popen_pid": 23016,
+        "listener_pids": [
+          23016
+        ],
+        "ready": true,
+        "startup_seconds": 2.13,
+        "proc_returncode": null
+      },
+      "http_root": {
+        "reachable": true,
+        "status_code": 200,
+        "body": "<!DOCTYPE html>\r\n<html lang=\"en\">\r\n<head>\n  <script type=\"module\">import { injectIntoGlobalHook } from \"/@react-refresh\";\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () => {};\nwindow.$RefreshS"
+      },
+      "proxy_health": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "playwright": {
+        "title": "OpenJarvis",
+        "body_snippet": "qwen3.5:4b\n⌘K\nNo conversations yet\nChat\nDashboard\nData Sources\nAgents\nLogs\nSettings\nGet Started\nGood evening\n\nAsk anything. Your AI runs locally — private, fast, and always available.\n\nConnect Data Sources\nSet Up Messaging Channels\nDeep Research\nEnter to send · Shift+Enter for new line\nSYSTEM\nSESSION\nRequests\n0\nOutput Tokens\n0\nDEVICE\nPower\n0.0W\nEnergy\n0.0kJ\nCOMPONENTS\nREADY\napi\nREADY\nserver is res",
+        "console_errors": [],
+        "page_errors": [],
+        "failed_requests": []
+      },
+      "stop": {
+        "action": "gui_stop",
+        "cycle": 1,
+        "killed_pids": [
+          23016
+        ],
+        "port_5173_closed": true,
+        "listener_pids": []
+      }
+    },
+    {
+      "start": {
+        "action": "gui_start",
+        "cycle": 2,
+        "popen_pid": 25360,
+        "listener_pids": [
+          25360
+        ],
+        "ready": true,
+        "startup_seconds": 1.09,
+        "proc_returncode": null
+      },
+      "http_root": {
+        "reachable": true,
+        "status_code": 200,
+        "body": "<!DOCTYPE html>\r\n<html lang=\"en\">\r\n<head>\n  <script type=\"module\">import { injectIntoGlobalHook } from \"/@react-refresh\";\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () => {};\nwindow.$RefreshS"
+      },
+      "proxy_health": {
+        "reachable": true,
+        "status_code": 200,
+        "body": {
+          "status": "ok"
+        }
+      },
+      "playwright": {
+        "title": "OpenJarvis",
+        "body_snippet": "qwen3.5:4b\n⌘K\nNo conversations yet\nChat\nDashboard\nData Sources\nAgents\nLogs\nSettings\nGet Started\nGood evening\n\nAsk anything. Your AI runs locally — private, fast, and always available.\n\nConnect Data Sources\nSet Up Messaging Channels\nDeep Research\nEnter to send · Shift+Enter for new line\nSYSTEM\nSESSION\nRequests\n0\nOutput Tokens\n0\nDEVICE\nPower\n0.0W\nEnergy\n0.0kJ\nCOMPONENTS\nREADY\napi\nREADY\nserver is res",
+        "console_errors": [],
+        "page_errors": [],
+        "failed_requests": []
+      },
+      "stop": {
+        "action": "gui_stop",
+        "cycle": 2,
+        "killed_pids": [
+          25360
+        ],
+        "port_5173_closed": true,
+        "listener_pids": []
+      }
+    }
+  ],
+  "post": {
+    "ports": {
+      "8000": false,
+      "5173": false,
+      "11434": true
+    },
+    "wake_processes": [],
+    "wake_status": {
+      "returncode": 0,
+      "enabled": false,
+      "armed": false,
+      "runtime_state": "DISABLED",
+      "keep_awake": false,
+      "microphone_owned": false,
+      "paused": false,
+      "session_pid": null,
+      "session_id": null,
+      "session_state": null,
+      "failures": null
+    },
+    "ollama_ps": {
+      "reachable": true,
+      "status_code": 200,
+      "body": {
+        "models": []
+      }
+    }
+  },
+  "config_after": {
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "bytes": 1352,
+    "mtime_utc": "2026-12-22T12:13:39.933544+00:00"
+  },
+  "config_unchanged": true,
+  "status_registry_after": {
+    "api.json": {
+      "state": "READY",
+      "updated_at": 1797959417.9796395,
+      "reason": "server is responding"
+    },
+    "browser.json": {
+      "state": "STANDBY",
+      "updated_at": 1797959413.8066983,
+      "reason": "Playwright installed; no browser session initialized"
+    },
+    "gui.json": {
+      "state": "READY",
+      "updated_at": 1797959417.9833136,
+      "reason": "GUI requested status heartbeat"
+    },
+    "memory.json": {
+      "state": "READY",
+      "updated_at": 1797959413.8066983,
+      "reason": "automatic memory service enabled"
+    },
+    "ollama.json": {
+      "state": "READY",
+      "updated_at": 1797959413.8066983,
+      "reason": "Ollama responded to a live probe"
+    },
+    "vision.json": {
+      "state": "READY",
+      "updated_at": 1797959413.8066983,
+      "reason": "Windows OCR available (2 language(s))"
+    },
+    "wake.json": {
+      "state": "STANDBY",
+      "updated_at": 1797959413.8066983,
+      "reason": "wake listener is not running"
+    }
+  },
+  "finished_at_utc": "2026-12-22T17:10:24.157084+00:00",
+  "steps": [
+    {
+      "at_utc": "2026-12-22T17:09:41.740776+00:00",
+      "action": "api_start",
+      "cycle": 1,
+      "popen_pid": 17216,
+      "listener_pids": [
+        22396
+      ],
+      "ready": true,
+      "startup_seconds": 23.87,
+      "proc_returncode": null
+    },
+    {
+      "at_utc": "2026-12-22T17:09:44.243871+00:00",
+      "action": "api_stop",
+      "cycle": 1,
+      "killed_pids": [
+        17216,
+        22396
+      ],
+      "port_8000_closed": true,
+      "listener_pids": []
+    },
+    {
+      "at_utc": "2026-12-22T17:10:00.999664+00:00",
+      "action": "api_start",
+      "cycle": 2,
+      "popen_pid": 29928,
+      "listener_pids": [
+        26392
+      ],
+      "ready": true,
+      "startup_seconds": 16.75,
+      "proc_returncode": null
+    },
+    {
+      "at_utc": "2026-12-22T17:10:04.823284+00:00",
+      "action": "gui_start",
+      "cycle": 1,
+      "popen_pid": 23016,
+      "listener_pids": [
+        23016
+      ],
+      "ready": true,
+      "startup_seconds": 2.13,
+      "proc_returncode": null
+    },
+    {
+      "at_utc": "2026-12-22T17:10:11.582500+00:00",
+      "action": "gui_stop",
+      "cycle": 1,
+      "killed_pids": [
+        23016
+      ],
+      "port_5173_closed": true,
+      "listener_pids": []
+    },
+    {
+      "at_utc": "2026-12-22T17:10:12.679527+00:00",
+      "action": "gui_start",
+      "cycle": 2,
+      "popen_pid": 25360,
+      "listener_pids": [
+        25360
+      ],
+      "ready": true,
+      "startup_seconds": 1.09,
+      "proc_returncode": null
+    },
+    {
+      "at_utc": "2026-12-22T17:10:19.414802+00:00",
+      "action": "gui_stop",
+      "cycle": 2,
+      "killed_pids": [
+        25360
+      ],
+      "port_5173_closed": true,
+      "listener_pids": []
+    },
+    {
+      "at_utc": "2026-12-22T17:10:20.608136+00:00",
+      "action": "api_stop",
+      "cycle": 2,
+      "killed_pids": [
+        26392,
+        29928
+      ],
+      "port_8000_closed": true,
+      "listener_pids": []
+    }
+  ]
+}

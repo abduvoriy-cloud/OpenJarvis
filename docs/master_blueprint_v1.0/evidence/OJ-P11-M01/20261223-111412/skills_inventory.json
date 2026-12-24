@@ -1,0 +1,424 @@
+{
+  "package_files": [
+    "src/openjarvis/skills/__init__.py",
+    "src/openjarvis/skills/data/backup-files.toml",
+    "src/openjarvis/skills/data/calendar-prep.toml",
+    "src/openjarvis/skills/data/code-lint.toml",
+    "src/openjarvis/skills/data/code-test-gen.toml",
+    "src/openjarvis/skills/data/compare-docs.toml",
+    "src/openjarvis/skills/data/daily-digest.toml",
+    "src/openjarvis/skills/data/data-analyze.toml",
+    "src/openjarvis/skills/data/dependency-audit.toml",
+    "src/openjarvis/skills/data/email-draft.toml",
+    "src/openjarvis/skills/data/file-deduplicator.toml",
+    "src/openjarvis/skills/data/file-organizer.toml",
+    "src/openjarvis/skills/data/knowledge-extract.toml",
+    "src/openjarvis/skills/data/meeting-notes.toml",
+    "src/openjarvis/skills/data/pdf-summarize.toml",
+    "src/openjarvis/skills/data/search-and-index.toml",
+    "src/openjarvis/skills/data/security-scan.toml",
+    "src/openjarvis/skills/data/todo-from-notes.toml",
+    "src/openjarvis/skills/data/topic-research.toml",
+    "src/openjarvis/skills/data/translate-doc.toml",
+    "src/openjarvis/skills/data/web-summarize.toml",
+    "src/openjarvis/skills/dependency.py",
+    "src/openjarvis/skills/executor.py",
+    "src/openjarvis/skills/importer.py",
+    "src/openjarvis/skills/index.py",
+    "src/openjarvis/skills/loader.py",
+    "src/openjarvis/skills/manager.py",
+    "src/openjarvis/skills/overlay.py",
+    "src/openjarvis/skills/parser.py",
+    "src/openjarvis/skills/security.py",
+    "src/openjarvis/skills/sources/__init__.py",
+    "src/openjarvis/skills/sources/base.py",
+    "src/openjarvis/skills/sources/github.py",
+    "src/openjarvis/skills/sources/hermes.py",
+    "src/openjarvis/skills/sources/openclaw.py",
+    "src/openjarvis/skills/tool_adapter.py",
+    "src/openjarvis/skills/tool_translator.py",
+    "src/openjarvis/skills/types.py"
+  ],
+  "source_module_files": [
+    "src/openjarvis/skills/__init__.py",
+    "src/openjarvis/skills/dependency.py",
+    "src/openjarvis/skills/executor.py",
+    "src/openjarvis/skills/importer.py",
+    "src/openjarvis/skills/index.py",
+    "src/openjarvis/skills/loader.py",
+    "src/openjarvis/skills/manager.py",
+    "src/openjarvis/skills/overlay.py",
+    "src/openjarvis/skills/parser.py",
+    "src/openjarvis/skills/security.py",
+    "src/openjarvis/skills/tool_adapter.py",
+    "src/openjarvis/skills/tool_translator.py",
+    "src/openjarvis/skills/types.py"
+  ],
+  "source_modules": [
+    "src/openjarvis/skills/sources/__init__.py",
+    "src/openjarvis/skills/sources/base.py",
+    "src/openjarvis/skills/sources/github.py",
+    "src/openjarvis/skills/sources/hermes.py",
+    "src/openjarvis/skills/sources/openclaw.py"
+  ],
+  "bundled_count": 20,
+  "bundled": [
+    {
+      "file": "src/openjarvis/skills/data/backup-files.toml",
+      "name": "backup-files",
+      "version": "0.1.0",
+      "description": "Create a timestamped backup archive of specified files or directory",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "shell_exec",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/calendar-prep.toml",
+      "name": "calendar-prep",
+      "version": "0.1.0",
+      "description": "Prepare briefing materials for upcoming calendar events",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "memory_search",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/code-lint.toml",
+      "name": "code-lint",
+      "version": "0.1.0",
+      "description": "Read a source file, analyze it for code quality issues, and report findings",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/code-test-gen.toml",
+      "name": "code-test-gen",
+      "version": "0.1.0",
+      "description": "Read a source file and generate unit tests for its functions and classes",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "code_interpreter",
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/compare-docs.toml",
+      "name": "compare-docs",
+      "version": "0.1.0",
+      "description": "Compare two documents and summarize their differences",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/daily-digest.toml",
+      "name": "daily-digest",
+      "version": "0.1.0",
+      "description": "Create a daily digest summarizing stored information and recent activity",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "memory_search",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/data-analyze.toml",
+      "name": "data-analyze",
+      "version": "0.1.0",
+      "description": "Analyze a data file and generate statistical insights and visualizations",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/dependency-audit.toml",
+      "name": "dependency-audit",
+      "version": "0.1.0",
+      "description": "Check project dependencies for known vulnerabilities and outdated packages",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "file_read",
+        "think",
+        "web_search"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/email-draft.toml",
+      "name": "email-draft",
+      "version": "0.1.0",
+      "description": "Draft a professional email response based on context and intent",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/file-deduplicator.toml",
+      "name": "file-deduplicator",
+      "version": "0.1.0",
+      "description": "Find and report duplicate files in a directory by comparing checksums",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "shell_exec",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/file-organizer.toml",
+      "name": "file-organizer",
+      "version": "0.1.0",
+      "description": "Organize files in a directory by type (images, documents, code, etc.)",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "shell_exec",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/knowledge-extract.toml",
+      "name": "knowledge-extract",
+      "version": "0.1.0",
+      "description": "Extract structured knowledge from a document and store in memory",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "file_read",
+        "memory_store",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/meeting-notes.toml",
+      "name": "meeting-notes",
+      "version": "0.1.0",
+      "description": "Generate structured meeting notes from a transcript or raw notes",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/pdf-summarize.toml",
+      "name": "pdf-summarize",
+      "version": "0.1.0",
+      "description": "Extract text from a PDF document and generate a structured summary",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "pdf_extract",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/search-and-index.toml",
+      "name": "search-and-index",
+      "version": "0.1.0",
+      "description": "Search for documents matching a query and index them into memory for future retrieval",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "memory_index",
+        "memory_search",
+        "shell_exec",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/security-scan.toml",
+      "name": "security-scan",
+      "version": "0.1.0",
+      "description": "Scan source code for common security vulnerabilities and report findings",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/todo-from-notes.toml",
+      "name": "todo-from-notes",
+      "version": "0.1.0",
+      "description": "Extract actionable todo items from unstructured notes",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "file_read",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/topic-research.toml",
+      "name": "topic-research",
+      "version": "0.1.0",
+      "description": "Research a topic using web search, check memory for prior knowledge, and synthesize findings",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "memory_search",
+        "memory_store",
+        "think",
+        "web_search"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/translate-doc.toml",
+      "name": "translate-doc",
+      "version": "0.1.0",
+      "description": "Translate a document from one language to another while preserving formatting",
+      "author": "openjarvis",
+      "steps": 4,
+      "tools": [
+        "file_read",
+        "llm_call",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    },
+    {
+      "file": "src/openjarvis/skills/data/web-summarize.toml",
+      "name": "web-summarize",
+      "version": "0.1.0",
+      "description": "Fetch a web page and summarize its content into key points",
+      "author": "openjarvis",
+      "steps": 3,
+      "tools": [
+        "http_request",
+        "think"
+      ],
+      "required_capabilities": [],
+      "tags": [],
+      "depends": [],
+      "has_signature": false
+    }
+  ],
+  "discover_skills_bundled": [
+    "backup-files",
+    "calendar-prep",
+    "code-lint",
+    "code-test-gen",
+    "compare-docs",
+    "daily-digest",
+    "data-analyze",
+    "dependency-audit",
+    "email-draft",
+    "file-deduplicator",
+    "file-organizer",
+    "knowledge-extract",
+    "meeting-notes",
+    "pdf-summarize",
+    "search-and-index",
+    "security-scan",
+    "todo-from-notes",
+    "topic-research",
+    "translate-doc",
+    "web-summarize"
+  ],
+  "live_config": {
+    "enabled": true,
+    "skills_dir": "C:\\Users\\i7\\.openjarvis\\skills",
+    "skills_dir_exists": false,
+    "auto_discover": true,
+    "bundled_discovered_count": 20,
+    "skill_registry_keys": []
+  }
+}

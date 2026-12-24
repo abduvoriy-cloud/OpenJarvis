@@ -1,0 +1,268 @@
+{
+  "captured_at_utc": "2026-12-23T17:30:05.333225+00:00",
+  "source": "voice-diagnostics.jsonl read-only aggregate (numbers/enums only)",
+  "sessions_today": [
+    {
+      "session_label": "efe493de",
+      "start_ts": 1797995613.113,
+      "end_ts": 1798024523.223,
+      "wake_events": 4,
+      "wake_confirm_events": 4,
+      "turns": 4,
+      "false_wake_proxy_turns": 1,
+      "barge_statuses": {},
+      "barge_match_reasons": {},
+      "stop_classifications": {
+        "none": 4
+      },
+      "playback_statuses": {
+        "failed": 1,
+        "skipped": 3
+      },
+      "speech_detected": {
+        "False": 1,
+        "True": 3
+      },
+      "empty_reasons": {
+        "": 1,
+        "capture": 1,
+        "stt": 2
+      },
+      "capture_reasons": {
+        "speech-then-silence": 3,
+        "startup-timeout": 1
+      }
+    },
+    {
+      "session_label": "45d2628d",
+      "start_ts": 1798024570.372,
+      "end_ts": 1798034519.251,
+      "wake_events": 5,
+      "wake_confirm_events": 5,
+      "turns": 17,
+      "false_wake_proxy_turns": 6,
+      "barge_statuses": {},
+      "barge_match_reasons": {},
+      "stop_classifications": {
+        "none": 16,
+        "stop": 1
+      },
+      "playback_statuses": {
+        "completed": 8,
+        "skipped": 9
+      },
+      "speech_detected": {
+        "False": 6,
+        "True": 11
+      },
+      "empty_reasons": {
+        "": 9,
+        "capture": 6,
+        "stt": 2
+      },
+      "capture_reasons": {
+        "max-duration": 1,
+        "speech-then-silence": 10,
+        "startup-timeout": 6
+      }
+    },
+    {
+      "session_label": "5756f478",
+      "start_ts": 1798034540.72,
+      "end_ts": 1798039629.362,
+      "wake_events": 3,
+      "wake_confirm_events": 3,
+      "turns": 8,
+      "false_wake_proxy_turns": 3,
+      "barge_statuses": {},
+      "barge_match_reasons": {},
+      "stop_classifications": {
+        "none": 8
+      },
+      "playback_statuses": {
+        "completed": 3,
+        "skipped": 5
+      },
+      "speech_detected": {
+        "False": 3,
+        "True": 5
+      },
+      "empty_reasons": {
+        "": 3,
+        "capture": 3,
+        "stt": 2
+      },
+      "capture_reasons": {
+        "speech-then-silence": 5,
+        "startup-timeout": 3
+      }
+    },
+    {
+      "session_label": "cca77ee2",
+      "start_ts": 1798039689.981,
+      "end_ts": 1798040223.865,
+      "wake_events": 5,
+      "wake_confirm_events": 5,
+      "turns": 16,
+      "false_wake_proxy_turns": 1,
+      "barge_statuses": {
+        "empty": 2,
+        "no_match": 5,
+        "no_speech": 130,
+        "speech": 12,
+        "started": 24,
+        "stop": 3,
+        "too_short": 11
+      },
+      "barge_match_reasons": {
+        "none": 5,
+        "whole": 3
+      },
+      "stop_classifications": {
+        "exit": 3,
+        "none": 12,
+        "wake_phrase": 1
+      },
+      "playback_statuses": {
+        "completed": 10,
+        "skipped": 6
+      },
+      "speech_detected": {
+        "False": 1,
+        "True": 15
+      },
+      "empty_reasons": {
+        "": 14,
+        "capture": 1,
+        "stt": 1
+      },
+      "capture_reasons": {
+        "max-duration": 1,
+        "speech-then-silence": 14,
+        "startup-timeout": 1
+      }
+    },
+    {
+      "session_label": "043f8e07",
+      "start_ts": 1798044806.52,
+      "end_ts": 1798046287.563,
+      "wake_events": 2,
+      "wake_confirm_events": 2,
+      "turns": 15,
+      "false_wake_proxy_turns": 0,
+      "barge_statuses": {
+        "no_match": 5,
+        "no_speech": 173,
+        "speech": 6,
+        "started": 12,
+        "too_short": 4
+      },
+      "barge_match_reasons": {
+        "none": 5
+      },
+      "stop_classifications": {
+        "exit": 2,
+        "none": 13
+      },
+      "playback_statuses": {
+        "completed": 12,
+        "skipped": 3
+      },
+      "speech_detected": {
+        "True": 15
+      },
+      "empty_reasons": {
+        "": 14,
+        "stt": 1
+      },
+      "capture_reasons": {
+        "speech-then-silence": 15
+      }
+    },
+    {
+      "session_label": "e8767a1b",
+      "start_ts": 1798046302.063,
+      "end_ts": 1798046586.477,
+      "wake_events": 3,
+      "wake_confirm_events": 3,
+      "turns": 5,
+      "false_wake_proxy_turns": 0,
+      "barge_statuses": {
+        "discarded": 1,
+        "no_speech": 43,
+        "speech": 4,
+        "started": 5,
+        "stop": 3
+      },
+      "barge_match_reasons": {
+        "whole": 3
+      },
+      "stop_classifications": {
+        "none": 2,
+        "stop": 3
+      },
+      "playback_statuses": {
+        "completed": 2,
+        "interrupted": 3
+      },
+      "speech_detected": {
+        "True": 5
+      },
+      "empty_reasons": {
+        "": 5
+      },
+      "capture_reasons": {
+        "speech-then-silence": 5
+      }
+    }
+  ],
+  "today_totals": {
+    "wake_events": 22,
+    "turns": 65,
+    "false_wake_proxy_turns": 11
+  },
+  "degraded_event_rows_today": 0,
+  "post_fix_session_label": "e8767a1b",
+  "owner_written_attestation": {
+    "date_local": "2026-12-23",
+    "summary_en": "Owner stated earlier real-mic protocol tests (10+ wake trials, silent capture, mic-busy/DEGRADED) were done before; the only remaining issue was barge-in, which the owner tested 5 times successfully; owner authorizes release.",
+    "summary_uz": "Egasi avvalgi real-mic protokol testlari (10+ wake, jim capture, mic-busy/DEGRADED) bundan oldin bajarilganini, faqat barge-in muammosi qolganini, uni 5 marta muvaffaqiyatli sinaganini va release qilish mumkinligini yozma tasdiqladi.",
+    "accepted_risk": true,
+    "scope": "post-fix 10+ wake/silent-capture/mic-busy alohida qayta o'lchanmadi; post-fix barge real-mic 3/3 diagnostikada tasdiqlandi"
+  },
+  "post_fix_session_verification": {
+    "session_label": "e8767a1b",
+    "wake_events": 3,
+    "wakes": 3,
+    "barge_status_stop": 3,
+    "barge_match_reason_whole": 3,
+    "stop_classification_stop": 3,
+    "playback_status_interrupted": 3,
+    "stop_commands": 3,
+    "failures": 0,
+    "keep_awake": false,
+    "degraded": false,
+    "state": "listening",
+    "config_sha256_unchanged": true
+  },
+  "post_fix_barge_real_mic_trials": {
+    "passed": 3,
+    "total": 3,
+    "source": "voice-diagnostics.jsonl session e8767a1b read-only aggregate"
+  },
+  "owner_attested_post_fix_barge_trials": {
+    "passed": 5,
+    "total": 5,
+    "source": "owner written message 2026-12-23"
+  },
+  "owner_release_authorization": {
+    "authorized": true,
+    "date_local": "2026-12-23",
+    "basis": "owner written message: earlier real-mic protocol tests were done before; only barge-in remained; barge-in tested 5 times successfully; release permitted"
+  },
+  "accepted_risk_closeout": {
+    "blocker_id": "BLK-P13M02-01",
+    "resolution": "closed by owner written accepted-risk + post-fix barge-in fix and real-mic evidence (3/3 diagnostics; owner-tested 5/5)",
+    "limitation": "post-fix 10+ wake/silent-capture/mic-busy trials were not separately re-measured after the barge fix; owner attested those were done earlier"
+  }
+}

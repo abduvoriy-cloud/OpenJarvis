@@ -1,0 +1,204 @@
+{
+  "mission": "OJ-P13-M01",
+  "title": "Final integration scenarios A–G",
+  "timestamp": "20261223-090317",
+  "generated_at_utc": "2026-12-23T09:41:45.335419+00:00",
+  "file_count": 39,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 11267,
+      "sha256": "1d7d4662400759e961e5eab96a5a25e0d6de3c2cc24ee3127f54b46199c4b485"
+    },
+    {
+      "name": "api1_stderr.log",
+      "bytes": 446,
+      "sha256": "f6ce66310b7978e6fcb12a23941809e09df7279b80593abe802d3f5f30b3930e"
+    },
+    {
+      "name": "api1_stdout.log",
+      "bytes": 9081,
+      "sha256": "0fde31cd31ee102189fb7db89ae87a8b3987f9322795965dd3a7adbb2af937f9"
+    },
+    {
+      "name": "api2_restart_stderr.log",
+      "bytes": 446,
+      "sha256": "0ffe2d7847fcbc460b960c7ec8ef3fa0004c20e40bc0cecee3ffe3136a43c975"
+    },
+    {
+      "name": "api2_restart_stdout.log",
+      "bytes": 1036,
+      "sha256": "28e3ce70a7f481bd944153301f7850f399393b90b47bcc81d42ad1de2fbe5992"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2531,
+      "sha256": "a8b1cbb05d494aec85fb97f81d3dc206050ad823649337bca066a102956e3076"
+    },
+    {
+      "name": "c_screenshot.png",
+      "bytes": 10997,
+      "sha256": "6dff93bbe3f7ffdf6962c179cff41f7ae2a6af95df89fcaa68c2897b969f5563"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 4883,
+      "sha256": "726b6644f740cc88fc128e08a8748ea610a6ca464d3ed8fae3d7016d211cbf2b"
+    },
+    {
+      "name": "d_memory_stats.json",
+      "bytes": 46,
+      "sha256": "f17a3a880869270c5ff2eac4385aea2bfcbc47a6bc8ab50881591405eea6a08c"
+    },
+    {
+      "name": "d_project_context.json",
+      "bytes": 397,
+      "sha256": "af3df84ca172585f5bd0f00b3156a8bc98bde73dda8e45345e5e068550060dd4"
+    },
+    {
+      "name": "f_cli_status.json",
+      "bytes": 1676,
+      "sha256": "2aa11773a0a53996bef01beab6e57587de609b7d44415efb5992550b0d128f9d"
+    },
+    {
+      "name": "f_gui_chat.png",
+      "bytes": 137777,
+      "sha256": "a1c15edc83b11821009f2957b2fda22f978e12207f1de17c7efaec40766122ca"
+    },
+    {
+      "name": "f_routes.json",
+      "bytes": 4377,
+      "sha256": "6e39f529ff9a878051d411ed73535cb823d2b1916750a520b3aa934301f63730"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4523,
+      "sha256": "e14c38e2fcf8c991758f081847653907bd6e7f01ea5f3447429e0429142bf2d2"
+    },
+    {
+      "name": "g_latency_samples.json",
+      "bytes": 370,
+      "sha256": "5eec29d45a04a483975a2a415d3519e47e8df89f22712ee3f2f46c36f8776d05"
+    },
+    {
+      "name": "g_status.json",
+      "bytes": 2261,
+      "sha256": "3f029ac5b27cbb1430b34619dc90669780f06c9329b8c615df5cf95197e4b22a"
+    },
+    {
+      "name": "gui_stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "gui_stdout.log",
+      "bytes": 160,
+      "sha256": "c8dd18a8096c36b6e0480ba1df0a57a56227dac6dd05b47c78cc4a97463754dd"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 9032,
+      "sha256": "fccfeda7e59370d4adf864e4106de0d62bd9e069b9e78f3e07d58b5a80efef02"
+    },
+    {
+      "name": "p13m01_gui_probe.py",
+      "bytes": 4450,
+      "sha256": "2fe2f0d2e1d9cafb7d7f083927a8ad0a131544e7d6393035787c0a0da14e707f"
+    },
+    {
+      "name": "p13m01_scenarios.py",
+      "bytes": 97591,
+      "sha256": "8ff4da074dd2b104a48303cf22e3c949c0372af375cd2725e41a70ea423bb942"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1381,
+      "sha256": "19eaa8436a6192d75a7bcc20be6996a5cfc60734d62c6d50c2d004e03216e54b"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 6479,
+      "sha256": "6238333be945f90c4aa154449dd5617a35f8241f69288b8ba1219052b2dd1f54"
+    },
+    {
+      "name": "py_compile.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 3865,
+      "sha256": "d60ddd1defa00b5b30cbc49c19902b31623fb4104e03861f434c81cc363317fb"
+    },
+    {
+      "name": "render.log",
+      "bytes": 5566,
+      "sha256": "f423c1535d3b1c3126e847cd5b4bafe1433ab7e0ecc1f6c388b5eebdc5a5b767"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 23,
+      "sha256": "e0af5e08a7ef46da5421b01a4ef0562a8b8873ea00d36522b4c928b565eef4dd"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 4886,
+      "sha256": "3173d2a797607ad613f2c1c14b6bc9ccbdcad0156f5aaf7edab477bff81558be"
+    },
+    {
+      "name": "runner_result.json",
+      "bytes": 585,
+      "sha256": "f8f5768ca6540eddad86380f7af5e19551243e82a247ac73ee26cd702a8969bf"
+    },
+    {
+      "name": "scenario_A.json",
+      "bytes": 12222,
+      "sha256": "204174b2e45020099531ca33c86c8611096c723a21e8f5cc196497fc78f87475"
+    },
+    {
+      "name": "scenario_B.json",
+      "bytes": 5806,
+      "sha256": "f591c15ebb6946a7970d82dd063112e72ad88d78285974c798b9467f55405a1d"
+    },
+    {
+      "name": "scenario_C.json",
+      "bytes": 3566,
+      "sha256": "d9e943cb138559a76f2127dda0113d551c3fca85b8d7e3b2e9cb111a754e404d"
+    },
+    {
+      "name": "scenario_D.json",
+      "bytes": 7205,
+      "sha256": "88a123b7edca35733daa1465e5c1702710633c855ec12c410228ba264943b588"
+    },
+    {
+      "name": "scenario_E.json",
+      "bytes": 4666,
+      "sha256": "9c38f0990e33c40db56b80464ee2cf33b22e65967c79b1c069aa8e5291550da8"
+    },
+    {
+      "name": "scenario_F.json",
+      "bytes": 6234,
+      "sha256": "e61a1b38910ed65b2d7cc4e81a124b930065aaa3ec891b25adbd89e336867c25"
+    },
+    {
+      "name": "scenario_G.json",
+      "bytes": 7045,
+      "sha256": "d7a9d33671b749a88fa0c9e6498b3f277d7704776a66868b3dc283b860473213"
+    },
+    {
+      "name": "scenarios_matrix.json",
+      "bytes": 2557,
+      "sha256": "5d5728bfd5b87eae59e6664f4a1d7a79a05647f00472ce1e39724bbaa0e77712"
+    },
+    {
+      "name": "sse_stream.txt",
+      "bytes": 3477,
+      "sha256": "d0618da177de31861e3f9bdb0e7547f534fa937dfe35f7cbfd28ab9be8848f24"
+    },
+    {
+      "name": "voice_telemetry.jsonl",
+      "bytes": 1659,
+      "sha256": "0cd84a1b9ebbaa2cc9f96936094ead6b0c7de0976e227c6296f970e629d7daa6"
+    }
+  ]
+}

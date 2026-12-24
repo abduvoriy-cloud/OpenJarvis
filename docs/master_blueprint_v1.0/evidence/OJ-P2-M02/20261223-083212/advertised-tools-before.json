@@ -1,0 +1,895 @@
+[
+  {
+    "name": "calculator",
+    "description": "Evaluate a mathematical expression safely. Supports arithmetic, math functions (sqrt, log, sin, cos), and constants.",
+    "category": "math",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "think",
+    "description": "A reasoning scratchpad. Think through a problem step by step. Input is echoed.",
+    "category": "reasoning",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "retrieval",
+    "description": "Search the knowledge base for relevant information. Returns context with sources.",
+    "category": "memory",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "llm",
+    "description": "Send a prompt to a language model. Useful for sub-queries or summarization.",
+    "category": "inference",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "file_read",
+    "description": "Read the contents of a file. Returns the text content.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "workspace_list",
+    "description": "List files and directories inside an authorized workspace directory. Non-recursive by default; results are bounded and sensitive or generated directories are excluded.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "workspace_search",
+    "description": "Search file names and/or text content inside an authorized workspace directory. Skips sensitive files, binary files, symlinks, and generated/VCS directories; reports truncation explicitly. A successful search with zero matches is still a successful result.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "workspace_read",
+    "description": "Read bounded UTF-8 text from a file inside an authorized workspace directory. Rejects sensitive paths, symlinks, binary files, and reads outside allowed directories; reports byte and line truncation explicitly.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "workspace_analyze",
+    "description": "Analyze an authorized workspace directory using actual observed files. Actions: 'discover' (project structure, manifests, entry points, tests, docs), 'code_graph' (bounded Python AST imports, classes, functions, registrations), 'traceability' (evidence-backed test-to-implementation links), 'map' (refreshable component map), 'investigate' (answer a question with cited file paths and line ranges). Read-only; every conclusion is grounded in inspected files.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "web_search",
+    "description": "Search the web for current information. Returns relevant search results.",
+    "category": "search",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [
+      "TAVILY_API_KEY",
+      "YOUDOTCOM_API_KEY",
+      "SERPLY_API_KEY",
+      "FIRECRAWL_API_KEY"
+    ],
+    "configured": true
+  },
+  {
+    "name": "get_weather",
+    "description": "Get current weather and an optional forecast for a dynamic city, region, or 'city,country-code' location. Pass the location requested by the user; descriptions use the requested language.",
+    "category": "weather",
+    "source": "tool",
+    "requires_credentials": true,
+    "credential_keys": [
+      "OPENWEATHERMAP_API_KEY"
+    ],
+    "configured": false
+  },
+  {
+    "name": "fx_macro_data",
+    "description": "Official central-bank and statistics-office data for 22 currencies: an indicator's release history (CPI, policy rate, payrolls, GDP...), the upcoming release calendar, the list of indicators for a currency, and daily FX rates. USD releases from the last 90 days, the USD calendar and every catalogue work without an API key; other currencies, full history and FX rates need FXMACRODATA_API_KEY.",
+    "category": "finance",
+    "source": "tool",
+    "requires_credentials": true,
+    "credential_keys": [
+      "FXMACRODATA_API_KEY"
+    ],
+    "configured": false
+  },
+  {
+    "name": "code_interpreter",
+    "description": "Execute Python code and return what it prints (use print() to see results). Code is AST-validated and runs in a hardened, isolated subprocess (no imports of os/sys/subprocess/network, no file IO, no eval/exec).",
+    "category": "code",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "code_interpreter_docker",
+    "description": "Execute Python code in an isolated Docker container. Provides sandboxed execution with resource limits (512MB memory, 1 CPU, no network, PID limit 100).",
+    "category": "code",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "repl",
+    "description": "Execute Python code in a persistent REPL session. Variables, functions, and imports persist across calls within the same session.",
+    "category": "code",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "memory_store",
+    "description": "Store content in the memory backend for later retrieval.",
+    "category": "storage",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "memory_retrieve",
+    "description": "Retrieve relevant content from the memory backend.",
+    "category": "storage",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "memory_search",
+    "description": "Search memory for content relevant to a query. Returns results with scores and sources.",
+    "category": "storage",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "memory_index",
+    "description": "Index a file or directory into the memory backend.",
+    "category": "storage",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "channel_send",
+    "description": "Send a message to a channel (Telegram, Discord, Slack, etc.).",
+    "category": "channel",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "channel_list",
+    "description": "List available messaging channels.",
+    "category": "channel",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "channel_status",
+    "description": "Check the connection status of the messaging channel.",
+    "category": "channel",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "http_request",
+    "description": "Make an HTTP request to a URL. Supports GET, POST, PUT, DELETE, PATCH, and HEAD methods. Includes SSRF protection against private IPs and cloud metadata.",
+    "category": "network",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "docker_shell_exec",
+    "description": "Execute a shell command inside the task's Linux container (the /app working directory is mounted and writable). Use this for ALL filesystem operations, running scripts, and installing packages. Returns stdout/stderr/exit-code.",
+    "category": "system",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "shell_exec",
+    "description": "Execute a shell command and return its stdout/stderr. Runs with a minimal environment for security.",
+    "category": "system",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "memory_manage",
+    "description": "Read, add, update, or remove entries in persistent agent memory.",
+    "category": "memory",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "user_profile_manage",
+    "description": "Read, add, update, or remove entries in user profile.",
+    "category": "memory",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "skill_manage",
+    "description": "Create, list, load, or delete agent-authored skills.",
+    "category": "skill",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "file_write",
+    "description": "Write content to a file. Supports write and append modes.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "apply_patch",
+    "description": "Apply a unified diff patch to a file. Supports standard unified diff format with context lines, additions, and removals.",
+    "category": "filesystem",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "git_status",
+    "description": "Show the working tree status of a git repository. Returns porcelain-format output.",
+    "category": "vcs",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "git_diff",
+    "description": "Show changes in the working tree or staging area. Use staged=true for staged changes.",
+    "category": "vcs",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "git_commit",
+    "description": "Stage files and create a git commit. Optionally stage specific files before committing.",
+    "category": "vcs",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "git_log",
+    "description": "Show recent commit history of a git repository. Returns the last N commits.",
+    "category": "vcs",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "db_query",
+    "description": "Execute a SQL query against a SQLite or PostgreSQL database. Returns results as a formatted table.",
+    "category": "database",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "pdf_extract",
+    "description": "Extract text from a PDF file. Returns the extracted text content.",
+    "category": "media",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "image_generate",
+    "description": "Generate an image from a text description. Returns the image URL.",
+    "category": "media",
+    "source": "tool",
+    "requires_credentials": true,
+    "credential_keys": [
+      "OPENAI_API_KEY"
+    ],
+    "configured": false
+  },
+  {
+    "name": "audio_transcribe",
+    "description": "Transcribe an audio file to text. Supports mp3, wav, m4a, ogg, flac, and webm formats.",
+    "category": "media",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "kg_add_entity",
+    "description": "Add an entity to the knowledge graph.",
+    "category": "knowledge_graph",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "kg_add_relation",
+    "description": "Add a relation between two entities in the knowledge graph.",
+    "category": "knowledge_graph",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "kg_query",
+    "description": "Query the knowledge graph by entity or relation type.",
+    "category": "knowledge_graph",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "kg_neighbors",
+    "description": "Find entities connected to a given entity.",
+    "category": "knowledge_graph",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "text_to_speech",
+    "description": "Convert text to spoken audio. Returns the file path to the generated audio file.",
+    "category": "audio",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "digest_collect",
+    "description": "Fetch recent data from configured connectors (email, calendar, health, tasks, etc.) and return a structured, human-readable summary grouped by section (Health, Messages, Calendar, Music) for digest synthesis.",
+    "category": "data",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "scan_chunks",
+    "description": "Semantic search — feeds chunks from the knowledge store to an LM that reads the actual text looking for relevant information. Use when keyword search (knowledge_search) misses semantic matches (e.g. searching for 'VCs' when text says 'fundraising round'). Slower but catches what BM25 misses. Filters: source, doc_type, since, until.",
+    "category": "knowledge",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "knowledge_sql",
+    "description": "Run a read-only SQL SELECT query against the knowledge_chunks table. Use for counting, ranking, aggregation, and filtering. Table: knowledge_chunks\nColumns: id, content, source, doc_type, doc_id, title, author, participants, timestamp, thread_id, url, metadata, chunk_index, created_at, deleted_at (NULL for active rows)",
+    "category": "knowledge",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "calendar_upcoming",
+    "description": "Return upcoming Apple Calendar events. Reads directly from the local macOS Calendar database.",
+    "category": "knowledge",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "calendar_search",
+    "description": "Search Apple Calendar events by title keyword.",
+    "category": "knowledge",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "knowledge_search",
+    "description": "Search ingested personal knowledge (emails, Slack messages, documents) using full-text BM25 retrieval with optional filters for source, type, author, and date range.",
+    "category": "knowledge",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "vision_screen",
+    "description": "Look at the current screen on explicit request and answer a question about what is visible, using local OCR and the local vision model (Ollama). Use this when the user asks what is on their screen, to read the screen, or to explain a visible error or window. Captures one frame in memory only; never records continuously or uses a cloud vision API.",
+    "category": "vision",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "check_permission",
+    "description": "Check whether the user has a remembered permission decision for an action pattern. Returns 'always_approve', 'always_deny', or 'unknown'.",
+    "category": "proactive",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "queue_action",
+    "description": "Queue a proposed action. Tier controls whether user approval is required:\n  'trivial' — execute immediately, no approval needed\n  'low'     — ask once per pattern, then remember\n  'medium'  — ask each time unless user said 'always'\n  'high'    — always ask, never auto-remember\nReturns the action_id so you can reference it in notifications.",
+    "category": "proactive",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "get_pending_actions",
+    "description": "Return all pending actions awaiting user approval as a JSON list.",
+    "category": "proactive",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "record_decision",
+    "description": "Record the user's approval or denial for a pending action. Set remember=true to save the decision to permission memory so the same pattern is handled automatically in future.",
+    "category": "proactive",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "execute_pending_actions",
+    "description": "Execute all approved actions in the queue. Returns a JSON summary of what succeeded and what failed.",
+    "category": "proactive",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "reminder_create",
+    "description": "Save a reminder for a future time. Use this for anything the user wants to be reminded of ('remind me to call Sara at 6pm'). The reminder is stored locally and survives restarts; it becomes due while JARVIS is running, and stays visible afterwards even if the app was closed.",
+    "category": "productivity",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "reminder_list",
+    "description": "List pending reminders with their ids and due times. Use before cancelling or rescheduling so the id is real.",
+    "category": "productivity",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "reminder_cancel",
+    "description": "Cancel a pending reminder. Get the id from reminder_list; an unknown id is reported as an error rather than silently doing nothing.",
+    "category": "productivity",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "reminder_due",
+    "description": "Report which reminders are due right now: ones that already fired (with when they fired) and ones that came due while JARVIS was closed. Call this when the user asks 'what's due', 'any reminders?', or at the start of a session.",
+    "category": "productivity",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "browser",
+    "description": "Web browser automation (navigate, click, type, screenshot, extract)",
+    "category": "browser",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "desktop",
+    "description": "Desktop screen observation and controlled interaction (capture, understand, click, type, scroll, activate)",
+    "category": "desktop",
+    "source": "tool",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "telegram",
+    "description": "Telegram messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "TELEGRAM_BOT_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "discord",
+    "description": "Discord messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "DISCORD_BOT_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "slack",
+    "description": "Slack messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "SLACK_BOT_TOKEN",
+      "SLACK_APP_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "webhook",
+    "description": "Webhook messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "email",
+    "description": "Email messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "EMAIL_USERNAME",
+      "EMAIL_PASSWORD"
+    ],
+    "configured": false
+  },
+  {
+    "name": "whatsapp",
+    "description": "Whatsapp messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "WHATSAPP_ACCESS_TOKEN",
+      "WHATSAPP_PHONE_NUMBER_ID"
+    ],
+    "configured": false
+  },
+  {
+    "name": "signal",
+    "description": "Signal messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "SIGNAL_CLI_PATH"
+    ],
+    "configured": false
+  },
+  {
+    "name": "google_chat",
+    "description": "Google Chat messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "GOOGLE_CHAT_WEBHOOK_URL"
+    ],
+    "configured": false
+  },
+  {
+    "name": "irc",
+    "description": "Irc messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "webchat",
+    "description": "Webchat messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "teams",
+    "description": "Teams messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "TEAMS_WEBHOOK_URL"
+    ],
+    "configured": false
+  },
+  {
+    "name": "matrix",
+    "description": "Matrix messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "MATRIX_HOMESERVER",
+      "MATRIX_ACCESS_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "mattermost",
+    "description": "Mattermost messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "MATTERMOST_URL",
+      "MATTERMOST_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "feishu",
+    "description": "Feishu messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "FEISHU_APP_ID",
+      "FEISHU_APP_SECRET"
+    ],
+    "configured": false
+  },
+  {
+    "name": "bluebubbles",
+    "description": "Bluebubbles messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "BLUEBUBBLES_SERVER_URL",
+      "BLUEBUBBLES_PASSWORD"
+    ],
+    "configured": false
+  },
+  {
+    "name": "whatsapp_baileys",
+    "description": "Whatsapp Baileys messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "line",
+    "description": "Line messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "LINE_CHANNEL_ACCESS_TOKEN",
+      "LINE_CHANNEL_SECRET"
+    ],
+    "configured": false
+  },
+  {
+    "name": "viber",
+    "description": "Viber messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "VIBER_AUTH_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "messenger",
+    "description": "Messenger messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "MESSENGER_PAGE_ACCESS_TOKEN",
+      "MESSENGER_VERIFY_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "reddit",
+    "description": "Reddit messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "REDDIT_CLIENT_ID",
+      "REDDIT_CLIENT_SECRET",
+      "REDDIT_USERNAME",
+      "REDDIT_PASSWORD"
+    ],
+    "configured": false
+  },
+  {
+    "name": "mastodon",
+    "description": "Mastodon messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "MASTODON_ACCESS_TOKEN",
+      "MASTODON_API_BASE_URL"
+    ],
+    "configured": false
+  },
+  {
+    "name": "xmpp",
+    "description": "Xmpp messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "XMPP_JID",
+      "XMPP_PASSWORD"
+    ],
+    "configured": false
+  },
+  {
+    "name": "rocketchat",
+    "description": "Rocketchat messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "ROCKETCHAT_URL",
+      "ROCKETCHAT_USER_ID",
+      "ROCKETCHAT_AUTH_TOKEN"
+    ],
+    "configured": false
+  },
+  {
+    "name": "zulip",
+    "description": "Zulip messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "ZULIP_EMAIL",
+      "ZULIP_API_KEY",
+      "ZULIP_SITE"
+    ],
+    "configured": false
+  },
+  {
+    "name": "twitch",
+    "description": "Twitch messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "TWITCH_TOKEN",
+      "TWITCH_CHANNEL"
+    ],
+    "configured": false
+  },
+  {
+    "name": "twitter",
+    "description": "Twitter messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "nostr",
+    "description": "Nostr messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": true,
+    "credential_keys": [
+      "NOSTR_PRIVATE_KEY"
+    ],
+    "configured": false
+  },
+  {
+    "name": "twilio",
+    "description": "Twilio messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "sendblue",
+    "description": "Sendblue messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  },
+  {
+    "name": "gmail",
+    "description": "Gmail messaging channel",
+    "category": "communication",
+    "source": "channel",
+    "requires_credentials": false,
+    "credential_keys": [],
+    "configured": true
+  }
+]

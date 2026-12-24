@@ -1,0 +1,99 @@
+{
+  "mission": "OJ-P8-M02",
+  "title": "Real-microphone acceptance, wake tuning & barge-in",
+  "timestamp": "20261223-083608",
+  "generated_at_utc": "2026-12-23T08:53:17.442202+00:00",
+  "file_count": 18,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 7873,
+      "sha256": "7c83400fc04f8235176216c57c862e913b052cdfc2a00206f8e6422352f20dfd"
+    },
+    {
+      "name": "acceptance_table.md",
+      "bytes": 3076,
+      "sha256": "8e7a3b7e927333e6f507c01d36db3eb7ff63b35ab802b15dd5b0385ec73deec6"
+    },
+    {
+      "name": "acceptance_trials_table.json",
+      "bytes": 13631,
+      "sha256": "49cea92cc498062e636103b12f314fe8933dbc426c29b8802120a0d4491d8d10"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2380,
+      "sha256": "84f1311a7fb6b6218533dca6db21c5c5c83c0335fa15c1a526f391a881d77f7f"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 3530,
+      "sha256": "faa3ada4c762ef7877c0e0606339b483d07fa712df2c4d4cac74090f69269652"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4861,
+      "sha256": "e9717ad81fd5a21d13b4c4312fd051ad94d020ad542b053e83f10b44a9b3fa3c"
+    },
+    {
+      "name": "historical_diagnostics_summary.json",
+      "bytes": 2987,
+      "sha256": "782a3b524c2d57d6fcfbdd32866150e72a957ec7aae221ad84e0a787c6221b2c"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 6882,
+      "sha256": "313fdd993833723623ed5512f9de25ce34dcc3b79fdf82f478379aed38a6d38b"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1769,
+      "sha256": "0a3a9666ce5e8831027305160797a336d3dbaf0a9fa1990c5269d67d37887836"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 6559,
+      "sha256": "743e64f626c215cb504ce2caadace678af6dfa4da761cc5254fe406bd9e192e7"
+    },
+    {
+      "name": "probe.log",
+      "bytes": 515,
+      "sha256": "3f68ad986c761d3f1684e48f2bf24a41ee9a98269b5514f1b61ad3aebe46deee"
+    },
+    {
+      "name": "probe_result.json",
+      "bytes": 3210,
+      "sha256": "24d8a7aa90020881b5006cb0f0029364b1a2396b0e1f5d95d85673209f5103b3"
+    },
+    {
+      "name": "probe_wake_acceptance.py",
+      "bytes": 20730,
+      "sha256": "a3a90c9d1868e505d1325764750428b5228f3485c93f3d9bdc2c7246eb3dd9ae"
+    },
+    {
+      "name": "pytest_targeted.txt",
+      "bytes": 1578,
+      "sha256": "4275e7a99f165ddb951b7afbe00b327d42a4469ff8136c491c7cc3a92f4e4910"
+    },
+    {
+      "name": "pytest_wake_regression.txt",
+      "bytes": 4704,
+      "sha256": "42b70e0265b7a217e768185aaf49948a886b1beb7a7576b73c9fd18b96d5f924"
+    },
+    {
+      "name": "render.log",
+      "bytes": 2631,
+      "sha256": "39ba54d169340bfc8b15ccfd64decf0203a5598e4a45345eaad7f32f161eb840"
+    },
+    {
+      "name": "ruff.txt",
+      "bytes": 42,
+      "sha256": "af352a86840ad0af3d37ea0d9197f868363a6dac6b1c2ef5d2722f6b41d2d9af"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 4253,
+      "sha256": "224585d57df2897d6085128a3f0a79268daa3e11563cb04bf8b4ffd0e649c982"
+    }
+  ]
+}

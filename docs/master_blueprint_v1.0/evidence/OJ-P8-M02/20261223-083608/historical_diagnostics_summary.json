@@ -1,0 +1,141 @@
+{
+  "records_total": 257,
+  "sessions": 22,
+  "events": {
+    "session_end": 15,
+    "session_stop": 15,
+    "turn": 104,
+    "wake": 36,
+    "wake_confirm": 30,
+    "warmup": 57
+  },
+  "wake_trials": 36,
+  "wake_scores": {
+    "count": 36,
+    "min": 0.522,
+    "median": 0.765,
+    "mean": 0.763,
+    "max": 0.996,
+    "default_threshold": 0.5,
+    "below_default_threshold": 0
+  },
+  "wake_confirm": {
+    "count": 30,
+    "wake_to_confirm_ms": {
+      "count": 30,
+      "min": 187.0,
+      "median": 3258.0,
+      "mean": 3338.833,
+      "max": 9453.0
+    },
+    "wake_to_capture_ms": {
+      "count": 30,
+      "min": 515.0,
+      "median": 3258.0,
+      "mean": 3404.0,
+      "max": 9453.0
+    }
+  },
+  "turns": {
+    "total": 104,
+    "speech_detected_true": 101,
+    "speech_detected_false": 3,
+    "speech_detected_unknown": 0,
+    "error_turns": 6,
+    "interrupted_turns": 3,
+    "stop_classification": {
+      "exit": 8,
+      "none": 90,
+      "stop": 6
+    },
+    "empty_reason": {
+      "": 82,
+      "capture": 3,
+      "stt": 19
+    },
+    "capture_reason": {
+      "max-duration": 10,
+      "speech-then-silence": 91,
+      "startup-timeout": 3
+    },
+    "transcript_category": {
+      "empty": 30,
+      "successful": 74
+    },
+    "error_stage": {
+      "": 98,
+      "assistant": 1,
+      "tts": 5
+    },
+    "playback_status": {
+      "completed": 54,
+      "failed": 5,
+      "interrupted": 3,
+      "skipped": 42
+    },
+    "stt_status": {
+      "completed": 74,
+      "empty": 27,
+      "skipped": 3
+    },
+    "llm_status": {
+      "completed": 60,
+      "failed": 1,
+      "skipped": 43
+    },
+    "tts_status": {
+      "completed": 54,
+      "failed": 5,
+      "interrupted": 3,
+      "skipped": 42
+    }
+  },
+  "stop_commands": 6,
+  "exit_commands": 8,
+  "wake_turns": 90,
+  "false_wake_proxy": {
+    "definition": "turn record with speech_detected is False and empty_reason == 'capture' (wake fired, capture opened, no speech crossed the gate; proxy only)",
+    "count": 3,
+    "rate_of_wake_trials": 0.0833,
+    "pct_of_wake_trials": 8.33,
+    "rate_of_turns": 0.0288,
+    "pct_of_turns": 2.88
+  },
+  "threshold_sensitivity": [
+    {
+      "threshold": 0.5,
+      "observed_wakes": 36,
+      "would_miss": 0,
+      "would_miss_pct": 0.0
+    },
+    {
+      "threshold": 0.55,
+      "observed_wakes": 36,
+      "would_miss": 4,
+      "would_miss_pct": 11.11
+    },
+    {
+      "threshold": 0.6,
+      "observed_wakes": 36,
+      "would_miss": 6,
+      "would_miss_pct": 16.67
+    },
+    {
+      "threshold": 0.65,
+      "observed_wakes": 36,
+      "would_miss": 8,
+      "would_miss_pct": 22.22
+    },
+    {
+      "threshold": 0.7,
+      "observed_wakes": 36,
+      "would_miss": 12,
+      "would_miss_pct": 33.33
+    }
+  ],
+  "session_end": {
+    "records": 15,
+    "with_failures": 2,
+    "failures_total": 5
+  }
+}

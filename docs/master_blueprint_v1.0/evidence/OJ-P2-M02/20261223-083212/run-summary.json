@@ -1,0 +1,192 @@
+{
+  "mission": "OJ-P2-M02",
+  "captured_at_utc": "2026-12-23T04:56:36.262245+00:00",
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "git": {
+    "branch": "main",
+    "head": "debe666",
+    "porcelain_total": 707,
+    "modified": 339,
+    "untracked": 368,
+    "staged": 0
+  },
+  "results": {
+    "inventory_json": {
+      "name": "inventory-json",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "scripts/tool_inventory.py",
+        "--json"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:01.039575+00:00",
+      "finished_at_utc": "2026-12-23T04:52:04.206817+00:00",
+      "duration_s": 3.17,
+      "stdout_bytes": 72681,
+      "stderr_bytes": 814
+    },
+    "inventory_check": {
+      "name": "inventory-check",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "scripts/tool_inventory.py",
+        "--check"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:04.209821+00:00",
+      "finished_at_utc": "2026-12-23T04:52:07.410964+00:00",
+      "duration_s": 3.2,
+      "stdout_bytes": 8140,
+      "stderr_bytes": 814
+    },
+    "matrix_json": {
+      "name": "matrix-json",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "scripts/tool_contract_matrix.py",
+        "--json"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:07.411964+00:00",
+      "finished_at_utc": "2026-12-23T04:52:10.742291+00:00",
+      "duration_s": 3.33,
+      "stdout_bytes": 76922,
+      "stderr_bytes": 814
+    },
+    "matrix_markdown": {
+      "name": "matrix-markdown",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "scripts/tool_contract_matrix.py",
+        "--markdown"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:10.745834+00:00",
+      "finished_at_utc": "2026-12-23T04:52:13.924783+00:00",
+      "duration_s": 3.18,
+      "stdout_bytes": 21852,
+      "stderr_bytes": 814
+    },
+    "matrix_check": {
+      "name": "matrix-check",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "scripts/tool_contract_matrix.py",
+        "--check",
+        "--output",
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\docs\\master_blueprint_v1.0\\evidence\\OJ-P2-M02\\20261223-083212\\tool-contract-matrix.check.md"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:13.926289+00:00",
+      "finished_at_utc": "2026-12-23T04:52:17.269809+00:00",
+      "duration_s": 3.34,
+      "stdout_bytes": 214,
+      "stderr_bytes": 814
+    },
+    "advertised_after_total": 91,
+    "pytest_targeted": {
+      "name": "pytest-targeted",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "-m",
+        "pytest",
+        "tests/tools/test_tool_contract_matrix.py",
+        "tests/tools/test_tool_inventory.py",
+        "tests/tools/test_stubs.py",
+        "tests/security/test_capabilities.py",
+        "tests/security/test_tool_confirmation.py",
+        "tests/security/test_enforce_tool_confirmation.py",
+        "tests/orchestration/test_permissions.py",
+        "tests/core/test_execution_receipts.py",
+        "-q"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:20.237155+00:00",
+      "finished_at_utc": "2026-12-23T04:52:31.207984+00:00",
+      "duration_s": 10.97,
+      "stdout_bytes": 1633,
+      "stderr_bytes": 0
+    },
+    "pytest_broader": {
+      "name": "pytest-broader",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-X",
+        "utf8",
+        "-m",
+        "pytest",
+        "tests/tools",
+        "tests/security",
+        "tests/orchestration/test_permissions.py",
+        "tests/core/test_execution_receipts.py",
+        "tests/agents/test_absent_tool_action.py",
+        "-q"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:52:31.209033+00:00",
+      "finished_at_utc": "2026-12-23T04:56:35.508644+00:00",
+      "duration_s": 244.3,
+      "stdout_bytes": 7949,
+      "stderr_bytes": 0
+    },
+    "py_compile": {
+      "name": "py_compile",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-m",
+        "py_compile",
+        "src/openjarvis/security/capabilities.py",
+        "src/openjarvis/tools/_stubs.py",
+        "scripts/tool_inventory.py",
+        "scripts/tool_contract_matrix.py",
+        "tests/tools/test_tool_contract_matrix.py",
+        "tests/tools/test_tool_inventory.py"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:56:35.511150+00:00",
+      "finished_at_utc": "2026-12-23T04:56:35.895159+00:00",
+      "duration_s": 0.38,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0
+    },
+    "ruff": {
+      "name": "ruff",
+      "command": [
+        "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\.venv\\Scripts\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        "src/openjarvis/security/capabilities.py",
+        "src/openjarvis/tools/_stubs.py",
+        "scripts/tool_inventory.py",
+        "scripts/tool_contract_matrix.py",
+        "tests/tools/test_tool_contract_matrix.py",
+        "tests/tools/test_tool_inventory.py"
+      ],
+      "returncode": 0,
+      "started_at_utc": "2026-12-23T04:56:35.896161+00:00",
+      "finished_at_utc": "2026-12-23T04:56:36.124831+00:00",
+      "duration_s": 0.23,
+      "stdout_bytes": 19,
+      "stderr_bytes": 0
+    }
+  }
+}

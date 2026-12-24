@@ -1,0 +1,174 @@
+{
+  "mission": "OJ-P2-M02",
+  "title": "Capability/permission matrix & tool contract tests",
+  "timestamp": "20261223-083212",
+  "generated_at_utc": "2026-12-24T08:06:12.008758+00:00",
+  "file_count": 33,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 4491,
+      "sha256": "317f460b30f5acd627d5d0a1884ad95631e71a00ada0da5f69255a3983bbb009"
+    },
+    {
+      "name": "advertised-tools-after.json",
+      "bytes": 28932,
+      "sha256": "7397f7d7a5c630362e7a2af6e2aed4b734fb1c720fb38003847b6a77656b1b10"
+    },
+    {
+      "name": "advertised-tools-before.json",
+      "bytes": 28932,
+      "sha256": "7397f7d7a5c630362e7a2af6e2aed4b734fb1c720fb38003847b6a77656b1b10"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 1695,
+      "sha256": "925c8bc8dfb1417eb7bccff039ed102cccd31f9be7a347110369cbfb98a84cb9"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 3054,
+      "sha256": "895fc9aa1b2cb55b9d9206439457ceb722c9418c7b9b7a8d504b6f0d85d34119"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 4376,
+      "sha256": "3a70471d68ed1e295e5e1b787534e36ed563506600653e8d86f13c4519a64875"
+    },
+    {
+      "name": "inventory-check.stderr.txt",
+      "bytes": 822,
+      "sha256": "347c205b7955b4d8da1de0693bd90168dbfa59e62261e66f715ad87210fe44de"
+    },
+    {
+      "name": "inventory-check.stdout.txt",
+      "bytes": 8226,
+      "sha256": "c4d558785d15d84e79ffb24c82dc6cb440101be3ce2145f50ab2fd9af19529b9"
+    },
+    {
+      "name": "inventory-json.stderr.txt",
+      "bytes": 822,
+      "sha256": "347c205b7955b4d8da1de0693bd90168dbfa59e62261e66f715ad87210fe44de"
+    },
+    {
+      "name": "inventory-json.stdout.txt",
+      "bytes": 74885,
+      "sha256": "8c1325b8d2d7c9becdede6f82aaaefa41674b0384a96d3706eef1152259242a3"
+    },
+    {
+      "name": "matrix-check.stderr.txt",
+      "bytes": 822,
+      "sha256": "347c205b7955b4d8da1de0693bd90168dbfa59e62261e66f715ad87210fe44de"
+    },
+    {
+      "name": "matrix-check.stdout.txt",
+      "bytes": 216,
+      "sha256": "2a935d1c476082f647680f98d36222a8e9923ec9ce48950c851195f8be1d1d5e"
+    },
+    {
+      "name": "matrix-json.stderr.txt",
+      "bytes": 822,
+      "sha256": "347c205b7955b4d8da1de0693bd90168dbfa59e62261e66f715ad87210fe44de"
+    },
+    {
+      "name": "matrix-json.stdout.txt",
+      "bytes": 79411,
+      "sha256": "0664a8793233520231925d5bdbf1d4ffa7e704dc980036862635086b934fc690"
+    },
+    {
+      "name": "matrix-markdown.stderr.txt",
+      "bytes": 822,
+      "sha256": "347c205b7955b4d8da1de0693bd90168dbfa59e62261e66f715ad87210fe44de"
+    },
+    {
+      "name": "matrix-markdown.stdout.txt",
+      "bytes": 21979,
+      "sha256": "1bf2aaf29c88f8d0e30ef074c3ff994470e8f4e6f0acc779a899bba1f7850c87"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 8037,
+      "sha256": "d3d2d833ef24896c19eba0c1ff514a71c052f5e9c121f8a935f6752109db90eb"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 6258,
+      "sha256": "e4a8542cbaaacc94f04a67045bf8ca6510459c00ba555c77ad8f075a599c382b"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 1651,
+      "sha256": "4f21df963534a35ca62da37688ab5a5eeb4acaf1bdd1221496ac84832c54de46"
+    },
+    {
+      "name": "py_compile.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "py_compile.stdout.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest-broader.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest-broader.stdout.txt",
+      "bytes": 8053,
+      "sha256": "68da644e55d1f76f8371326c21c9b84ca8202066ba11e7e02575600c162088ce"
+    },
+    {
+      "name": "pytest-broader.txt",
+      "bytes": 8055,
+      "sha256": "7147399c7f8ae95919aef2ef2310ca960b34a8d8d68dd240e584208315599f77"
+    },
+    {
+      "name": "pytest-targeted.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "pytest-targeted.stdout.txt",
+      "bytes": 1649,
+      "sha256": "bab80f554e37929e528146a25d92b4e681f52359f7a1e35b0d3038fddcb09bfa"
+    },
+    {
+      "name": "ruff.stderr.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "ruff.stdout.txt",
+      "bytes": 20,
+      "sha256": "a4443afdcfb6d7363adb285762515ccf7cf50473b1a05c20c1a50f6bed4d26b0"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 6258,
+      "sha256": "e4a8542cbaaacc94f04a67045bf8ca6510459c00ba555c77ad8f075a599c382b"
+    },
+    {
+      "name": "tool-contract-matrix.check.md",
+      "bytes": 21836,
+      "sha256": "8fa542481c585eac16f785395df349c060b920f7de13f00a626747f8f7cfe964"
+    },
+    {
+      "name": "tool-contract-matrix.json",
+      "bytes": 79411,
+      "sha256": "0664a8793233520231925d5bdbf1d4ffa7e704dc980036862635086b934fc690"
+    },
+    {
+      "name": "tool-contract-matrix.md",
+      "bytes": 21979,
+      "sha256": "1bf2aaf29c88f8d0e30ef074c3ff994470e8f4e6f0acc779a899bba1f7850c87"
+    },
+    {
+      "name": "tool-inventory.json",
+      "bytes": 74885,
+      "sha256": "8c1325b8d2d7c9becdede6f82aaaefa41674b0384a96d3706eef1152259242a3"
+    }
+  ]
+}

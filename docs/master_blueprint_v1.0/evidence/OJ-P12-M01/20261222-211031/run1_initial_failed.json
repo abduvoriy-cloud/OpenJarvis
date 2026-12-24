@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "mission": "OJ-P12-M01",
+  "generated_at": "2026-12-22T16:15:12.695652+00:00",
+  "mode": "live",
+  "samples": 5,
+  "warmup": 1,
+  "scenarios_order": [
+    "direct",
+    "sse",
+    "planner_tool",
+    "voice_synthetic",
+    "browser",
+    "vision"
+  ],
+  "conditions": {
+    "mode": "live",
+    "model": "qwen3.5:4b",
+    "api_base": "http://127.0.0.1:8000",
+    "ollama_base": "http://127.0.0.1:11434",
+    "samples": 5,
+    "warmup": 1,
+    "host": "DESKTOP-7FD5FBN",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "cpu_count": 12,
+    "ram": {
+      "available": true,
+      "total_mb": 16087.7,
+      "used_mb": 13347.8,
+      "available_mb": 2739.9,
+      "percent": 83.0
+    },
+    "config": {
+      "path": "C:\\Users\\i7\\.freecode\\native\\data\\openjarvis\\config.toml",
+      "exists": true,
+      "sha256": "258981bb641ca377d500aec3ab98428087ea1391ddee1206636f93dae93ff1cb",
+      "mtime_utc": "2026-12-22T10:33:33.359980+00:00",
+      "bytes": 30
+    },
+    "git": {
+      "branch": "main",
+      "head": "debe666",
+      "available": true
+    },
+    "ollama_ps_before": {
+      "reachable": true,
+      "url": "http://127.0.0.1:11434/api/ps",
+      "error": null,
+      "models": [],
+      "loaded_count": 0,
+      "all_cpu_only": null,
+      "size_vram": 0
+    },
+    "ollama_ps_after": {
+      "reachable": true,
+      "url": "http://127.0.0.1:11434/api/ps",
+      "error": null,
+      "models": [
+        {
+          "name": "qwen3.5:4b",
+          "size_vram": 0,
+          "size": 3661616904
+        }
+      ],
+      "loaded_count": 1,
+      "all_cpu_only": true,
+      "size_vram": 0
+    }
+  },
+  "scenarios": {
+    "direct": {
+      "scenario": "direct",
+      "status": "PASS",
+      "simulated": false,
+      "samples": 5,
+      "errors": 0,
+      "error_samples": [],
+      "p50_ms": 12989.796,
+      "p95_ms": 17592.241,
+      "mean_ms": 13092.961,
+      "min_ms": 9046.191,
+      "max_ms": 18609.497,
+      "budget_ms": 30000.0,
+      "baseline_m6_ms": 215.0,
+      "prompt_tokens": 15,
+      "completion_tokens": 153,
+      "warmup_ms": [
+        20330.029
+      ],
+      "warmup_errors": [],
+      "conditions": {
+        "component": "ollama_http_generate",
+        "endpoint": "/api/generate",
+        "prompt": "Reply with only: ok",
+        "num_gpu": 0,
+        "warm_state": "warm_after_warmup"
+      }
+    },
+    "sse": {
+      "scenario": "sse",
+      "status": "PASS",
+      "simulated": false,
+      "samples": 5,
+      "errors": 0,
+      "error_samples": [],
+      "p50_ms": 3747.386,
+      "p95_ms": 14797.165,
+      "mean_ms": 6555.931,
+      "min_ms": 3029.888,
+      "max_ms": 17086.103,
+      "budget_ms": 20000.0,
+      "baseline_m6_ms": 5717.0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "warmup_ms": [
+        36725.911
+      ],
+      "warmup_errors": [],
+      "conditions": {
+        "component": "openjarvis_api_sse",
+        "endpoint": "/v1/chat/completions",
+        "stream": true,
+        "prompt": "Reply with only: ok",
+        "warm_state": "warm_after_warmup"
+      }
+    },
+    "planner_tool": {
+      "scenario": "planner_tool",
+      "status": "ERROR",
+      "simulated": false,
+      "samples": 0,
+      "errors": 5,
+      "error_samples": [
+        "RuntimeError: calculator returned '42.0'",
+        "RuntimeError: calculator returned '42.0'",
+        "RuntimeError: calculator returned '42.0'"
+      ],
+      "p50_ms": null,
+      "p95_ms": null,
+      "mean_ms": null,
+      "min_ms": null,
+      "max_ms": null,
+      "budget_ms": 180000.0,
+      "baseline_m6_ms": 99068.0,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "warmup_ms": [],
+      "warmup_errors": [
+        "RuntimeError: calculator returned '42.0'"
+      ],
+      "conditions": {
+        "component": "planner_parse+calculator_tool",
+        "model_invoked": false,
+        "expression": "6*7"
+      }
+    },
+    "voice_synthetic": {
+      "scenario": "voice_synthetic",
+      "status": "PASS",
+      "simulated": false,
+      "samples": 5,
+      "errors": 0,
+      "error_samples": [],
+      "p50_ms": 649.355,
+      "p95_ms": 690.93,
+      "mean_ms": 636.443,
+      "min_ms": 577.058,
+      "max_ms": 693.653,
+      "budget_ms": 60000.0,
+      "baseline_m6_ms": 21516.0,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "warmup_ms": [
+        37367.841
+      ],
+      "warmup_errors": [],
+      "conditions": {
+        "component": "kokoro_tts_synthesize",
+        "voice_id": "bm_george",
+        "phrase": "Okay."
+      }
+    },
+    "browser": {
+      "scenario": "browser",
+      "status": "PASS",
+      "simulated": false,
+      "samples": 5,
+      "errors": 0,
+      "error_samples": [],
+      "p50_ms": 30.228,
+      "p95_ms": 31.529,
+      "mean_ms": 29.879,
+      "min_ms": 28.226,
+      "max_ms": 31.647,
+      "budget_ms": 15000.0,
+      "baseline_m6_ms": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "warmup_ms": [
+        2510.657
+      ],
+      "warmup_errors": [],
+      "conditions": {
+        "component": "playwright_chromium_fixture",
+        "fixture_url": "http://127.0.0.1:<ephemeral>/",
+        "wait_for": "load",
+        "measure": "page.goto+inner_text",
+        "browser": "chromium_headless",
+        "note": "Playwright driven directly; the browser tool's SSRF guard is not bypassed"
+      }
+    },
+    "vision": {
+      "scenario": "vision",
+      "status": "PASS",
+      "simulated": false,
+      "samples": 5,
+      "errors": 0,
+      "error_samples": [],
+      "p50_ms": 1267.51,
+      "p95_ms": 1316.686,
+      "mean_ms": 1197.249,
+      "min_ms": 1015.536,
+      "max_ms": 1320.778,
+      "budget_ms": 180000.0,
+      "baseline_m6_ms": 129750.0,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "warmup_ms": [
+        1725.307
+      ],
+      "warmup_errors": [],
+      "conditions": {
+        "component": "vision_capture_screen",
+        "include_ocr": true,
+        "include_windows": false
+      }
+    }
+  },
+  "gate": {
+    "status": "FAIL",
+    "failures": [
+      {
+        "scenario": "planner_tool",
+        "reason": "errors_or_no_samples",
+        "samples": 0,
+        "errors": 5,
+        "error_samples": [
+          "RuntimeError: calculator returned '42.0'",
+          "RuntimeError: calculator returned '42.0'",
+          "RuntimeError: calculator returned '42.0'"
+        ]
+      }
+    ],
+    "thresholds": {
+      "direct": 30000.0,
+      "sse": 20000.0,
+      "planner_tool": 180000.0,
+      "voice_synthetic": 60000.0,
+      "browser": 15000.0,
+      "vision": 180000.0
+    },
+    "evaluated_scenarios": [
+      "direct",
+      "sse",
+      "planner_tool",
+      "voice_synthetic",
+      "browser",
+      "vision"
+    ],
+    "partial": false
+  }
+}

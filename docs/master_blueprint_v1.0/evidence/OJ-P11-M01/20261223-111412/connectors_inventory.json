@@ -1,0 +1,377 @@
+{
+  "registry_count": 27,
+  "source_files": [
+    "src/openjarvis/connectors/__init__.py",
+    "src/openjarvis/connectors/_stubs.py",
+    "src/openjarvis/connectors/apple_calendar.py",
+    "src/openjarvis/connectors/apple_contacts.py",
+    "src/openjarvis/connectors/apple_health.py",
+    "src/openjarvis/connectors/apple_music.py",
+    "src/openjarvis/connectors/apple_notes.py",
+    "src/openjarvis/connectors/attachment_store.py",
+    "src/openjarvis/connectors/chunker.py",
+    "src/openjarvis/connectors/dropbox.py",
+    "src/openjarvis/connectors/embedding_store.py",
+    "src/openjarvis/connectors/embeddings.py",
+    "src/openjarvis/connectors/gcalendar.py",
+    "src/openjarvis/connectors/gcontacts.py",
+    "src/openjarvis/connectors/gdrive.py",
+    "src/openjarvis/connectors/github_notifications.py",
+    "src/openjarvis/connectors/gmail.py",
+    "src/openjarvis/connectors/gmail_imap.py",
+    "src/openjarvis/connectors/google_auth.py",
+    "src/openjarvis/connectors/google_tasks.py",
+    "src/openjarvis/connectors/granola.py",
+    "src/openjarvis/connectors/hackernews.py",
+    "src/openjarvis/connectors/hybrid_search.py",
+    "src/openjarvis/connectors/imap.py",
+    "src/openjarvis/connectors/imessage.py",
+    "src/openjarvis/connectors/news_rss.py",
+    "src/openjarvis/connectors/notion.py",
+    "src/openjarvis/connectors/oauth.py",
+    "src/openjarvis/connectors/obsidian.py",
+    "src/openjarvis/connectors/oura.py",
+    "src/openjarvis/connectors/outlook.py",
+    "src/openjarvis/connectors/pipeline.py",
+    "src/openjarvis/connectors/retriever.py",
+    "src/openjarvis/connectors/scheduler.py",
+    "src/openjarvis/connectors/slack_connector.py",
+    "src/openjarvis/connectors/spotify.py",
+    "src/openjarvis/connectors/store.py",
+    "src/openjarvis/connectors/strava.py",
+    "src/openjarvis/connectors/sync_engine.py",
+    "src/openjarvis/connectors/weather.py",
+    "src/openjarvis/connectors/whatsapp.py"
+  ],
+  "connectors": [
+    {
+      "key": "apple_calendar",
+      "class": "AppleCalendarConnector",
+      "connector_id": "apple_calendar",
+      "display_name": "Apple Calendar",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/apple_calendar.py",
+      "doc": "Connector that reads events from the macOS Calendar SQLite database.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "apple_contacts",
+      "class": "AppleContactsConnector",
+      "connector_id": "apple_contacts",
+      "display_name": "Apple Contacts",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/apple_contacts.py",
+      "doc": "Connector that reads contacts from the macOS Contacts SQLite database.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "apple_health",
+      "class": "AppleHealthConnector",
+      "connector_id": "apple_health",
+      "display_name": "Apple Health",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/apple_health.py",
+      "doc": "Sync health data from Apple Health (local files only).",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "apple_music",
+      "class": "AppleMusicConnector",
+      "connector_id": "apple_music",
+      "display_name": "Apple Music",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/apple_music.py",
+      "doc": "Read tracks from the local Music.app library via AppleScript.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "apple_notes",
+      "class": "AppleNotesConnector",
+      "connector_id": "apple_notes",
+      "display_name": "Apple Notes",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/apple_notes.py",
+      "doc": "Connector that reads notes from the macOS Notes SQLite database.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "dropbox",
+      "class": "DropboxConnector",
+      "connector_id": "dropbox",
+      "display_name": "Dropbox",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/dropbox.py",
+      "doc": "Connector that syncs files from Dropbox via the REST API v2.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "gcalendar",
+      "class": "GCalendarConnector",
+      "connector_id": "gcalendar",
+      "display_name": "Google Calendar",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/gcalendar.py",
+      "doc": "Connector that syncs events from Google Calendar via the REST API v3.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "gcontacts",
+      "class": "GContactsConnector",
+      "connector_id": "gcontacts",
+      "display_name": "Google Contacts",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/gcontacts.py",
+      "doc": "Connector that syncs contacts from Google Contacts via the People API v1.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "gdrive",
+      "class": "GDriveConnector",
+      "connector_id": "gdrive",
+      "display_name": "Google Drive",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/gdrive.py",
+      "doc": "Connector that syncs files from Google Drive via the REST API v3.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "github_notifications",
+      "class": "GitHubNotificationsConnector",
+      "connector_id": "github_notifications",
+      "display_name": "GitHub Notifications",
+      "auth_type": "token",
+      "module": "src/openjarvis/connectors/github_notifications.py",
+      "doc": "Sync unread notifications from GitHub.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "gmail",
+      "class": "GmailConnector",
+      "connector_id": "gmail",
+      "display_name": "Gmail",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/gmail.py",
+      "doc": "Connector that syncs emails from Gmail via the REST API.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "gmail_imap",
+      "class": "GmailIMAPConnector",
+      "connector_id": "gmail_imap",
+      "display_name": "Gmail (IMAP)",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/gmail_imap.py",
+      "doc": "Gmail connector using IMAP + app password.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "google_tasks",
+      "class": "GoogleTasksConnector",
+      "connector_id": "google_tasks",
+      "display_name": "Google Tasks",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/google_tasks.py",
+      "doc": "Sync tasks from Google Tasks.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "granola",
+      "class": "GranolaConnector",
+      "connector_id": "granola",
+      "display_name": "Granola",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/granola.py",
+      "doc": "Connector that syncs meeting notes from Granola via the public REST API.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "hackernews",
+      "class": "HackerNewsConnector",
+      "connector_id": "hackernews",
+      "display_name": "Hacker News",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/hackernews.py",
+      "doc": "Fetch the current top stories from Hacker News.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "imap",
+      "class": "IMAPConnector",
+      "connector_id": "imap",
+      "display_name": "Email (IMAP)",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/imap.py",
+      "doc": "Generic IMAP connector for any email provider.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "imessage",
+      "class": "IMessageConnector",
+      "connector_id": "imessage",
+      "display_name": "iMessage",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/imessage.py",
+      "doc": "Connector that reads messages from the macOS Messages SQLite database.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "news_rss",
+      "class": "NewsRSSConnector",
+      "connector_id": "news_rss",
+      "display_name": "News / RSS",
+      "auth_type": "local",
+      "module": "src/openjarvis/connectors/news_rss.py",
+      "doc": "Aggregate headlines from configured RSS/Atom feeds.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "notion",
+      "class": "NotionConnector",
+      "connector_id": "notion",
+      "display_name": "Notion",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/notion.py",
+      "doc": "Connector that syncs pages from Notion via the REST API.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "obsidian",
+      "class": "ObsidianConnector",
+      "connector_id": "obsidian",
+      "display_name": "Obsidian / Markdown",
+      "auth_type": "filesystem",
+      "module": "src/openjarvis/connectors/obsidian.py",
+      "doc": "Connector that reads a local Obsidian (or plain Markdown) vault.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "oura",
+      "class": "OuraConnector",
+      "connector_id": "oura",
+      "display_name": "Oura Ring",
+      "auth_type": "token",
+      "module": "src/openjarvis/connectors/oura.py",
+      "doc": "Sync sleep, readiness, and activity data from Oura Ring.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "outlook",
+      "class": "OutlookConnector",
+      "connector_id": "outlook",
+      "display_name": "Outlook / Microsoft 365",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/outlook.py",
+      "doc": "Outlook connector using IMAP + app password.",
+      "env_vars": [],
+      "third_party_imports": []
+    },
+    {
+      "key": "slack",
+      "class": "SlackConnector",
+      "connector_id": "slack",
+      "display_name": "Slack",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/slack_connector.py",
+      "doc": "Connector that syncs channel message history from Slack via the Web API.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "spotify",
+      "class": "SpotifyConnector",
+      "connector_id": "spotify",
+      "display_name": "Spotify",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/spotify.py",
+      "doc": "Sync recently played tracks from Spotify.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "strava",
+      "class": "StravaConnector",
+      "connector_id": "strava",
+      "display_name": "Strava",
+      "auth_type": "oauth",
+      "module": "src/openjarvis/connectors/strava.py",
+      "doc": "Sync recent activities from Strava.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "weather",
+      "class": "WeatherConnector",
+      "connector_id": "weather",
+      "display_name": "Weather",
+      "auth_type": "token",
+      "module": "src/openjarvis/connectors/weather.py",
+      "doc": "Fetch current weather and short-term forecast from OpenWeatherMap.",
+      "env_vars": [],
+      "third_party_imports": [
+        "httpx"
+      ]
+    },
+    {
+      "key": "whatsapp",
+      "class": "WhatsAppConnector",
+      "connector_id": "whatsapp",
+      "display_name": "WhatsApp",
+      "auth_type": "filesystem",
+      "module": "src/openjarvis/connectors/whatsapp.py",
+      "doc": "Read WhatsApp message history from exported .txt files.",
+      "env_vars": [],
+      "third_party_imports": []
+    }
+  ]
+}

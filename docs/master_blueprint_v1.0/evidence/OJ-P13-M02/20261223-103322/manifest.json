@@ -1,0 +1,201 @@
+{
+  "mission": "OJ-P13-M02",
+  "title": "Final product acceptance & release sign-off",
+  "status": "BLOCKED",
+  "decision_label": "RELEASE ACCEPTED EMAS",
+  "timestamp": "20261223-103322",
+  "generated_at_utc": "2026-12-23T10:50:35.819009+00:00",
+  "file_count": 38,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 8854,
+      "sha256": "da7045ec6cccf86512ab0c14c6b94f3c6101d4e135687ef7da6fc0fde73fe030"
+    },
+    {
+      "name": "blockers.json",
+      "bytes": 4636,
+      "sha256": "de25627a5570aec5ea4d28d620411de0b1c4b6746118ce4cfccf3db1406a9693"
+    },
+    {
+      "name": "bp_render_checks.json",
+      "bytes": 2822,
+      "sha256": "b10c0849035bbe33bb75279f3a75641c1030e82851df60379380c2901e180682"
+    },
+    {
+      "name": "changelog_entry.md",
+      "bytes": 7000,
+      "sha256": "0b3f65fe9b5b535e9f652511f63933f42e9a4c4f50efbe22c12469dcd1d16769"
+    },
+    {
+      "name": "commands.log",
+      "bytes": 4324,
+      "sha256": "288005b6f327ea965153e7028068e5fe92d24c35336eb44e3e362d599adab180"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2616,
+      "sha256": "427b92f06f2c48ef51b795991235c89596f529e51c68fe8d804a93905ecba5d4"
+    },
+    {
+      "name": "doctor.json",
+      "bytes": 21030,
+      "sha256": "b51b0e9c57b553b467975ef3797ad281889d3833029fb20984d7e67c7bc17375"
+    },
+    {
+      "name": "doctor.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "evidence_crosscheck.json",
+      "bytes": 15601,
+      "sha256": "dd7fdeabf4d1aafec8964a1f21b82c31be3d113a1878add498ffaa71398ef883"
+    },
+    {
+      "name": "final_acceptance_report.md",
+      "bytes": 14137,
+      "sha256": "506f3eca298a20db34e3721ae3f8685d536ea47706f2d04e92a5796339046a58"
+    },
+    {
+      "name": "final_checklist.json",
+      "bytes": 5773,
+      "sha256": "048cfca8ad5107e5989ee568f4eeba3b2d763d177aeba27ef8fd854bd5b16f1d"
+    },
+    {
+      "name": "final_checklist.md",
+      "bytes": 4130,
+      "sha256": "15c3cdca73be52571dfc4c8e99281bb604d39cd73eea2afd6c59e020c81a1979"
+    },
+    {
+      "name": "final_validation.json",
+      "bytes": 8407,
+      "sha256": "2df842593cef3de8daf34bfd663af9c621b2be4ec9d9e9eb7e957b17b1cce210"
+    },
+    {
+      "name": "full_pytest.log",
+      "bytes": 27355,
+      "sha256": "8479cc9988e2069f43487640e778bd4f23f1f955cb652d60d842d79d53fd8c26"
+    },
+    {
+      "name": "full_pytest_junit.xml",
+      "bytes": 2146628,
+      "sha256": "492cf891e1109f6c407171caf85576e99748c9092b001833db208708085ea29e"
+    },
+    {
+      "name": "full_pytest_run.json",
+      "bytes": 3095,
+      "sha256": "4c683f80951596bc4cded74a1349a74c16e28f3ea191310f9d3ef04237a2729f"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 11188,
+      "sha256": "511c78f67cedf1fc2e48af82064a81b5d2ba7b7c0f72324160589d897b54afb3"
+    },
+    {
+      "name": "mission_status_snapshot.json",
+      "bytes": 7386,
+      "sha256": "5f8f353fe5994457e25b59cefa761edead7c1f2bab6c05223565c6146994150a"
+    },
+    {
+      "name": "p13m02_docs_consistency.py",
+      "bytes": 10362,
+      "sha256": "73c1d316d3864db9ea49ddf048589d317b362099d703a68c25d71cd23d9a21ec"
+    },
+    {
+      "name": "p13m02_evidence_crosscheck.py",
+      "bytes": 7153,
+      "sha256": "4f2ec97782012154b3e84603adb7bfc5769da646b7c390138bc30ad9d4ca14c5"
+    },
+    {
+      "name": "p13m02_failure_rerun.py",
+      "bytes": 2888,
+      "sha256": "224984bce5a009d5391d1042611ed26e82fde69fd0208409cb35f45a50b07494"
+    },
+    {
+      "name": "p13m02_post_state.py",
+      "bytes": 3727,
+      "sha256": "877e60b47746773932e67174d30fdf799282e727caaf891bf0e32404e54b1a41"
+    },
+    {
+      "name": "p13m02_preflight.py",
+      "bytes": 7875,
+      "sha256": "632353773414b94a33968b0ab0ee2e559ce7fcea0c7a9004e14e21d5dc78c2a3"
+    },
+    {
+      "name": "p13m02_run_full_pytest.py",
+      "bytes": 1813,
+      "sha256": "9cd9f6236b23558da84e0bf9b705a81f1ee577da072c6b657fee5d60c8c7bfc6"
+    },
+    {
+      "name": "p13m02_skip_classify.py",
+      "bytes": 3481,
+      "sha256": "421b69e89a56e595a380508f96b48db8d22e3782b6e31f3296f98a23e6535e71"
+    },
+    {
+      "name": "p13m02_traceability.py",
+      "bytes": 8634,
+      "sha256": "267c4e667212d832addf85e6bd3f806e99753a9e847f806bb344a785214ec906"
+    },
+    {
+      "name": "post-state.json",
+      "bytes": 1582,
+      "sha256": "dddfcbdd05bb9cead06888d40b59bc72b049265c56f5011b164d281f211b0294"
+    },
+    {
+      "name": "preflight.json",
+      "bytes": 2419,
+      "sha256": "ab424ba6a4e66d7de8c2d5916c87193fc581626ad90ecce07dc95e9405cec4bc"
+    },
+    {
+      "name": "pytest_failed_rerun.json",
+      "bytes": 10690,
+      "sha256": "4ab5ca1fdd6ee2fc92d8d6056453bcd88c7b7ac0316b0823c4420c1454313ba4"
+    },
+    {
+      "name": "pytest_failed_rerun.txt",
+      "bytes": 14927,
+      "sha256": "c989fcd5f3cb1d5f9d5f49a15cd3c2c1817634fb6b6c5622e8fdf657f8ae7d8c"
+    },
+    {
+      "name": "release_notes.md",
+      "bytes": 7134,
+      "sha256": "48b93a72e281685b9b7f84cf322591099480b9e197153a2469566f9ff3f8a412"
+    },
+    {
+      "name": "render.log",
+      "bytes": 3076,
+      "sha256": "7804b43c4493861c97c92425322af97bc7be538424131a4dc5a2bb85241e7f27"
+    },
+    {
+      "name": "run-summary.json",
+      "bytes": 7728,
+      "sha256": "816c18f6be67aaf47fc05cc52cd3d34a17bd8bbafec781f0e59404fbf95a5966"
+    },
+    {
+      "name": "skip_classification.json",
+      "bytes": 7794,
+      "sha256": "075b5626d6fe4340b2a6ffe553ca3c09e66ed8d0569edade6381d55667d8557c"
+    },
+    {
+      "name": "status.json",
+      "bytes": 1388,
+      "sha256": "df5ec60af95693d94201f2705519cf7d1d82963b9645c591aed0f48cf740fdff"
+    },
+    {
+      "name": "status.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "traceability_22_sections.json",
+      "bytes": 10274,
+      "sha256": "0ad5ce481aba8c3df482a06eafa3f6254d58b7c900948d15d1eff3873c9bedb8"
+    },
+    {
+      "name": "traceability_22_sections.md",
+      "bytes": 6890,
+      "sha256": "86ad179200bb7674722caf775987ad7ae66b3dd01de88d02b6490fc77fa09da2"
+    }
+  ]
+}

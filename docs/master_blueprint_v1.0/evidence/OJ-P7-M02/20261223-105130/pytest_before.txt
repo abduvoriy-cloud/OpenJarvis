@@ -1,0 +1,270 @@
+FFFFF..FFFFFFFFFFF.                                                      [100%]
+================================== FAILURES ===================================
+______ test_verification_claim_rule_requires_at_least_one_verified_tool _______
+
+    def test_verification_claim_rule_requires_at_least_one_verified_tool():
+>       from openjarvis.core.verification import (
+            verification_claim_allowed,
+            verification_status_label,
+        )
+E       ImportError: cannot import name 'verification_claim_allowed' from 'openjarvis.core.verification' (C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\core\verification.py)
+
+tests\orchestration\test_receipts.py:184: ImportError
+______ test_a_verified_claim_without_any_verified_receipt_is_unsupported ______
+
+    def test_a_verified_claim_without_any_verified_receipt_is_unsupported():
+>       from openjarvis.orchestration.consistency import (
+            check_verification_claims,
+            verification_claims_in,
+        )
+E       ImportError: cannot import name 'check_verification_claims' from 'openjarvis.orchestration.consistency' (C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\orchestration\consistency.py)
+
+tests\orchestration\test_receipts.py:206: ImportError
+______ test_negated_and_machine_notice_verification_words_are_not_claims ______
+
+    def test_negated_and_machine_notice_verification_words_are_not_claims():
+>       from openjarvis.orchestration.consistency import (
+            check_verification_claims,
+            verification_claims_in,
+        )
+E       ImportError: cannot import name 'check_verification_claims' from 'openjarvis.orchestration.consistency' (C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\orchestration\consistency.py)
+
+tests\orchestration\test_receipts.py:229: ImportError
+____ test_a_verified_claim_is_consistent_when_a_receipt_backed_call_exists ____
+
+    def test_a_verified_claim_is_consistent_when_a_receipt_backed_call_exists():
+>       from openjarvis.orchestration.consistency import (
+            check_verification_claims,
+            verification_claims_in,
+        )
+E       ImportError: cannot import name 'check_verification_claims' from 'openjarvis.orchestration.consistency' (C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\orchestration\consistency.py)
+
+tests\orchestration\test_receipts.py:248: ImportError
+______________________ test_empty_answer_makes_no_claim _______________________
+
+    def test_empty_answer_makes_no_claim():
+>       from openjarvis.orchestration.consistency import check_verification_claims
+E       ImportError: cannot import name 'check_verification_claims' from 'openjarvis.orchestration.consistency' (C:\Users\i7\AppData\Local\OpenJarvis\src\src\openjarvis\orchestration\consistency.py)
+
+tests\orchestration\test_receipts.py:265: ImportError
+_____ test_coordinator_denies_a_verified_claim_when_tools_are_unverified ______
+
+    def test_coordinator_denies_a_verified_claim_when_tools_are_unverified():
+        result = _run(
+            "The calculation was independently verified: 42.",
+            tool_results=[_unverified("42")],
+        )
+        # The model's words are kept; one machine-generated note is appended.
+>       assert "independently verified: 42" in result.answer
+E       AssertionError: assert 'independently verified: 42' in 'I could not complete that: step 1 (unassigned) failed: no specialist agent available'
+E        +  where 'I could not complete that: step 1 (unassigned) failed: no specialist agent available' = OrchestrationResult(goal='compute the result', plan=Plan(goal='compute the result', steps=(PlanStep(index=1, goal='com...332, 'synthesis_ms': 0.206, 'total_ms': 0.564}, model_health={}, response_model='', response_model_source='unreported').answer
+
+tests\orchestration\test_receipts.py:298: AssertionError
+________ test_coordinator_denies_a_verified_claim_for_a_forged_receipt ________
+
+    def test_coordinator_denies_a_verified_claim_for_a_forged_receipt():
+        result = _run(
+            "The calculator result 1776 is verified.",
+            tool_results=[_forged_verified("1776")],
+        )
+>       assert "no tool call" in result.answer.lower()
+E       AssertionError: assert 'no tool call' in 'i could not complete that: step 1 (unassigned) failed: no specialist agent available'
+E        +  where 'i could not complete that: step 1 (unassigned) failed: no specialist agent available' = <built-in method lower of str object at 0x0000020F7CCD75B0>()
+E        +    where <built-in method lower of str object at 0x0000020F7CCD75B0> = 'I could not complete that: step 1 (unassigned) failed: no specialist agent available'.lower
+E        +      where 'I could not complete that: step 1 (unassigned) failed: no specialist agent available' = OrchestrationResult(goal='compute the result', plan=Plan(goal='compute the result', steps=(PlanStep(index=1, goal='com...0.19, 'synthesis_ms': 0.073, 'total_ms': 0.28}, model_health={}, response_model='', response_model_source='unreported').answer
+
+tests\orchestration\test_receipts.py:310: AssertionError
+_____ test_coordinator_keeps_a_verified_claim_when_a_real_receipt_exists ______
+
+    def test_coordinator_keeps_a_verified_claim_when_a_real_receipt_exists():
+        result = _run(
+            "The verified result is 1776.",
+            tool_results=[_verified_calculator("1776")],
+        )
+>       assert result.verification_claims["consistent"] is True
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'OrchestrationResult' object has no attribute 'verification_claims'
+
+tests\orchestration\test_receipts.py:321: AttributeError
+_____ test_unsupported_verification_claim_surfaces_in_the_shared_summary ______
+
+    def test_unsupported_verification_claim_surfaces_in_the_shared_summary():
+        result = _run(
+            "The outcome was verified: 42.",
+            tool_results=[_unverified("42")],
+        )
+        summary = summarise_orchestration({"orchestration": result.to_dict()})
+        claims = summary.get("verification_claims")
+>       assert isinstance(claims, dict)
+E       assert False
+E        +  where False = isinstance(None, dict)
+
+tests\orchestration\test_receipts.py:335: AssertionError
+___________ test_coordinator_flags_an_invented_source_in_the_answer ___________
+
+    def test_coordinator_flags_an_invented_source_in_the_answer():
+        page = _retrieved(
+            "https://example.test/wall",
+            "Berlin Wall\n\nThe Berlin Wall fell on 9 November 1989.",
+        )
+        result = _run(
+            "According to https://ghost.example/page, the Berlin Wall fell in 1989.",
+            tool_results=[page],
+            goal="When did the Berlin Wall fall?",
+        )
+>       assert result.research["unknown_citations"] == ["https://ghost.example/page"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'unknown_citations'
+
+tests\orchestration\test_receipts.py:354: KeyError
+______________ test_research_flags_a_cited_url_the_run_never_saw ______________
+
+    def test_research_flags_a_cited_url_the_run_never_saw():
+        tool_results = [
+            _receipt_result(
+                SourceProvenance(url="https://example.test/read", status=SOURCE_RETRIEVED)
+            )
+        ]
+        answer = (
+            "According to https://invented.example/claim, X is true. "
+            "See https://example.test/read for the full page."
+        )
+        check = check_research(answer, tool_results)
+        assert check.checked is True
+>       assert check.unknown_citations == ["https://invented.example/claim"]
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'ResearchCheck' object has no attribute 'unknown_citations'
+
+tests\orchestration\test_receipts.py:375: AttributeError
+____________ test_research_known_retrieved_citation_is_not_unknown ____________
+
+    def test_research_known_retrieved_citation_is_not_unknown():
+        tool_results = [
+            _receipt_result(
+                SourceProvenance(url="https://example.test/read", status=SOURCE_RETRIEVED)
+            )
+        ]
+        check = check_research("See https://example.test/read for details.", tool_results)
+>       assert check.unknown_citations == []
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'ResearchCheck' object has no attribute 'unknown_citations'
+
+tests\orchestration\test_receipts.py:390: AttributeError
+______ test_research_mention_caveat_still_wins_for_search_only_citations ______
+
+    def test_research_mention_caveat_still_wins_for_search_only_citations():
+        tool_results = [
+            _receipt_result(
+                SourceProvenance(
+                    url="https://example.test/notes",
+                    status=SOURCE_SEARCH_RESULT_ONLY,
+                )
+            )
+        ]
+        check = check_research(
+            "According to https://example.test/notes, the release adds X.", tool_results
+        )
+        assert check.unretrieved_citations == ["https://example.test/notes"]
+>       assert check.unknown_citations == []
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'ResearchCheck' object has no attribute 'unknown_citations'
+
+tests\orchestration\test_receipts.py:408: AttributeError
+______ test_an_unknown_cited_url_is_not_supported_by_an_unrelated_source ______
+
+    def test_an_unknown_cited_url_is_not_supported_by_an_unrelated_source():
+        from openjarvis.orchestration.relevance import assess_research
+    
+        page = _retrieved(
+            "https://example.test/wall",
+            "Berlin Wall\n\nThe Berlin Wall fell on 9 November 1989.",
+        )
+        answer = (
+            "According to https://ghost.example/history, the Berlin Wall fell in "
+            "November 1989."
+        )
+        assessment = assess_research("When did the Berlin Wall fall?", answer, [page])
+        assert assessment.claims
+        claim = assessment.claims[0]
+>       assert claim.verification == "cited_unretrieved"
+E       AssertionError: assert 'weak' == 'cited_unretrieved'
+E         
+E         - cited_unretrieved
+E         + weak
+
+tests\orchestration\test_receipts.py:426: AssertionError
+_________________ test_trace_records_a_bounded_evidence_block _________________
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1184/test_trace_records_a_bounded_e0')
+
+    def test_trace_records_a_bounded_evidence_block(tmp_path: Path):
+        store = TraceStore(tmp_path / "traces.db")
+        collector = TraceCollector(
+            _TraceAgent(_orchestration_metadata()), store=store
+        )
+        collector.run("what did the tools establish?")
+    
+        trace = collector.last_trace
+        assert trace is not None
+        evidence = trace.metadata.get("evidence")
+>       assert isinstance(evidence, dict)
+E       assert False
+E        +  where False = isinstance(None, dict)
+
+tests\orchestration\test_receipts.py:484: AssertionError
+____________ test_trace_evidence_never_upgrades_an_unverified_run _____________
+
+tmp_path = WindowsPath('C:/Users/i7/AppData/Local/Temp/openjarvis-pytest-temproot/pytest-of-i7/pytest-1184/test_trace_evidence_never_upgr0')
+
+    def test_trace_evidence_never_upgrades_an_unverified_run(tmp_path: Path):
+        store = TraceStore(tmp_path / "traces.db")
+        metadata = _orchestration_metadata(
+            verified=False,
+            steps=[
+                {
+                    "step": {"step": 1},
+                    "agent": "receipt_agent",
+                    "verified_tools": 0,
+                    "failed_tools": 0,
+                    "unverified_tools": 1,
+                }
+            ],
+        )
+        collector = TraceCollector(_TraceAgent(metadata), store=store)
+        collector.run("unverified run")
+    
+        trace = collector.last_trace
+        assert trace is not None
+>       evidence = trace.metadata["evidence"]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'evidence'
+
+tests\orchestration\test_receipts.py:518: KeyError
+============================== warnings summary ===============================
+tests\conftest.py:173
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:173: UserWarning: The pytest cache directory C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache is not writable by this account, so the run cache is kept in C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-cache-src instead (--lf and --ff still work, against that directory). To restore the default, delete C:\Users\i7\AppData\Local\OpenJarvis\src\.pytest_cache and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+tests\conftest.py:105
+  C:\Users\i7\AppData\Local\OpenJarvis\src\tests\conftest.py:105: UserWarning: The pytest temp root C:\Users\i7\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under C:\Users\i7\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete C:\Users\i7\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/orchestration/test_receipts.py::test_verification_claim_rule_requires_at_least_one_verified_tool
+FAILED tests/orchestration/test_receipts.py::test_a_verified_claim_without_any_verified_receipt_is_unsupported
+FAILED tests/orchestration/test_receipts.py::test_negated_and_machine_notice_verification_words_are_not_claims
+FAILED tests/orchestration/test_receipts.py::test_a_verified_claim_is_consistent_when_a_receipt_backed_call_exists
+FAILED tests/orchestration/test_receipts.py::test_empty_answer_makes_no_claim
+FAILED tests/orchestration/test_receipts.py::test_coordinator_denies_a_verified_claim_when_tools_are_unverified
+FAILED tests/orchestration/test_receipts.py::test_coordinator_denies_a_verified_claim_for_a_forged_receipt
+FAILED tests/orchestration/test_receipts.py::test_coordinator_keeps_a_verified_claim_when_a_real_receipt_exists
+FAILED tests/orchestration/test_receipts.py::test_unsupported_verification_claim_surfaces_in_the_shared_summary
+FAILED tests/orchestration/test_receipts.py::test_coordinator_flags_an_invented_source_in_the_answer
+FAILED tests/orchestration/test_receipts.py::test_research_flags_a_cited_url_the_run_never_saw
+FAILED tests/orchestration/test_receipts.py::test_research_known_retrieved_citation_is_not_unknown
+FAILED tests/orchestration/test_receipts.py::test_research_mention_caveat_still_wins_for_search_only_citations
+FAILED tests/orchestration/test_receipts.py::test_an_unknown_cited_url_is_not_supported_by_an_unrelated_source
+FAILED tests/orchestration/test_receipts.py::test_trace_records_a_bounded_evidence_block
+FAILED tests/orchestration/test_receipts.py::test_trace_evidence_never_upgrades_an_unverified_run
+16 failed, 3 passed, 2 warnings in 9.52s

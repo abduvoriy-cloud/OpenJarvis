@@ -1,0 +1,16 @@
+﻿{
+  "published": {
+    "name": "ollama",
+    "state": "READY",
+    "reason": "ttl simulation",
+    "updated_at": 1797954077.023169,
+    "ttl": 0.2,
+    "age_seconds": 0.4,
+    "stale": false,
+    "details": {}
+  },
+  "fresh_state": "READY",
+  "stale_state": "UNKNOWN",
+  "stale_reason": "stale: last update 0s ago exceeds ttl 0.2s",
+  "stale_flag": true
+}

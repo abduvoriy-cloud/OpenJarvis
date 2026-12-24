@@ -1,0 +1,35 @@
+{
+  "mission": "OJ-P6-M02",
+  "title": "File/workspace/app automation safety hardening",
+  "captured_at_utc": "2026-12-23T05:34:09.516248+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe66644223943788c843e1c5341b3e421c9f10",
+    "porcelain_total": 708,
+    "modified": 339,
+    "untracked": 369,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "touched_file_git_status": {
+    "src/openjarvis/tools/_safe_file_write.py": "?? src/openjarvis/tools/_safe_file_write.py",
+    "src/openjarvis/tools/_workspace.py": "?? src/openjarvis/tools/_workspace.py",
+    "src/openjarvis/tools/_paths.py": "M src/openjarvis/tools/_paths.py",
+    "src/openjarvis/tools/file_write.py": "M src/openjarvis/tools/file_write.py",
+    "src/openjarvis/computer/files.py": "?? src/openjarvis/computer/files.py",
+    "tests/tools/test_safe_file_write.py": "?? tests/tools/test_safe_file_write.py"
+  },
+  "destructive_git_used": false,
+  "simulated_probe": true,
+  "notes": [
+    "All tests and probes use isolated temporary directories; no real user files or desktop touched.",
+    "Windows symlink creation test skipped honestly: host filesystem refused symlink creation (privilege).",
+    "NTFS alternate data stream and junction cases exercised live on Windows."
+  ]
+}

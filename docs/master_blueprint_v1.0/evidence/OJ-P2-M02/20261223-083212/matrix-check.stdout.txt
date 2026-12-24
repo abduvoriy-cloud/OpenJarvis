@@ -1,0 +1,2 @@
+wrote C:\Users\i7\AppData\Local\OpenJarvis\src\docs\master_blueprint_v1.0\evidence\OJ-P2-M02\20261223-083212\tool-contract-matrix.check.md
+MATRIX_OK: 91 advertised rows, 61 consequential, 30 read, 59 valid schemas

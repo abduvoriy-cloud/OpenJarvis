@@ -1,0 +1,488 @@
+﻿[
+  {
+    "name": "Python version",
+    "status": "ok",
+    "message": "3.12.10",
+    "details": null
+  },
+  {
+    "name": "Config file",
+    "status": "ok",
+    "message": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "details": null
+  },
+  {
+    "name": "Config parsing",
+    "status": "ok",
+    "message": "Config loaded successfully",
+    "details": null
+  },
+  {
+    "name": "Engine: apple_fm",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: cloud",
+    "status": "info",
+    "message": "Remote or unknown endpoint \u2014 not probed (use --probe-remote)",
+    "details": null
+  },
+  {
+    "name": "Engine: exo",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: gemma_cpp",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: lemonade",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: litellm",
+    "status": "info",
+    "message": "Remote or unknown endpoint \u2014 not probed (use --probe-remote)",
+    "details": null
+  },
+  {
+    "name": "Engine: llamacpp",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: lmstudio",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: mlx",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: nexa",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: nim",
+    "status": "info",
+    "message": "Remote or unknown endpoint \u2014 not probed (use --probe-remote)",
+    "details": null
+  },
+  {
+    "name": "Engine: ollama",
+    "status": "ok",
+    "message": "Reachable",
+    "details": null
+  },
+  {
+    "name": "Engine: sglang",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: uzu",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Engine: vllm",
+    "status": "warn",
+    "message": "Unreachable",
+    "details": null
+  },
+  {
+    "name": "Models: ollama",
+    "status": "ok",
+    "message": "qwen3.5:4b, qwen3.5:9b, qwen3.5:2b",
+    "details": null
+  },
+  {
+    "name": "Default model",
+    "status": "ok",
+    "message": "qwen3.5:4b (on ollama)",
+    "details": null
+  },
+  {
+    "name": "Optional: REST API server",
+    "status": "ok",
+    "message": "Installed",
+    "details": null
+  },
+  {
+    "name": "Optional: SFT/GRPO training",
+    "status": "ok",
+    "message": "Installed",
+    "details": null
+  },
+  {
+    "name": "Optional: NVIDIA energy monitoring",
+    "status": "ok",
+    "message": "Installed",
+    "details": null
+  },
+  {
+    "name": "Optional: AMD energy monitoring",
+    "status": "warn",
+    "message": "Not installed (openjarvis[energy-amd])",
+    "details": null
+  },
+  {
+    "name": "Optional: ColBERT memory backend",
+    "status": "warn",
+    "message": "Not installed (openjarvis[memory-colbert])",
+    "details": null
+  },
+  {
+    "name": "Optional: Apple Silicon energy monitoring",
+    "status": "warn",
+    "message": "Not installed (openjarvis[energy-apple])",
+    "details": null
+  },
+  {
+    "name": "Optional: Apple Foundation Models (AFM 3)",
+    "status": "warn",
+    "message": "Not installed (openjarvis[afm])",
+    "details": null
+  },
+  {
+    "name": "Speech backend",
+    "status": "ok",
+    "message": "faster-whisper ready",
+    "details": null
+  },
+  {
+    "name": "Voice capabilities",
+    "status": "ok",
+    "message": "wake, capture, STT and TTS ready",
+    "details": null
+  },
+  {
+    "name": "Node.js",
+    "status": "ok",
+    "message": "v26.13.1",
+    "details": null
+  },
+  {
+    "name": "Security profile",
+    "status": "ok",
+    "message": "Profile 'personal' active",
+    "details": null
+  },
+  {
+    "name": "Credential storage",
+    "status": "ok",
+    "message": "No stored credentials yet",
+    "details": null
+  },
+  {
+    "name": "Tool verification",
+    "status": "ok",
+    "message": "40 tools can prove their effect; the rest report not_verified",
+    "details": "apply_patch.read_back, browser_click.state_digest, browser_extract.reread_digest, browser_navigate.reread_digest, browser_screenshot.file_digest, browser_type.readback_value, browser_fill.readback_value, browser_open.reread_digest, browser_read.reread_digest, browser_search.reread_digest, calculator.recompute, code_interpreter.read_back, desktop_activate.state_digest, desktop_capture.capture_digest, desktop_click.state_digest, desktop_context.observation_digest, desktop_move.cursor_position, desktop_screen.observation_digest, desktop_scroll.state_digest, desktop_type.field_readback, desktop_understand.observation_digest, docker_shell_exec.read_back, file_read.read_back, file_write.read_back, git_commit.read_back, http_request.refetch_digest, kg_add_entity.read_back, kg_add_relation.read_back, memory_manage.read_back, queue_action.read_back, record_decision.read_back, reminder_cancel.read_back, reminder_create.read_back, shell_exec.read_back, skill_manage.read_back, user_profile_manage.read_back, workspace_analyze.state_read_back, workspace_list.state_read_back, workspace_read.read_back, workspace_search.matches_read_back"
+  },
+  {
+    "name": "Browser automation",
+    "status": "ok",
+    "message": "Playwright is installed",
+    "details": "The Chromium binary is installed separately: python -m playwright install chromium"
+  },
+  {
+    "name": "Verifier: apply_patch.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.apply_patch.ApplyPatchTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_click.state_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=1 failed=0",
+    "details": "openjarvis.tools.browser.BrowserClickTool | last outcome 3h ago | 1 sample(s) in 24h | only 1 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_extract.reread_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=1 failed=0",
+    "details": "openjarvis.tools.browser.BrowserExtractTool | last outcome 3h ago | 1 sample(s) in 24h | only 1 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_fill.readback_value",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.browser_intelligence.BrowserFillTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_navigate.reread_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=1 failed=0",
+    "details": "openjarvis.tools.browser.BrowserNavigateTool | last outcome 3h ago | 1 sample(s) in 24h | only 1 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_open.reread_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.browser_intelligence.BrowserOpenTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_read.reread_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.browser_intelligence.BrowserReadTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_screenshot.file_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=1 failed=0",
+    "details": "openjarvis.tools.browser.BrowserScreenshotTool | last outcome 3h ago | 1 sample(s) in 24h | only 1 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_search.reread_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.browser_intelligence.BrowserSearchTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: browser_type.readback_value",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=1 failed=0",
+    "details": "openjarvis.tools.browser.BrowserTypeTool | last outcome 3h ago | 1 sample(s) in 24h | only 1 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: calculator.recompute",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (observed), verified=2 failed=0",
+    "details": "openjarvis.tools.calculator.CalculatorTool | last outcome 70m ago | 2 sample(s) in 24h | only 2 verified outcome(s); 3 needed | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: code_interpreter.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.code_interpreter.CodeInterpreterTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_activate.state_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopActivateTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_capture.capture_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopCaptureTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_click.state_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopClickTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_context.observation_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopContextTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_move.cursor_position",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopMoveTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_screen.observation_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopScreenTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_scroll.state_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopScrollTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_type.field_readback",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopTypeTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: desktop_understand.observation_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.desktop.DesktopUnderstandTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: docker_shell_exec.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.docker_shell_exec.DockerShellExecTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: file_read.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.file_read.FileReadTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: file_write.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.file_write.FileWriteTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: git_commit.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.git_tool.GitCommitTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: http_request.refetch_digest",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.http_request.HttpRequestTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: kg_add_entity.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.knowledge_tools.KGAddEntityTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: kg_add_relation.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.knowledge_tools.KGAddRelationTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: memory_manage.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.memory_manage.MemoryManageTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: queue_action.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.proactive_tools.QueueActionTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: record_decision.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.proactive_tools.RecordDecisionTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: reminder_cancel.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.reminder_tools.ReminderCancelTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: reminder_create.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.reminder_tools.ReminderCreateTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: shell_exec.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.shell_exec.ShellExecTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: skill_manage.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.skill_manage.SkillManageTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: user_profile_manage.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.user_profile_manage.UserProfileManageTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: workspace_analyze.state_read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.workspace_analyze.WorkspaceAnalyzeTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: workspace_list.state_read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.workspace_list.WorkspaceListTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: workspace_read.read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.workspace_read.WorkspaceReadTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Verifier: workspace_search.matches_read_back",
+    "status": "warn",
+    "message": "UNKNOWN, timeout=30s (default), verified=0 failed=0",
+    "details": "openjarvis.tools.workspace_search.WorkspaceSearchTool | 0 sample(s) in 24h | no verification outcome recorded in the last 24h | status registry: no fresh component evidence"
+  },
+  {
+    "name": "Status: api",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: ollama",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: gui",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: wake",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: memory",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: browser",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  },
+  {
+    "name": "Status: vision",
+    "status": "warn",
+    "message": "UNKNOWN - no status published",
+    "details": "ttl=120s | never published"
+  }
+]

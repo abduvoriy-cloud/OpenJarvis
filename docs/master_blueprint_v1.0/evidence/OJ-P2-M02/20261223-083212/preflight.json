@@ -1,0 +1,73 @@
+{
+  "mission": "OJ-P2-M02",
+  "title": "Capability/permission matrix & tool contract tests",
+  "captured_at_utc": "2026-12-23T03:33:35.244708+00:00",
+  "git": {
+    "branch": "main",
+    "head": "debe666",
+    "porcelain_total": 705,
+    "modified": 339,
+    "untracked": 366,
+    "staged": 0
+  },
+  "config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "exists": true,
+    "bytes": 1352,
+    "sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+    "mutated_by_mission": false
+  },
+  "dependencies": {
+    "OJ-P2-M01": "DONE",
+    "OJ-P2-M02_status": "NEXT",
+    "gate_open": true
+  },
+  "inventory_before": {
+    "advertised_total": 91,
+    "advertised_sources": {
+      "tool": 61,
+      "channel": 30
+    },
+    "registry_tools": 81,
+    "registry_channels": 30,
+    "canonical_capability_entries": 90,
+    "advertised_without_canonical_entry": [
+      "bluebubbles",
+      "browser",
+      "desktop",
+      "discord",
+      "email",
+      "feishu",
+      "gmail",
+      "google_chat",
+      "irc",
+      "line",
+      "mastodon",
+      "matrix",
+      "mattermost",
+      "messenger",
+      "nostr",
+      "reddit",
+      "rocketchat",
+      "sendblue",
+      "signal",
+      "slack",
+      "teams",
+      "telegram",
+      "twilio",
+      "twitch",
+      "twitter",
+      "viber",
+      "webchat",
+      "webhook",
+      "whatsapp",
+      "whatsapp_baileys",
+      "xmpp",
+      "zulip"
+    ]
+  },
+  "tests": {
+    "pytest": "C:/Users/i7/AppData/Local/OpenJarvis/src/.venv/Scripts/python.exe",
+    "python_version": "3.12.10"
+  }
+}

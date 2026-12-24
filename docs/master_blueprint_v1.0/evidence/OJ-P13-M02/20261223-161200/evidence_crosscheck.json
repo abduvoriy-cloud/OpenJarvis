@@ -1,0 +1,635 @@
+{
+  "mission_count": 29,
+  "status_counts": {
+    "DONE": 29
+  },
+  "missions": {
+    "OJ-P0-M01": {
+      "number": 1,
+      "title": "Repository baseline, invariants & non-destructive snapshot",
+      "phase": "Phase 0",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": []
+    },
+    "OJ-P0-M02": {
+      "number": 2,
+      "title": "Master Blueprint v1.0 documentation baseline",
+      "phase": "Phase 0",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P0-M01"
+      ]
+    },
+    "OJ-P0-M03": {
+      "number": 3,
+      "title": "Rollback, backup & evidence retention rehearsal",
+      "phase": "Phase 0",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P0-M02"
+      ]
+    },
+    "OJ-P1-M01": {
+      "number": 4,
+      "title": "Core pipeline & orchestration audit verification",
+      "phase": "Phase 1",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P0-M01"
+      ]
+    },
+    "OJ-P1-M02": {
+      "number": 5,
+      "title": "Direct-chat fast path implementation & benchmark",
+      "phase": "Phase 1",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P1-M01"
+      ]
+    },
+    "OJ-P2-M01": {
+      "number": 6,
+      "title": "Tool registry parity & inventory reconciliation",
+      "phase": "Phase 2",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P1-M01"
+      ]
+    },
+    "OJ-P2-M02": {
+      "number": 7,
+      "title": "Capability/permission matrix & tool contract tests",
+      "phase": "Phase 2",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P3-M01": {
+      "number": 8,
+      "title": "Persistent memory, recall & extraction verification",
+      "phase": "Phase 3",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P1-M01"
+      ]
+    },
+    "OJ-P3-M02": {
+      "number": 9,
+      "title": "Context/goals/tasks/ops integration evidence",
+      "phase": "Phase 3",
+      "status": "DONE",
+      "priority": "Medium",
+      "dependencies": [
+        "OJ-P3-M01"
+      ]
+    },
+    "OJ-P4-M01": {
+      "number": 10,
+      "title": "Computer engine planner/safety/approval verification",
+      "phase": "Phase 4",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P4-M02": {
+      "number": 11,
+      "title": "Desktop UIA grounding, stale-ID recovery & retry policy",
+      "phase": "Phase 4",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P4-M01"
+      ]
+    },
+    "OJ-P5-M01": {
+      "number": 12,
+      "title": "Vision capture/OCR/provider verification",
+      "phase": "Phase 5",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P5-M02": {
+      "number": 13,
+      "title": "Vision latency & reliability hardening",
+      "phase": "Phase 5",
+      "status": "DONE",
+      "priority": "Medium",
+      "dependencies": [
+        "OJ-P5-M01",
+        "OJ-P12-M01"
+      ]
+    },
+    "OJ-P6-M01": {
+      "number": 14,
+      "title": "Playwright browser automation verification",
+      "phase": "Phase 6",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P6-M02": {
+      "number": 15,
+      "title": "File/workspace/app automation safety hardening",
+      "phase": "Phase 6",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P6-M01",
+        "OJ-P4-M01"
+      ]
+    },
+    "OJ-P7-M01": {
+      "number": 16,
+      "title": "Orchestration planner/coordinator verification",
+      "phase": "Phase 7",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P1-M01",
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P7-M02": {
+      "number": 17,
+      "title": "Tool receipt, verification & synthesis consistency hardening",
+      "phase": "Phase 7",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P7-M01",
+        "OJ-P9-M01"
+      ]
+    },
+    "OJ-P8-M01": {
+      "number": 18,
+      "title": "Wake/STT/LLM/TTS/stop synthetic loop verification",
+      "phase": "Phase 8",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P4-M01"
+      ]
+    },
+    "OJ-P8-M02": {
+      "number": 19,
+      "title": "Real-microphone acceptance, wake tuning & barge-in",
+      "phase": "Phase 8",
+      "status": "DONE",
+      "priority": "Medium",
+      "dependencies": [
+        "OJ-P8-M01",
+        "OJ-P9-M01"
+      ]
+    },
+    "OJ-P9-M01": {
+      "number": 20,
+      "title": "Approval/plan-hash/permission boundary verification",
+      "phase": "Phase 9",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P2-M01",
+        "OJ-P7-M01"
+      ]
+    },
+    "OJ-P9-M02": {
+      "number": 21,
+      "title": "Runtime status publisher & honest UNKNOWN reporting",
+      "phase": "Phase 9",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P9-M01"
+      ]
+    },
+    "OJ-P10-M01": {
+      "number": 22,
+      "title": "GUI 7-route runtime verification",
+      "phase": "Phase 10",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P1-M02"
+      ]
+    },
+    "OJ-P10-M02": {
+      "number": 23,
+      "title": "Session API repair & canonical session-store parity",
+      "phase": "Phase 10",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P10-M01",
+        "OJ-P0-M03"
+      ]
+    },
+    "OJ-P11-M01": {
+      "number": 24,
+      "title": "Channels/connectors/MCP/skills inventory verification",
+      "phase": "Phase 11",
+      "status": "DONE",
+      "priority": "Medium",
+      "dependencies": [
+        "OJ-P2-M01"
+      ]
+    },
+    "OJ-P11-M02": {
+      "number": 25,
+      "title": "Extensibility/plugin contract & MCP pilot",
+      "phase": "Phase 11",
+      "status": "DONE",
+      "priority": "Medium",
+      "dependencies": [
+        "OJ-P11-M01",
+        "OJ-P9-M01"
+      ]
+    },
+    "OJ-P12-M01": {
+      "number": 26,
+      "title": "Performance baseline, P95 & regression gate",
+      "phase": "Phase 12",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P1-M02",
+        "OJ-P7-M01"
+      ]
+    },
+    "OJ-P12-M02": {
+      "number": 27,
+      "title": "Reliability, flake recovery & full regression gate",
+      "phase": "Phase 12",
+      "status": "DONE",
+      "priority": "High",
+      "dependencies": [
+        "OJ-P12-M01",
+        "OJ-P10-M02"
+      ]
+    },
+    "OJ-P13-M01": {
+      "number": 28,
+      "title": "Final integration scenarios A–G",
+      "phase": "Phase 13",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P2-M02",
+        "OJ-P4-M02",
+        "OJ-P5-M02",
+        "OJ-P6-M02",
+        "OJ-P7-M02",
+        "OJ-P8-M02",
+        "OJ-P9-M02",
+        "OJ-P10-M02",
+        "OJ-P11-M02",
+        "OJ-P12-M02"
+      ]
+    },
+    "OJ-P13-M02": {
+      "number": 29,
+      "title": "Final product acceptance & release sign-off",
+      "phase": "Phase 13",
+      "status": "DONE",
+      "priority": "Critical",
+      "dependencies": [
+        "OJ-P13-M01"
+      ]
+    }
+  },
+  "dependency_issues": [],
+  "dependency_gate_ok": true,
+  "tracker_evidence_refs": 15,
+  "blueprint_evidence_refs": 14,
+  "missing_evidence_refs": [],
+  "evidence_refs_ok": true,
+  "evidence_dirs": [
+    {
+      "mission": "OJ-P0-M03",
+      "timestamp": "20261222-200531",
+      "file_count": 6,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": false,
+      "has_run_summary": false,
+      "manifest": {
+        "present": true,
+        "kind": "backup_snapshot_manifest",
+        "listed": 44,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P10-M02",
+      "timestamp": "20261222-201908",
+      "file_count": 7,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": false,
+      "manifest": {
+        "present": false,
+        "kind": null,
+        "listed": 0,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P11-M01",
+      "timestamp": "20261223-111412",
+      "file_count": 20,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 19,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P11-M02",
+      "timestamp": "20261223-115919",
+      "file_count": 22,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 21,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P12-M01",
+      "timestamp": "20261222-211031",
+      "file_count": 23,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": false,
+      "manifest": {
+        "present": false,
+        "kind": null,
+        "listed": 0,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P12-M02",
+      "timestamp": "20261222-214009",
+      "file_count": 35,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": false,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 34,
+        "missing": [],
+        "mismatches": [
+          "final_validation.json"
+        ]
+      }
+    },
+    {
+      "mission": "OJ-P13-M01",
+      "timestamp": "20261223-090317",
+      "file_count": 40,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 39,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P13-M02",
+      "timestamp": "20261223-094337",
+      "file_count": 39,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 38,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P13-M02",
+      "timestamp": "20261223-101940",
+      "file_count": 16,
+      "has_acceptance": false,
+      "has_mission_report": false,
+      "has_final_validation": false,
+      "has_run_summary": false,
+      "manifest": {
+        "present": false,
+        "kind": null,
+        "listed": 0,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P13-M02",
+      "timestamp": "20261223-103322",
+      "file_count": 39,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 38,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P13-M02",
+      "timestamp": "20261223-161200",
+      "file_count": 42,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 41,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P2-M02",
+      "timestamp": "20261223-083212",
+      "file_count": 34,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 33,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P4-M02",
+      "timestamp": "20261223-095831",
+      "file_count": 17,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 16,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P5-M02",
+      "timestamp": "20261223-080609",
+      "file_count": 18,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 17,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P6-M02",
+      "timestamp": "20261223-101840",
+      "file_count": 22,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 21,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P7-M02",
+      "timestamp": "20261223-105130",
+      "file_count": 18,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 17,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P8-M02",
+      "timestamp": "20261223-083608",
+      "file_count": 19,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": true,
+      "manifest": {
+        "present": true,
+        "kind": "file_hash_manifest",
+        "listed": 18,
+        "missing": [],
+        "mismatches": []
+      }
+    },
+    {
+      "mission": "OJ-P9-M02",
+      "timestamp": "20261222-204047",
+      "file_count": 21,
+      "has_acceptance": true,
+      "has_mission_report": true,
+      "has_final_validation": true,
+      "has_run_summary": false,
+      "manifest": {
+        "present": false,
+        "kind": null,
+        "listed": 0,
+        "missing": [],
+        "mismatches": []
+      }
+    }
+  ],
+  "manifest_mismatches": [
+    {
+      "mission": "OJ-P12-M02",
+      "timestamp": "20261222-214009",
+      "files": [
+        "final_validation.json"
+      ]
+    }
+  ],
+  "manifest_missing_files": [],
+  "evidence_without_acceptance": [
+    "OJ-P13-M02/20261223-101940"
+  ],
+  "evidence_without_mission_report": [
+    "OJ-P13-M02/20261223-101940"
+  ],
+  "evidence_without_manifest": [
+    "OJ-P10-M02/20261222-201908",
+    "OJ-P12-M01/20261222-211031",
+    "OJ-P13-M02/20261223-101940",
+    "OJ-P9-M02/20261222-204047"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "head": "debe66644223943788c843e1c5341b3e421c9f10",
+  "porcelain_total": 740,
+  "porcelain_modified": 353,
+  "porcelain_untracked": 387,
+  "porcelain_staged": 0,
+  "live_config_size": 1352,
+  "live_config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "live_config_expected": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "live_config_unchanged": true,
+  "leftover_openjarvis_serve_processes": []
+}

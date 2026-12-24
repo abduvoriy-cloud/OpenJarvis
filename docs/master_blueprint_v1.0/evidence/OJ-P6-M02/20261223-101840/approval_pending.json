@@ -1,0 +1,11 @@
+{
+  "mission": "OJ-P6-M02",
+  "simulated": true,
+  "plan_id": "probe_p6_write",
+  "plan_hash": "801c2a3275a26f295a132ebbe6186dc5e34af00286f6327763d8d8647201d2a2",
+  "status": "AWAITING_APPROVAL",
+  "requires_approval": true,
+  "approval": null,
+  "run_without_approval_blocked": true,
+  "file_exists_before_approval": false
+}
