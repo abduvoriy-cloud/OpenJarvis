@@ -19,7 +19,7 @@ from openjarvis.core.config import load_config
 
 if TYPE_CHECKING:
     from openjarvis.bench._stubs import BenchmarkResult
-from openjarvis.engine import get_engine
+from openjarvis.engine import EngineResolution, resolve_engine
 
 logger = logging.getLogger(__name__)
 
@@ -216,12 +216,15 @@ def run(
     ensure_registered()
 
     # Get engine
-    resolved = get_engine(config, engine_key)
-    if resolved is None:
-        console.print("[red bold]No inference engine available.[/red bold]")
+    resolution = EngineResolution.coerce(resolve_engine(config, engine_key))
+    if resolution.engine is None:
+        console.print(
+            "[red bold]No inference engine available.[/red bold]\n"
+            f"[dim]{resolution.reason}[/dim]"
+        )
         sys.exit(1)
 
-    engine_name, engine = resolved
+    engine_name, engine = resolution.as_tuple()
 
     # Resolve model
     if model_name is None:
@@ -487,3 +490,175 @@ def skills(
         table.add_row("Total tokens", str(result.total_tokens))
         table.add_row("Runtime (s)", f"{result.total_runtime_seconds:.1f}")
         console.print(table)
+
+
+@bench.command("perf")
+@click.option(
+    "--mode",
+    type=click.Choice(["live", "simulated"]),
+    default="live",
+    show_default=True,
+    help="Measure real local components (live) or a deterministic workload.",
+)
+@click.option(
+    "--samples",
+    default=5,
+    type=click.IntRange(1, 100),
+    show_default=True,
+    help="Measured samples per scenario.",
+)
+@click.option(
+    "--warmup",
+    default=1,
+    type=click.IntRange(0, 100),
+    show_default=True,
+    help="Warmup iterations per scenario.",
+)
+@click.option(
+    "--scenarios",
+    default=None,
+    help="Comma-separated scenario names (default: all six).",
+)
+@click.option(
+    "--model",
+    "model_name",
+    default=None,
+    help="Model name (default: configured default model).",
+)
+@click.option(
+    "--api-base",
+    default="http://127.0.0.1:8000",
+    show_default=True,
+    help="OpenJarvis API base URL for the SSE scenario.",
+)
+@click.option(
+    "--ollama-base",
+    default="http://127.0.0.1:11434",
+    show_default=True,
+    help="Ollama base URL probed with /api/ps.",
+)
+@click.option(
+    "--thresholds",
+    "thresholds_path",
+    default=None,
+    type=click.Path(exists=True),
+    help="JSON file with per-scenario P95 budgets in milliseconds.",
+)
+@click.option(
+    "-o",
+    "--output",
+    "output_path",
+    default=None,
+    type=click.Path(),
+    help="Write the benchmark JSON report to this path.",
+)
+@click.option(
+    "--markdown",
+    "markdown_path",
+    default=None,
+    type=click.Path(),
+    help="Write the Markdown summary to this path.",
+)
+@click.option(
+    "--json",
+    "output_json",
+    is_flag=True,
+    help="Print the benchmark report as JSON instead of a table.",
+)
+def perf(
+    mode: str,
+    samples: int,
+    warmup: int,
+    scenarios: str | None,
+    model_name: str | None,
+    api_base: str,
+    ollama_base: str,
+    thresholds_path: str | None,
+    output_path: str | None,
+    markdown_path: str | None,
+    output_json: bool,
+) -> None:
+    """Run the performance baseline, P50/P95 summary and regression gate."""
+    from openjarvis.bench.perf_gate import (
+        load_thresholds,
+        run_benchmark,
+        write_artifacts,
+    )
+
+    thresholds = None
+    if thresholds_path:
+        try:
+            thresholds = load_thresholds(thresholds_path)
+        except (OSError, ValueError) as exc:
+            raise click.ClickException(f"thresholds: {exc}") from exc
+
+    selected = None
+    if scenarios:
+        selected = [item.strip() for item in scenarios.split(",") if item.strip()]
+        if not selected:
+            raise click.ClickException("--scenarios must name at least one scenario")
+
+    if model_name is None:
+        try:
+            model_name = load_config().intelligence.default_model or "qwen3.5:4b"
+        except Exception:  # noqa: BLE001 - config unavailable still runs with default
+            model_name = "qwen3.5:4b"
+
+    try:
+        result = run_benchmark(
+            mode=mode,
+            scenarios=selected,
+            samples=samples,
+            warmup=warmup,
+            api_base=api_base,
+            ollama_base=ollama_base,
+            model=model_name,
+            thresholds=thresholds,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+
+    written = write_artifacts(
+        result, json_path=output_path, markdown_path=markdown_path
+    )
+
+    gate = result.get("gate") or {}
+    if output_json:
+        click.echo(json_mod.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        console = Console()
+        table = Table(title=f"Performance Gate — {mode} — {gate.get('status')}")
+        table.add_column("Scenario", style="cyan")
+        table.add_column("Samples", justify="right")
+        table.add_column("Errors", justify="right")
+        table.add_column("P50 (ms)", justify="right")
+        table.add_column("P95 (ms)", justify="right")
+        table.add_column("Budget (ms)", justify="right")
+        table.add_column("M6 (ms)", justify="right")
+        table.add_column("Status")
+        for name in result.get("scenarios_order") or []:
+            item = (result.get("scenarios") or {}).get(name) or {}
+            table.add_row(
+                name,
+                str(item.get("samples", 0)),
+                str(item.get("errors", 0)),
+                f"{item['p50_ms']:.1f}" if item.get("p50_ms") is not None else "—",
+                f"{item['p95_ms']:.1f}" if item.get("p95_ms") is not None else "—",
+                f"{item['budget_ms']:.1f}"
+                if item.get("budget_ms") is not None
+                else "—",
+                f"{item['baseline_m6_ms']:.1f}"
+                if item.get("baseline_m6_ms") is not None
+                else "—",
+                str(item.get("status")),
+            )
+        console.print(table)
+        for kind, path in written.items():
+            console.print(f"[dim]{kind}:[/dim] {path}")
+        for failure in gate.get("failures") or []:
+            console.print(
+                f"[red]FAIL[/red] {failure.get('scenario')}: {failure.get('reason')}"
+            )
+
+    if gate.get("status") != "PASS":
+        sys.exit(1)

@@ -24,6 +24,11 @@ def _make_mock_session(page=None):
         page = _make_mock_page()
     session = MagicMock()
     type(session).page = PropertyMock(return_value=page)
+    # The real session serializes Playwright calls onto one owning thread via
+    # ``run``; the double invokes the callable inline so the tool's real work
+    # still happens.
+    session.run.side_effect = lambda fn, timeout=300.0: fn()
+    session.current_url.return_value = "https://example.com/page"
     return session
 
 
@@ -87,6 +92,7 @@ class TestBrowserAXTreeTool:
         type(session).page = PropertyMock(
             side_effect=ImportError("playwright not installed")
         )
+        session.run.side_effect = lambda fn, timeout=300.0: fn()
         with patch("openjarvis.tools.browser_axtree._session", session):
             tool = BrowserAXTreeTool()
             result = tool.execute()

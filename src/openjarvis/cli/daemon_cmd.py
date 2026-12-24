@@ -524,40 +524,187 @@ def restart(ctx: click.Context) -> None:
     )
 
 
-@daemon.command()
-def status() -> None:
-    """Show status of the OpenJarvis server daemon."""
-    console = Console(stderr=True)
+def _components_overall(components: list[dict]) -> str:
+    """Summarize Mission 7H component statuses without inventing health.
+
+    Mirrors the health snapshot semantics: a missing/unknown publisher keeps
+    the overall result unverified, while failed or degraded components are
+    surfaced explicitly.
+    """
+    by_id = {item.get("component_id"): item for item in components}
+    supervisor_status = str((by_id.get("supervisor") or {}).get("status") or "unknown")
+    recovery_status = str((by_id.get("recovery") or {}).get("status") or "unknown")
+    statuses = [str(item.get("status") or "unknown") for item in components]
+    if supervisor_status in {"failed", "stopped"}:
+        return "failed"
+    if "failed" in statuses:
+        return "degraded"
+    if any(status in {"degraded", "stopped"} for status in statuses):
+        return "degraded"
+    if (
+        supervisor_status == "operational"
+        and recovery_status == "operational"
+        and not any(status in {"unknown", "unverified"} for status in statuses)
+    ):
+        return "healthy"
+    if any(status in {"unknown", "unverified"} for status in statuses):
+        return "unverified"
+    return "unknown"
+
+
+def _runtime_component_status() -> dict:
+    """Read Mission 7H runtime component records (strictly read-only)."""
+    try:
+        from openjarvis.observability.runtime_status import read_all_runtime_status
+
+        reads = read_all_runtime_status()
+    except Exception as exc:  # noqa: BLE001 - status must stay deterministic
+        return {
+            "components": [],
+            "overall_status": "unknown",
+            "error": type(exc).__name__,
+        }
+    components: list[dict] = []
+    for component_id in ("supervisor", "recovery", "model_runtime"):
+        read = reads.get(component_id)
+        if read is None:
+            continue
+        components.append(
+            {
+                "component_id": component_id,
+                "status": read.status,
+                "available": bool(read.available),
+                "detail": read.detail,
+                "source": read.source,
+                "reason": read.reason,
+                "updated_at": read.updated_at,
+                "sequence": read.sequence,
+                "instance_id": read.instance_id,
+            }
+        )
+    return {
+        "components": components,
+        "overall_status": _components_overall(components),
+    }
+
+
+def _daemon_status_info() -> dict:
+    """Collect daemon state using the existing registration files."""
     pid = _read_pid()
     if pid is None:
-        console.print("[yellow]Server is not running.[/yellow]")
-        return
+        return {
+            "state": "not_running",
+            "running": False,
+            "ready": False,
+            "pid": None,
+            "host": "",
+            "port": None,
+            "url": "",
+            "log_file": str(_LOG_FILE),
+            "uptime_seconds": None,
+            "message": "Server is not running.",
+        }
 
     state = _read_state()
     if state.get("pid") == pid and state.get("ready") is False:
-        console.print(f"[yellow]Server is starting[/yellow] (PID {pid}).")
-        console.print(f"  Log: {_LOG_FILE}")
-        return
+        return {
+            "state": "starting",
+            "running": True,
+            "ready": False,
+            "pid": pid,
+            "host": "",
+            "port": None,
+            "url": "",
+            "log_file": str(_LOG_FILE),
+            "uptime_seconds": None,
+            "message": f"Server is starting (PID {pid}).",
+        }
 
-    # Get process info
-    uptime_info = ""
+    uptime_seconds = None
     try:
         import psutil
 
         proc = psutil.Process(pid)
-        uptime = time.time() - proc.create_time()
-        hours, remainder = divmod(int(uptime), 3600)
-        minutes, seconds = divmod(remainder, 60)
-        uptime_info = f"\n  Uptime: {hours}h {minutes}m {seconds}s"
+        uptime_seconds = time.time() - proc.create_time()
     except (ImportError, Exception):
         pass
 
     host, port = _bound_address(pid)
-    console.print(
-        f"[green]Server is running[/green] (PID {pid}){uptime_info}\n"
-        f"  URL: {_server_url(host, port)}\n"
-        f"  Log: {_LOG_FILE}"
-    )
+    return {
+        "state": "running",
+        "running": True,
+        "ready": True,
+        "pid": pid,
+        "host": host,
+        "port": port,
+        "url": _server_url(host, port),
+        "log_file": str(_LOG_FILE),
+        "uptime_seconds": uptime_seconds,
+        "message": f"Server is running (PID {pid}).",
+    }
+
+
+@daemon.command()
+@click.option(
+    "--json",
+    "json_output",
+    is_flag=True,
+    default=False,
+    help="Output daemon and component status as JSON.",
+)
+def status(json_output: bool) -> None:
+    """Show daemon status and read-only runtime component status."""
+    daemon_info = _daemon_status_info()
+    components = _runtime_component_status()
+    payload = {
+        "kind": "jarvis_status",
+        "readonly": True,
+        "daemon": daemon_info,
+        "components": components["components"],
+        "overall_status": components["overall_status"],
+    }
+    if json_output:
+        if components.get("error"):
+            payload["components_error"] = components["error"]
+        click.echo(
+            json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False, default=str)
+        )
+        return
+
+    console = Console(stderr=True)
+    state = daemon_info["state"]
+    if state == "not_running":
+        console.print("[yellow]Server is not running.[/yellow]")
+    elif state == "starting":
+        console.print(
+            f"[yellow]Server is starting[/yellow] (PID {daemon_info['pid']})."
+        )
+        console.print(f"  Log: {_LOG_FILE}")
+    else:
+        uptime_info = ""
+        uptime = daemon_info.get("uptime_seconds")
+        if isinstance(uptime, (int, float)):
+            hours, remainder = divmod(int(uptime), 3600)
+            minutes, seconds = divmod(remainder, 60)
+            uptime_info = f"\n  Uptime: {hours}h {minutes}m {seconds}s"
+        console.print(
+            f"[green]Server is running[/green] (PID {daemon_info['pid']}){uptime_info}\n"
+            f"  URL: {daemon_info['url']}\n"
+            f"  Log: {_LOG_FILE}"
+        )
+
+    console.print("\n[bold]Runtime components[/bold] (Mission 7H, read-only):")
+    items = components.get("components") or []
+    if not items:
+        detail = components.get("error") or "no component status available"
+        console.print(f"  - unavailable ({detail})")
+    for item in items:
+        detail = str(item.get("detail") or "").replace("\n", " ")
+        console.print(
+            f"  {item.get('component_id')}: {item.get('status')} - {detail} "
+            f"[source={item.get('source')}]"
+        )
+    console.print(f"Overall component status: {components.get('overall_status')}")
 
 
 __all__ = ["daemon", "start", "stop", "restart", "status"]

@@ -6,8 +6,9 @@ For the native CodeAct-style agent, see :mod:`openjarvis.agents.native_openhands
 
 from __future__ import annotations
 
+import importlib.util
 import os
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, BaseAgent
 from openjarvis.core.events import EventBus
@@ -28,6 +29,23 @@ class OpenHandsAgent(BaseAgent):
     required_capabilities = ("code:execute", "file:read", "file:write")
     _default_temperature = 0.7
     _default_max_tokens = 1024
+
+    @classmethod
+    def is_delegable(cls) -> Tuple[bool, str]:
+        """Only when the optional ``openhands-sdk`` package is importable.
+
+        The SDK is imported inside :meth:`run`, so without this probe the
+        coordinator would offer ``openhands`` in a user-visible plan and then
+        raise ``ImportError`` after the user had waited for the step. A missing
+        optional dependency is a reason to withhold the specialist, not to
+        promise it.
+        """
+        try:
+            if importlib.util.find_spec("openhands.sdk") is not None:
+                return True, ""
+        except (ImportError, ModuleNotFoundError, ValueError):
+            pass
+        return False, "the openhands-sdk package is not installed"
 
     def __init__(
         self,

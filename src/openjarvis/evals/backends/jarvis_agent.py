@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from openjarvis.evals.backends._commit_util import openjarvis_commit
 from openjarvis.evals.core.backend import InferenceBackend
+
+logger = logging.getLogger(__name__)
 
 
 class JarvisAgentBackend(InferenceBackend):
@@ -75,6 +78,45 @@ class JarvisAgentBackend(InferenceBackend):
         if overlay_dir is not None:
             builder._config.learning.skills.overlay_dir = str(overlay_dir)
         self._system = builder.telemetry(telemetry).traces(telemetry).build()
+        self._declare_unattended_execution()
+
+    def _declare_unattended_execution(self) -> None:
+        """Declare that nothing can be approved in an eval run.
+
+        ``code_interpreter`` (and any other tool declaring
+        ``requires_confirmation``) blocks when there is no confirmation
+        callback. An eval process has no human, so a benchmark whose tool list
+        includes code execution - livecodebench, pinchbench, gaia - would score
+        every task as "the model refused" instead of measuring the model. That
+        is not a safe default, it is a silent measurement failure.
+
+        The harness therefore states the case once, by name, and turns the
+        setting off for this process. Setting it to False is still logged, so a
+        run log always shows which tools ran unapproved and why.
+        """
+        security = getattr(self._system.config, "security", None)
+        if security is None or not getattr(
+            security, "enforce_tool_confirmation", True
+        ):
+            return
+
+        sensitive = []
+        for tool in getattr(self._system, "tools", []) or []:
+            try:
+                if tool.spec.requires_confirmation:
+                    sensitive.append(tool.spec.name)
+            except Exception:
+                continue
+        if not sensitive:
+            return
+
+        security.enforce_tool_confirmation = False
+        logger.warning(
+            "Evaluation run is unattended, so confirmation-required tool(s) %s "
+            "run without a prompt. This is scoped to this eval process; "
+            "interactive `jarvis chat`/`ask` still ask.",
+            ", ".join(sorted(sensitive)),
+        )
 
     @property
     def framework_commit_value(self) -> str:
@@ -116,6 +158,7 @@ class JarvisAgentBackend(InferenceBackend):
             tools=self._tools if self._tools else None,
             temperature=temperature,
             max_tokens=max_tokens,
+            include_tool_details=True,
         )
         if system:
             ask_kwargs["system_prompt"] = system

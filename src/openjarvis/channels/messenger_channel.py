@@ -50,19 +50,34 @@ class MessengerChannel(BaseChannel):
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Validate credentials and mark as connected."""
+        """Validate configuration and report the real state.
+
+        This adapter is outbound only: no socket is opened, so nothing is
+        received. ``CONNECTED`` here used to mean "the credentials look
+        present and the library imports", which told ``jarvis channel status``
+        that incoming messages were arriving when no listener existed.
+
+        A missing client library is reported as ``ERROR`` instead of raising,
+        because ``connect()`` must never raise -- a status command would
+        otherwise die with a traceback on a host missing an optional extra.
+        """
         if not self._access_token:
             logger.warning("No Messenger access_token configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No Messenger access_token configured"
             return
         try:
             import pymessenger  # noqa: F401
         except ImportError:
-            raise ImportError(
-                "pymessenger not installed. Install with: "
-                "uv sync --extra channel-messenger"
+            self._status = ChannelStatus.ERROR
+            self._status_reason = (
+                'the client library is not installed; install the "channel-messenger" extra'
             )
-        self._status = ChannelStatus.CONNECTED
+            return
+        self._status = ChannelStatus.SEND_ONLY
+        self._status_reason = (
+            "this adapter is outbound only; incoming messages are not received"
+        )
 
     def disconnect(self) -> None:
         """Mark as disconnected."""

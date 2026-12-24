@@ -112,7 +112,9 @@ class TestStatus:
         )
         with patch("openjarvis.channels.twilio_sms._create_twilio_client"):
             ch.connect()
-        assert ch.status() == ChannelStatus.CONNECTED
+        # A created REST client sends SMS; it does not receive them.
+        assert ch.status() == ChannelStatus.SEND_ONLY
+        assert "outbound only" in ch.status_reason()
 
     def test_disconnected_after_disconnect(self):
         ch = TwilioSMSChannel(

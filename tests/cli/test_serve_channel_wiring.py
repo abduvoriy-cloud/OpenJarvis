@@ -78,7 +78,12 @@ class TestWireChannelWithAgent:
         handler(cm)
 
         system.ask.assert_called_once()
-        assert system.ask.call_args[0][0] == "ping"
+        # The inbound text reaches the model fenced as untrusted data, not as
+        # bare instructions that could outrank the system policy.
+        query = system.ask.call_args[0][0]
+        assert "<channel_message_" in query
+        assert "ping" in query
+        assert "untrusted" in query.lower()
         # Canonical send contract (#515/#516): the destination is the real
         # per-adapter id (carried in ChannelMessage.conversation_id), not the
         # channel TYPE label, and the conversation_id kwarg is the inbound
@@ -230,10 +235,7 @@ class TestWireChannelSessionIsolation:
 
     def test_two_chats_isolated(self, tmp_path):
         system = _make_system(tmp_path=tmp_path)
-        replies = {"111": "reply-A", "222": "reply-B"}
-        system.ask = MagicMock(
-            side_effect=lambda q, **kw: {"content": replies.get(q, "")}
-        )
+        system.ask = MagicMock(return_value={"content": "reply"})
 
         mock_channel = MagicMock()
         system.wire_channel(mock_channel)

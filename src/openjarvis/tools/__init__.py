@@ -18,6 +18,10 @@ _BUILTIN_TOOL_MODULES = (
     "retrieval",
     "llm_tool",
     "file_read",
+    "workspace_list",
+    "workspace_search",
+    "workspace_read",
+    "workspace_analyze",
     "web_search",
     "weather",
     "fx_macro",
@@ -49,7 +53,14 @@ _BUILTIN_TOOL_MODULES = (
     "knowledge_search",
     "browser",
     "browser_axtree",
+    "browser_intelligence",
+    "desktop",
+    "vision_tools",
+    # Mission 8.8 application-context engine; loaded with the desktop surface
+    # so it is part of the canonical tool package (it registers no tool).
+    "app_intel",
     "proactive_tools",
+    "reminder_tools",
 )
 
 for _name in _BUILTIN_TOOL_MODULES:

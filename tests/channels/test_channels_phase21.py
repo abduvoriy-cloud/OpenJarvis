@@ -105,7 +105,14 @@ class TestChannelNotConnected:
 
 @pytest.mark.parametrize("cls,key,lib_mod,pip_pkg", CHANNELS)
 class TestChannelImportError:
-    """Verify connect raises ImportError with helpful message when lib missing."""
+    """A missing optional library is reported, not raised.
+
+    These adapters used to ``raise ImportError`` out of ``connect()``. That
+    broke the ``connect()`` contract (it must report through ``status()``) and
+    made ``jarvis channel status`` die with a traceback on any host without
+    the extra installed. Neither sending nor receiving works without the
+    library, so the honest state is ``ERROR`` with the install hint attached.
+    """
 
     def _make_configured(self, cls, key):
         """Create a channel instance with enough config to pass cred checks."""
@@ -131,7 +138,7 @@ class TestChannelImportError:
             return cls(private_key="aa" * 32)
         return cls()
 
-    def test_connect_import_error(self, cls, key, lib_mod, pip_pkg):
+    def test_connect_reports_a_missing_library(self, cls, key, lib_mod, pip_pkg):
         ch = self._make_configured(cls, key)
 
         real_import = builtins.__import__
@@ -142,8 +149,13 @@ class TestChannelImportError:
             return real_import(name, *args, **kwargs)
 
         with patch("builtins.__import__", side_effect=mock_import):
-            with pytest.raises(ImportError, match=pip_pkg):
-                ch.connect()
+            ch.connect()
+
+        assert ch.status() == ChannelStatus.ERROR
+        reason = ch.status_reason()
+        assert "not installed" in reason
+        # The install hint survives, so the reason is actionable.
+        assert f"channel-{key}" in reason
 
 
 # ---------------------------------------------------------------------------

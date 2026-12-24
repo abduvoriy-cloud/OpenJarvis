@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple
 
 from openjarvis.core.config import JarvisConfig
@@ -173,26 +174,75 @@ def discover_models(
     return result
 
 
-def get_engine(
+@dataclass(frozen=True)
+class EngineResolution:
+    """Result of engine selection, including why selection failed.
+
+    ``reason`` is ``None`` on success and a user-facing sentence otherwise.
+    Callers that want to explain a failure (the CLI does) should use
+    :func:`resolve_engine` instead of the tuple-returning :func:`get_engine`.
+    """
+
+    key: str | None
+    engine: InferenceEngine | None
+    reason: str | None
+
+    @classmethod
+    def coerce(cls, value: "EngineResolution | tuple | None") -> "EngineResolution":
+        """Normalise a selection result into an :class:`EngineResolution`.
+
+        Accepts the legacy ``(key, engine)`` tuple and ``None``. Integration
+        code and existing test doubles still patch the pre-1.0 ``get_engine``
+        seam with that shape, so callers that want ``.reason`` can sit on top
+        of either without breaking them.
+        """
+        if isinstance(value, cls):
+            return value
+        if value is None:
+            return cls(None, None, None)
+        if isinstance(value, tuple) and len(value) == 2:
+            key, engine = value
+            return cls(key, engine, None)
+        raise TypeError(f"cannot interpret {value!r} as an engine resolution")
+
+    @property
+    def resolved(self) -> bool:
+        """Whether an engine was selected."""
+        return self.engine is not None
+
+    def as_tuple(self) -> Tuple[str, InferenceEngine] | None:
+        """Return the legacy ``(key, engine)`` shape, or ``None``."""
+        if self.key is None or self.engine is None:
+            return None
+        return (self.key, self.engine)
+
+
+def resolve_engine(
     config: JarvisConfig,
     engine_key: str | None = None,
     model: str | None = None,
-) -> Tuple[str, InferenceEngine] | None:
-    """Get a specific engine by key, or the default with a named fallback.
+) -> EngineResolution:
+    """Select an engine without ever crossing the local/cloud boundary implicitly.
 
-    An explicit ``engine_key`` is authoritative and is never silently
-    substituted. Default-engine fallback prefers the same local/cloud class
-    and logs the selected replacement.
+    An explicit ``engine_key`` is authoritative: it is honoured even when it
+    names a cloud engine, and it is never silently substituted. A configured
+    default engine is likewise authoritative in the sense that its local/cloud
+    class is the class an implicit fallback must stay inside.
 
-    When *model* is given, an engine is selected only if it can actually
-    serve that model (``engine.can_serve(model)``). This stops the cloud
-    fallback from being chosen — when the local engine is down — for a model
-    whose provider client is missing, which otherwise surfaces as a confusing
-    "OpenAI client not available" instead of a helpful "start your local
-    engine" message (see #532). When *model* is ``None`` selection stays
-    model-agnostic (unchanged behaviour).
+    The security property this function exists for: if the default engine is
+    local, an implicit fallback may only choose another **local** engine. The
+    previous implementation preferred a same-class candidate but then fell back
+    to ``candidates[0]`` when none existed, so a momentary Ollama restart could
+    route the user's prompt to a hosted NVIDIA/OpenAI endpoint. Sending data
+    off-machine is a consent decision, never a recovery strategy, so the
+    fallback now fails closed and reports why.
 
-    Returns ``(key, engine_instance)`` or ``None`` if no engine is available.
+    An unknown or unconfigured default (no key, or a key that is not
+    registered) is treated as local — the project's local-first default.
+
+    When *model* is given, an engine is selected only if it can actually serve
+    that model (``engine.can_serve(model)``). This stops a healthy engine from
+    being chosen for a model whose provider client is missing (see #532).
     """
 
     def _usable(engine: InferenceEngine) -> bool:
@@ -200,20 +250,21 @@ def get_engine(
 
     if engine_key:
         if not EngineRegistry.contains(engine_key):
-            logger.warning("Requested engine %r is not registered", engine_key)
-            return None
+            reason = f"Engine {engine_key!r} is not registered."
+            logger.warning("%s", reason)
+            return EngineResolution(None, None, reason)
         try:
             engine = _make_engine(engine_key, config)
             if _usable(engine):
-                return (engine_key, engine)
+                return EngineResolution(engine_key, engine, None)
         except Exception as exc:
             logger.debug("Engine %r health check failed: %s", engine_key, exc)
-        logger.warning(
-            "Requested engine %r is unavailable%s; no substitute was selected",
-            engine_key,
-            f" for model {model!r}" if model else "",
+        reason = (
+            f"Requested engine {engine_key!r} is unavailable"
+            f"{f' for model {model!r}' if model else ''}; no substitute was selected."
         )
-        return None
+        logger.warning("%s", reason)
+        return EngineResolution(None, None, reason)
 
     default_key = config.engine.default
     default_is_cloud: bool | None = None
@@ -224,42 +275,73 @@ def get_engine(
             engine = _make_engine(default_key, config)
             default_is_cloud = bool(getattr(engine, "is_cloud", default_is_cloud))
             if _usable(engine):
-                return (default_key, engine)
+                return EngineResolution(default_key, engine, None)
         except Exception as exc:
             logger.debug("Engine %r health check failed: %s", default_key, exc)
 
-    candidates = [
-        (key, engine)
-        for key, engine in discover_engines(config)
-        if key != default_key and (model is None or engine.can_serve(model))
-    ]
-    if not candidates:
-        return None
+    # Unknown default class means local: never assume cloud is acceptable.
+    target_is_cloud = bool(default_is_cloud) if default_is_cloud is not None else False
+    target_label = "cloud" if target_is_cloud else "local"
 
-    chosen: Tuple[str, InferenceEngine] | None = None
-    if default_is_cloud is not None:
-        chosen = next(
-            (
-                candidate
-                for candidate in candidates
-                if bool(getattr(candidate[1], "is_cloud", False)) == default_is_cloud
-            ),
-            None,
+    same_class: List[Tuple[str, InferenceEngine]] = []
+    crossed: List[Tuple[str, InferenceEngine]] = []
+    for key, engine in discover_engines(config):
+        if key == default_key:
+            continue
+        if model is not None and not engine.can_serve(model):
+            continue
+        bucket = (
+            same_class
+            if bool(getattr(engine, "is_cloud", False)) == target_is_cloud
+            else crossed
         )
-    chosen = chosen or candidates[0]
-    chosen_is_cloud = bool(getattr(chosen[1], "is_cloud", False))
-    boundary = (
-        " across the local/cloud boundary"
-        if (default_is_cloud is not None and chosen_is_cloud != default_is_cloud)
-        else ""
-    )
-    logger.warning(
-        "Default engine %r is unavailable; using %r%s",
-        default_key,
-        chosen[0],
-        boundary,
-    )
-    return chosen
+        bucket.append((key, engine))
+
+    if same_class:
+        chosen = same_class[0]
+        logger.warning(
+            "Default engine %r is unavailable; using %r", default_key, chosen[0]
+        )
+        return EngineResolution(chosen[0], chosen[1], None)
+
+    if crossed:
+        names = ", ".join(repr(key) for key, _ in crossed)
+        reason = (
+            f"Default engine {default_key!r} is unavailable and no {target_label} "
+            f"engine can serve this request; refusing to fall back to {names} "
+            "across the local/cloud boundary."
+        )
+    elif default_key:
+        reason = (
+            f"Default engine {default_key!r} is unavailable and no other "
+            f"{target_label} engine is healthy."
+        )
+    else:
+        reason = (
+            "No default inference engine is configured and no healthy "
+            f"{target_label} engine was found."
+        )
+    logger.warning("%s", reason)
+    return EngineResolution(None, None, reason)
 
 
-__all__ = ["discover_engines", "discover_models", "get_engine"]
+def get_engine(
+    config: JarvisConfig,
+    engine_key: str | None = None,
+    model: str | None = None,
+) -> Tuple[str, InferenceEngine] | None:
+    """Return ``(key, engine)`` or ``None``.
+
+    Backward-compatible wrapper around :func:`resolve_engine`; use that
+    function when the refusal reason matters.
+    """
+    return resolve_engine(config, engine_key, model).as_tuple()
+
+
+__all__ = [
+    "EngineResolution",
+    "discover_engines",
+    "discover_models",
+    "get_engine",
+    "resolve_engine",
+]

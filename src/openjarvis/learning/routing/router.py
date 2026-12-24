@@ -13,12 +13,22 @@ logger = logging.getLogger(__name__)
 
 
 def build_routing_context(
-    query: str, *, urgency: float = 0.5, model: str | None = None
+    query: str,
+    *,
+    urgency: float = 0.5,
+    model: str | None = None,
+    session_id: str = "",
+    escalate: bool = False,
 ) -> RoutingContext:
     """Populate a ``RoutingContext`` from a raw query string.
 
     When *model* is provided, the suggested token budget is adjusted
     for thinking models that need extra headroom.
+
+    *session_id* enables session stickiness in policies that support it (a tier
+    flip costs a model reload, so re-deciding every turn is wasteful).
+    *escalate* is an explicit request for the deep tier and is never inferred
+    from difficulty — Phase 12 found the 9B was not more accurate than the 4B.
     """
     from openjarvis.learning.routing.complexity import (
         adjust_tokens_for_model,
@@ -27,6 +37,12 @@ def build_routing_context(
 
     result = score_complexity(query)
     tokens = adjust_tokens_for_model(result.suggested_max_tokens, model)
+
+    metadata: dict = {"complexity_tier": result.tier, "signals": result.signals}
+    if session_id:
+        metadata["session_id"] = session_id
+    if escalate:
+        metadata["escalate"] = True
 
     return RoutingContext(
         query=query,
@@ -37,7 +53,7 @@ def build_routing_context(
         urgency=urgency,
         complexity_score=result.score,
         suggested_max_tokens=tokens,
-        metadata={"complexity_tier": result.tier, "signals": result.signals},
+        metadata=metadata,
     )
 
 

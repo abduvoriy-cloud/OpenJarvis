@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from openjarvis.core.config import load_config
 from openjarvis.core.events import EventBus, EventType
@@ -29,6 +29,19 @@ class AgentContext:
     tools: List[str] = field(default_factory=list)
     memory_results: List[Any] = field(default_factory=list)
     metadata: Dict[str, Any] = field(default_factory=dict)
+    #: The persistent-memory view retrieved for *this request*
+    #: (``openjarvis.memory.request_context.RequestMemory``). Carried on the
+    #: context rather than on the agent so one shared server agent cannot leak
+    #: one request's project scope into a concurrent request.
+    request_memory: Any = None
+    #: Per-request override for automatic memory retrieval. ``None`` follows
+    #: the agent's configuration; ``False`` guarantees this turn reads none.
+    memory_context_enabled: Optional[bool] = None
+    #: Base64-encoded images attached to *this* user turn. They are attached
+    #: to the current user message by :meth:`BaseAgent._build_messages` so a
+    #: direct agent call has the same image path as coordinator/CLI context
+    #: messages. History images remain on their original messages.
+    images: List[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -66,6 +79,43 @@ class BaseAgent(ABC):
     required_capabilities: tuple[str, ...] = ()
     uses_direct_operations: bool = False
 
+    @classmethod
+    def resolve_tool_execution_class(cls) -> Tuple[type, bool]:
+        """Return ``(class_to_run, substituted)`` for a tool-enabled turn.
+
+        An agent that declares ``accepts_tools = False`` cannot call tools, but
+        if it also declares ``supports_managed_tool_fallback = True`` it is
+        explicitly allowed to run the turn through a tool-capable class instead
+        of discarding the resolved toolkit.
+
+        Every caller that has tools *must* route through this. Measured defect:
+        ``jarvis ask --tools calculator`` and ``SystemBuilder(...).tools([...])``
+        both resolved the toolkit and then silently handed the model nothing,
+        because the default agent (``simple``) ignores tools. The model answered
+        "I do not have access to your local file system" with ``file_read``
+        enabled, and no surface said the tools had been dropped.
+        """
+        if getattr(cls, "accepts_tools", False):
+            return cls, False
+        if not getattr(cls, "supports_managed_tool_fallback", False):
+            return cls, False
+        from openjarvis.agents.orchestrator import OrchestratorAgent
+
+        return OrchestratorAgent, True
+
+    @classmethod
+    def is_delegable(cls) -> Tuple[bool, str]:
+        """Return ``(delegable, reason_when_not)`` for orchestrated steps.
+
+        The planner chooses a step's specialist from
+        :meth:`OrchestrationCoordinator.specialist_keys`, so an agent listed
+        there is being *advertised* as able to do the work. An agent that needs
+        something outside this process - a cloud SDK, an external CLI, a bench
+        harness's task metadata - must say so here instead of failing after the
+        user has already waited for the step. Default: delegable.
+        """
+        return True, ""
+
     def __init__(
         self,
         engine: InferenceEngine,
@@ -82,6 +132,8 @@ class BaseAgent(ABC):
     ) -> None:
         self._engine = engine
         self._model = model
+        self._actual_model_ids: List[str] = []
+        self._vision_inference_succeeded = False
         self._bus = bus
         self._prompt_builder = prompt_builder
         self._engine_options: Dict[str, Any] = dict(engine_options or {})
@@ -165,6 +217,8 @@ class BaseAgent(ABC):
 
     def _emit_turn_start(self, input: str) -> None:
         """Publish ``AGENT_TURN_START`` if an event bus is available."""
+        self._actual_model_ids = []
+        self._vision_inference_succeeded = False
         if self._bus:
             self._bus.publish(
                 EventType.AGENT_TURN_START,
@@ -218,11 +272,19 @@ class BaseAgent(ABC):
         context_messages = (
             list(context.conversation.messages) if context is not None else []
         )
-        # Check if the context already supplies a system message
+        # Check if the context already supplies a *caller* system message.
+        # Auto-captured memory context is excluded: it is data injected for this
+        # turn, not a replacement for the agent's own instructions. Counting it
+        # here silently dropped the config-level system prompt for every agent
+        # that relies on the default (simple, jarvis's degraded path) - memory
+        # added grounding facts and removed the persona in the same request.
         _context_has_system = (
             context
             and context.conversation.messages
-            and any(m.role == Role.SYSTEM for m in context.conversation.messages)
+            and any(
+                m.role == Role.SYSTEM and not m.metadata.get("memory_context")
+                for m in context.conversation.messages
+            )
         )
 
         if self._prompt_builder is not None:
@@ -266,7 +328,20 @@ class BaseAgent(ABC):
             )
         if context_messages:
             messages.extend(context_messages)
-        messages.append(Message(role=Role.USER, content=input))
+        current_images = [
+            encoded
+            for encoded in (
+                getattr(context, "images", None) or [] if context is not None else []
+            )
+            if isinstance(encoded, str) and encoded
+        ]
+        messages.append(
+            Message(
+                role=Role.USER,
+                content=input,
+                images=current_images or None,
+            )
+        )
         return messages
 
     def _generate(self, messages: list[Message], **extra_kwargs: Any) -> dict:
@@ -276,11 +351,40 @@ class BaseAgent(ABC):
         Publishes INFERENCE_START/END events on the bus when the engine
         does not publish its own (i.e. non-instrumented engines).
         """
+        model = str(extra_kwargs.pop("model", self._model) or self._model)
+        image_messages = [
+            message for message in messages if getattr(message, "images", None)
+        ]
+        if image_messages:
+            from openjarvis.orchestration.capabilities import unwrap_engine
+            from openjarvis.vision.inputs import ImageInput, VisionRequest
+            from openjarvis.vision.provider import LocalEngineVisionProvider
+
+            request_images = [
+                ImageInput.from_base64(encoded)
+                for message in image_messages
+                for encoded in (message.images or [])
+            ]
+            prompt = next(
+                (
+                    message.text
+                    for message in reversed(messages)
+                    if message.role == Role.USER and message.text.strip()
+                ),
+                "Describe the attached image.",
+            )
+            VisionRequest(prompt=prompt, images=request_images)
+            base_engine = unwrap_engine(self._engine)
+            engine_key = str(getattr(base_engine, "engine_id", "") or "")
+            vision_route = LocalEngineVisionProvider(
+                self._engine, engine_key=engine_key
+            ).select_model(preferred_model=model)
+            model = vision_route.model_id
         if self._bus and not getattr(self._engine, "_publishes_events", False):
             engine_id = getattr(self._engine, "engine_id", "")
             self._bus.publish(
                 EventType.INFERENCE_START,
-                {"model": self._model, "engine": engine_id},
+                {"model": model, "engine": engine_id},
             )
 
         # Stored engine options originate in CLI/runtime configuration and are
@@ -296,18 +400,35 @@ class BaseAgent(ABC):
         gen_kwargs.update(extra_kwargs)
         result = self._engine.generate(
             messages,
-            model=self._model,
+            model=model,
             temperature=self._temperature,
             max_tokens=self._max_tokens,
             **gen_kwargs,
         )
+        if any(getattr(message, "images", None) for message in messages):
+            has_model_output = bool(
+                str(result.get("content", "") or "").strip()
+                or result.get("tool_calls")
+            )
+            if not has_model_output:
+                from openjarvis.vision.provider import VisionInferenceError
+
+                raise VisionInferenceError(
+                    "vision engine returned no answer or tool call"
+                )
+            self._vision_inference_succeeded = True
+        actual_model = result.get("model") if isinstance(result, dict) else None
+        if isinstance(actual_model, str) and actual_model.strip():
+            actual_model = actual_model.strip()
+            if actual_model not in self._actual_model_ids:
+                self._actual_model_ids.append(actual_model)
 
         if self._bus and not getattr(self._engine, "_publishes_events", False):
             usage = result.get("usage", {})
             self._bus.publish(
                 EventType.INFERENCE_END,
                 {
-                    "model": self._model,
+                    "model": model,
                     "usage": usage,
                     "content": result.get("content", ""),
                     "tool_calls": result.get("tool_calls", []),
@@ -426,6 +547,7 @@ class ToolUsingAgent(BaseAgent):
         rate_limiter: Optional[Any] = None,
         interactive: bool = False,
         confirm_callback: Optional[Any] = None,
+        enforce_confirmation: Optional[bool] = None,
         skill_few_shot_examples: Optional[List[str]] = None,
         prompt_builder: Optional[Any] = None,
     ) -> None:
@@ -447,6 +569,35 @@ class ToolUsingAgent(BaseAgent):
         # into their own system prompt templates as appropriate.
         self._skill_few_shot_examples = list(skill_few_shot_examples or [])
         _aid = agent_id or getattr(self, "agent_id", "")
+        # ``security.enforce_tool_confirmation`` defaults to True. Resolve it
+        # here when the caller does not pass it, mirroring how ``max_turns``
+        # already reads config, so every agent honours the setting without
+        # every agent constructor having to thread one more kwarg.
+        if enforce_confirmation is None:
+            enforce_confirmation = True
+            try:
+                # Imported under a different name on purpose: a local
+                # ``load_config`` would shadow the module-level name that the
+                # max_turns/temperature resolution below relies on (and that
+                # tests patch).
+                from openjarvis.core.config import load_config as _load_cfg
+
+                enforce_confirmation = bool(
+                    getattr(
+                        _load_cfg().security,
+                        "enforce_tool_confirmation",
+                        True,
+                    )
+                )
+            except Exception:
+                enforce_confirmation = True
+        self._enforce_confirmation = enforce_confirmation
+        # Retained so a coordinator this agent builds can hand the same
+        # approval channel to its per-step agents. Without it, a planned step
+        # that runs a tool requiring confirmation could never be approved: the
+        # step agent would be constructed with no callback and refuse.
+        self._interactive = bool(interactive)
+        self._confirm_callback = confirm_callback
         self._executor = ToolExecutor(
             self._tools,
             bus=bus,
@@ -454,6 +605,7 @@ class ToolUsingAgent(BaseAgent):
             agent_id=_aid,
             interactive=interactive,
             confirm_callback=confirm_callback,
+            enforce_confirmation=enforce_confirmation,
             rate_limiter=rate_limiter,
         )
         # Resolve max_turns: explicit arg > config > class default > 10

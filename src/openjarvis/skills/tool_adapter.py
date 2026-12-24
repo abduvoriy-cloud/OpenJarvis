@@ -6,7 +6,12 @@ import re
 from typing import Any, Dict, List, Optional, Set
 
 from openjarvis.core.types import ToolResult
-from openjarvis.skills.executor import SkillExecutor
+from openjarvis.skills.executor import (
+    SkillExecutor,
+    SkillResult,
+    _skill_step_outcome,
+    _valid_skill_result,
+)
 from openjarvis.skills.types import SkillManifest
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
@@ -148,6 +153,17 @@ class SkillTool(BaseTool):
             initial_ctx: Dict[str, Any] = {k: v for k, v in params.items()}
 
             result = self._executor.run(self._manifest, initial_context=initial_ctx)
+            if not _valid_skill_result(result):
+                return ToolResult(
+                    tool_name=tool_name,
+                    content="Skill executor returned an invalid result.",
+                    success=False,
+                    metadata=self._build_result_metadata(steps_run=0),
+                )
+            skill_outcomes = [
+                _skill_step_outcome(step_result)
+                for step_result in result.step_results
+            ]
 
             if not result.success:
                 # Propagate failure immediately
@@ -163,6 +179,7 @@ class SkillTool(BaseTool):
                     metadata=self._build_result_metadata(
                         steps_run=len(result.step_results)
                     ),
+                    skill_outcomes=skill_outcomes,
                 )
 
             # Use the last step's output as the primary content
@@ -190,6 +207,7 @@ class SkillTool(BaseTool):
             content=combined,
             success=True,
             metadata=self._build_result_metadata(steps_run=len(self._manifest.steps)),
+            skill_outcomes=skill_outcomes if self._manifest.steps else [],
         )
 
 

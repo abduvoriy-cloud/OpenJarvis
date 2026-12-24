@@ -1,4 +1,10 @@
-"""``jarvis gateway start|stop|status|logs`` — multi-channel gateway management."""
+"""``jarvis gateway start|stop|status|logs`` — multi-channel gateway management.
+
+The gateway *is* the OpenJarvis server: ``jarvis serve`` mounts the channel
+bridge, sessions, agent manager and scheduler together.  These commands
+therefore drive the same background daemon as ``jarvis start|stop|status``
+instead of maintaining a second, non-functional lifecycle.
+"""
 
 from __future__ import annotations
 
@@ -14,13 +20,25 @@ def gateway() -> None:
 
 
 @gateway.command()
+@click.option("--host", default=None, help="Bind address.")
+@click.option("--port", default=None, type=int, help="Port number.")
+@click.option("-e", "--engine", "engine_key", default=None, help="Engine backend.")
+@click.option("-m", "--model", "model_name", default=None, help="Default model.")
+@click.option("-a", "--agent", "agent_name", default=None, help="Agent type.")
 @click.option(
     "--install",
     is_flag=True,
     help="Generate and enable systemd/launchd service",
 )
-def start(install: bool) -> None:
-    """Start the gateway daemon."""
+def start(
+    host: str | None,
+    port: int | None,
+    engine_key: str | None,
+    model_name: str | None,
+    agent_name: str | None,
+    install: bool,
+) -> None:
+    """Start the gateway daemon (server + channels + scheduler)."""
     if install:
         import platform as plat
 
@@ -53,55 +71,52 @@ def start(install: bool) -> None:
                 ["systemctl", "--user", "enable", "--now", "openjarvis-gateway"],
                 check=False,
             )
-    else:
-        click.echo("Starting OpenJarvis gateway (foreground)...")
-        click.echo("Gateway started. Press Ctrl+C to stop.")
+        return
+
+    from openjarvis.cli.daemon_cmd import start as daemon_start
+
+    daemon_start.callback(
+        host=host,
+        port=port,
+        engine_key=engine_key,
+        model_name=model_name,
+        agent_name=agent_name,
+    )
 
 
 @gateway.command()
 def stop() -> None:
-    """Stop the gateway daemon."""
-    import platform as plat
+    """Stop the running gateway daemon."""
+    from openjarvis.cli.daemon_cmd import stop as daemon_stop
 
-    if plat.system() == "Darwin":
-        subprocess.run(
-            ["launchctl", "remove", "com.openjarvis.gateway"],
-            check=False,
-        )
-    else:
-        subprocess.run(
-            ["systemctl", "--user", "stop", "openjarvis-gateway"],
-            check=False,
-        )
-    click.echo("Gateway stopped.")
+    daemon_stop.callback()
 
 
 @gateway.command()
-def status() -> None:
-    """Check gateway status."""
-    import platform as plat
+@click.option(
+    "--json",
+    "json_output",
+    is_flag=True,
+    default=False,
+    help="Output gateway and component status as JSON.",
+)
+def status(json_output: bool) -> None:
+    """Check gateway status (server, channels, scheduler components)."""
+    from openjarvis.cli.daemon_cmd import status as daemon_status
 
-    if plat.system() == "Darwin":
-        subprocess.run(
-            ["launchctl", "list", "com.openjarvis.gateway"],
-            check=False,
-        )
-    else:
-        subprocess.run(
-            ["systemctl", "--user", "status", "openjarvis-gateway"],
-            check=False,
-        )
+    daemon_status.callback(json_output=json_output)
 
 
 @gateway.command()
-def logs() -> None:
-    """View gateway logs."""
-    import platform as plat
+@click.option("--lines", default=50, show_default=True, help="Number of log lines.")
+def logs(lines: int) -> None:
+    """Show recent gateway log lines."""
+    from openjarvis.cli.daemon_cmd import _LOG_FILE
 
-    if plat.system() == "Darwin":
-        click.echo("Check ~/Library/Logs/com.openjarvis.gateway.log")
-    else:
-        subprocess.run(
-            ["journalctl", "--user", "-u", "openjarvis-gateway", "-f"],
-            check=False,
-        )
+    click.echo(f"Gateway log: {_LOG_FILE}")
+    if not Path(_LOG_FILE).exists():
+        click.echo("No log file yet.")
+        return
+    with open(_LOG_FILE, "r", encoding="utf-8", errors="replace") as handle:
+        tail = handle.readlines()[-max(1, int(lines)):]
+    click.echo("".join(tail), nl=False)

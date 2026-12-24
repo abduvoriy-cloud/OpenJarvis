@@ -68,6 +68,10 @@ class GmailChannel(BaseChannel):
         self._service: Any = None
         self._listener_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        #: Set by _poll_loop after the first successful API call. Building the
+        #: service only validates local credentials; it does not prove the
+        #: inbox is reachable, so CONNECTED waits for this.
+        self._ready_event = threading.Event()
 
     # -- connection lifecycle ---------------------------------------------------
 
@@ -119,8 +123,10 @@ class GmailChannel(BaseChannel):
                         token_file.write(creds.to_json())
 
             self._service = build("gmail", "v1", credentials=creds)
-            self._status = ChannelStatus.CONNECTED
-            logger.info("Gmail channel connected")
+            # Building the service does not contact Gmail. Start the poller
+            # and let it prove the inbox is reachable before CONNECTED.
+            self._status = ChannelStatus.CONNECTING
+            self._status_reason = "waiting for the first Gmail API call to succeed"
 
             # Start polling thread
             self._listener_thread = threading.Thread(
@@ -128,6 +134,17 @@ class GmailChannel(BaseChannel):
                 daemon=True,
             )
             self._listener_thread.start()
+
+            self._ready_event.wait(8.0)
+            if self._status == ChannelStatus.CONNECTED:
+                logger.info("Gmail channel connected")
+            elif self._status == ChannelStatus.ERROR:
+                pass
+            else:
+                self._status = ChannelStatus.DEGRADED
+                self._status_reason = (
+                    "the Gmail poller is running but the inbox has not responded yet"
+                )
         except ImportError:
             logger.warning(
                 "Google API libraries not installed; "
@@ -141,6 +158,7 @@ class GmailChannel(BaseChannel):
     def disconnect(self) -> None:
         """Stop the polling thread and clear the service."""
         self._stop_event.set()
+        self._ready_event.clear()
         if self._listener_thread is not None:
             self._listener_thread.join(timeout=5.0)
             self._listener_thread = None
@@ -219,6 +237,11 @@ class GmailChannel(BaseChannel):
                     .list(userId=self._user_id, q="is:unread")
                     .execute()
                 )
+                # The API answered: the inbox is reachable.
+                self._ready_event.set()
+                if not self._stop_event.is_set():
+                    self._status = ChannelStatus.CONNECTED
+                    self._status_reason = ""
                 messages = results.get("messages", [])
 
                 for msg_ref in messages:
@@ -286,6 +309,13 @@ class GmailChannel(BaseChannel):
 
             except Exception:
                 logger.debug("Gmail poll error", exc_info=True)
+                if not self._stop_event.is_set():
+                    self._status = ChannelStatus.DEGRADED
+                    self._status_reason = (
+                        "the Gmail API call failed; the poller is retrying, "
+                        "so incoming mail is temporarily not received"
+                    )
+                    self._ready_event.set()
 
             self._stop_event.wait(self._poll_interval)
 

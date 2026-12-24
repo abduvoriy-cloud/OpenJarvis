@@ -204,6 +204,7 @@ class TestCheckEngineProbing:
             patch("openjarvis.cli.doctor_cmd._check_speech_backend", return_value=ok),
             patch("openjarvis.cli.doctor_cmd._check_nodejs", return_value=ok),
             patch("openjarvis.cli.doctor_cmd._check_security_profile", return_value=ok),
+            patch("openjarvis.cli.doctor_cmd._check_credential_storage", return_value=ok),
         ):
             results = _run_all_checks()
 
@@ -298,6 +299,91 @@ class TestCheckSpeechBackend:
         assert result.status == "warn"
         assert result.details is not None
         assert "uv sync --extra desktop" in result.details
+
+
+class TestCheckCredentialStorage:
+    """The doctor must say when saved credentials are not encrypted."""
+
+    def _status(self, path, *, encrypted, crypto, reason=None):
+        return {
+            "path": str(path),
+            "encrypted": encrypted,
+            "crypto_available": crypto,
+            "reason": reason,
+        }
+
+    def test_missing_store_is_ok(self, tmp_path, monkeypatch):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        status = self._status(
+            tmp_path / "credentials.toml", encrypted=False, crypto=True
+        )
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: status,
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "ok"
+        assert "No stored" in result.message
+
+    def test_encrypted_store_is_ok(self, tmp_path, monkeypatch):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        target.write_text("gAAAAA-token", encoding="utf-8")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(target, encrypted=True, crypto=True),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "ok"
+        assert "Encrypted" in result.message
+
+    def test_plaintext_without_crypto_warns_and_names_the_install(
+        self, tmp_path, monkeypatch
+    ):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        target.write_text("[web_search]\n", encoding="utf-8")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(target, encrypted=False, crypto=False),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "warn"
+        assert "plaintext" in result.message.lower()
+        assert result.details is not None
+        assert "security-signing" in result.details
+
+    def test_unreadable_store_fails_without_the_reason_being_swallowed(
+        self, tmp_path, monkeypatch
+    ):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        target.write_text("gAAAAA-token", encoding="utf-8")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(
+                target,
+                encrypted=True,
+                crypto=True,
+                reason="encrypted credential store is unreadable: wrong key",
+            ),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "fail"
+        assert "wrong key" in result.message
+        assert "untouched" in (result.details or "").lower()
 
 
 class TestCheckNodejs:

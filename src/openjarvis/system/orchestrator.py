@@ -6,7 +6,7 @@ import logging
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from openjarvis.core.types import Message, Role
-from openjarvis.tools._stubs import BaseTool
+from openjarvis.tools._stubs import BaseTool, ToolExecutor
 
 if TYPE_CHECKING:
     from openjarvis.system.protocols import OrchestratorDeps
@@ -30,8 +30,16 @@ class QueryOrchestrator:
         system_prompt: Optional[str] = None,
         operator_id: Optional[str] = None,
         prior_messages: Optional[List[Message]] = None,
+        include_tool_details: bool = False,
+        confirm_callback: Any = None,
+        interactive: bool = False,
+        enforce_confirmation: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """Execute a query through the system and return a result dict."""
+        """Execute a query and return a result dict.
+
+        Agent tool results omit raw content and arguments unless a trusted
+        internal consumer explicitly requests ``include_tool_details``.
+        """
         s = self._system
         if temperature is None:
             temperature = s.config.intelligence.temperature
@@ -80,6 +88,10 @@ class QueryOrchestrator:
                 system_prompt=system_prompt,
                 operator_id=operator_id,
                 prior_messages=prior_messages,
+                include_tool_details=include_tool_details,
+                confirm_callback=confirm_callback,
+                interactive=interactive,
+                enforce_confirmation=enforce_confirmation,
             )
 
         result = s.engine.generate(
@@ -123,6 +135,10 @@ class QueryOrchestrator:
         system_prompt=None,
         operator_id=None,
         prior_messages=None,
+        include_tool_details=False,
+        confirm_callback=None,
+        interactive=False,
+        enforce_confirmation=None,
     ) -> Dict[str, Any]:
         """Run through an agent."""
         from openjarvis.agents._stubs import AgentContext
@@ -139,6 +155,28 @@ class QueryOrchestrator:
         agent_tools = s.tools
         if tool_names:
             agent_tools = self._build_tools(tool_names)
+
+        # A resolved toolkit that the chosen agent cannot call is worse than no
+        # toolkit: the system advertises tools and the model refuses them.
+        # Substituting is the agent's own declared opt-in, not a guess.
+        if agent_tools and not getattr(agent_cls, "accepts_tools", False):
+            execution_cls, substituted = agent_cls.resolve_tool_execution_class()
+            if substituted:
+                logger.warning(
+                    "Agent %r does not accept tools; running this tool-enabled "
+                    "turn through %s so the %d resolved tool(s) are usable",
+                    agent_name,
+                    execution_cls.__name__,
+                    len(agent_tools),
+                )
+                agent_cls = execution_cls
+            else:
+                logger.warning(
+                    "Agent %r cannot use tools and declares no tool fallback; "
+                    "the %d resolved tool(s) will not be used",
+                    agent_name,
+                    len(agent_tools),
+                )
 
         ctx = AgentContext()
 
@@ -174,6 +212,11 @@ class QueryOrchestrator:
                 capability_policy=s.capability_policy,
                 rate_limiter=getattr(s, "rate_limiter", None),
                 agent_id=agent_name,
+                confirm_callback=confirm_callback,
+                interactive=(
+                    True if (interactive or confirm_callback is not None) else None
+                ),
+                enforce_confirmation=enforce_confirmation,
             )
         )
         if system_prompt is None:
@@ -320,18 +363,28 @@ class QueryOrchestrator:
                 "total_inference_latency": total_latency,
             }
 
+        tool_results = []
+        for tr in getattr(result, "tool_results", []):
+            tool_result: Dict[str, Any] = {"tool_name": tr.tool_name}
+            if include_tool_details:
+                tool_result["content"] = tr.content
+            tool_result["success"] = tr.success
+            if include_tool_details:
+                tool_result["arguments"] = tr.metadata.get("arguments", {})
+            tool_result["verification"] = ToolExecutor._verification_event_payload(tr)
+            # In-process provenance hand-off. This dict is never JSON-encoded;
+            # the receipt stays out of every serialised response shape and lets
+            # a workflow step resolve the real executor outcome instead of
+            # trusting the "verification" summary above.
+            receipt = getattr(tr, "verification_receipt", None)
+            if receipt is not None:
+                tool_result["_verification_receipt"] = receipt
+            tool_results.append(tool_result)
+
         return {
             "content": result.content,
             "usage": getattr(result, "usage", {}),
-            "tool_results": [
-                {
-                    "tool_name": tr.tool_name,
-                    "content": tr.content,
-                    "success": tr.success,
-                    "arguments": tr.metadata.get("arguments", {}),
-                }
-                for tr in getattr(result, "tool_results", [])
-            ],
+            "tool_results": tool_results,
             "turns": getattr(result, "turns", 1),
             "metadata": getattr(result, "metadata", {}),
             "model": s.model,
@@ -360,14 +413,39 @@ class QueryOrchestrator:
                     "file_write",
                     "apply_patch",
                     "browser_screenshot",
+                    "workspace_list",
+                    "workspace_search",
+                    "workspace_read",
+                    "workspace_analyze",
                 } and ToolRegistry.contains(name):
                     from openjarvis.tools._paths import file_tool_kwargs
 
                     tools.append(
                         ToolRegistry.create(name, **file_tool_kwargs(name, s.config))
                     )
+                elif name == "http_request" and ToolRegistry.contains(name):
+                    from openjarvis.tools._paths import http_request_kwargs
+
+                    tools.append(
+                        ToolRegistry.create(name, **http_request_kwargs(s.config))
+                    )
                 elif ToolRegistry.contains(name):
-                    tools.append(ToolRegistry.create(name))
+                    from openjarvis.tools.desktop_safety import (
+                        desktop_tool_kwargs,
+                        desktop_tools_enabled,
+                        is_desktop_tool_name,
+                    )
+
+                    if (
+                        is_desktop_tool_name(name)
+                        and not desktop_tools_enabled(s.config)
+                    ):
+                        continue
+                    tools.append(
+                        ToolRegistry.create(
+                            name, **desktop_tool_kwargs(name, s.config)
+                        )
+                    )
             except Exception as exc:
                 logger.warning("Failed to build tool %r: %s", name, exc)
         return tools

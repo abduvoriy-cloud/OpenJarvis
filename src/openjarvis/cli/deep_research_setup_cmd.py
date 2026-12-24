@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from openjarvis.connectors.embeddings import default_embedder
@@ -276,6 +277,24 @@ def ingest_sources(
 # ---------------------------------------------------------------------------
 
 
+def _print_agent_result(console: Console, result: Any) -> None:
+    """Print research output and its sources verbatim.
+
+    Agent output and source names are arbitrary text. Rich deletes anything that
+    parses as a style tag — measured on this host that includes almost every
+    ``[word]`` — so both are printed with markup off; otherwise an answer that
+    cites ``[1]`` and ``[draft]`` would silently lose the non-numeric parts.
+    """
+    console.print(f"\n{result.content}\n", markup=False)
+
+    sources = (result.metadata or {}).get("sources") or []
+    if sources:
+        console.print("[dim]Sources:[/dim]")
+        for source in sources:
+            console.print(f"  - {source}", style="dim", markup=False)
+        console.print()
+
+
 def _launch_chat(store: KnowledgeStore, console: Console) -> None:
     """Start an interactive Deep Research chat session."""
     from openjarvis.agents.deep_research import DeepResearchAgent
@@ -354,14 +373,9 @@ def _launch_chat(store: KnowledgeStore, console: Console) -> None:
 
         try:
             result = agent.run(query)
-            console.print(f"\n{result.content}\n")
-            if result.metadata and result.metadata.get("sources"):
-                console.print("[dim]Sources:[/dim]")
-                for s in result.metadata["sources"]:
-                    console.print(f"  [dim]- {s}[/dim]")
-                console.print()
+            _print_agent_result(console, result)
         except Exception as exc:  # noqa: BLE001
-            console.print(f"[red]Error: {exc}[/red]\n")
+            console.print(f"[red]Error: {escape(str(exc))}[/red]\n")
 
 
 # ---------------------------------------------------------------------------

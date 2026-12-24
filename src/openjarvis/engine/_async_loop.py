@@ -28,6 +28,18 @@ class AsyncLoopRunner:
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
         return future.result()
 
+    def submit(self, coro: Any) -> Any:
+        """Schedule *coro* on the background loop and return immediately.
+
+        For producers that stream results back over a queue: the caller must not
+        block here, or it cannot consume what the coroutine produces.
+        """
+        return asyncio.run_coroutine_threadsafe(coro, self._loop)
+
+    @property
+    def is_closed(self) -> bool:
+        return self._loop.is_closed()
+
     def shutdown(self) -> None:
         if self._loop.is_closed():
             return
@@ -43,6 +55,14 @@ class AsyncLoopRunner:
                 task.cancel()
             if tasks:
                 await asyncio.gather(*tasks, return_exceptions=True)
+            # Close any async generators whose owners were cancelled above (or
+            # dropped without aclose). Otherwise their finalizers schedule
+            # ``athrow`` tasks on the loop *after* stop/close, which Python
+            # reports as "Task was destroyed but it is pending!".
+            try:
+                await self._loop.shutdown_asyncgens()
+            except Exception:  # pragma: no cover - shutdown is best-effort
+                pass
 
         try:
             asyncio.run_coroutine_threadsafe(_drain(), self._loop).result(timeout=5.0)

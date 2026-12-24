@@ -16,10 +16,11 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, BaseAgent
 from openjarvis.core.events import EventBus
+from openjarvis.core.npm import find_npm
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import ToolResult
@@ -58,6 +59,27 @@ class ClaudeCodeAgent(BaseAgent):
     required_capabilities = ("code:execute", "file:read", "file:write")
     _default_temperature = 0.7
     _default_max_tokens = 1024
+
+    @classmethod
+    def is_delegable(cls) -> Tuple[bool, str]:
+        """Only when Node and the Claude Agent SDK runner are present.
+
+        This agent runs a Node.js subprocess that imports
+        ``@anthropic-ai/claude-agent-sdk``; without that runtime every delegated
+        step would fail after the user had already waited for it.
+        """
+        if shutil.which("node") is None:
+            return False, "`node` is not on PATH (required by the Claude Agent SDK)"
+        if find_npm() is None:
+            return False, (
+                "`npm` is not on PATH (required to install the Claude Agent SDK)"
+            )
+        if not (_RUNNER_SRC / "index.mjs").exists():
+            return False, "the Claude Agent SDK runner is not installed"
+        sdk = _RUNNER_SRC / "node_modules" / "@anthropic-ai" / "claude-agent-sdk"
+        if not sdk.exists():
+            return False, "the @anthropic-ai/claude-agent-sdk package is not installed"
+        return True, ""
 
     def __init__(
         self,
@@ -113,7 +135,7 @@ class ClaudeCodeAgent(BaseAgent):
                 "ClaudeCodeAgent requires Node.js (>=22). "
                 "Install it from https://nodejs.org/ or via your package manager."
             )
-        npm_path = shutil.which("npm")
+        npm_path = find_npm()
         if npm_path is None:
             raise RuntimeError(
                 "ClaudeCodeAgent requires npm. Install Node.js (>=22) with npm."

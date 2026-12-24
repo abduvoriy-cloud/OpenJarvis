@@ -6,15 +6,32 @@ These tools wrap the ``MemoryBackend`` ABC so that memory operations
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Any
 
 from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
-from openjarvis.memory.store import TRUST_UNTRUSTED
+from openjarvis.memory.store import (
+    TRUST_AUTO,
+    TRUST_UNTRUSTED,
+    classify_document_trust,
+)
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 from openjarvis.tools.storage._stubs import MemoryBackend
 from openjarvis.tools.storage.context import filter_trusted_results
+
+logger = logging.getLogger(__name__)
+
+
+def _document_trust(content: str) -> str:
+    """Classify newly written memory as recallable or quarantined.
+
+    Kept as the tool module's local name; the classifier itself lives beside
+    the ``TRUST_*`` constants so every write path (tools, connectors, and the
+    ``jarvis memory index`` CLI) uses one implementation.
+    """
+    return classify_document_trust(content)
 
 
 @ToolRegistry.register("memory_store")
@@ -30,6 +47,7 @@ class MemoryStoreTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="memory_store",
+            required_capabilities=["memory:write"],
             description="Store content in the memory backend for later retrieval.",
             parameters={
                 "type": "object",
@@ -66,7 +84,7 @@ class MemoryStoreTool(BaseTool):
             doc_id = self._backend.store(
                 content,
                 source=params.get("source", ""),
-                metadata={"trust": TRUST_UNTRUSTED},
+                metadata={"trust": _document_trust(content)},
             )
             return ToolResult(
                 tool_name="memory_store",
@@ -94,6 +112,7 @@ class MemoryRetrieveTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="memory_retrieve",
+            required_capabilities=["memory:read"],
             description="Retrieve relevant content from the memory backend.",
             parameters={
                 "type": "object",
@@ -164,6 +183,7 @@ class MemorySearchTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="memory_search",
+            required_capabilities=["memory:read"],
             description=(
                 "Search memory for content relevant to a query."
                 " Returns results with scores and sources."
@@ -240,6 +260,7 @@ class MemoryIndexTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="memory_index",
+            required_capabilities=["memory:write"],
             description="Index a file or directory into the memory backend.",
             parameters={
                 "type": "object",
@@ -302,7 +323,7 @@ class MemoryIndexTool(BaseTool):
                 self._backend.store(
                     chunk.content,
                     source=chunk.source,
-                    metadata={"trust": TRUST_UNTRUSTED},
+                    metadata={"trust": _document_trust(chunk.content)},
                 )
                 stored += 1
             return ToolResult(

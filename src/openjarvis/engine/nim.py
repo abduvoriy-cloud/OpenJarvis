@@ -270,6 +270,16 @@ class NIMEngine(InferenceEngine):
             raise
 
     def list_models(self) -> List[str]:
+        if self.is_cloud and not self._api_key:
+            # A hosted NIM endpoint requires the bearer token. Probing it
+            # anonymously is both a useless request and an avoidable egress,
+            # so report "nothing advertised" without touching the network.
+            logger.debug(
+                "NIM at %s is remote but no NIM_API_KEY is set; "
+                "not enumerating models anonymously",
+                self._host,
+            )
+            return []
         try:
             resp = self._client.get(
                 f"{self._api_prefix}/models",
@@ -287,6 +297,17 @@ class NIMEngine(InferenceEngine):
         return [m["id"] for m in data.get("data", [])]
 
     def health(self) -> bool:
+        if self.is_cloud and not self._api_key:
+            # Hosted NVIDIA NIM answers unauthenticated discovery probes, which
+            # made it look "healthy" during engine discovery and let it become
+            # the implicit replacement for a stopped local engine. A remote
+            # endpoint with no credential cannot serve a completion, so it is
+            # unhealthy — and we skip the probe entirely rather than egress.
+            logger.debug(
+                "NIM at %s is remote but no NIM_API_KEY is set; reporting unhealthy",
+                self._host,
+            )
+            return False
         try:
             resp = self._client.get(
                 f"{self._api_prefix}/health/ready",

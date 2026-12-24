@@ -101,26 +101,63 @@ def generate_api_key() -> str:
     return f"oj_sk_{secrets.token_urlsafe(32)}"
 
 
-def check_bind_safety(host: str, *, api_key: str) -> None:
-    """Refuse to bind non-loopback without an API key.
+class BindSafetyError(RuntimeError):
+    """A non-loopback bind was requested without API-key authentication.
 
-    Raises ``SystemExit`` if *host* is not a loopback address and
-    *api_key* is empty.
+    Raised by :func:`enforce_bind_safety`. Library callers (``create_app`` and
+    ``run_server``) get an exception they can catch or test; the CLI wrapper
+    :func:`check_bind_safety` keeps its historical ``SystemExit(1)`` for
+    ``jarvis serve``.
+    """
+
+
+def is_loopback_host(host: object) -> bool:
+    """True when *host* names a loopback address or the local hostname.
+
+    An empty string counts as loopback because uvicorn treats it as the
+    local-interface shorthand; anything that is not a string, not an IP
+    literal and not ``localhost`` is treated as non-loopback (fail closed).
     """
     import ipaddress
+
+    if not isinstance(host, str):
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host in ("localhost", "")
+
+
+def enforce_bind_safety(host: str, *, api_key: str) -> None:
+    """Refuse a non-loopback *host* when *api_key* is empty.
+
+    Raises :class:`BindSafetyError` after logging the same guidance the CLI
+    has always printed. This is the single rule shared by ``create_app``,
+    ``run_server`` and ``check_bind_safety``, so an embedder that never goes
+    through ``jarvis serve`` cannot construct a keyless public listener.
+    """
+    if is_loopback_host(host) or api_key:
+        return
+    message = (
+        f"Binding to {host} requires OPENJARVIS_API_KEY to be set. "
+        "Run: jarvis auth generate-key"
+    )
+    logger.error(message)
+    raise BindSafetyError(message)
+
+
+def check_bind_safety(host: str, *, api_key: str) -> None:
+    """Refuse to bind non-loopback without an API key (CLI entry point).
+
+    Raises ``SystemExit`` if *host* is not a loopback address and
+    *api_key* is empty. Programmatic callers should expect
+    :class:`BindSafetyError` from ``create_app``/``run_server`` instead.
+    """
     import sys
 
     try:
-        is_loop = ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        is_loop = host in ("localhost", "")
-
-    if not is_loop and not api_key:
-        logger.error(
-            "Binding to %s requires OPENJARVIS_API_KEY to be set. "
-            "Run: jarvis auth generate-key",
-            host,
-        )
+        enforce_bind_safety(host, api_key=api_key)
+    except BindSafetyError:
         sys.exit(1)
 
 

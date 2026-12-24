@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-rank_bm25 = pytest.importorskip("rank_bm25")
-
-from openjarvis.core.events import EventBus, EventType  # noqa: E402
-from openjarvis.core.registry import MemoryRegistry  # noqa: E402
-from openjarvis.tools.storage.bm25 import BM25Memory  # noqa: E402
+from openjarvis.core.events import EventBus, EventType
+from openjarvis.core.registry import MemoryRegistry
+from openjarvis.tools.storage.bm25 import BM25Memory
 
 
 def _make_backend() -> BM25Memory:
@@ -34,7 +32,9 @@ def test_store_returns_id():
     backend = _make_backend()
     doc_id = backend.store("hello world")
     assert isinstance(doc_id, str)
-    assert len(doc_id) == 32  # hex UUID
+    # The native backend returns a canonical dashed UUID (36 chars).
+    assert len(doc_id) == 36
+    assert backend.count() == 1
 
 
 # -- retrieve ---------------------------------------------------------------
@@ -154,3 +154,44 @@ def test_event_bus_retrieve():
         assert events[0].data["num_results"] >= 1
     finally:
         mod.get_event_bus = original
+
+
+# -- function words must not retrieve ---------------------------------------
+#
+# Measured: with one tea note indexed, the query "the" scored 0.2877 against it
+# and "Find the latest Python release" scored the same, because the Rust scorer
+# is an OR over query tokens. A real topic scored 0.6832.
+
+
+def test_a_function_word_alone_retrieves_nothing():
+    backend = _make_backend()
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    assert backend.retrieve("the") == []
+    assert backend.retrieve("is it in the") == []
+
+
+def test_a_question_that_only_shares_a_function_word_retrieves_nothing():
+    backend = _make_backend()
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    assert backend.retrieve("Find the latest Python release") == []
+
+
+def test_a_real_topic_still_retrieves():
+    backend = _make_backend()
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    for query in ("which drink do I prefer", "tea", "coffee"):
+        results = backend.retrieve(query)
+        assert results, query
+        assert "jasmine tea" in results[0].content, query

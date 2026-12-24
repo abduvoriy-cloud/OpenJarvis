@@ -104,6 +104,58 @@ class TestSessionStore:
         assert len(sessions) == 2
         store.close()
 
+    def test_get_returns_session_with_messages(self, tmp_path):
+        store = self._make_store(tmp_path)
+        session = store.get_or_create("user1")
+        store.save_message(session.session_id, "user", "Hello")
+        fetched = store.get(session.session_id)
+        assert fetched is not None
+        assert fetched.session_id == session.session_id
+        assert fetched.identity is not None
+        assert fetched.identity.user_id == "user1"
+        assert [m.content for m in fetched.messages] == ["Hello"]
+        assert store.get("missing") is None
+        store.close()
+
+    def test_list_sessions_can_include_messages(self, tmp_path):
+        store = self._make_store(tmp_path)
+        session = store.get_or_create("user1")
+        store.save_message(session.session_id, "user", "Hello")
+        listed = store.list_sessions(include_messages=True)
+        assert len(listed) == 1
+        assert [m.content for m in listed[0].messages] == ["Hello"]
+        store.close()
+
+    def test_delete_removes_session_and_messages(self, tmp_path):
+        store = self._make_store(tmp_path)
+        session = store.get_or_create("user1")
+        store.save_message(session.session_id, "user", "Hello")
+        assert store.delete(session.session_id) is True
+        assert store.get(session.session_id) is None
+        assert (
+            store._conn.execute(
+                "SELECT COUNT(*) FROM session_messages WHERE session_id = ?",
+                (session.session_id,),
+            ).fetchone()[0]
+            == 0
+        )
+        assert store.delete(session.session_id) is False
+        store.close()
+
+    def test_to_dict_shape(self, tmp_path):
+        store = self._make_store(tmp_path)
+        session = store.get_or_create("user1", channel="cli", channel_user_id="c1")
+        store.save_message(session.session_id, "user", "Hello", channel="cli")
+        payload = store.get(session.session_id).to_dict()
+        assert payload["session_id"] == session.session_id
+        assert payload["user_id"] == "user1"
+        assert payload["channel_ids"] == {"cli": "c1"}
+        assert payload["messages"][0]["role"] == "user"
+        assert payload["messages"][0]["content"] == "Hello"
+        assert payload["messages"][0]["channel"] == "cli"
+        assert "created_at" in payload and "last_activity" in payload
+        store.close()
+
     def test_consolidation(self, tmp_path):
         store = self._make_store(tmp_path, consolidation_threshold=5)
         session = store.get_or_create("user1")
@@ -113,6 +165,59 @@ class TestSessionStore:
         reloaded = store.get_or_create("user1")
         # Messages should be fewer after consolidation
         assert len(reloaded.messages) < 10
+        store.close()
+
+    def test_consolidation_keeps_recent_half_when_timestamps_collide(
+        self, tmp_path, monkeypatch
+    ):
+        """A tied clock must not delete the messages consolidation keeps.
+
+        ``consolidate()`` used to delete ``timestamp <= oldest_ts`` of the
+        oldest half. ``time.time()`` only advances every ~15.6 ms on Windows, so
+        a burst shares one timestamp and that range matched every row —
+        measured: 40 messages collapsed to a single summary line.
+        """
+        from openjarvis.sessions import session as session_mod
+
+        store = self._make_store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        monkeypatch.setattr(session_mod.time, "time", lambda: 1_700_000_000.0)
+        for i in range(40):
+            store.save_message(
+                session.session_id, "user" if i % 2 == 0 else "assistant", f"m{i}"
+            )
+
+        before = store._load_messages(session.session_id)
+        assert len({m.timestamp for m in before}) == 1, "the clock must be tied"
+
+        store._consolidation_threshold = 0  # force consolidation
+        store.consolidate(session.session_id)
+        after = store._load_messages(session.session_id)
+
+        # 40 messages -> summarise the oldest 20, keep the newest 20, then the
+        # summary row itself (appended last, as before the fix under a real
+        # clock).
+        assert len(after) == 21
+        assert [m.content for m in after[:-1]] == [f"m{i}" for i in range(20, 40)]
+        assert after[-1].role == "system"
+        assert after[-1].content.startswith("Session history summary:")
+        store.close()
+
+    def test_messages_replay_in_save_order_when_timestamps_collide(
+        self, tmp_path, monkeypatch
+    ):
+        """History must follow insertion order, not a coarse timestamp."""
+        from openjarvis.sessions import session as session_mod
+
+        store = self._make_store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        monkeypatch.setattr(session_mod.time, "time", lambda: 1_700_000_000.0)
+        for i in range(12):
+            store.save_message(session.session_id, "user", f"m{i}")
+
+        assert [m.content for m in store._load_messages(session.session_id)] == [
+            f"m{i}" for i in range(12)
+        ]
         store.close()
 
     def test_cross_channel_session(self, tmp_path):
@@ -126,4 +231,171 @@ class TestSessionStore:
         assert len(reloaded.messages) == 2
         assert reloaded.messages[0].channel == "telegram"
         assert reloaded.messages[1].channel == "discord"
+        store.close()
+
+
+class TestConsolidationSummary:
+    """A summary must not silently discard most of the history it replaces.
+
+    The old implementation kept the first ten discarded messages at 100
+    characters each and deleted the rest of the old half without a trace.
+    """
+
+    def _store(self, tmp_path, **kwargs):
+        return SessionStore(db_path=tmp_path / "sessions.db", **kwargs)
+
+    def test_every_discarded_message_gets_a_line(self, tmp_path):
+        store = self._store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        for i in range(40):
+            store.save_message(session.session_id, "user", f"m{i}")
+
+        store._consolidation_threshold = 0
+        store.consolidate(session.session_id)
+
+        summary = store._load_messages(session.session_id)[-1].content
+        lines = summary.splitlines()
+        # Old half is m0..m19; every one of them must be represented, in order.
+        assert lines[0].startswith("Session history summary:")
+        assert lines[1:] == [f"[user] m{i}" for i in range(20)]
+        assert "omitted" not in summary
+        store.close()
+
+    def test_a_second_consolidation_keeps_the_first_summary(self, tmp_path):
+        """Re-consolidation used to truncate the earlier summary to 100 chars."""
+        store = self._store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        for i in range(40):
+            store.save_message(session.session_id, "user", f"m{i}")
+        store._consolidation_threshold = 0
+        store.consolidate(session.session_id)
+
+        for i in range(40, 80):
+            store.save_message(session.session_id, "user", f"m{i}")
+        store.consolidate(session.session_id)
+
+        summary = store._load_messages(session.session_id)[-1].content
+        assert "[user] m0" in summary.splitlines()
+        assert "[user] m19" in summary.splitlines()
+        store.close()
+
+    def test_a_message_is_capped_per_entry_not_dropped(self, tmp_path):
+        store = self._store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        store.save_message(session.session_id, "user", "x" * 5_000)
+        for i in range(19):
+            store.save_message(session.session_id, "assistant", f"a{i}")
+
+        store._consolidation_threshold = 0
+        store.consolidate(session.session_id)
+
+        summary = store._load_messages(session.session_id)[-1].content
+        lines = summary.splitlines()[1:]
+        # The huge message is represented once, bounded, and the nine that came
+        # after it are all still there (they were previously beyond the first
+        # ten and vanished).
+        assert len(lines) == 10
+        assert lines[0].startswith("[user] x")
+        assert len(lines[0]) <= 200 + len("[user] ")
+        assert lines[1:] == [f"[assistant] a{i}" for i in range(9)]
+        store.close()
+
+    def test_dropped_lines_are_counted_in_the_header(self, tmp_path, monkeypatch):
+        from openjarvis.sessions import session as session_mod
+
+        monkeypatch.setattr(session_mod, "_SUMMARY_ENTRY_CHARS", 20)
+        monkeypatch.setattr(session_mod, "_SUMMARY_TOTAL_CHARS", 100)
+        store = self._store(tmp_path, consolidation_threshold=10_000)
+        session = store.get_or_create("user1")
+        for i in range(40):
+            store.save_message(session.session_id, "user", f"message number {i}")
+
+        store._consolidation_threshold = 0
+        store.consolidate(session.session_id)
+
+        summary = store._load_messages(session.session_id)[-1].content
+        lines = summary.splitlines()
+        assert "earlier line(s) omitted for space" in lines[0]
+        kept = len(lines) - 1
+        dropped = 20 - kept
+        assert dropped > 0
+        assert f"{dropped} earlier line(s) omitted for space" in lines[0]
+        # The survivors are the newest, adjacent to the retained recent half.
+        assert lines[-1].endswith("message number 19")
+        store.close()
+
+
+class TestDecayIsWired:
+    """``decay`` had no production caller, so expired rows lived forever."""
+
+    def _store(self, tmp_path, **kwargs):
+        return SessionStore(db_path=tmp_path / "sessions.db", **kwargs)
+
+    def test_get_or_create_sweeps_stale_sessions(self, tmp_path):
+        store = self._store(tmp_path, max_age_hours=24)
+        store._conn.execute(
+            "INSERT INTO sessions (session_id, user_id, display_name,"
+            " channel_ids, created_at, last_activity, metadata)"
+            " VALUES ('stale', 'ghost', '', '{}', 0, 0, '{}')"
+        )
+        store._conn.execute(
+            "INSERT INTO session_messages (session_id, role, content,"
+            " channel, timestamp, metadata)"
+            " VALUES ('stale', 'user', 'old', '', 0, '{}')"
+        )
+        store._conn.commit()
+
+        store.get_or_create("fresh")
+
+        assert (
+            store._conn.execute(
+                "SELECT COUNT(*) FROM sessions WHERE session_id = 'stale'"
+            ).fetchone()[0]
+            == 0
+        )
+        assert (
+            store._conn.execute(
+                "SELECT COUNT(*) FROM session_messages"
+                " WHERE session_id = 'stale'"
+            ).fetchone()[0]
+            == 0
+        )
+        store.close()
+
+    def test_replacing_an_expired_session_deletes_the_old_row(self, tmp_path):
+        store = self._store(tmp_path, max_age_hours=0.0001)  # ~0.36 seconds
+        first = store.get_or_create("user1")
+        store.save_message(first.session_id, "user", "old chat")
+        time.sleep(0.5)
+
+        second = store.get_or_create("user1")
+
+        assert second.session_id != first.session_id
+        rows = store._conn.execute(
+            "SELECT session_id FROM sessions WHERE user_id = 'user1'"
+        ).fetchall()
+        assert [row[0] for row in rows] == [second.session_id]
+        assert (
+            store._conn.execute(
+                "SELECT COUNT(*) FROM session_messages WHERE session_id = ?",
+                (first.session_id,),
+            ).fetchone()[0]
+            == 0
+        )
+        store.close()
+
+    def test_the_sweep_is_throttled_but_forceable(self, tmp_path):
+        store = self._store(tmp_path, max_age_hours=24)
+        store.get_or_create("user1")  # first call sets the clock
+
+        assert store.maybe_decay() == 0
+        store._conn.execute(
+            "INSERT INTO sessions (session_id, user_id, display_name,"
+            " channel_ids, created_at, last_activity, metadata)"
+            " VALUES ('stale', 'ghost', '', '{}', 0, 0, '{}')"
+        )
+        store._conn.commit()
+
+        assert store.maybe_decay() == 0  # still throttled
+        assert store.maybe_decay(force=True) == 1
         store.close()

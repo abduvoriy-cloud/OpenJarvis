@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import threading
+import time
 from typing import Any, Dict, List, Optional
 
 from openjarvis.channels._stubs import (
@@ -34,6 +35,10 @@ class DiscordChannel(BaseChannel):
 
     channel_id = "discord"
 
+    #: How long connect() waits for the gateway's READY event before reporting
+    #: DEGRADED instead of claiming CONNECTED.
+    _HANDSHAKE_TIMEOUT = 8.0
+
     def __init__(
         self,
         bot_token: str = "",
@@ -46,6 +51,9 @@ class DiscordChannel(BaseChannel):
         self._status = ChannelStatus.DISCONNECTED
         self._listener_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        # Set by on_ready. connect() waits on it so CONNECTED is only
+        # published after the gateway handshake actually completed.
+        self._ready_event = threading.Event()
         # Serialize listener registration and shutdown so a concurrent
         # connect() cannot clear a stop request after disconnect() returns.
         self._lifecycle_lock = threading.RLock()
@@ -68,14 +76,16 @@ class DiscordChannel(BaseChannel):
                     "Discord channel already connected; ignoring duplicate connect()"
                 )
                 return
-
             if not self._token:
                 logger.warning("No Discord bot token configured")
                 self._status = ChannelStatus.ERROR
+                self._status_reason = "no Discord bot token configured"
                 return
 
             self._stop_event.clear()
+            self._ready_event.clear()
             self._status = ChannelStatus.CONNECTING
+            self._status_reason = "waiting for the Discord gateway handshake"
 
             try:
                 import discord  # noqa: F401
@@ -85,16 +95,63 @@ class DiscordChannel(BaseChannel):
                     daemon=True,
                 )
                 self._listener_thread = listener
-                self._status = ChannelStatus.CONNECTED
                 listener.start()
-                logger.info("Discord channel connected (gateway)")
             except ImportError:
+                # Outbound REST still works; nothing receives. Reporting
+                # CONNECTED here was a lie that made `jarvis channel status`
+                # claim a live gateway connection that does not exist.
                 logger.info("discord.py not installed; send-only mode")
-                self._status = ChannelStatus.CONNECTED
+                self._status = ChannelStatus.SEND_ONLY
+                self._status_reason = (
+                    "discord.py is not installed, so replies can be sent but "
+                    "incoming messages are not received"
+                )
+                return
             except Exception:
                 self._listener_thread = None
                 self._status = ChannelStatus.ERROR
+                self._status_reason = "the Discord listener could not be started"
                 logger.exception("Failed to start Discord listener")
+                return
+
+        # Wait outside the lifecycle lock so disconnect() stays responsive.
+        # CONNECTED is a claim that a live inbound path exists. The gateway
+        # only proves that when on_ready fires.
+        timeout = float(getattr(self, "_HANDSHAKE_TIMEOUT", 8.0))
+        ready = self._wait_for_ready(timeout)
+        if self._stop_event.is_set():
+            # disconnect() won the race; its DISCONNECTED state stands.
+            return
+        if ready:
+            if self._status != ChannelStatus.ERROR:
+                self._status = ChannelStatus.CONNECTED
+                self._status_reason = ""
+                logger.info("Discord channel connected (gateway ready)")
+        elif self._status == ChannelStatus.ERROR:
+            # The gateway failed during login/connect and already published
+            # the real reason; keep the stronger failure.
+            pass
+        else:
+            self._status = ChannelStatus.DEGRADED
+            self._status_reason = (
+                "the Discord gateway listener is running but has not "
+                f"reported READY within {timeout:g}s; incoming "
+                "messages are not confirmed yet"
+            )
+            logger.warning(
+                "Discord gateway not READY after %.1fs; reporting DEGRADED",
+                timeout,
+            )
+
+    def _wait_for_ready(self, timeout: float) -> bool:
+        """Wait for the gateway handshake, waking early on a stop request."""
+        deadline = time.monotonic() + max(0.0, timeout)
+        while time.monotonic() < deadline:
+            if self._ready_event.wait(0.05):
+                return True
+            if self._stop_event.is_set():
+                return False
+        return False
 
     def disconnect(self) -> None:
         """Stop the listener thread.
@@ -107,6 +164,7 @@ class DiscordChannel(BaseChannel):
         """
         with self._lifecycle_lock:
             self._stop_event.set()
+            self._ready_event.clear()
 
             with self._runtime_lock:
                 loop = self._loop
@@ -129,6 +187,7 @@ class DiscordChannel(BaseChannel):
                 self._listener_thread = None
 
             self._status = ChannelStatus.DISCONNECTED
+            self._status_reason = ""
 
     # -- send / receive --------------------------------------------------------
 
@@ -265,6 +324,15 @@ class DiscordChannel(BaseChannel):
             client = discord.Client(intents=intents)
 
             @client.event
+            async def on_ready():
+                # This is the only proof that the gateway handshake completed.
+                self._ready_event.set()
+                if not self._stop_event.is_set():
+                    self._status = ChannelStatus.CONNECTED
+                    self._status_reason = ""
+                logger.info("Discord gateway READY")
+
+            @client.event
             async def on_message(message):
                 if message.author == client.user:
                     return
@@ -309,6 +377,10 @@ class DiscordChannel(BaseChannel):
             logger.debug("Discord gateway loop error", exc_info=True)
             if not self._stop_event.is_set():
                 self._status = ChannelStatus.ERROR
+                self._status_reason = (
+                    "the Discord gateway connection failed; check the bot token "
+                    "and the Message Content intent"
+                )
         finally:
             if loop is not None and not loop.is_closed():
                 try:
@@ -323,6 +395,18 @@ class DiscordChannel(BaseChannel):
                 self._client = None
                 self._async_stop_event = None
                 self._loop = None
+            self._ready_event.clear()
+            if not self._stop_event.is_set() and self._status in (
+                ChannelStatus.CONNECTED,
+                ChannelStatus.DEGRADED,
+            ):
+                # The listener exited without a stop request: the gateway is
+                # gone, so claiming CONNECTED would silently lose messages.
+                self._status = ChannelStatus.DISCONNECTED
+                self._status_reason = (
+                    "the Discord gateway connection ended unexpectedly; "
+                    "restart the channel to reconnect"
+                )
 
     def _publish_sent(self, channel: str, content: str, conversation_id: str) -> None:
         """Publish a CHANNEL_MESSAGE_SENT event on the bus."""

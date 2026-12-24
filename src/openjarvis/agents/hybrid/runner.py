@@ -110,7 +110,7 @@ def load_registry(registry_dir: Optional[Path] = None) -> Dict[str, Dict[str, An
         return {}
     cells: Dict[str, Dict[str, Any]] = {}
     for p in sorted(base.glob("*.toml")):
-        data = tomllib.loads(p.read_text())
+        data = tomllib.loads(p.read_text(encoding="utf-8"))
         for name, cell in data.get("cells", {}).items():
             if name in cells:
                 raise ValueError(

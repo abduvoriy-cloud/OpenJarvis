@@ -106,6 +106,45 @@ class TestAcceptsTools:
         assert _ConcreteToolAgent.accepts_tools is True
 
 
+class TestToolExecutionClassResolution:
+    """A tool-enabled turn must run through a class that can call tools.
+
+    Measured: ``jarvis ask --tools calculator`` and ``SystemBuilder(...).tools([...])``
+    both resolved a toolkit and handed the model nothing, because the default
+    agent (``simple``) ignores tools. The model then said "I do not have access to
+    your local file system" with ``file_read`` enabled, and no surface reported
+    that the tools had been dropped.
+    """
+
+    def test_a_tool_capable_agent_runs_as_itself(self):
+        cls, substituted = _ConcreteToolAgent.resolve_tool_execution_class()
+
+        assert cls is _ConcreteToolAgent
+        assert substituted is False
+
+    def test_a_tool_blind_agent_without_fallback_is_returned_unchanged(self):
+        cls, substituted = _ConcreteAgent.resolve_tool_execution_class()
+
+        assert cls is _ConcreteAgent
+        assert substituted is False
+
+    def test_a_tool_blind_agent_that_opts_in_is_substituted(self):
+        from openjarvis.agents.orchestrator import OrchestratorAgent
+        from openjarvis.agents.simple import SimpleAgent
+
+        cls, substituted = SimpleAgent.resolve_tool_execution_class()
+
+        assert substituted is True
+        assert cls is OrchestratorAgent
+        assert cls.accepts_tools is True
+
+    def test_simple_agent_declares_the_fallback_it_relies_on(self):
+        from openjarvis.agents.simple import SimpleAgent
+
+        assert SimpleAgent.accepts_tools is False
+        assert SimpleAgent.supports_managed_tool_fallback is True
+
+
 class TestEmitTurnStart:
     def test_with_bus(self):
         bus = EventBus(record_history=True)
@@ -290,6 +329,54 @@ class TestBuildMessages:
 
         assert [message.role for message in messages] == [Role.SYSTEM, Role.USER]
         assert messages[0].content == "Agent instructions."
+
+    def test_memory_context_does_not_suppress_the_default_prompt(self):
+        """Memory is injected data, not a replacement for the agent's persona.
+
+        Measured live: a delegated step whose prompt was only memory context
+        lost the config-level system prompt entirely, because "the conversation
+        already has a system message" counted auto-captured memory as a
+        caller-supplied one. The request then added grounding facts and removed
+        the instructions in the same breath.
+        """
+        engine = MagicMock()
+        agent = _ConcreteAgent(engine, "m")
+        conv = Conversation()
+        conv.add(
+            Message(
+                role=Role.SYSTEM,
+                content="Remember: user prefers jasmine tea.",
+                metadata={"memory_context": True},
+            )
+        )
+
+        messages = agent._build_messages("new", AgentContext(conversation=conv))
+
+        system_messages = [m for m in messages if m.role == Role.SYSTEM]
+        assert len(system_messages) == 1
+        # The default prompt must still be there...
+        assert "local" in system_messages[0].content.lower()
+        # ...and the memory must be too.
+        assert "jasmine tea" in system_messages[0].content
+
+    def test_memory_context_does_not_suppress_a_caller_system_message(self):
+        engine = MagicMock()
+        agent = _ConcreteAgent(engine, "m")
+        conv = Conversation()
+        conv.add(Message(role=Role.SYSTEM, content="Caller instructions."))
+        conv.add(
+            Message(
+                role=Role.SYSTEM,
+                content="Remembered: jasmine tea.",
+                metadata={"memory_context": True},
+            )
+        )
+
+        messages = agent._build_messages("new", AgentContext(conversation=conv))
+
+        system_messages = [m for m in messages if m.role == Role.SYSTEM]
+        assert len(system_messages) == 1
+        assert messages[0].content == "Caller instructions.\n\nRemembered: jasmine tea."
 
     def test_server_identity_already_merged_with_memory_is_not_duplicated(self):
         engine = MagicMock()

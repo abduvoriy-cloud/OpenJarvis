@@ -158,6 +158,7 @@ class TestJarvisAgentBackend:
         assert result["content"] == "The answer is 4."
         assert result["turns"] == 2
         assert len(result["tool_results"]) == 1
+        assert mock_system.ask.call_args.kwargs["include_tool_details"] is True
 
 
 class TestJarvisDirectBackendBaseUrl:

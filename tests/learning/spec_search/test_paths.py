@@ -17,7 +17,13 @@ class TestResolveSpecSearchRoot:
     def test_default_is_under_home(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from openjarvis.learning.spec_search.storage import paths
 
+        # "No env vars set" means *every* override, not just OPENJARVIS_HOME:
+        # the resolver also honours XDG_DATA_HOME, which CI runners and some
+        # desktop hosts export. Leaving it set resolved to
+        # ``$XDG_DATA_HOME/openjarvis`` and the assertion failed for a correct
+        # resolver.
         monkeypatch.delenv("OPENJARVIS_HOME", raising=False)
+        monkeypatch.delenv("XDG_DATA_HOME", raising=False)
         result = paths.resolve_spec_search_root()
         assert result == Path.home() / ".openjarvis" / "learning"
 

@@ -16,6 +16,20 @@ from typing import Any, Callable, Dict, List, Optional  # noqa: I001
 
 logger = logging.getLogger(__name__)
 
+@dataclass(frozen=True, slots=True)
+class _ToolExecutorAttestation:
+    capability: object
+    event_id: int
+    verification: tuple[Any, Any, Any]
+    execution_success: Any
+    tool_name: Any
+    #: The executor-minted receipt for this execution, or ``None``. This is the
+    #: only artifact the trace layer may turn into trusted storage metadata;
+    #: the ``verification`` tuple above is a display convenience and is not
+    #: itself proof of anything.
+    receipt: Any = None
+
+
 # ---------------------------------------------------------------------------
 # Event taxonomy
 # ---------------------------------------------------------------------------
@@ -91,6 +105,11 @@ class Event:
     event_type: EventType
     timestamp: float
     data: Dict[str, Any] = field(default_factory=dict)
+    _tool_executor_attestation: Optional[_ToolExecutorAttestation] = field(
+        default=None,
+        repr=False,
+        compare=False,
+    )
 
 
 # Type alias for subscriber callbacks
@@ -115,6 +134,7 @@ class EventBus:
         self._lock = threading.Lock()
         self._record_history = record_history
         self._history: List[Event] = []
+        self.__tool_executor_capability = object()
 
     # -- subscribe / unsubscribe --------------------------------------------
 
@@ -143,24 +163,127 @@ class EventBus:
 
         Returns the published ``Event`` instance.
         """
-        event = Event(event_type=event_type, timestamp=time.time(), data=data or {})
+        return self._publish(event_type, data)
 
+    def _tool_executor_event_publisher(self) -> Callable[[Dict[str, Any]], Event]:
+        """Create an executor-scoped publisher for internal tool completion events.
+
+        This private in-process capability prevents ordinary ``publish`` callers
+        from asserting execution provenance. It is not a sandbox against hostile
+        Python code that can introspect or mutate objects in this process.
+        """
+        capability = self.__tool_executor_capability
+
+        def publish(data: Dict[str, Any]) -> Event:
+            return self._publish_tool_call_end(data, capability)
+
+        return publish
+
+    def _publish_tool_call_end(
+        self,
+        data: Dict[str, Any],
+        capability: object,
+    ) -> Event:
+        if capability is not self.__tool_executor_capability:
+            raise PermissionError("Invalid tool event publisher capability")
+        return self._publish(EventType.TOOL_CALL_END, data, capability=capability)
+
+    def _tool_executor_event_snapshot(
+        self,
+        event: Any,
+    ) -> Optional[tuple[Dict[str, Any], Any, Any]]:
+        """Return a detached snapshot only for this bus's live executor event."""
+        if not isinstance(event, Event) or event.event_type != EventType.TOOL_CALL_END:
+            return None
+        attestation = event._tool_executor_attestation
+        if (
+            not isinstance(attestation, _ToolExecutorAttestation)
+            or attestation.capability is not self.__tool_executor_capability
+            or attestation.event_id != id(event)
+        ):
+            return None
+
+        status, verifier, evidence = attestation.verification
+        if type(evidence) is tuple:
+            evidence = dict(evidence)
+        return (
+            {
+                "status": status,
+                "verifier": verifier,
+                "evidence": evidence,
+            },
+            attestation.execution_success,
+            attestation.tool_name,
+        )
+
+    def _tool_executor_attested_receipt(self, event: Any) -> Any:
+        """Return the executor-minted receipt for this live event, else ``None``.
+
+        Mirrors :meth:`_tool_executor_event_snapshot`'s authenticity checks.
+        Unlike the snapshot, the value returned here is a receipt, and only
+        ``core.verification`` can turn a receipt into trusted evidence — which
+        is what lets the trace layer authenticate a ``verified`` record without
+        trusting anything the event's ``data`` dict says.
+        """
+        if not isinstance(event, Event) or event.event_type != EventType.TOOL_CALL_END:
+            return None
+        attestation = event._tool_executor_attestation
+        if (
+            not isinstance(attestation, _ToolExecutorAttestation)
+            or attestation.capability is not self.__tool_executor_capability
+            or attestation.event_id != id(event)
+        ):
+            return None
+        return attestation.receipt
+
+    def _publish(
+        self,
+        event_type: EventType,
+        data: Optional[Dict[str, Any]],
+        *,
+        capability: object | None = None,
+    ) -> Event:
+        event = Event(event_type=event_type, timestamp=time.time(), data=data or {})
+        if (
+            event_type == EventType.TOOL_CALL_END
+            and capability is self.__tool_executor_capability
+        ):
+            verification = event.data.get("verification")
+            if type(verification) is dict:
+                evidence = verification.get("evidence")
+                if type(evidence) is dict:
+                    evidence = tuple(evidence.items())
+                event._tool_executor_attestation = _ToolExecutorAttestation(
+                    capability=capability,
+                    event_id=id(event),
+                    verification=(
+                        verification.get("status"),
+                        verification.get("verifier"),
+                        evidence,
+                    ),
+                    execution_success=event.data.get("success"),
+                    tool_name=event.data.get("tool"),
+                    receipt=event.data.get("_verification_receipt"),
+                )
         with self._lock:
             if self._record_history:
                 self._history.append(event)
             listeners = list(self._subscribers.get(event_type, []))
 
-        for callback in listeners:
-            try:
-                callback(event)
-            except Exception:
-                # Subscribers are observers: one broken observer must neither
-                # interrupt the publisher nor starve later subscribers.
-                logger.exception(
-                    "Event subscriber %r failed while handling %s",
-                    callback,
-                    event_type.value,
-                )
+        try:
+            for callback in listeners:
+                try:
+                    callback(event)
+                except Exception:
+                    # Subscribers are observers: one broken observer must neither
+                    # interrupt the publisher nor starve later subscribers.
+                    logger.exception(
+                        "Event subscriber %r failed while handling %s",
+                        callback,
+                        event_type.value,
+                    )
+        finally:
+            event._tool_executor_attestation = None
 
         return event
 

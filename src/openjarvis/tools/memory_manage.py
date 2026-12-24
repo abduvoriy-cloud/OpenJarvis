@@ -7,7 +7,8 @@ from typing import Any
 
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 
@@ -24,6 +25,8 @@ class MemoryManageTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="memory_manage",
+            required_capabilities=["memory:read",
+"memory:write"],
             description=(
                 "Read, add, update, or remove entries in persistent agent memory."
             ),
@@ -146,3 +149,78 @@ class MemoryManageTool(BaseTool):
             success=True,
             content=f"Removed: {entry}",
         )
+
+    # -- verification -------------------------------------------------------
+
+    def _current_text(self) -> str | None:
+        """Return the file's text, or ``None`` when it cannot be read.
+
+        ``read_text`` applies universal-newline translation, and the tool writes
+        through ``write_text`` (which translates the other way on Windows), so
+        the same normalisation applies to the snapshot and the read-back -- the
+        platform difference cancels out instead of producing a false failure.
+        """
+        try:
+            if not self._memory_path.exists():
+                return ""
+            return self._memory_path.read_text(encoding="utf-8")
+        except OSError:
+            return None
+
+    def _capture_verification_context(self, params: dict[str, Any]) -> Any:
+        """Snapshot the file before a mutating action.
+
+        Re-reading after the write only proves *something* is on disk. Comparing
+        against the pre-write snapshot proves the tool did exactly what it
+        reported, and only that. ``read`` needs no snapshot: its own output is
+        compared against the file.
+        """
+        if (params.get("action") or "read") == "read":
+            return None
+        return self._current_text()
+
+    def _verify_with_context(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+        context: Any = None,
+    ) -> VerificationResult:
+        """Re-open the memory file and compare it to the reported effect."""
+        action = params.get("action") or "read"
+        entry = params.get("entry") or ""
+        new_entry = params.get("new_entry") or ""
+        actual = self._current_text()
+        matched = False
+
+        if actual is not None:
+            if action == "read":
+                matched = result.content == (actual or "(empty)")
+            elif isinstance(context, str) and isinstance(entry, str) and entry:
+                if action == "add":
+                    expected = context.rstrip() + f"\n- {entry}\n"
+                    matched = actual == expected
+                elif action == "update" and entry in context:
+                    matched = actual == context.replace(entry, new_entry, 1)
+                elif action == "remove" and entry in context:
+                    kept = [ln for ln in context.split("\n") if entry not in ln]
+                    matched = actual == "\n".join(kept)
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="memory_manage.read_back",
+            evidence={"content_read_back_matched": matched},
+        )
+
+
+_register_builtin_verifier_safely(
+    MemoryManageTool,
+    "_verify_with_context",
+    "memory_manage.read_back",
+)
+
+
+__all__ = ["MemoryManageTool"]

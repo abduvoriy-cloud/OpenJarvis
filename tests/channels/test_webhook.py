@@ -51,7 +51,9 @@ class TestConnect:
     def test_connect_with_url(self):
         ch = WebhookChannel(url="https://example.com/hook")
         ch.connect()
-        assert ch.status() == ChannelStatus.CONNECTED
+        # An outbound webhook has no inbound path by construction.
+        assert ch.status() == ChannelStatus.SEND_ONLY
+        assert "outbound only" in ch.status_reason()
 
     def test_connect_no_url(self):
         ch = WebhookChannel()

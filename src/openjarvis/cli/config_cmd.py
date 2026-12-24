@@ -146,6 +146,26 @@ def _show_loaded_config(console: Console, config_path: Path, as_json: bool) -> N
             ctx_mem = config.agent.context_from_memory
             console.print(f"  Context from Memory: [cyan]{ctx_mem}[/cyan]")
 
+            # Routing: report both what is configured and what will actually
+            # run. These differ when a non-default policy is set with the
+            # learning loop disabled, which used to be silent.
+            from openjarvis.learning.routing.selection import describe_routing
+
+            routing = describe_routing(config)
+            console.print("\n[bold]Routing Configuration[/bold]")
+            console.print(
+                f"  Policy: [cyan]{routing['configured_policy'] or 'none'}[/cyan]"
+            )
+            console.print(
+                f"  Learning Enabled: [cyan]{routing['learning_enabled']}[/cyan]"
+            )
+            if routing["effective_policy"]:
+                effective = f"[green]{routing['effective_policy']}[/green]"
+            else:
+                effective = "[yellow]none (configured default model is used)[/yellow]"
+            console.print(f"  Effective: {effective}")
+            console.print(f"  [dim]{routing['reason']}[/dim]")
+
             # Show hardware info
             _show_hardware_info(console)
 
@@ -305,6 +325,34 @@ def show_path() -> None:
     console.print(table)
     console.print(f"[dim]Resolved via: {override}[/dim]")
 
+    # A config file in the default location that this runtime is *not* reading
+    # is the single most confusing failure mode: the user edits it, sees their
+    # settings in an editor, and the CLI reports defaults. Say so explicitly.
+    shadowed = _shadowed_config_path(active=get_config_path())
+    if shadowed is not None:
+        console.print(
+            f"\n[yellow]Note:[/yellow] {shadowed} exists but is not read by this "
+            "runtime. Edit the active config file above instead."
+        )
+
+
+def _shadowed_config_path(active: Path) -> Path | None:
+    """A legacy ``~/.openjarvis/config.toml`` that is being ignored, if any."""
+    try:
+        from openjarvis.core.paths import _DEFAULT_DIR_NAME
+    except Exception:  # noqa: BLE001 - path helper is internal
+        return None
+    try:
+        legacy = (Path.home() / _DEFAULT_DIR_NAME / "config.toml").resolve()
+    except Exception:  # noqa: BLE001
+        return None
+    try:
+        if legacy.exists() and legacy != Path(active).resolve():
+            return legacy
+    except OSError:
+        return None
+    return None
+
 
 def _probe_engine_host(url: str, console: Console) -> None:
     """Probe an engine host URL and print reachability status."""
@@ -349,7 +397,8 @@ def set_config(key: str, value: str) -> None:
     """Set a configuration value (e.g. jarvis config set engine.ollama.host URL)."""
     import tomlkit
 
-    from openjarvis.core.config import DEFAULT_CONFIG_DIR, validate_config_key
+    from openjarvis.core.config import validate_config_key
+    from openjarvis.core.paths import get_config_path
 
     console = Console(stderr=True)
 
@@ -370,10 +419,10 @@ def set_config(key: str, value: str) -> None:
         )
         raise SystemExit(1)
 
-    # Load or create TOML document
-    config_path = Path(
-        os.environ.get("OPENJARVIS_CONFIG", DEFAULT_CONFIG_DIR / "config.toml")
-    )
+    # Load or create TOML document. Resolve the path at call time so
+    # OPENJARVIS_HOME/XDG_DATA_HOME/OPENJARVIS_CONFIG changes are honored and
+    # the write always goes to the same file the loader reads.
+    config_path = Path(os.environ.get("OPENJARVIS_CONFIG") or get_config_path())
     if config_path.exists():
         doc = tomlkit.parse(config_path.read_text(encoding="utf-8"))
     else:
@@ -393,6 +442,21 @@ def set_config(key: str, value: str) -> None:
     config_path.write_text(tomlkit.dumps(doc), encoding="utf-8")
 
     console.print(f"[green]Set[/green] {key} = {value!r}")
+
+    # Explicitly enabling computer access is a consequential change: say so,
+    # and name the exact file that was modified. Nothing is enabled unless the
+    # user ran this command (or edited the file) themselves.
+    if typed_value is True and key in (
+        "tools.desktop.enabled",
+        "tools.browser.enabled",
+    ):
+        surface = "desktop" if key == "tools.desktop.enabled" else "browser"
+        console.print(
+            f"[yellow]Warning:[/yellow] {key} enables real {surface} automation"
+            " for future agent/CLI runs. Confirmation gates, capability floors"
+            " and safety rules still apply. Written to:"
+            f" {config_path}"
+        )
 
     # Probe engine host if applicable
     if re.match(r"^engine\.\w+\.host$", key):

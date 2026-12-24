@@ -29,7 +29,7 @@ CLAUDE_RUNNER = ROOT / "src" / "openjarvis" / "agents" / "claude_code_runner"
 
 
 def _pyproject() -> dict:
-    return tomllib.loads(PYPROJECT.read_text())
+    return tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
 
 
 def test_openjarvis_rust_not_in_published_desktop_extra() -> None:
@@ -60,6 +60,68 @@ def test_openjarvis_rust_lives_in_uv_dependency_group() -> None:
     assert any("openjarvis-rust" in dep for dep in group)
 
 
+# ---------------------------------------------------------------------------
+# The two `dev` lists must not drift (P3-1 / P3-6)
+# ---------------------------------------------------------------------------
+
+
+def _requirement_name(requirement: str) -> str:
+    """Return the distribution name from a PEP 508 requirement string."""
+    head = requirement.split(";", 1)[0].strip()
+    for separator in ("[", ">", "<", "=", "!", "~", " "):
+        head = head.split(separator, 1)[0]
+    return head.strip().lower().replace("_", "-")
+
+
+def test_the_dev_group_provides_every_tool_the_dev_extra_does() -> None:
+    """`uv sync` installs the group; `uv sync --extra dev` installs the extra.
+
+    They were different: the group had only maturin and pytest, so a plain
+    `uv sync` left out pytest-asyncio, pytest-xdist, pytest-cov, respx, ruff
+    and pre-commit. The async suites then failed to collect and the HTTP tests
+    errored at import -- failures that read like product defects. Both entry
+    points must give a working environment.
+    """
+    project = _pyproject()
+    extra = {
+        _requirement_name(dep)
+        for dep in project["project"]["optional-dependencies"]["dev"]
+    }
+    group = {_requirement_name(dep) for dep in project["dependency-groups"]["dev"]}
+
+    missing = sorted(extra - group)
+    assert not missing, (
+        f"{missing} are in the `dev` extra but not the `dev` dependency group, "
+        "so a plain `uv sync` cannot run the suite"
+    )
+
+
+def test_the_dev_entry_points_agree_on_the_test_runner() -> None:
+    """Both must include the four tools whose absence caused phantom failures."""
+    project = _pyproject()
+    extra = {
+        _requirement_name(dep)
+        for dep in project["project"]["optional-dependencies"]["dev"]
+    }
+    group = {_requirement_name(dep) for dep in project["dependency-groups"]["dev"]}
+    required = {"pytest", "pytest-asyncio", "pytest-xdist", "respx"}
+
+    assert required <= extra
+    assert required <= group
+
+
+def test_asyncio_mode_is_declared_not_inherited() -> None:
+    """An unmarked async test must keep failing loudly (P3-6).
+
+    ``strict`` is pytest-asyncio's current default, but "whatever the plugin
+    defaults to" is not a decision the suite made. A future release changing
+    that default would silently stop running 100+ async tests.
+    """
+    ini = _pyproject()["tool"]["pytest"]["ini_options"]
+    assert ini["asyncio_mode"] == "strict"
+    assert ini["asyncio_default_fixture_loop_scope"] == "function"
+
+
 def test_openjarvis_rust_has_local_uv_path_source() -> None:
     src = _pyproject()["tool"]["uv"]["sources"]["openjarvis-rust"]
     assert src["path"] == "rust/crates/openjarvis-python"
@@ -67,7 +129,7 @@ def test_openjarvis_rust_has_local_uv_path_source() -> None:
 
 def test_desktop_app_syncs_the_native_group() -> None:
     # Otherwise the group's openjarvis_rust is never installed for the app.
-    assert '"desktop-native"' in DESKTOP_LIB_RS.read_text(), (
+    assert '"desktop-native"' in DESKTOP_LIB_RS.read_text(encoding="utf-8"), (
         "the desktop app must `uv sync --group desktop-native` so the native "
         "extension is built at launch."
     )
@@ -77,7 +139,7 @@ def test_windows_installer_syncs_the_native_group() -> None:
     # The Windows source installer does not run maturin separately.
     assert (
         "& $uvExe sync --extra desktop --group desktop-native"
-        in WINDOWS_INSTALL_PS1.read_text()
+        in WINDOWS_INSTALL_PS1.read_text(encoding="utf-8")
     ), (
         "the Windows installer must include `--group desktop-native` so "
         "openjarvis_rust is built during source install."
@@ -96,7 +158,10 @@ def test_windows_installer_failure_does_not_exit_interactive_host() -> None:
 
 
 def test_quickstart_installs_web_search_dependencies() -> None:
-    quickstart = QUICKSTART_SH.read_text()
+    # `quickstart.sh` draws box-drawing characters, so it is not ASCII: reading
+    # it with the locale codec (cp1252/cp1251 on Windows) raises
+    # UnicodeDecodeError before the assertion can run.
+    quickstart = QUICKSTART_SH.read_text(encoding="utf-8")
     assert "--extra tools-search" in quickstart
     assert "already running on port 8000" in quickstart
 
@@ -146,7 +211,12 @@ def test_sdist_omits_desktop_binaries_and_rebuilds_runtime_wheel(tmp_path) -> No
             shutil.copytree(
                 source,
                 destination,
-                ignore=shutil.ignore_patterns("node_modules", "__pycache__"),
+                # ``dist`` is compiled output and ``.gitignore`` excludes it,
+                # so a wheel built here never contains it (the adapter
+                # compiles the bridge at first use). Ignoring it keeps this
+                # assertion about what packaging ships, instead of failing
+                # for anyone who ran the documented `npm run build` locally.
+                ignore=shutil.ignore_patterns("node_modules", "__pycache__", "dist"),
             )
         else:
             shutil.copy2(source, destination)
@@ -202,6 +272,11 @@ def test_sdist_omits_desktop_binaries_and_rebuilds_runtime_wheel(tmp_path) -> No
         else:
             for path in (project / source).rglob("*"):
                 if path.is_file():
-                    assert f"{destination}/{path.relative_to(project / source)}" in (
-                        wheel_files
+                    # Wheel and tar members always use forward slashes, but
+                    # ``Path.__str__`` uses the host separator, so on Windows
+                    # this produced ``.../src\bridge.ts`` and never matched.
+                    # ``as_posix()`` is the separator-independent form.
+                    relative = path.relative_to(project / source).as_posix()
+                    assert f"{destination}/{relative}" in wheel_files, (
+                        f"{destination}/{relative} missing from wheel"
                     )

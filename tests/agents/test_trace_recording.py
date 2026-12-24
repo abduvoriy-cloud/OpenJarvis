@@ -56,10 +56,63 @@ def test_executor_records_trace(tmp_path):
     trace_store.close()
 
 
+class _FrozenWallClock:
+    """``time.time()`` frozen; ``perf_counter`` still real.
+
+    ``time.time()`` ticks every ~15.6 ms on this Windows host (measured: 2000
+    of 2000 back-to-back calls returned the same value), so a short tick timed
+    with it recorded ``total_latency_seconds == 0.0`` -- a trace claiming the
+    agent finished instantly. Freezing the wall clock makes that failure
+    deterministic instead of load-dependent.
+    """
+
+    def __init__(self) -> None:
+        import time as _time
+
+        self._real = _time
+        self.perf_counter = _time.perf_counter
+        self.monotonic = _time.monotonic
+        self.sleep = _time.sleep
+
+    def time(self) -> float:
+        return 1_700_000_000.0
+
+
+def test_trace_latency_survives_a_frozen_wall_clock(tmp_path, monkeypatch):
+    """The duration must not come from the coarse wall clock."""
+    from openjarvis.agents import executor as executor_module
+
+    frozen = _FrozenWallClock()
+    monkeypatch.setattr(executor_module, "time", frozen)
+
+    mgr = AgentManager(str(tmp_path / "agents.db"))
+    trace_store = TraceStore(str(tmp_path / "traces.db"))
+    bus = EventBus()
+    executor = AgentExecutor(mgr, bus, trace_store=trace_store)
+    agent = mgr.create_agent("clock-test")
+
+    with patch.object(
+        executor,
+        "_invoke_agent",
+        side_effect=lambda agent_dict: AgentResult(content="done", metadata={}),
+    ):
+        executor.execute_tick(agent["id"])
+
+    traces = trace_store.list_traces(agent=agent["id"])
+    assert len(traces) == 1
+    # A real tick did real work; claiming 0.0 s is the bug this pins.
+    assert traces[0].total_latency_seconds > 0.0
+    assert traces[0].ended_at >= traces[0].started_at
+    # Timestamps still come from the wall clock (users read them).
+    assert traces[0].started_at == 1_700_000_000.0
+
+    mgr.close()
+    trace_store.close()
+
+
 def test_executor_records_error_trace(tmp_path):
     """execute_tick records an error trace on failure."""
     from openjarvis.agents.errors import FatalError
-
     mgr = AgentManager(str(tmp_path / "agents.db"))
     trace_store = TraceStore(str(tmp_path / "traces.db"))
     bus = EventBus()

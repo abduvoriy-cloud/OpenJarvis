@@ -49,11 +49,23 @@ class AnalyticsClient:
             self._init_sdk()
 
     def _init_sdk(self) -> None:
+        key = self.config.resolved_key()
+        if not key:
+            # A substituted host with no matching key: sending the built-in
+            # project key there would disclose it to an unrelated server and
+            # cannot deliver events to this project anyway.
+            logger.debug(
+                "Analytics enabled but no ingestion key applies to host %s; "
+                "set [analytics] key for a custom host. Analytics disabled.",
+                self.config.host,
+            )
+            self._enabled = False
+            return
         try:
             from posthog import Posthog
 
             self._posthog = Posthog(
-                project_api_key=self.config.key,
+                project_api_key=key,
                 host=self.config.host,
                 # The SDK queues events and flushes on a background
                 # thread; these knobs just tune the batch size/cadence.

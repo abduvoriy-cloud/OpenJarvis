@@ -160,6 +160,57 @@ class TestExpireSessions:
         session = store.get_or_create("user1", "twilio")
         assert session["conversation_history"] == []
 
+    def test_expiry_keeps_the_durable_notification_preference(self, store):
+        """Only conversation state is aged out; where to notify is not."""
+        store.get_or_create("user1", "twilio")
+        store.set_notification_preference("user1", "twilio", "slack")
+        store._db.execute(
+            "UPDATE channel_sessions SET updated_at = datetime('now', '-25 hours')"
+        )
+        store._db.commit()
+
+        store.expire_sessions(max_age_hours=24)
+
+        session = store.get_or_create("user1", "twilio")
+        assert session["conversation_history"] == []
+        assert session["preferred_notification_channel"] == "slack"
+
+    def test_get_or_create_sweeps_idle_history(self, tmp_path):
+        """``expire_sessions`` had no production caller; this wires it.
+
+        A fresh store instance is what the server has on startup, and its first
+        ``get_or_create`` - the first inbound message - must clean up.
+        """
+        db = str(tmp_path / "sessions.db")
+        first = SessionStore(db_path=db)
+        first.get_or_create("user1", "twilio")
+        first.append_message("user1", "twilio", "user", "old message")
+        first._db.execute(
+            "UPDATE channel_sessions SET updated_at = datetime('now', '-48 hours')"
+        )
+        first._db.commit()
+        first.close()
+
+        second = SessionStore(db_path=db)
+        try:
+            session = second.get_or_create("user1", "twilio")
+        finally:
+            second.close()
+
+        assert session["conversation_history"] == []
+
+    def test_the_sweep_is_throttled_but_forceable(self, store):
+        store.get_or_create("user1", "twilio")  # first call sets the clock
+        store.append_message("user1", "twilio", "user", "recent message")
+        store._db.execute(
+            "UPDATE channel_sessions SET updated_at = datetime('now', '-48 hours')"
+        )
+        store._db.commit()
+
+        assert store.maybe_expire() == 0  # throttled
+        assert store.get_or_create("user1", "twilio")["conversation_history"] != []
+        assert store.maybe_expire(force=True) == 1
+        assert store.get_or_create("user1", "twilio")["conversation_history"] == []
 
 class TestLastActiveChannel:
     def test_returns_most_recent(self, store):
@@ -171,6 +222,93 @@ class TestLastActiveChannel:
 
     def test_returns_none_for_unknown_user(self, store):
         assert store.get_last_active_channel("nobody") is None
+
+    def test_same_second_ties_route_to_the_truly_latest_channel(self, store):
+        """``updated_at`` is second-resolution, so ties must not misroute.
+
+        Before the fix the reply went to whichever tied row SQLite returned,
+        which was not necessarily the channel the user had just spoken on.
+
+        The tie is forced rather than hoped for. This test used to append three
+        messages and assert SQLite had stamped them all in the same second; under
+        a loaded parallel run three appends can straddle a second boundary and the
+        test failed on its own precondition, which says nothing about the fix. The
+        rows are therefore pinned to one timestamp explicitly, so the *only* thing
+        that can order them is ``last_active_seq`` — exactly the mechanism under
+        test. Pinning them to ``datetime('now')`` keeps the following "later
+        activity wins" assertions meaningful, because a new append is stamped at
+        or after that value and must still win on sequence.
+        """
+        for ch in ("telegram", "discord", "slack"):
+            store.get_or_create("user1", ch)
+        for channel, text in (("telegram", "a"), ("discord", "b"), ("slack", "c")):
+            store.append_message("user1", channel, "user", text)
+
+        with store._db:
+            store._db.execute(
+                "UPDATE channel_sessions SET updated_at = datetime('now') "
+                "WHERE sender_id='user1'"
+            )
+
+        stamps = {
+            r[0]
+            for r in store._db.execute(
+                "SELECT updated_at FROM channel_sessions WHERE sender_id='user1'"
+            )
+        }
+        assert len(stamps) == 1, "the rows must share one second to test the tie"
+        assert store.get_last_active_channel("user1") == "slack"
+
+        # A later activity on another channel must take over immediately.
+        store.append_message("user1", "telegram", "user", "d")
+        assert store.get_last_active_channel("user1") == "telegram"
+        store.set_pending_response("user1", "discord", "reply")
+        assert store.get_last_active_channel("user1") == "discord"
+
+    def test_new_channel_counts_as_activity(self, store):
+        store.get_or_create("user1", "telegram")
+        store.get_or_create("user1", "slack")
+        assert store.get_last_active_channel("user1") == "slack"
+
+    def test_legacy_database_without_sequence_column_migrates(self, tmp_path):
+        """An existing DB predates ``last_active_seq``; opening it must upgrade it."""
+        import sqlite3
+
+        legacy = tmp_path / "legacy.db"
+        conn = sqlite3.connect(legacy)
+        conn.executescript(
+            """
+            CREATE TABLE channel_sessions (
+                sender_id TEXT NOT NULL,
+                channel_type TEXT NOT NULL,
+                conversation_history TEXT NOT NULL DEFAULT '[]',
+                preferred_notification_channel TEXT,
+                pending_response TEXT,
+                created_at TIMESTAMP DEFAULT (datetime('now')),
+                updated_at TIMESTAMP DEFAULT (datetime('now')),
+                PRIMARY KEY (sender_id, channel_type));
+            """
+        )
+        conn.execute(
+            "INSERT INTO channel_sessions (sender_id, channel_type)"
+            " VALUES ('u2', 'telegram')"
+        )
+        conn.commit()
+        conn.close()
+
+        upgraded = SessionStore(db_path=str(legacy))
+        try:
+            columns = {
+                r[1]
+                for r in upgraded._db.execute("PRAGMA table_info(channel_sessions)")
+            }
+            assert "last_active_seq" in columns
+            assert upgraded.get_last_active_channel("u2") == "telegram"
+            upgraded.get_or_create("u2", "discord")
+            upgraded.append_message("u2", "discord", "user", "hi")
+            assert upgraded.get_last_active_channel("u2") == "discord"
+        finally:
+            upgraded.close()
 
 
 class TestInMemoryDatabase:

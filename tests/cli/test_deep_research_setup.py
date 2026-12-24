@@ -181,3 +181,45 @@ def test_detect_token_sources_empty_dir(tmp_path: Path) -> None:
 
     sources = detect_token_sources(connectors_dir=connectors_dir)
     assert len(sources) == 0
+
+
+def _render(content: str, sources: list[str]) -> str:
+    """Run the research printer against a fake result and return the text."""
+    import io
+
+    from rich.console import Console
+
+    from openjarvis.cli.deep_research_setup_cmd import _print_agent_result
+
+    buf = io.StringIO()
+    console = Console(file=buf, width=200, no_color=True)
+    result = type(
+        "Result",
+        (),
+        {"content": content, "metadata": {"sources": sources}},
+    )()
+    _print_agent_result(console, result)
+    return buf.getvalue()
+
+
+def test_research_output_keeps_bracketed_words() -> None:
+    """Agent text and source names are data, not Rich markup.
+
+    Measured on this host, Rich deletes almost every bracketed word (`[note]`,
+    `[draft]`, `[completed]`), so an unescaped printer silently rewrites a
+    research answer that cites anything other than `[1]`-style markers.
+    """
+    out = _render(
+        "The filing says [note] and [draft] differ; see [1].",
+        ["report [final].pdf"],
+    )
+    assert "[note]" in out
+    assert "[draft]" in out
+    assert "[1]" in out
+    assert "[final]" in out
+
+
+def test_research_output_without_sources_prints_no_header() -> None:
+    out = _render("plain answer", [])
+    assert "plain answer" in out
+    assert "Sources:" not in out

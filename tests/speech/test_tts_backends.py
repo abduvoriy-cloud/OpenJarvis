@@ -611,6 +611,38 @@ def test_kokoro_restores_spacy_after_non_import_error(monkeypatch):
     assert builtins.__import__ is original_import
 
 
+def test_kokoro_import_survives_missing_stdio_under_pythonw(monkeypatch):
+    """pythonw.exe starts with sys.stdout/sys.stderr set to None.
+
+    Kokoro's loguru logger registers sys.stderr at import time and raises
+    ``TypeError: Cannot log to objects of type 'NoneType'``, which would take
+    TTS down in the hidden Startup wake listener.
+    """
+    import sys
+
+    from openjarvis.speech.kokoro_tts import _import_kokoro
+
+    seen_sinks = []
+
+    def register_log_sink(_spacy):
+        sink = sys.stderr
+        if sink is None or not hasattr(sink, "write"):
+            raise TypeError("Cannot log to objects of type 'NoneType'")
+        seen_sinks.append(sink)
+
+    _serve_kokoro_importing_spacy(monkeypatch, object, after_spacy=register_log_sink)
+    monkeypatch.setitem(sys.modules, "spacy", None)
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", None)
+
+    kokoro = _import_kokoro()
+
+    assert kokoro.KPipeline is object
+    assert len(seen_sinks) == 1
+    assert sys.stdout is None
+    assert sys.stderr is None
+
+
 def test_kokoro_fallback_does_not_publish_spacy_to_other_threads(monkeypatch):
     """A plain import outside the fallback must see the real failed import."""
     import builtins
@@ -976,3 +1008,60 @@ def test_elevenlabs_missing_key_raises(monkeypatch):
     monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="ELEVENLABS_API_KEY"):
         ElevenLabsTTSBackend().synthesize("Hello")
+
+
+def test_kokoro_synthesize_keeps_consistent_24khz_mono_wav(monkeypatch):
+    """Mission 4: Kokoro result metadata and WAV header must agree (24 kHz mono).
+
+    Also guards against hidden normalisation/clipping: a clean 0.25-amplitude
+    signal must come back at that level, finite, with zero clipped samples.
+    """
+    import io
+    import sys
+    import types
+    import wave
+
+    import numpy as np
+
+    from openjarvis.speech.kokoro_tts import KokoroTTSBackend
+
+    class FakeKModel:
+        def __init__(self, **kwargs):
+            pass
+
+        def to(self, device):
+            return self
+
+        def eval(self):
+            return self
+
+    chunks = [
+        0.25 * np.ones(2400, dtype=np.float32),
+        -0.25 * np.ones(2400, dtype=np.float32),
+    ]
+
+    class FakeKPipeline:
+        def __init__(self, lang_code, model, repo_id=None):
+            pass
+
+        def __call__(self, text, voice, speed):
+            for chunk in chunks:
+                yield (None, None, chunk)
+
+    fake_kokoro = types.SimpleNamespace(KModel=FakeKModel, KPipeline=FakeKPipeline)
+    monkeypatch.setitem(sys.modules, "kokoro", fake_kokoro)
+
+    result = KokoroTTSBackend().synthesize("Hello", voice_id="bm_george", speed=1.0)
+
+    assert result.sample_rate == 24000
+    assert result.format == "wav"
+    assert result.duration_seconds == pytest.approx(4800 / 24000)
+    with wave.open(io.BytesIO(result.audio), "rb") as wf:
+        assert wf.getframerate() == 24000
+        assert wf.getnchannels() == 1
+        assert wf.getsampwidth() == 2
+        assert wf.getnframes() == 4800
+        pcm = np.frombuffer(wf.readframes(4800), dtype="<i2").astype(np.float32) / 32768.0
+    assert bool(np.all(np.isfinite(pcm)))
+    assert float(np.max(np.abs(pcm))) == pytest.approx(0.25, abs=0.01)
+    assert int(np.count_nonzero(np.abs(pcm) >= 0.999)) == 0

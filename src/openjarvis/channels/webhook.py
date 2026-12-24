@@ -52,12 +52,23 @@ class WebhookChannel(BaseChannel):
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Mark as connected (send-only — no persistent connection)."""
+        """Validate configuration and report ``SEND_ONLY``.
+
+        This adapter is outbound only: it holds no socket, so nothing can be
+        received. Reporting ``CONNECTED`` here told ``jarvis channel status``
+        that incoming messages were arriving when no listener existed.
+        """
         if not self._url:
             logger.warning("No webhook URL configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No webhook URL configured"
+            self._status_reason = "no webhook URL configured"
             return
-        self._status = ChannelStatus.CONNECTED
+        self._status = ChannelStatus.SEND_ONLY
+        self._status_reason = (
+            "this adapter is outbound only; incoming messages are not "
+            "received"
+        )
 
     def disconnect(self) -> None:
         """Mark as disconnected."""

@@ -32,6 +32,24 @@ class TestDefaults:
         assert cfg.memory.default_backend == "sqlite"
         assert cfg.telemetry.enabled is True
 
+    def test_default_path_is_the_orchestration_agent(self) -> None:
+        """JARVIS 2.0's default request path is plan → dispatch → verify.
+
+        Both the CLI (``agent.default_agent``) and the server
+        (``server.agent``) must point at the coordinator; otherwise the
+        evidence machinery exists but nothing uses it.
+        """
+        cfg = JarvisConfig()
+        assert cfg.agent.default_agent == "jarvis"
+        assert cfg.server.agent == "jarvis"
+
+    def test_default_tool_allowlist_is_side_effect_free(self) -> None:
+        from openjarvis.core.config import DEFAULT_AGENT_TOOLS
+
+        assert DEFAULT_AGENT_TOOLS == ("calculator", "think", "file_read", "web_search")
+        assert "shell_exec" not in DEFAULT_AGENT_TOOLS
+        assert "code_interpreter" not in DEFAULT_AGENT_TOOLS
+
     def test_engine_config_defaults(self) -> None:
         ec = EngineConfig()
         # Nested configs
@@ -177,11 +195,76 @@ class TestSecurityConfig:
         assert "[security]" in output
 
 
+class TestMemoryTemplate:
+    """The generated `[memory]` block must be copy-and-run correct."""
+
+    @staticmethod
+    def _memory_block():
+        parsed = tomllib.loads(generate_default_toml(HardwareInfo()))
+        assert "memory" in parsed, "the generated config has no [memory] section"
+        return parsed["memory"]
+
+    def test_every_template_key_is_a_real_field(self) -> None:
+        from dataclasses import fields
+
+        from openjarvis.core.config import StorageConfig
+
+        known = {f.name for f in fields(StorageConfig)}
+        unknown = sorted(set(self._memory_block()) - known)
+        assert not unknown, f"the template documents non-existent fields: {unknown}"
+
+    def test_the_template_keeps_memory_off(self) -> None:
+        block = self._memory_block()
+        assert block["enabled"] is False, (
+            "the generated config must not enable automatic memory by default"
+        )
+
+    def test_the_template_documents_the_ttl_knob(self) -> None:
+        """`ttl_days` is how a user opts into ageing; it must be discoverable."""
+        block = self._memory_block()
+        assert "ttl_days" in block
+        assert block["ttl_days"] == 0.0, "ageing must be disabled in the template"
+
+    def test_the_rendered_template_loads_with_ageing_disabled(self, tmp_path) -> None:
+        from openjarvis.core.config import StorageConfig
+
+        path = tmp_path / "config.toml"
+        path.write_text(generate_default_toml(HardwareInfo()), encoding="utf-8")
+
+        cfg = load_config(path)
+
+        assert cfg.memory.ttl_days == StorageConfig().ttl_days == 0.0
+
+
 class TestChannelConfig:
     def test_channel_config_defaults(self) -> None:
         cc = ChannelConfig()
         assert cc.enabled is False
         assert cc.default_agent == "simple"
+        assert cc.pairing.enabled is True
+        assert cc.pairing.require_for_confirmation is True
+        assert cc.approvals.enabled is True
+
+    def test_pairing_and_approval_settings_load_from_toml(self, tmp_path: Path) -> None:
+        toml_file = tmp_path / "config.toml"
+        toml_file.write_text(
+            "[channel.pairing]\n"
+            "enabled = false\n"
+            "ttl_seconds = 60.0\n"
+            "require_for_confirmation = false\n"
+            "[channel.approvals]\n"
+            "enabled = false\n"
+            "ttl_seconds = 30.0\n"
+            "max_pending = 5\n"
+        )
+        cfg = load_config(toml_file)
+
+        assert cfg.channel.pairing.enabled is False
+        assert cfg.channel.pairing.ttl_seconds == 60.0
+        assert cfg.channel.pairing.require_for_confirmation is False
+        assert cfg.channel.approvals.enabled is False
+        assert cfg.channel.approvals.ttl_seconds == 30.0
+        assert cfg.channel.approvals.max_pending == 5
 
     def test_channel_config_on_jarvis_config(self) -> None:
         cfg = JarvisConfig()

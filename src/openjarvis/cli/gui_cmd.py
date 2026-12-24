@@ -23,6 +23,7 @@ import psutil
 from rich.console import Console
 
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
+from openjarvis.core.npm import find_npm
 from openjarvis.security.file_utils import secure_write_json
 
 # Records the frontend this command started, so a later run can tell its own
@@ -477,7 +478,7 @@ def gui(frontend_port: int, api_port: int, no_server: bool, no_browser: bool) ->
             "Download the OpenJarvis desktop app or run this command "
             "from a source checkout."
         )
-    npm = shutil.which("npm") or shutil.which("npm.cmd")
+    npm = find_npm()
     if npm is None:
         raise click.ClickException(
             "Node.js/npm is required for graphical mode. Install Node.js 22 or newer."

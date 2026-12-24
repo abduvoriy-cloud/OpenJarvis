@@ -61,7 +61,12 @@ def get_tts_backend(
             continue
         try:
             candidate = TTSRegistry.get(key)()
-            if candidate.health():
+            probe = getattr(candidate, "available", None)
+            if callable(probe):
+                usable = bool(probe())
+            else:
+                usable = bool(candidate.health())
+            if usable:
                 return candidate
         except Exception:
             logger.debug("TTS backend %s unavailable", key, exc_info=True)

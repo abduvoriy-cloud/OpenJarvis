@@ -105,6 +105,16 @@ class OllamaEmbedder(Embedder):
             json={"model": self._model, "input": texts},
             timeout=self._timeout_s,
         )
+        if resp.status_code == 404:
+            # A 404 here means the model is not installed (or the endpoint is
+            # absent), not that the text was bad. Surfacing the raw
+            # ``HTTPStatusError`` sent users to debug HTTP instead of running
+            # one command, and named neither the model nor the fix.
+            raise RuntimeError(
+                f"Ollama has no embedding model {self._model!r}. "
+                f"Install it with `ollama pull {self._model}`, "
+                f"or configure a dense backend that does not need it."
+            )
         resp.raise_for_status()
         data = resp.json()
         embeddings = data.get("embeddings")
@@ -114,6 +124,21 @@ class OllamaEmbedder(Embedder):
                 f"Response keys: {list(data.keys())}"
             )
         return embeddings
+
+    def is_available(self) -> bool:
+        """True when the daemon answers *and* ``model`` is installed.
+
+        Used by callers that want to degrade to a keyword-only retriever
+        instead of failing their first query. Deliberately cheap (one
+        ``/api/tags`` request, 2 s bound) so it is safe on a startup path.
+        """
+        try:
+            resp = self._httpx.get(f"{self._base_url}/api/tags", timeout=2.0)
+            resp.raise_for_status()
+            names = {m.get("name", "") for m in resp.json().get("models", [])}
+        except Exception:  # noqa: BLE001 - availability check must not raise
+            return False
+        return self._model in names or f"{self._model}:latest" in names
 
     def embed(self, texts: list[str]) -> Any:
         """Return a numpy array of shape ``(len(texts), dim)``.

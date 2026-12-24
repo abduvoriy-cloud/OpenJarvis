@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -15,6 +16,16 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from openjarvis.server.webhook_routes import create_webhook_router
+
+
+def _wait_until(predicate, timeout: float = 3.0) -> bool:
+    """Wait for a background handler task to finish (they run off-loop)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return predicate()
 
 
 @pytest.fixture
@@ -100,6 +111,28 @@ class TestBlueBubblesWebhook:
             headers={"Authorization": "bb_secret"},
         )
         assert resp.status_code == 200
+
+    def test_the_agent_reply_is_sent_back_to_the_sender(self, bb_client, mock_bridge):
+        """handle_incoming's answer used to be discarded; the sender got nothing."""
+        bb_client.post(
+            "/webhooks/bluebubbles",
+            json={
+                "type": "new-message",
+                "data": {
+                    "handle": {"address": "user@icloud.com"},
+                    "text": "hello from imessage",
+                    "guid": "msg-123",
+                },
+            },
+            headers={"Authorization": "bb_secret"},
+        )
+
+        assert _wait_until(lambda: mock_bridge.send_to.called)
+        mock_bridge.send_to.assert_called_once()
+        args = mock_bridge.send_to.call_args.args
+        assert args[0] == "bluebubbles"
+        assert args[1] == "user@icloud.com"
+        assert "Got it!" in args[2]
 
     def test_wrong_password_rejected(self, bb_client):
         resp = bb_client.post(
@@ -213,6 +246,45 @@ class TestWhatsAppWebhook:
             },
         )
         assert resp.status_code == 200
+
+    def test_the_agent_reply_is_sent_back_to_the_sender(self, wa_client, mock_bridge):
+        """A verified inbound WhatsApp message must get an actual reply."""
+        payload = {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "messages": [
+                                    {
+                                        "from": "15551234567",
+                                        "text": {"body": "hello wa"},
+                                        "id": "wamid.abc123",
+                                        "type": "text",
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+        body_bytes = json.dumps(payload).encode()
+        sig = hmac.new(b"wa_secret", body_bytes, hashlib.sha256).hexdigest()
+        wa_client.post(
+            "/webhooks/whatsapp",
+            content=body_bytes,
+            headers={
+                "Content-Type": "application/json",
+                "X-Hub-Signature-256": f"sha256={sig}",
+            },
+        )
+
+        assert _wait_until(lambda: mock_bridge.send_to.called)
+        args = mock_bridge.send_to.call_args.args
+        assert args[0] == "whatsapp"
+        assert args[1] == "15551234567"
+        assert "Got it!" in args[2]
 
 
 class TestWebhooksFailClosed:

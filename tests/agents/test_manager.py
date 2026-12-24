@@ -340,6 +340,37 @@ class TestCheckpoints:
         # Oldest should be tick-003 (0,1,2 pruned)
         assert checkpoints[-1]["tick_id"] == "tick-003"
 
+    def test_checkpoint_retention_is_deterministic_when_timestamps_collide(
+        self, manager, monkeypatch
+    ):
+        """Retention must follow save order even when the clock does not move.
+
+        ``time.time()`` only advances every ~15.6 ms on Windows, so a loop of
+        ``save_checkpoint`` calls stamps every row with the same ``created_at``.
+        Ordering by ``created_at`` alone then left the surviving five — and the
+        row ``recover_agent`` resumes from — to whichever order SQLite happened
+        to return (measured: correct 19/40 runs, stale latest 3/40). Freezing
+        the clock reproduces that collision on every platform at once.
+        """
+        from openjarvis.agents import manager as manager_mod
+
+        agent = manager.create_agent(name="test", agent_type="simple")
+        monkeypatch.setattr(manager_mod.time, "time", lambda: 1_700_000_000.0)
+        for i in range(8):
+            manager.save_checkpoint(agent["id"], f"tick-{i:03d}", {"v": i}, {})
+
+        checkpoints = manager.list_checkpoints(agent["id"])
+        # Newest first, exactly the last five saves, oldest of those = tick-003.
+        assert [c["tick_id"] for c in checkpoints] == [
+            "tick-007",
+            "tick-006",
+            "tick-005",
+            "tick-004",
+            "tick-003",
+        ]
+        assert manager.get_latest_checkpoint(agent["id"])["tick_id"] == "tick-007"
+        assert manager.recover_agent(agent["id"])["tick_id"] == "tick-007"
+
     def test_recover_agent(self, manager):
         agent = manager.create_agent(name="test", agent_type="simple")
         manager.save_checkpoint(agent["id"], "tick-001", {"messages": []}, {})
@@ -373,6 +404,30 @@ class TestMessageQueue:
         pending = manager.get_pending_messages(agent["id"])
         assert len(pending) == 2
         assert all(m["status"] == "pending" for m in pending)
+
+    def test_pending_messages_keep_fifo_order_when_timestamps_collide(
+        self, manager, monkeypatch
+    ):
+        """Queued messages must dequeue oldest-first even with an equal clock.
+
+        Same coarse-clock problem as checkpoint retention: with equal
+        ``created_at`` values the ``ORDER BY created_at ASC`` was free to return
+        the queue out of order, so a follow-up message could be handled before
+        the question it answers.
+        """
+        from openjarvis.agents import manager as manager_mod
+
+        agent = manager.create_agent(name="test", agent_type="simple")
+        monkeypatch.setattr(manager_mod.time, "time", lambda: 1_700_000_000.0)
+        for i in range(6):
+            manager.send_message(agent["id"], f"msg-{i}", mode="queued")
+
+        pending = manager.get_pending_messages(agent["id"])
+        assert [m["content"] for m in pending] == [f"msg-{i}" for i in range(6)]
+        # Newest-first history keeps the same tie-break, reversed.
+        assert [m["content"] for m in manager.list_messages(agent["id"])] == [
+            f"msg-{i}" for i in range(5, -1, -1)
+        ]
 
     def test_mark_messages_delivered(self, manager):
         agent = manager.create_agent(name="test", agent_type="simple")

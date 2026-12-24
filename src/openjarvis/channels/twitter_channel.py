@@ -159,6 +159,9 @@ class TwitterChannel(BaseChannel):
         self._listener_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._since_id: Optional[str] = None
+        #: Set after the first successful mentions request. A started polling
+        #: thread does not prove the API accepts the credentials.
+        self._ready_event = threading.Event()
 
     # -- OAuth helper -------------------------------------------------------
 
@@ -180,19 +183,32 @@ class TwitterChannel(BaseChannel):
             return
 
         self._stop_event.clear()
+        self._ready_event.clear()
         self._status = ChannelStatus.CONNECTING
+        self._status_reason = "waiting for the first mentions request to succeed"
 
         self._listener_thread = threading.Thread(
             target=self._poll_mentions,
             daemon=True,
         )
         self._listener_thread.start()
-        self._status = ChannelStatus.CONNECTED
-        logger.info("Twitter channel connected (polling mentions)")
+
+        self._ready_event.wait(8.0)
+        if self._status == ChannelStatus.CONNECTED:
+            logger.info("Twitter channel connected (polling mentions)")
+        elif self._status == ChannelStatus.ERROR:
+            pass
+        else:
+            self._status = ChannelStatus.DEGRADED
+            self._status_reason = (
+                "the Twitter mention poller is running but the API has not "
+                "confirmed the bot's mentions are readable"
+            )
 
     def disconnect(self) -> None:
         """Stop the polling thread."""
         self._stop_event.set()
+        self._ready_event.clear()
         if self._listener_thread is not None:
             self._listener_thread.join(timeout=5.0)
             self._listener_thread = None
@@ -288,6 +304,10 @@ class TwitterChannel(BaseChannel):
                 )
                 if resp.status_code < 300:
                     data = resp.json()
+                    self._ready_event.set()
+                    if not self._stop_event.is_set():
+                        self._status = ChannelStatus.CONNECTED
+                        self._status_reason = ""
                     tweets = data.get("data", [])
                     for tweet in tweets:
                         tweet_id = tweet["id"]
@@ -322,8 +342,23 @@ class TwitterChannel(BaseChannel):
                         resp.status_code,
                         resp.text,
                     )
+                    self._ready_event.set()
+                    if not self._stop_event.is_set():
+                        self._status = ChannelStatus.DEGRADED
+                        self._status_reason = (
+                            "the Twitter mentions API rejected the request "
+                            f"(HTTP {resp.status_code}); check the bearer token "
+                            "and bot user id"
+                        )
             except Exception:
                 logger.debug("Twitter poll error", exc_info=True)
+                self._ready_event.set()
+                if not self._stop_event.is_set():
+                    self._status = ChannelStatus.DEGRADED
+                    self._status_reason = (
+                        "the Twitter mentions poller could not reach the API; "
+                        "incoming mentions are not confirmed"
+                    )
 
             self._stop_event.wait(self._poll_interval)
 

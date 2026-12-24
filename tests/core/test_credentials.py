@@ -1,11 +1,13 @@
 """Tests for credential persistence module."""
 
+import base64
 import os
 
 import pytest
 
 from openjarvis.core.credentials import (
     TOOL_CREDENTIALS,
+    credential_store_status,
     delete_credential,
     get_credential_status,
     inject_credentials,
@@ -144,7 +146,23 @@ def test_get_status_missing():
 
 
 def test_file_permissions(cred_path):
+    """Credentials must be inaccessible to other local accounts.
+
+    Windows has no POSIX mode: ``os.chmod(p, 0o600)`` is a no-op there and
+    ``st_mode`` keeps reporting 0o666, so this asserts the platform's real
+    mechanism rather than a value that only means something on POSIX.
+    """
     save_credential("web_search", "TAVILY_API_KEY", "tvly-x", path=cred_path)
+
+    if os.name == "nt":
+        from openjarvis.security.file_utils import (
+            acl_principal_sids,
+            current_user_sid,
+        )
+
+        assert acl_principal_sids(cred_path) == [current_user_sid()]
+        return
+
     mode = oct(cred_path.stat().st_mode & 0o777)
     assert mode == "0o600"
 
@@ -239,3 +257,210 @@ class TestOptionalCredentials:
         assert load_credentials(path=path)["web_search"]["FIRECRAWL_API_KEY"] == (
             "fc-test"
         )
+
+
+class _FakeInvalidToken(Exception):
+    """Stand-in for ``cryptography.fernet.InvalidToken``."""
+
+
+class _FakeFernet:
+    """A real round-trip cipher with the ``Fernet`` call shape.
+
+    ``cryptography`` is an optional dependency and is absent from the test
+    environment, so the encryption-at-rest path is exercised by substituting
+    this class for the module's ``_fernet`` hook. It authenticates with the key
+    (a wrong key fails), and its tokens are shaped like Fernet tokens so
+    ``_looks_encrypted`` takes the encrypted branch.
+    """
+
+    def __init__(self, key: bytes) -> None:
+        if not isinstance(key, bytes) or not key.startswith(b"fkey:"):
+            raise ValueError("invalid Fernet key")
+        self._key = key
+
+    @classmethod
+    def generate_key(cls) -> bytes:
+        return b"fkey:" + base64.urlsafe_b64encode(os.urandom(24)).rstrip(b"=")
+
+    def encrypt(self, data: bytes) -> bytes:
+        body = base64.urlsafe_b64encode(data).decode("ascii")
+        return f"gAAAAA{body}:{self._key.hex()}".encode("ascii")
+
+    def decrypt(self, token: bytes) -> bytes:
+        text = token.decode("ascii")
+        marker = self._key.hex()
+        if not text.startswith("gAAAAA") or not text.endswith(f":{marker}"):
+            raise _FakeInvalidToken("token does not authenticate with this key")
+        return base64.urlsafe_b64decode(text[6 : -(len(marker) + 1)])
+
+
+@pytest.fixture
+def fake_crypto(monkeypatch):
+    monkeypatch.setattr(
+        "openjarvis.core.credentials._fernet", lambda: _FakeFernet
+    )
+    return _FakeFernet
+
+
+class TestEncryptionAtRest:
+    """P0-4: the store is encrypted when the crypto backend is available."""
+
+    def test_save_encrypts_and_round_trips(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+
+        raw = cred_path.read_text(encoding="utf-8")
+        assert raw.startswith("gAAAAA")
+        assert "tvly-secret" not in raw
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "tvly-secret"}
+        }
+
+    def test_key_file_is_owner_only(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+
+        key_file = cred_path.with_name("credentials.toml.key")
+        assert key_file.exists()
+        assert key_file.read_bytes().startswith(b"fkey:")
+
+        if os.name == "nt":
+            from openjarvis.security.file_utils import (
+                acl_principal_sids,
+                current_user_sid,
+            )
+
+            assert acl_principal_sids(key_file) == [current_user_sid()]
+        else:
+            assert oct(key_file.stat().st_mode & 0o777) == "0o600"
+
+    def test_key_is_reused_across_saves(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "one", path=cred_path)
+        first = cred_path.with_name("credentials.toml.key").read_bytes()
+
+        save_credential("web_search", "YOUDOTCOM_API_KEY", "two", path=cred_path)
+        second = cred_path.with_name("credentials.toml.key").read_bytes()
+
+        assert first == second
+        assert load_credentials(path=cred_path)["web_search"] == {
+            "TAVILY_API_KEY": "one",
+            "YOUDOTCOM_API_KEY": "two",
+        }
+
+    def test_legacy_plaintext_is_encrypted_on_first_save(self, cred_path, fake_crypto):
+        cred_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "legacy"\n', encoding="utf-8"
+        )
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "legacy"}
+        }
+
+        save_credential("web_search", "YOUDOTCOM_API_KEY", "new", path=cred_path)
+
+        raw = cred_path.read_text(encoding="utf-8")
+        assert raw.startswith("gAAAAA")
+        assert "legacy" not in raw
+        assert load_credentials(path=cred_path)["web_search"] == {
+            "TAVILY_API_KEY": "legacy",
+            "YOUDOTCOM_API_KEY": "new",
+        }
+
+    def test_no_plaintext_replica_is_left_behind(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+
+        assert sorted(p.name for p in cred_path.parent.iterdir()) == [
+            "credentials.toml",
+            "credentials.toml.key",
+        ]
+
+    def test_delete_keeps_the_store_encrypted(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "one", path=cred_path)
+        save_credential("web_search", "YOUDOTCOM_API_KEY", "two", path=cred_path)
+
+        delete_credential("web_search", "TAVILY_API_KEY", path=cred_path)
+
+        assert cred_path.read_text(encoding="utf-8").startswith("gAAAAA")
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"YOUDOTCOM_API_KEY": "two"}
+        }
+
+
+class TestEncryptionFailSafes:
+    """An unreadable store is never overwritten, renamed, or silently emptied."""
+
+    def test_plaintext_fallback_when_crypto_is_absent(self, cred_path, monkeypatch):
+        monkeypatch.setattr("openjarvis.core.credentials._fernet", lambda: None)
+
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-plain", path=cred_path)
+
+        raw = cred_path.read_text(encoding="utf-8")
+        assert "tvly-plain" in raw  # plaintext TOML, not a fake encryption claim
+        status = credential_store_status(path=cred_path)
+        assert status["encrypted"] is False
+        assert status["crypto_available"] is False
+        assert status["reason"] is None
+
+    def test_undecryptable_store_is_not_overwritten_or_renamed(
+        self, cred_path, fake_crypto
+    ):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+        key_file = cred_path.with_name("credentials.toml.key")
+        # Replace the key: the token now exists but cannot be authenticated.
+        key_file.write_bytes(_FakeFernet.generate_key())
+
+        before = cred_path.read_bytes()
+        names_before = sorted(p.name for p in cred_path.parent.iterdir())
+
+        with pytest.raises(RuntimeError, match="Refusing to modify"):
+            save_credential("web_search", "YOUDOTCOM_API_KEY", "x", path=cred_path)
+
+        assert cred_path.read_bytes() == before
+        assert sorted(p.name for p in cred_path.parent.iterdir()) == names_before
+        assert not list(cred_path.parent.glob("credentials.toml.corrupt-*"))
+
+    def test_encrypted_store_without_crypto_is_refused(
+        self, cred_path, fake_crypto, monkeypatch
+    ):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+        before = cred_path.read_bytes()
+        monkeypatch.setattr("openjarvis.core.credentials._fernet", lambda: None)
+
+        assert load_credentials(path=cred_path) == {}
+        status = credential_store_status(path=cred_path)
+        assert status["encrypted"] is True
+        assert status["reason"]
+
+        with pytest.raises(RuntimeError, match="Refusing to modify"):
+            save_credential("web_search", "YOUDOTCOM_API_KEY", "x", path=cred_path)
+        with pytest.raises(RuntimeError, match="Refusing to modify"):
+            delete_credential("web_search", "TAVILY_API_KEY", path=cred_path)
+
+        assert cred_path.read_bytes() == before
+
+    def test_status_does_not_rename_a_malformed_store(self, cred_path, fake_crypto):
+        cred_path.write_text("[broken\n", encoding="utf-8")
+
+        status = credential_store_status(path=cred_path)
+
+        assert status["reason"]
+        assert cred_path.exists()
+        assert not list(cred_path.parent.glob("credentials.toml.corrupt-*"))
+
+
+class TestCredentialStoreStatus:
+    def test_missing_store_reports_plaintext(self, cred_path, fake_crypto):
+        status = credential_store_status(path=cred_path)
+
+        assert status == {
+            "path": str(cred_path),
+            "encrypted": False,
+            "crypto_available": True,
+            "reason": None,
+        }
+
+    def test_encrypted_store_reports_encrypted(self, cred_path, fake_crypto):
+        save_credential("web_search", "TAVILY_API_KEY", "tvly-secret", path=cred_path)
+
+        status = credential_store_status(path=cred_path)
+
+        assert status["encrypted"] is True
+        assert status["crypto_available"] is True
+        assert status["reason"] is None

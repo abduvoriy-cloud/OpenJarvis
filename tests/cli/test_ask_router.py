@@ -32,15 +32,18 @@ def _mock_engine():
 def _register_agents():
     """Re-register agents after the conftest registry clear.
 
-    The default ``JarvisConfig().agent.default_agent`` is ``"simple"``,
-    so ``jarvis ask "..."`` (without ``--agent``) routes through SimpleAgent.
-    Without this re-registration, that path raises ``Unknown agent: simple``.
+    The default ``JarvisConfig().agent.default_agent`` is ``"jarvis"``, so
+    ``jarvis ask "..."`` (without ``--agent``) plans through the coordinator
+    and dispatches its step to a specialist (``simple`` here). Without this
+    re-registration, that path raises ``Unknown agent: jarvis``.
     """
+    from openjarvis.agents.jarvis import JarvisAgent
     from openjarvis.agents.simple import SimpleAgent
     from openjarvis.core.registry import AgentRegistry
 
-    if not AgentRegistry.contains("simple"):
-        AgentRegistry.register_value("simple", SimpleAgent)
+    for name, cls in (("jarvis", JarvisAgent), ("simple", SimpleAgent)):
+        if not AgentRegistry.contains(name):
+            AgentRegistry.register_value(name, cls)
 
 
 def _patch_engine(engine):
@@ -49,7 +52,7 @@ def _patch_engine(engine):
     return (
         mock.patch.object(
             _ask_mod,
-            "get_engine",
+            "resolve_engine",
             return_value=("mock", engine),
         ),
         mock.patch.object(
@@ -348,3 +351,159 @@ class TestAskModelResolution:
             )
         assert result.exit_code == 0, result.output
         assert engine.generate.call_args.kwargs["model"] == "forced-model"
+
+
+QWEN = ["qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b"]
+
+
+def _run_ask(
+    engine,
+    argv: list[str],
+    *,
+    models: list[str],
+    configure=None,
+):
+    """Invoke ``jarvis ask`` against the mock engine with a chosen model set."""
+    patches = _patch_engine(engine)
+    with (
+        patches[0],
+        patches[1],
+        mock.patch.object(
+            _ask_mod, "discover_models", return_value={"mock": models}
+        ),
+        patches[3],
+        patches[4],
+        patches[5],
+        mock.patch.object(
+            _ask_mod, "load_config", return_value=JarvisConfig()
+        ) as mock_config,
+    ):
+        cfg = mock_config.return_value
+        cfg.telemetry.enabled = False
+        cfg.agent.default_agent = ""
+        cfg.learning.routing.policy = "tiered"
+        cfg.intelligence.default_model = "qwen3.5:4b"
+        if configure is not None:
+            configure(cfg)
+        return CliRunner().invoke(cli, ["ask", *argv])
+
+
+class TestTieredRoutingInTheCli:
+    """The tiered policy must be reachable from the real ``jarvis ask`` path."""
+
+    def test_tiered_policy_is_used_with_learning_disabled(self) -> None:
+        """``learning.enabled`` gates the learning loop, not routing.
+
+        The fast lane stays disabled unless explicitly enabled, so the default
+        tier serves a trivial request."""
+        engine = _mock_engine()
+        result = _run_ask(engine, ["hi"], models=QWEN)
+        assert result.exit_code == 0, result.output
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:4b"
+
+    def test_fast_lane_requires_explicit_enablement(self) -> None:
+        engine = _mock_engine()
+        result = _run_ask(
+            engine,
+            ["hi"],
+            models=QWEN,
+            configure=lambda cfg: setattr(
+                cfg.learning.routing, "enable_fast_lane", True
+            ),
+        )
+        assert result.exit_code == 0, result.output
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:2b"
+
+    def test_word_problem_uses_the_default_tier(self) -> None:
+        engine = _mock_engine()
+        result = _run_ask(
+            engine,
+            [
+                "A tank holds 2500 liters and is 1825 liters full. It gains "
+                "500 liters. What percentage is full now?"
+            ],
+            models=QWEN,
+        )
+        assert result.exit_code == 0, result.output
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:4b"
+
+    def test_deep_flag_reaches_the_9b(self) -> None:
+        engine = _mock_engine()
+        result = _run_ask(engine, ["--deep", "hard question"], models=QWEN)
+        assert result.exit_code == 0, result.output
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:9b"
+
+    def test_deep_flag_warns_when_the_9b_is_absent(self) -> None:
+        engine = _mock_engine()
+        result = _run_ask(
+            engine, ["--deep", "hard question"], models=["qwen3.5:2b", "qwen3.5:4b"]
+        )
+        assert result.exit_code == 0, result.output
+        assert "not granted" in result.output.lower()
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:4b"
+
+    def test_json_receipt_records_the_decision(self) -> None:
+        import json
+
+        engine = _mock_engine()
+        result = _run_ask(engine, ["--deep", "--json", "hard"], models=QWEN)
+        assert result.exit_code == 0, result.output
+        start = result.output.find("{")
+        payload = json.loads(result.output[start:])
+        receipt = payload["routing"]
+        assert receipt["policy"] == "tiered"
+        assert receipt["selected"] == "qwen3.5:9b"
+        assert receipt["escalation_requested"] is True
+        assert receipt["escalation_granted"] is True
+
+    def test_json_receipt_records_a_refused_escalation(self) -> None:
+        import json
+
+        engine = _mock_engine()
+        result = _run_ask(
+            engine,
+            ["--deep", "--json", "hard"],
+            models=["qwen3.5:2b", "qwen3.5:4b"],
+        )
+        assert result.exit_code == 0, result.output
+        start = result.output.find("{")
+        payload = json.loads(result.output[start:])
+        receipt = payload["routing"]
+        assert receipt["escalation_requested"] is True
+        assert receipt["escalation_granted"] is False
+        assert "9b" in receipt["escalation_error"]
+
+    def test_session_id_pins_when_one_policy_instance_spans_turns(self) -> None:
+        """Stickiness is a property of a policy instance, not of the CLI.
+
+        A one-shot ``jarvis ask`` makes one decision, so there is no second turn
+        to pin; this covers the caller that does hold one instance (a multi-turn
+        loop or a server that caches it)."""
+        from openjarvis.learning.routing.router import build_routing_context
+        from openjarvis.learning.routing.tiered_policy import TieredRouterPolicy
+
+        policy = TieredRouterPolicy(
+            QWEN, default_model="qwen3.5:4b", fast_lane_enabled=True
+        )
+        first = policy.decide(build_routing_context("hi", session_id="cli-1"))
+        second = policy.decide(
+            build_routing_context("prove the theorem", session_id="cli-1")
+        )
+        assert first.model == "qwen3.5:2b"
+        assert second.model == "qwen3.5:2b"
+        assert second.sticky is True
+
+    def test_default_policy_with_learning_off_still_skips_routing(self) -> None:
+        """Backward compatibility, end to end through the CLI."""
+        engine = _mock_engine()
+        result = _run_ask(
+            engine,
+            ["hi"],
+            models=QWEN,
+            configure=lambda cfg: setattr(
+                cfg.learning.routing, "policy", "heuristic"
+            ),
+        )
+        assert result.exit_code == 0, result.output
+        # No routing: the configured default model is used.
+        assert engine.generate.call_args.kwargs["model"] == "qwen3.5:4b"

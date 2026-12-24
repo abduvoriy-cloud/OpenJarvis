@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import json
 
+from openjarvis.tools import agent_tools as _agent_tools
 from openjarvis.tools.agent_tools import (
-    _SPAWNED_AGENTS,
     AgentKillTool,
     AgentListTool,
     AgentSendTool,
     AgentSpawnTool,
 )
+
+# ``tests/cli`` reloads the tool modules to re-run their registration
+# decorators, which rebinds ``_SPAWNED_AGENTS`` to a fresh dict. A name imported
+# at collection time would then point at a dict the reloaded module no longer
+# reads -- so ``setup_method`` would clear nothing and state would leak between
+# tests. Resolve the live attribute instead of copying it.
+def _spawned():
+    return _agent_tools._SPAWNED_AGENTS
+
 
 # ---------------------------------------------------------------------------
 # AgentSpawnTool
@@ -19,7 +28,16 @@ from openjarvis.tools.agent_tools import (
 
 class TestAgentSpawnTool:
     def setup_method(self):
-        _SPAWNED_AGENTS.clear()
+        _spawned().clear()
+
+    def test_helper_resolves_the_live_module_dict(self):
+        """``setup_method`` must clear the dict the tools actually write to.
+
+        ``tests/cli`` reloads ``openjarvis.tools.agent_tools``, which rebinds
+        the module global. A copied import would leave this file clearing a
+        dead dict while spawned agents accumulated in the live one.
+        """
+        assert _spawned() is _agent_tools._SPAWNED_AGENTS
 
     def test_spec(self):
         tool = AgentSpawnTool()
@@ -36,7 +54,7 @@ class TestAgentSpawnTool:
         data = json.loads(result.content)
         assert data["agent_type"] == "simple"
         assert data["status"] == "running"
-        assert data["agent_id"] in _SPAWNED_AGENTS
+        assert data["agent_id"] in _spawned()
 
     def test_spawn_with_custom_id(self):
         tool = AgentSpawnTool()
@@ -44,7 +62,7 @@ class TestAgentSpawnTool:
         assert result.success
         data = json.loads(result.content)
         assert data["agent_id"] == "my-agent-1"
-        assert "my-agent-1" in _SPAWNED_AGENTS
+        assert "my-agent-1" in _spawned()
 
     def test_spawn_with_query(self):
         tool = AgentSpawnTool()
@@ -61,7 +79,7 @@ class TestAgentSpawnTool:
         )
         assert result.success
         agent_id = json.loads(result.content)["agent_id"]
-        assert _SPAWNED_AGENTS[agent_id]["tools"] == "calculator,think"
+        assert _spawned()[agent_id]["tools"] == "calculator,think"
 
     def test_spawn_no_agent_type(self):
         tool = AgentSpawnTool()
@@ -78,7 +96,7 @@ class TestAgentSpawnTool:
     def test_spawn_records_created_at(self):
         tool = AgentSpawnTool()
         tool.execute(agent_type="simple", agent_id="ts-test")
-        entry = _SPAWNED_AGENTS["ts-test"]
+        entry = _spawned()["ts-test"]
         assert "created_at" in entry
         assert isinstance(entry["created_at"], float)
 
@@ -90,7 +108,7 @@ class TestAgentSpawnTool:
 
 class TestAgentSendTool:
     def setup_method(self):
-        _SPAWNED_AGENTS.clear()
+        _spawned().clear()
 
     def test_spec(self):
         tool = AgentSendTool()
@@ -108,7 +126,7 @@ class TestAgentSendTool:
         assert "not found" in result.content
 
     def test_send_to_valid_agent_succeeds(self):
-        _SPAWNED_AGENTS["agent-x"] = {
+        _spawned()["agent-x"] = {
             "agent_id": "agent-x",
             "agent_type": "simple",
             "status": "running",
@@ -127,7 +145,7 @@ class TestAgentSendTool:
         assert not result.success
 
     def test_send_no_message(self):
-        _SPAWNED_AGENTS["agent-y"] = {
+        _spawned()["agent-y"] = {
             "agent_id": "agent-y",
             "agent_type": "simple",
             "status": "running",
@@ -146,7 +164,7 @@ class TestAgentSendTool:
 
 class TestAgentListTool:
     def setup_method(self):
-        _SPAWNED_AGENTS.clear()
+        _spawned().clear()
 
     def test_spec(self):
         tool = AgentListTool()
@@ -162,13 +180,13 @@ class TestAgentListTool:
         assert result.content == "No agents spawned."
 
     def test_list_after_spawn(self):
-        _SPAWNED_AGENTS["a1"] = {
+        _spawned()["a1"] = {
             "agent_id": "a1",
             "agent_type": "orchestrator",
             "status": "running",
             "created_at": 1000.0,
         }
-        _SPAWNED_AGENTS["a2"] = {
+        _spawned()["a2"] = {
             "agent_id": "a2",
             "agent_type": "native_react",
             "status": "stopped",
@@ -183,7 +201,7 @@ class TestAgentListTool:
         assert ids == {"a1", "a2"}
 
     def test_list_shows_status(self):
-        _SPAWNED_AGENTS["b1"] = {
+        _spawned()["b1"] = {
             "agent_id": "b1",
             "agent_type": "simple",
             "status": "running",
@@ -203,7 +221,7 @@ class TestAgentListTool:
 
 class TestAgentKillTool:
     def setup_method(self):
-        _SPAWNED_AGENTS.clear()
+        _spawned().clear()
 
     def test_spec(self):
         tool = AgentKillTool()
@@ -221,7 +239,7 @@ class TestAgentKillTool:
         assert "not found" in result.content
 
     def test_kill_marks_stopped(self):
-        _SPAWNED_AGENTS["k1"] = {
+        _spawned()["k1"] = {
             "agent_id": "k1",
             "agent_type": "simple",
             "status": "running",
@@ -232,10 +250,10 @@ class TestAgentKillTool:
         assert result.success
         data = json.loads(result.content)
         assert data["status"] == "stopped"
-        assert _SPAWNED_AGENTS["k1"]["status"] == "stopped"
+        assert _spawned()["k1"]["status"] == "stopped"
 
     def test_kill_already_stopped(self):
-        _SPAWNED_AGENTS["k2"] = {
+        _spawned()["k2"] = {
             "agent_id": "k2",
             "agent_type": "orchestrator",
             "status": "stopped",
@@ -244,7 +262,7 @@ class TestAgentKillTool:
         tool = AgentKillTool()
         result = tool.execute(agent_id="k2")
         assert result.success
-        assert _SPAWNED_AGENTS["k2"]["status"] == "stopped"
+        assert _spawned()["k2"]["status"] == "stopped"
 
     def test_kill_no_agent_id(self):
         tool = AgentKillTool()

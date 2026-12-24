@@ -15,7 +15,7 @@ from typing import List
 import yaml
 
 from openjarvis.core.paths import get_config_dir
-from openjarvis.skills.sources.base import ResolvedSkill, SourceResolver
+from openjarvis.skills.sources.base import ResolvedSkill, SourceResolver, _run_git
 
 LOGGER = logging.getLogger(__name__)
 
@@ -106,14 +106,14 @@ class HermesResolver(SourceResolver):
         if not (self._cache_root / ".git").exists():
             return ""
         try:
-            result = subprocess.run(
+            result = _run_git(
                 ["git", "-C", str(self._cache_root), "rev-parse", "HEAD"],
                 capture_output=True,
                 text=True,
                 check=True,
             )
             return result.stdout.strip()
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             return ""
 
 

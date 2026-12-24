@@ -56,10 +56,15 @@ class TwilioSMSChannel(BaseChannel):
     def connect(self) -> None:
         try:
             self._client = _create_twilio_client(self._account_sid, self._auth_token)
-            self._status = ChannelStatus.CONNECTED
+            self._status = ChannelStatus.SEND_ONLY
+            self._status_reason = (
+            "this adapter is outbound only; incoming messages are not "
+            "received"
+        )
         except Exception:
             logger.exception("Failed to create Twilio client")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "the Twilio client could not be created"
 
     def disconnect(self) -> None:
         self._client = None

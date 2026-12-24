@@ -52,6 +52,7 @@ class KnowledgeSQLTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="knowledge_sql",
+            required_capabilities=["memory:read"],
             description=(
                 "Run a read-only SQL SELECT query against the knowledge_chunks table. "
                 "Use for counting, ranking, aggregation, and filtering. "

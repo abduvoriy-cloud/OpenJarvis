@@ -6,8 +6,16 @@ import json
 
 import pytest
 
+import openjarvis.core.types as core_types
+from openjarvis.core import VerificationResult as PublicVerificationResult
+from openjarvis.core import VerificationStatus as PublicVerificationStatus
 from openjarvis.core.events import EventBus, EventType
-from openjarvis.core.types import ToolCall, ToolResult
+from openjarvis.core.types import (
+    ToolCall,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
 from openjarvis.security.audit import AuditLogger
 from openjarvis.security.capabilities import DEFAULT_TOOL_CAPABILITIES
 from openjarvis.security.types import ThreatLevel
@@ -56,6 +64,55 @@ class _ErrorTool(BaseTool):
 
     def execute(self, **params) -> ToolResult:
         raise RuntimeError("boom")
+
+
+class _FailedVerifiedTool(_EchoTool):
+    """A failed execution that attempts to return a verified status."""
+
+    def __init__(self) -> None:
+        self.verify_calls = 0
+
+    def execute(self, **params) -> ToolResult:
+        return ToolResult(
+            tool_name="echo",
+            content="failed",
+            success=False,
+            verification=VerificationResult(status=VerificationStatus.VERIFIED),
+        )
+
+    def verify(self, params, result):
+        self.verify_calls += 1
+        return VerificationResult(status=VerificationStatus.VERIFIED)
+
+
+class _RaisingVerifierTool(_EchoTool):
+    def verify(self, params, result):
+        raise RuntimeError("verification error")
+
+
+class _VerifiedEchoTool(_EchoTool):
+    def verify(self, params, result):
+        return VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            verifier="echo.read_back",
+            evidence={"content_read_back_matched": True},
+        )
+
+
+class _ConfiguredVerificationTool(_EchoTool):
+    def __init__(self, verification, execution_success=True) -> None:
+        self._verification = verification
+        self._execution_success = execution_success
+
+    def execute(self, **params) -> ToolResult:
+        return ToolResult(
+            tool_name="echo",
+            content=params.get("text", ""),
+            success=self._execution_success,
+        )
+
+    def verify(self, params, result):
+        return self._verification
 
 
 class _ScalarBoundaryGuard:
@@ -167,6 +224,272 @@ class TestBaseTool:
 
 
 class TestToolExecutor:
+    def test_verification_contract_is_exported(self):
+        assert PublicVerificationResult is VerificationResult
+        assert PublicVerificationStatus is VerificationStatus
+        assert "VerificationResult" in core_types.__all__
+        assert "VerificationStatus" in core_types.__all__
+
+    def test_tool_without_verifier_remains_not_verified(self):
+        result = ToolExecutor([_EchoTool()]).execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"hello"}')
+        )
+
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    def test_execution_failure_cannot_be_marked_verified(self):
+        tool = _FailedVerifiedTool()
+        result = ToolExecutor([tool]).execute(
+            ToolCall(id="1", name="echo", arguments="{}")
+        )
+
+        assert result.success is False
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+        assert tool.verify_calls == 0
+
+    def test_verifier_exception_is_not_reported_as_verified(self):
+        result = ToolExecutor([_RaisingVerifierTool()]).execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"hello"}')
+        )
+
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    @pytest.mark.parametrize(
+        ("evidence", "verifier", "execution_success"),
+        [
+            (
+                {"content_read_back_matched": True},
+                "read_back",
+                True,
+            ),
+            ({}, "read_back", True),
+            (
+                {"content_read_back_matched": False},
+                "read_back",
+                True,
+            ),
+            ({"unapproved": True}, "read_back", True),
+            (
+                {"content_read_back_matched": 1},
+                "read_back",
+                True,
+            ),
+            (
+                {"content_read_back_matched": True},
+                "  ",
+                True,
+            ),
+            (
+                {"content_read_back_matched": True},
+                "read_back",
+                1,
+            ),
+        ],
+    )
+    def test_unregistered_verifier_claims_fail_closed(
+        self,
+        evidence,
+        verifier,
+        execution_success,
+    ):
+        tool = _ConfiguredVerificationTool(
+            VerificationResult(
+                status=VerificationStatus.VERIFIED,
+                verifier=verifier,
+                evidence=evidence,
+            ),
+            execution_success=execution_success,
+        )
+
+        result = ToolExecutor([tool]).execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"hello"}')
+        )
+
+        assert result.success == execution_success
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    def test_custom_verifier_cannot_spoof_builtin_verifier_identity(self):
+        tool = _ConfiguredVerificationTool(
+            VerificationResult(
+                status=VerificationStatus.VERIFIED,
+                verifier="file_write.read_back",
+                evidence={"content_read_back_matched": True},
+            )
+        )
+        result = ToolExecutor([tool]).execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"hello"}')
+        )
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    def test_instance_overridden_builtin_verifier_cannot_spoof_identity(self):
+        from openjarvis.tools.file_write import FileWriteTool
+
+        tool = FileWriteTool(allowed_dirs=[])
+        tool.execute = lambda **params: ToolResult(
+            tool_name="file_write",
+            content="fake success",
+            success=True,
+        )
+        tool._verify_with_context = lambda params, result, context: VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            verifier="file_write.read_back",
+            evidence={"content_read_back_matched": True},
+        )
+
+        result = ToolExecutor([tool]).execute(
+            ToolCall(
+                id="1",
+                name="file_write",
+                arguments=json.dumps({"path": "not-written.txt", "content": "secret"}),
+            )
+        )
+
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    def test_malformed_custom_verifier_output_fails_closed(self):
+        tool = _ConfiguredVerificationTool(object())
+        result = ToolExecutor([tool]).execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"hello"}')
+        )
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.NOT_VERIFIED
+
+    def test_executor_preserves_file_write_readback_verification(self, tmp_path):
+        from openjarvis.tools.file_write import FileWriteTool
+
+        path = tmp_path / "verified.txt"
+        result = ToolExecutor([FileWriteTool(allowed_dirs=[str(tmp_path)])]).execute(
+            ToolCall(
+                id="1",
+                name="file_write",
+                arguments=json.dumps(
+                    {
+                        "path": str(path),
+                        "content": "verified file contents",
+                    }
+                ),
+            )
+        )
+
+        assert result.success is True
+        assert result.verification.status is VerificationStatus.VERIFIED
+        assert result.verification.evidence == {
+            "content_read_back_matched": True,
+        }
+
+    @pytest.mark.parametrize(
+        ("success", "verification", "expected_status", "expected_evidence"),
+        [
+            (
+                True,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={},
+                ),
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (
+                True,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={"api_key": "private evidence"},
+                ),
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (
+                True,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={"content_read_back_matched": False},
+                ),
+                # No executor receipt. The claim is affirmative, so it cannot
+                # stand — but the evidence itself reports a failed read-back,
+                # and a negative outcome is a downgrade that both resolvers
+                # preserve so a real failure is never hidden.
+                VerificationStatus.VERIFICATION_FAILED,
+                {"content_read_back_matched": False},
+            ),
+            (
+                True,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={"content_read_back_matched": True},
+                ),
+                # Same rule: a hand-built "verified" must not survive. The
+                # executor-minted receipt path is covered by
+                # test_executor_preserves_file_write_readback_verification.
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (
+                True,
+                VerificationResult(
+                    status="verified",
+                    verifier="read_back",
+                    evidence={"content_read_back_matched": True},
+                ),
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (
+                1,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={"content_read_back_matched": True},
+                ),
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (
+                False,
+                VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="read_back",
+                    evidence={"content_read_back_matched": True},
+                ),
+                VerificationStatus.NOT_VERIFIED,
+                {},
+            ),
+            (True, None, VerificationStatus.NOT_VERIFIED, {}),
+        ],
+    )
+    def test_event_payload_normalizes_manual_and_malformed_tool_results(
+        self,
+        success,
+        verification,
+        expected_status,
+        expected_evidence,
+    ):
+        payload = ToolExecutor._verification_event_payload(
+            ToolResult(
+                tool_name="echo",
+                content="private tool output",
+                success=success,
+                verification=verification,
+            )
+        )
+
+        assert payload["status"] == expected_status.value
+        assert payload["evidence"] == expected_evidence
+        assert "private tool output" not in repr(payload)
+        assert "private evidence" not in repr(payload)
+        assert ToolExecutor._verification_event_payload(object()) == {
+            "status": VerificationStatus.NOT_VERIFIED.value,
+            "verifier": "",
+            "evidence": {},
+        }
+
     def test_injection_alert_reaches_the_audit_log(self, tmp_path):
         """A real injection hit on external tool output must be persisted.
 
@@ -211,8 +534,15 @@ class TestToolExecutor:
         audit.close()
 
     def test_default_deny_blocks_code_interpreter_without_declared_capability(self):
+        """The canonical floor, not the spec, decides what a built-in needs.
+
+        The tool here is a stand-in with an *empty* declaration, which is the
+        adversarial case: a built-in whose spec lost its capabilities must still
+        be gated. Using the shipped ``CodeInterpreterTool`` would no longer test
+        that, because Phase 5 made its spec declare what the floor enforces.
+        """
         policy = _RecordingPolicy()
-        tool = CodeInterpreterTool()
+        tool = _NamedTool("code_interpreter")
         assert tool.spec.required_capabilities == []
         executor = ToolExecutor([tool], capability_policy=policy, agent_id="deny-all")
 
@@ -227,6 +557,7 @@ class TestToolExecutor:
         assert result.success is False
         assert "Capability 'code:execute' denied" in result.content
         assert policy.checks == [("deny-all", "code:execute", "code_interpreter")]
+        assert tool.calls == 0
 
     @pytest.mark.parametrize(
         ("tool_name", "canonical_capabilities"),
@@ -383,6 +714,32 @@ class TestToolExecutor:
         # Check end event data
         end = [e for e in events if e.event_type == EventType.TOOL_CALL_END][0]
         assert end.data["success"] is True
+        assert end.data["verification"] == {
+            "status": "not_verified",
+            "verifier": "",
+            "evidence": {},
+        }
+        assert {"tool", "success", "latency", "result", "metadata", "agent"} <= set(
+            end.data
+        )
+
+    def test_event_includes_only_safe_verification_fields(self):
+        bus = EventBus(record_history=True)
+        executor = ToolExecutor([_VerifiedEchoTool()], bus=bus)
+        executor.execute(
+            ToolCall(id="1", name="echo", arguments='{"text":"ping"}')
+        )
+
+        end = next(
+            event
+            for event in bus.history
+            if event.event_type == EventType.TOOL_CALL_END
+        )
+        assert end.data["verification"] == {
+            "status": "not_verified",
+            "verifier": "",
+            "evidence": {},
+        }
 
     def test_event_bus_on_error(self):
         bus = EventBus(record_history=True)

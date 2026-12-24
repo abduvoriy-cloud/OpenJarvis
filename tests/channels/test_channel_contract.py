@@ -46,6 +46,63 @@ def test_connect_no_credentials_no_crash(channel_entry):
     # Should not raise — just set status to ERROR or DISCONNECTED
 
 
+def test_connect_never_raises_even_when_setup_tools_are_missing(channel_entry):
+    """Regression: ``connect()`` raised ``FileNotFoundError`` for whatsapp.
+
+    ``_ensure_bridge`` shells out to ``npm``. A missing ``npm`` raises
+    ``OSError``, which is not a ``RuntimeError``, so it escaped the handler in
+    ``connect()`` as a traceback. The contract is that ``connect()`` reports
+    failure through ``status()`` and never raises.
+    """
+    key, channel_cls = channel_entry
+    ch = channel_cls()
+
+    # Simulate a host where the bridge's tooling is absent.
+    from unittest.mock import patch
+
+    with patch("shutil.which", return_value=None), patch(
+        "subprocess.run", side_effect=FileNotFoundError("npm")
+    ):
+        ch.connect()
+
+    assert isinstance(ch.status(), ChannelStatus)
+    assert ch.status() in (
+        ChannelStatus.CONNECTED,
+        ChannelStatus.SEND_ONLY,
+        ChannelStatus.CONNECTING,
+        ChannelStatus.DISCONNECTED,
+        ChannelStatus.ERROR,
+    )
+
+
+def test_connect_reports_status_instead_of_raising_for_a_missing_extra(
+    channel_entry,
+):
+    """``connect()`` must not raise when an optional client library is absent.
+
+    Ten adapters (zulip, xmpp, viber, twitch, mastodon, line, rocketchat,
+    reddit, nostr, messenger) used to ``raise ImportError`` out of
+    ``connect()``, which turned ``jarvis channel status`` into a traceback on
+    any host without the extra installed.
+    """
+    key, channel_cls = channel_entry
+    ch = channel_cls()
+    # Credentials are needed to reach the import guard; values are arbitrary
+    # because the import fails before any network call is attempted.
+    for attr in (
+        "_token", "_email", "_api_key", "_site", "_jid", "_password",
+        "_auth_token", "_access_token", "_api_base_url", "_client_id",
+        "_client_secret", "_private_key", "_channel_access_token",
+        "_channel_secret", "_account_sid", "_user", "_user_id", "_url",
+    ):
+        if hasattr(ch, attr):
+            setattr(ch, attr, "test-value")
+
+    ch.connect()
+
+    assert isinstance(ch.status(), ChannelStatus)
+
+
 def test_disconnect_idempotent(channel_entry):
     key, channel_cls = channel_entry
     ch = channel_cls()

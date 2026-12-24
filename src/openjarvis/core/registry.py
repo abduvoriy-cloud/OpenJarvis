@@ -6,6 +6,7 @@ own isolated storage so registrations in one registry never leak into another.
 
 from __future__ import annotations
 
+import importlib
 from typing import TYPE_CHECKING, Any, Callable, Dict, Generic, Tuple, Type, TypeVar
 
 if TYPE_CHECKING:
@@ -91,6 +92,80 @@ class RegistryBase(Generic[T]):
     def clear(cls) -> None:
         """Remove all entries (useful in tests)."""
         cls._entries().clear()
+
+
+def _local_classes(module: Any) -> Dict[str, type]:
+    """Classes defined by *module* itself (not imported into it)."""
+    return {
+        name: value
+        for name, value in vars(module).items()
+        if isinstance(value, type)
+        and getattr(value, "__module__", None) == module.__name__
+    }
+
+
+def _registry_entry_dicts() -> list[Dict[str, Any]]:
+    """The live entry dicts of every instantiated registry."""
+    found: list[Dict[str, Any]] = []
+    seen: set[type] = set()
+    stack = list(RegistryBase.__subclasses__())
+    while stack:
+        cls = stack.pop()
+        if cls in seen:
+            continue
+        seen.add(cls)
+        stack.extend(cls.__subclasses__())
+        storage = getattr(cls, f"_registry_entries_{cls.__name__}", None)
+        if isinstance(storage, dict):
+            found.append(storage)
+    return found
+
+
+def _restore_class_identity(module: Any, old_classes: Dict[str, type]) -> None:
+    """Keep the pre-reload class objects in *module* and in registries."""
+    replacements: Dict[int, type] = {}
+    for name, old_cls in old_classes.items():
+        new_cls = vars(module).get(name)
+        if isinstance(new_cls, type) and new_cls is not old_cls:
+            replacements[id(new_cls)] = old_cls
+            setattr(module, name, old_cls)
+    if not replacements:
+        return
+    # A module-level singleton created by the reload (e.g. a lazily started
+    # process-global session) is still an instance of the recreated class.
+    # Rebind it to the original class so methods patched or imported elsewhere
+    # keep applying to the instance the module actually uses.
+    for value in list(vars(module).values()):
+        new_cls = type(value)
+        old_cls = replacements.get(id(new_cls))
+        if old_cls is not None and new_cls is not old_cls:
+            try:
+                value.__class__ = old_cls
+            except TypeError:
+                pass
+    for entries in _registry_entry_dicts():
+        for key, value in list(entries.items()):
+            old_cls = replacements.get(id(value))
+            if old_cls is not None:
+                entries[key] = old_cls
+
+
+def reload_preserving_identity(module: Any) -> None:
+    """Reload *module* without replacing its existing class objects.
+
+    Re-running a module that carries ``@Registry.register`` decorators is the
+    only way to repopulate a cleared registry, but a plain ``importlib.reload``
+    also recreates every class defined in that module. Other modules that
+    already imported the old class then hold a stale reference, so isinstance
+    checks and ``except`` clauses stop matching. This restores the original
+    class objects (and module-level instances of them) after the decorators
+    have run.
+    """
+    old_classes = _local_classes(module)
+    try:
+        importlib.reload(module)
+    finally:
+        _restore_class_identity(module, old_classes)
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +257,7 @@ __all__ = [
     "ModelRegistry",
     "RegistryBase",
     "RouterPolicyRegistry",
+    "reload_preserving_identity",
     "SkillRegistry",
     "SpeechRegistry",
     "TTSRegistry",

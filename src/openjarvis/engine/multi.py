@@ -27,11 +27,15 @@ class MultiEngine(InferenceEngine):
         self._engines = engines
         self._model_map: Dict[str, InferenceEngine] = {}
         self._model_key_map: Dict[str, str] = {}
+        #: ``model -> [other keys that also advertise it]``, for the log line.
+        self._duplicates: Dict[str, List[str]] = {}
+        self._reported_duplicates: set[tuple[str, str, str]] = set()
         self._refresh_map()
 
     def _refresh_map(self) -> None:
         model_map: Dict[str, InferenceEngine] = {}
         key_map: Dict[str, str] = {}
+        duplicates: Dict[str, List[str]] = {}
         for key, engine in self._engines:
             try:
                 model_ids = engine.list_models()
@@ -45,10 +49,44 @@ class MultiEngine(InferenceEngine):
                     if owner is engine and self._model_key_map.get(model) == key
                 ]
             for model_id in model_ids:
+                owner_key = key_map.get(model_id)
+                if owner_key is not None and owner_key != key:
+                    # First entry wins. Both ``discover_engines()`` (default
+                    # engine first) and ``serve.py`` (the explicitly requested
+                    # engine first) order the list so the user's choice is
+                    # first, so letting a later engine overwrite it would
+                    # silently send requests somewhere the user did not ask
+                    # for. Measured live: a vLLM server on port 8000 also
+                    # advertised ``qwen3.5:2b`` and took ownership from Ollama,
+                    # then answered every request for it with HTTP 500.
+                    duplicates.setdefault(model_id, []).append(key)
+                    self._note_duplicate(model_id, owner_key, key)
+                    continue
                 model_map[model_id] = engine
                 key_map[model_id] = key
         self._model_map = model_map
         self._model_key_map = key_map
+        self._duplicates = duplicates
+
+    def _note_duplicate(self, model: str, winner: str, loser: str) -> None:
+        """Warn once per (model, winner, loser) that the model id is ambiguous."""
+        token = (model, winner, loser)
+        if token in self._reported_duplicates:
+            return
+        self._reported_duplicates.add(token)
+        logger.warning(
+            "Model %r is advertised by more than one engine (%s and %s); "
+            "routing to %s. Unload or rename it on the other engine if you "
+            "meant to use that one.",
+            model,
+            winner,
+            loser,
+            winner,
+        )
+
+    def duplicate_models(self) -> Dict[str, List[str]]:
+        """Models several engines advertise, mapped to the losing engine keys."""
+        return dict(self._duplicates)
 
     _CLOUD_PREFIXES = ("gpt-", "o1-", "o3-", "o4-", "claude-", "gemini-", "openrouter/")
 

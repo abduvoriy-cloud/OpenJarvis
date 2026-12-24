@@ -74,7 +74,9 @@ def _restore_sendblue_bindings(app: FastAPI) -> None:
                 if bridge and hasattr(bridge, "_channels"):
                     bridge._channels["sendblue"] = sb
                 else:
-                    from openjarvis.server.channel_bridge import ChannelBridge
+                    from openjarvis.server.bridge_factory import (
+                        build_channel_bridge,
+                    )
                     from openjarvis.server.session_store import SessionStore
 
                     session_store = SessionStore()
@@ -112,10 +114,12 @@ def _restore_sendblue_bindings(app: FastAPI) -> None:
 
                         bus = EventBus()
 
-                    app.state.channel_bridge = ChannelBridge(
+                    app.state.channel_bridge = build_channel_bridge(
                         channels={"sendblue": sb},
                         session_store=session_store,
                         bus=bus,
+                        config=getattr(app.state, "config", None),
+                        system=getattr(app.state, "system", None),
                         agent_manager=mgr,
                         deep_research_agent=dr_agent,
                     )
@@ -166,6 +170,7 @@ def create_app(
     agent_name: str = "",
     channel_bridge=None,
     config=None,
+    system=None,
     memory_backend=None,
     own_memory_backend: bool = False,
     memory_service=None,
@@ -180,6 +185,7 @@ def create_app(
     api_key: str = "",
     webhook_config: dict | None = None,
     cors_origins: list[str] | None = None,
+    host: str | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -197,7 +203,33 @@ def create_app(
         Optional channel bridge for multi-platform messaging.
     config:
         Optional JarvisConfig for other settings.
+    host:
+        The interface this app will be served on. When omitted the configured
+        ``config.server.host`` is used (loopback by default). A non-loopback
+        host requires an API key here, in *api_key* or in
+        ``OPENJARVIS_API_KEY``; otherwise :class:`BindSafetyError` is raised
+        before any route is built, so embedding the factory directly cannot
+        bypass the check ``jarvis serve`` performs.
     """
+    # Resolve the effective key once so AuthMiddleware, WebSocket handshakes
+    # and the bind-safety check all agree (previously an env-only key enabled
+    # HTTP auth but left app.state.api_key empty, letting WS through).
+    effective_api_key = (
+        api_key
+        if isinstance(api_key, str) and api_key
+        else os.environ.get("OPENJARVIS_API_KEY", "")
+    )
+    configured_host = ""
+    server_config = getattr(config, "server", None) if config is not None else None
+    candidate_host = getattr(server_config, "host", "") if server_config is not None else ""
+    if isinstance(candidate_host, str):
+        configured_host = candidate_host
+    bind_host = host if isinstance(host, str) else (configured_host or "127.0.0.1")
+
+    from openjarvis.server.auth_middleware import enforce_bind_safety
+
+    enforce_bind_safety(bind_host, api_key=effective_api_key)
+
     original_engine = engine
     security_enabled = config is not None and getattr(
         getattr(config, "security", None), "enabled", False
@@ -292,6 +324,11 @@ def create_app(
     )
     app.state.channel_bridge = channel_bridge
     app.state.config = config
+    # The request's real agent runtime. Channel bridges restored or created
+    # after startup (SendBlue restore, agent-manager connect) read this so they
+    # answer through the same agent, tools, memory and confirmation callback as
+    # the local chat path instead of only a deep-research agent.
+    app.state.system = system
     app.state._memory_backend_lock = threading.Lock()
     app.state.memory_backend = memory_backend
     app.state._owns_memory_backend = bool(own_memory_backend)
@@ -316,7 +353,10 @@ def create_app(
     app.state.session_start = time.time()
     # Exposed so WebSocket handlers can authenticate the handshake (the HTTP
     # AuthMiddleware never sees WS upgrade requests). Empty = auth disabled.
-    app.state.api_key = api_key
+    app.state.api_key = effective_api_key
+    #: The interface this app was validated for, for diagnostics and for
+    #: ``run_server``'s defense-in-depth check.
+    app.state.bind_host = bind_host
 
     @app.on_event("shutdown")
     async def _shutdown_managed_runtime() -> None:
@@ -422,6 +462,17 @@ def create_app(
             except Exception:
                 logger.debug("Memory backend shutdown failed", exc_info=True)
 
+        # The browser is a process-global Playwright instance, started lazily and
+        # never owned by one request. Closing it here is what keeps a long-lived
+        # server from leaving a browser process behind after shutdown. It is a
+        # no-op when no browser ever started.
+        try:
+            from openjarvis.tools.browser import close_browser_session
+
+            close_browser_session()
+        except Exception:
+            logger.debug("Browser session shutdown failed", exc_info=True)
+
     # Wire up trace store if traces are enabled.
     #
     # We deliberately do NOT subscribe the trace store to the bus. The chat
@@ -442,6 +493,43 @@ def create_app(
             app.state.trace_store = TraceStore(db_path=cfg.traces.db_path)
     except Exception:
         pass  # traces are optional; don't block server startup
+
+    # Durable execution history for every tool call this server makes. The
+    # store is attached explicitly (a library import never creates databases),
+    # and a store that cannot open is "no durable history", not a failed
+    # startup. A previous store is closed because a process has one history;
+    # leaving several open would keep SQLite handles and WAL files alive.
+    app.state.history_store = None
+    try:
+        from openjarvis.core.config import load_config
+        from openjarvis.core.history import attach_history_store, history_store_from_config
+
+        cfg = config if config is not None else load_config()
+        store = history_store_from_config(cfg)
+        if store is not None:
+            previous = attach_history_store(store)
+            if previous is not None and previous is not store:
+                try:
+                    previous.close()
+                except Exception:
+                    logger.debug("Could not close previous history store", exc_info=True)
+            app.state.history_store = store
+    except Exception:
+        logger.debug("Execution history disabled", exc_info=True)
+
+    @app.on_event("shutdown")
+    async def _shutdown_history_store() -> None:
+        from openjarvis.core.history import current_history_store, detach_history_store
+
+        store = getattr(app.state, "history_store", None)
+        if store is None:
+            return
+        if current_history_store() is store:
+            detach_history_store()
+        try:
+            store.close()
+        except Exception:
+            logger.debug("History store shutdown failed", exc_info=True)
 
     # Wire up external analytics if enabled (PostHog) — never block startup.
     # Note: we do NOT fire app_opened here. The frontend owns that event
@@ -503,11 +591,11 @@ def create_app(
     app.add_middleware(TimezoneMiddleware)
 
     # API key authentication middleware
-    if api_key:
+    if effective_api_key:
         try:
             from openjarvis.server.auth_middleware import AuthMiddleware
 
-            app.add_middleware(AuthMiddleware, api_key=api_key)
+            app.add_middleware(AuthMiddleware, api_key=effective_api_key)
         except Exception as exc:
             logger.debug("Auth middleware init skipped: %s", exc)
 

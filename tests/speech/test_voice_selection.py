@@ -155,3 +155,54 @@ def test_synthesis_failure_falls_back_without_retrying_or_leaking_voice(monkeypa
         ("kokoro", "bm_george"),
     ]
     assert played == [b"wav", b"wav"]
+
+
+def test_playback_failure_re_resolves_the_configured_backend(monkeypatch):
+    """A speaker/device failure must not blacklist the local TTS backend."""
+    import openjarvis.speech  # noqa: F401
+    from openjarvis.cli._voice_chat import speak
+    from openjarvis.speech.tts import TTSResult
+
+    calls: list[tuple[str, set[str]]] = []
+
+    class Backend(_Backend):
+        def health(self):
+            return True
+
+        def synthesize(self, text, **kwargs):
+            return TTSResult(audio=b"wav", sample_rate=24000, format="wav")
+
+    def discover(preferred="", *, attempted=None):
+        calls.append((preferred, set(attempted or ())))
+        if attempted is not None:
+            attempted.add(preferred)
+        return Backend(preferred or "kokoro")
+
+    messages: list[str] = []
+
+    class Console:
+        def print(self, message):
+            messages.append(str(message))
+
+    attempt = iter([OSError("speaker gone"), None])
+
+    def play(audio, **kwargs):
+        error = next(attempt)
+        if error is not None:
+            raise error
+
+    monkeypatch.setattr(
+        "openjarvis.speech._tts_discovery.get_tts_backend", discover
+    )
+    monkeypatch.setattr("openjarvis.speech.voice_io.play_wav", play)
+    session = _session(tts_backend="kokoro", voice_id="bm_george")
+
+    speak("First reply", Console(), session)
+    speak("Second reply", Console(), session)
+
+    assert len(calls) == 2
+    # reset_tts_backend() clears the attempted set too, so the configured
+    # local backend is eligible again rather than silently falling through.
+    assert calls[1][1] == set()
+    assert any("failed" in message for message in messages)
+    assert any("completed" in message for message in messages)

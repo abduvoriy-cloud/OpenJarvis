@@ -19,11 +19,30 @@ logger = logging.getLogger(__name__)
 
 BROWSER_SUB_TOOLS = (
     "browser_navigate",
+    "browser_open",
+    "browser_read",
+    "browser_search",
     "browser_click",
     "browser_type",
+    "browser_fill",
     "browser_screenshot",
     "browser_extract",
     "browser_axtree",
+    "browser_status",
+)
+
+DESKTOP_SUB_TOOLS = (
+    "desktop_capture",
+    "desktop_screen",
+    "desktop_understand",
+    "desktop_context",
+    "desktop_click",
+    "desktop_type",
+    "desktop_scroll",
+    "desktop_move",
+    "desktop_activate",
+    "desktop_open_app",
+    "desktop_status",
 )
 
 _MEMORY_TOOLS = frozenset(
@@ -173,10 +192,32 @@ class ResolvedAgentTools:
         self.close()
 
 
+def _defines_channel_adapter(module: Any, base: type) -> bool:
+    """Whether *module* declares a concrete :class:`BaseChannel` subclass.
+
+    Used to decide if reloading a module could restore a channel
+    registration. Helper modules (``channels.turn``) define none, so they are
+    left alone rather than having their classes replaced.
+    """
+    for value in vars(module).values():
+        if (
+            isinstance(value, type)
+            and value is not base
+            and issubclass(value, base)
+            and value.__module__ == module.__name__
+        ):
+            return True
+    return False
+
+
 def ensure_registries_populated() -> None:
     """Populate tool/channel registries, including after tests clear them."""
 
-    from openjarvis.core.registry import ChannelRegistry, ToolRegistry
+    from openjarvis.core.registry import (
+        ChannelRegistry,
+        ToolRegistry,
+        reload_preserving_identity,
+    )
 
     try:
         import openjarvis.channels  # noqa: F401
@@ -188,32 +229,65 @@ def ensure_registries_populated() -> None:
     except Exception:
         pass
 
-    browser_modules = ("openjarvis.tools.browser", "openjarvis.tools.browser_axtree")
-    for module_name in browser_modules:
+    browser_modules = (
+        "openjarvis.tools.browser",
+        "openjarvis.tools.browser_axtree",
+        "openjarvis.tools.browser_intelligence",
+    )
+    desktop_modules = ("openjarvis.tools.desktop",)
+    for module_name in browser_modules + desktop_modules:
         try:
             importlib.import_module(module_name)
         except Exception:
             pass
 
     if not ChannelRegistry.keys():
+        from openjarvis.channels._stubs import BaseChannel
+
         for module_name in list(sys.modules):
-            if module_name.startswith(
+            if not module_name.startswith(
                 "openjarvis.channels."
-            ) and not module_name.endswith("_stubs"):
-                try:
-                    importlib.reload(sys.modules[module_name])
-                except Exception:
-                    pass
+            ) or module_name.endswith("_stubs"):
+                continue
+            module = sys.modules.get(module_name)
+            if module is None:
+                continue
+            # Only reload modules that actually define an adapter. Reloading
+            # ``openjarvis.channels.turn`` (shared inbound-turn helpers) cannot
+            # restore a registration, but it *would* rebind ``ChannelTurnError``
+            # and the fence functions to fresh objects, leaving every module
+            # that imported them holding stale classes -- so ``except
+            # ChannelTurnError`` stops matching what ``run_channel_turn``
+            # raises. Same rule the CLI registry-reload helper follows.
+            if not _defines_channel_adapter(module, BaseChannel):
+                continue
+            try:
+                reload_preserving_identity(module)
+            except Exception:
+                pass
 
     if not ToolRegistry.keys():
+        # Reload only modules that participate in tool registration.  Helper
+        # modules define classes/constants that other modules import directly;
+        # reloading them rebinds those identities (e.g. AppContext) and breaks
+        # isinstance checks elsewhere in the process.
+        no_reload = {
+            "openjarvis.tools.app_intel",
+            "openjarvis.tools._paths",
+            "openjarvis.tools._safe_file_write",
+            "openjarvis.tools._workspace",
+            "openjarvis.tools.browser_safety",
+            "openjarvis.tools.desktop_safety",
+        }
         for module_name in list(sys.modules):
             if (
                 module_name.startswith("openjarvis.tools.")
+                and module_name not in no_reload
                 and not module_name.endswith("_stubs")
                 and not module_name.endswith("agent_tools")
             ):
                 try:
-                    importlib.reload(sys.modules[module_name])
+                    reload_preserving_identity(sys.modules[module_name])
                 except Exception:
                     pass
 
@@ -222,7 +296,16 @@ def ensure_registries_populated() -> None:
             module = sys.modules.get(module_name)
             if module is not None:
                 try:
-                    importlib.reload(module)
+                    reload_preserving_identity(module)
+                except Exception:
+                    pass
+
+    if not any(ToolRegistry.contains(name) for name in DESKTOP_SUB_TOOLS):
+        for module_name in desktop_modules:
+            module = sys.modules.get(module_name)
+            if module is not None:
+                try:
+                    reload_preserving_identity(module)
                 except Exception:
                     pass
 
@@ -257,9 +340,14 @@ def instantiate_registered_tool(
         return tool_cls(channel=channel_backend)
     if name == "llm":
         return tool_cls(engine=engine, model=model)
+    if name == "vision_screen":
+        return tool_cls(engine=engine, model=model, config=app_config)
     from openjarvis.tools._paths import file_tool_kwargs
+    from openjarvis.tools.desktop_safety import desktop_tool_kwargs
 
-    return tool_cls(**file_tool_kwargs(name, app_config))
+    kwargs = dict(file_tool_kwargs(name, app_config))
+    kwargs.update(desktop_tool_kwargs(name, app_config))
+    return tool_cls(**kwargs)
 
 
 def build_deep_research_tools(
@@ -334,10 +422,20 @@ def resolve_agent_tools(
 
     ensure_registries_populated()
     from openjarvis.core.registry import ChannelRegistry, ToolRegistry
+    from openjarvis.tools.browser_safety import (
+        browser_tools_enabled,
+        is_browser_tool_name,
+    )
+    from openjarvis.tools.desktop_safety import (
+        desktop_tools_enabled,
+        is_desktop_tool_name,
+    )
 
     config = agent_record.get("config") or {}
     if not isinstance(config, Mapping):
         config = {}
+    browser_allowed = browser_tools_enabled(app_config)
+    desktop_allowed = desktop_tools_enabled(app_config)
 
     instances: list[Any] = []
     extra_specs: list[dict[str, Any]] = []
@@ -352,6 +450,20 @@ def resolve_agent_tools(
     ) -> None:
         name = _tool_name(tool)
         if not name or name in seen:
+            return
+        if is_browser_tool_name(name) and not browser_allowed:
+            logger.warning(
+                "Browser tool '%s' is disabled; set [tools.browser].enabled = true "
+                "to allow browser access.",
+                name,
+            )
+            return
+        if is_desktop_tool_name(name) and not desktop_allowed:
+            logger.warning(
+                "Desktop tool '%s' is disabled; set [tools.desktop].enabled = true "
+                "to allow desktop access.",
+                name,
+            )
             return
         instances.append(tool)
         advertised_specs.append(advertised_spec or _openai_spec(tool))
@@ -428,7 +540,12 @@ def resolve_agent_tools(
         if not isinstance(entry, str):
             continue
 
-        names = BROWSER_SUB_TOOLS if entry == "browser" else (entry,)
+        if entry == "browser":
+            names = BROWSER_SUB_TOOLS
+        elif entry == "desktop":
+            names = DESKTOP_SUB_TOOLS
+        else:
+            names = (entry,)
         for name in names:
             if name in seen:
                 continue
@@ -499,6 +616,7 @@ def resolve_tool_specs(tool_config: Any) -> list[dict[str, Any]]:
 
 __all__ = [
     "BROWSER_SUB_TOOLS",
+    "DESKTOP_SUB_TOOLS",
     "ResolvedAgentTools",
     "build_deep_research_tools",
     "ensure_registries_populated",

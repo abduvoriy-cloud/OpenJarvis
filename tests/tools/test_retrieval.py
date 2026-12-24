@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+from openjarvis.memory.store import TRUST_AUTO
 from openjarvis.tools.retrieval import RetrievalTool
 from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
 
@@ -76,9 +77,21 @@ class TestRetrievalTool:
         assert "No relevant results" in result.content
 
     def test_with_results(self):
+        # Documents must carry a recallable provenance tier, as real backends
+        # return it; untagged results are withheld from model-facing context.
         results = [
-            RetrievalResult(content="Answer 1", score=0.9, source="doc.md"),
-            RetrievalResult(content="Answer 2", score=0.8, source="other.md"),
+            RetrievalResult(
+                content="Answer 1",
+                score=0.9,
+                source="doc.md",
+                metadata={"trust": TRUST_AUTO},
+            ),
+            RetrievalResult(
+                content="Answer 2",
+                score=0.8,
+                source="other.md",
+                metadata={"trust": TRUST_AUTO},
+            ),
         ]
         tool = RetrievalTool(backend=_FakeBackend(results))
         result = tool.execute(query="test")
@@ -89,9 +102,15 @@ class TestRetrievalTool:
 
     def test_top_k_override(self):
         results = [
-            RetrievalResult(content="A", score=0.9),
-            RetrievalResult(content="B", score=0.8),
-            RetrievalResult(content="C", score=0.7),
+            RetrievalResult(
+                content="A", score=0.9, metadata={"trust": TRUST_AUTO}
+            ),
+            RetrievalResult(
+                content="B", score=0.8, metadata={"trust": TRUST_AUTO}
+            ),
+            RetrievalResult(
+                content="C", score=0.7, metadata={"trust": TRUST_AUTO}
+            ),
         ]
         tool = RetrievalTool(backend=_FakeBackend(results), top_k=10)
         result = tool.execute(query="test", top_k=1)

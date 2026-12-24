@@ -268,8 +268,28 @@ class TestExecuteTask:
 
         logs = store.get_run_logs(task.id)
         assert len(logs) == 1
-        assert logs[0]["success"] == 1
         assert "dry-run" in logs[0]["result"]
+        # A dry run did no work, so it must never be recorded as a success.
+        # It previously logged success=1, which made `scheduler logs` claim the
+        # task ran when nothing had been executed.
+        assert logs[0]["success"] in (0, False)
+        assert "not run" in (logs[0]["error"] or "")
+
+    def test_set_system_makes_later_tasks_execute(self, store):
+        """Every production caller builds the scheduler first, then the system."""
+        mock_system = MagicMock()
+        mock_system.ask.return_value = "done"
+        sched = TaskScheduler(store, poll_interval=1)
+
+        task = sched.create_task("later", "once", "2026-01-01T00:00:00+00:00")
+        sched._execute_task(task)
+        assert store.get_run_logs(task.id)[0]["success"] in (0, False)
+
+        sched.set_system(mock_system)
+        task2 = sched.create_task("now", "once", "2026-01-01T00:00:00+00:00")
+        sched._execute_task(task2)
+        mock_system.ask.assert_called_once()
+        assert store.get_run_logs(task2.id)[0]["success"] == 1
 
     def test_execute_with_error(self, store):
         mock_system = MagicMock()

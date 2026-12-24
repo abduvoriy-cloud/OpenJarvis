@@ -9,11 +9,21 @@ import pytest
 from openjarvis.agents.proactive_agent import (
     _PROACTIVE_CRON_PROMPT,
     _build_notification_channel,
+    _lookup_action_permission,
+    _may_auto_approve,
+    _trusted_action_tier,
     register_cron,
 )
 from openjarvis.core.registry import ChannelRegistry
 from openjarvis.scheduler.scheduler import TaskScheduler
 from openjarvis.scheduler.store import SchedulerStore
+from openjarvis.tools.approval_store import (
+    DECISION_ALWAYS_APPROVE,
+    TIER_HIGH,
+    TIER_LOW,
+    TIER_TRIVIAL,
+    ApprovalStore,
+)
 
 
 @pytest.fixture()
@@ -129,3 +139,191 @@ class TestNotificationChannel:
             channel = _build_notification_channel("twilio:15551234567")
 
         channel.connect.assert_called_once_with()
+
+
+class TestProactiveApprovalPolicy:
+    def test_model_low_tier_cannot_lower_action_minimum(self):
+        tier = _trusted_action_tier("sms_send", TIER_LOW)
+
+        assert tier == TIER_HIGH
+        assert not _may_auto_approve(
+            "sms_send",
+            tier,
+            DECISION_ALWAYS_APPROVE,
+        )
+
+    def test_unknown_action_cannot_be_auto_approved(self):
+        tier = _trusted_action_tier("unknown_action", TIER_TRIVIAL)
+
+        assert tier == TIER_HIGH
+        assert not _may_auto_approve(
+            "unknown_action",
+            tier,
+            DECISION_ALWAYS_APPROVE,
+        )
+
+    def test_invalid_proposed_tier_fails_closed(self):
+        assert _trusted_action_tier("email_archive", []) == TIER_HIGH
+
+    def test_user_remembered_approval_still_applies_to_allowed_tier(self):
+        tier = _trusted_action_tier("email_archive", TIER_LOW)
+
+        assert tier == TIER_LOW
+        assert _may_auto_approve(
+            "email_archive",
+            tier,
+            DECISION_ALWAYS_APPROVE,
+        )
+
+
+class TestProactivePermissionScope:
+    @pytest.fixture
+    def approval_store(self, tmp_path):
+        store = ApprovalStore(str(tmp_path / "approvals.db"))
+        yield store
+        store.close()
+
+    @staticmethod
+    def _email_payload(message_id):
+        return {
+            "doc_id": f"gmail:{message_id}",
+            "message_id": message_id,
+        }
+
+    @staticmethod
+    def _digest(message_id, sender):
+        return (
+            f'[gmail id=gmail:{message_id}] From: {sender} — "Subject" (1h ago)'
+        )
+
+    def test_approval_for_another_action_cannot_authorize_proposal(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "sms_draft_reply:contact:+15551234567",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+        proposal = {
+            "action_type": "email_archive",
+            "payload": self._email_payload("message-1"),
+            "permission_key": "sms_draft_reply:contact:+15551234567",
+        }
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            proposal["action_type"],
+            proposal["payload"],
+            self._digest("message-1", "newsletter@example.com"),
+        )
+
+        assert key == "email_archive:from:newsletter@example.com"
+        assert rule is None
+
+    def test_approval_for_another_scope_cannot_authorize_proposal(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "email_archive:from:sender-a@example.com",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            "email_archive",
+            self._email_payload("message-2"),
+            self._digest("message-2", "sender-b@example.com"),
+        )
+
+        assert key == "email_archive:from:sender-b@example.com"
+        assert rule is None
+
+    def test_legitimate_same_action_and_scope_approval_is_reused(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "email_archive:from:newsletter@example.com",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            "email_archive",
+            self._email_payload("message-3"),
+            self._digest("message-3", "newsletter@example.com"),
+        )
+
+        assert key == "email_archive:from:newsletter@example.com"
+        assert rule is not None
+        assert rule.decision == DECISION_ALWAYS_APPROVE
+
+    def test_legitimate_sms_draft_contact_approval_is_reused(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "sms_draft_reply:contact:+15551234567",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            "sms_draft_reply",
+            {"contact": "+15551234567", "body": "See you soon"},
+            "",
+        )
+
+        assert key == "sms_draft_reply:contact:+15551234567"
+        assert rule is not None
+        assert rule.decision == DECISION_ALWAYS_APPROVE
+
+    def test_invalid_sms_draft_scope_cannot_use_remembered_approval(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "sms_draft_reply:contact:+15551234567",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            "sms_draft_reply",
+            {"contact": "+15551234567", "body": " "},
+            "",
+        )
+
+        assert key is None
+        assert rule is None
+
+    def test_unknown_action_cannot_use_model_supplied_remembered_key(
+        self,
+        approval_store,
+    ):
+        approval_store.set_permission(
+            "unknown_action:from:newsletter@example.com",
+            DECISION_ALWAYS_APPROVE,
+            approved=True,
+        )
+        proposal = {
+            "action_type": "unknown_action",
+            "payload": self._email_payload("message-4"),
+            "permission_key": "unknown_action:from:newsletter@example.com",
+        }
+
+        key, rule = _lookup_action_permission(
+            approval_store,
+            proposal["action_type"],
+            proposal["payload"],
+            self._digest("message-4", "newsletter@example.com"),
+        )
+
+        assert key is None
+        assert rule is None

@@ -21,7 +21,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, BaseAgent
 from openjarvis.core.events import EventBus
@@ -163,6 +163,13 @@ class OpenCodeAgent(BaseAgent):
     required_capabilities = ("code:execute", "file:read", "file:write")
     _default_temperature = 0.7
     _default_max_tokens = 1024
+
+    @classmethod
+    def is_delegable(cls) -> Tuple[bool, str]:
+        """Only when the ``opencode`` binary is installed on this host."""
+        if is_opencode_available():
+            return True, ""
+        return False, "the `opencode` CLI is not on PATH"
 
     def __init__(
         self,

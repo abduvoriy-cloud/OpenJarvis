@@ -388,8 +388,24 @@ def _run_tick_with_live_trace(executor, agent_id: str, console: Console) -> None
     def on_tool_end(event) -> None:
         if event.data.get("agent") != agent_id:
             return
-        mark = "[green]✓[/green]" if event.data.get("success", True) else "[red]✗[/red]"
-        console.print(f"    {mark} [dim]{event.data.get('latency', 0.0):.1f}s[/dim]")
+        succeeded = event.data.get("success", True)
+        if succeeded:
+            execution = "[green]Execution succeeded[/green]"
+            verification_data = event.data.get("verification", {})
+            status = (
+                verification_data.get("status", "not_verified")
+                if isinstance(verification_data, dict)
+                else "not_verified"
+            )
+            if status not in {"not_verified", "verified", "verification_failed"}:
+                status = "not_verified"
+        else:
+            execution = "[red]Execution failed[/red]"
+            status = "not_verified"
+        console.print(
+            f"    {execution} · verification: {status} · "
+            f"[dim]{event.data.get('latency', 0.0):.1f}s[/dim]"
+        )
 
     def on_inference_start(_event) -> None:
         console.print("  [dim]· thinking…[/dim]")
@@ -824,10 +840,10 @@ def errors():
 @click.option(
     "--yes/--no-yes",
     "auto_approve",
-    default=True,
+    default=False,
     help="Auto-approve tool execution that would otherwise need confirmation. "
-    "Default: on (suits non-interactive CLI use). Pass --no-yes to require a "
-    "TTY prompt for tools whose ToolSpec sets requires_confirmation=True.",
+    "Default: off. Pass --yes to explicitly allow confirmation-required tools "
+    "without a prompt.",
 )
 def ask(agent_id, message, auto_approve):
     """Ask an agent a question (immediate response)."""
@@ -840,10 +856,8 @@ def ask(agent_id, message, auto_approve):
     if executor is None:
         click.echo("Executor not available", err=True)
         raise SystemExit(1)
-    # Wire a confirmation callback so the agent's own ToolExecutor can actually
-    # run tools whose ToolSpec sets requires_confirmation=True (e.g. shell_exec,
-    # git_*). `executor` is the AgentExecutor; the callback is read in
-    # _invoke_agent and propagated to the constructed agent via agent_kwargs.
+    # `--yes` is an explicit user opt-in; otherwise require an affirmative
+    # interactive response for tools whose ToolSpec requires confirmation.
     if auto_approve:
         executor._confirm_callback = lambda _prompt: True
     else:

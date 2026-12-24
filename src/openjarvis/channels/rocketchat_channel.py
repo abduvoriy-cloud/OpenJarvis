@@ -65,25 +65,41 @@ class RocketChatChannel(BaseChannel):
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Validate credentials and mark as connected."""
+        """Validate configuration and report the real state.
+
+        This adapter is outbound only: no socket is opened, so nothing is
+        received. ``CONNECTED`` here used to mean "the credentials look
+        present and the library imports", which told ``jarvis channel status``
+        that incoming messages were arriving when no listener existed.
+
+        A missing client library is reported as ``ERROR`` instead of raising,
+        because ``connect()`` must never raise -- a status command would
+        otherwise die with a traceback on a host missing an optional extra.
+        """
         if not self._url:
             logger.warning("No Rocket.Chat URL configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No Rocket.Chat URL configured"
             return
         has_password_auth = self._user and self._password
         has_token_auth = self._auth_token and self._user_id
         if not has_password_auth and not has_token_auth:
             logger.warning("No Rocket.Chat credentials configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No Rocket.Chat credentials configured"
             return
         try:
             import rocketchat_API  # noqa: F401
         except ImportError:
-            raise ImportError(
-                "rocketchat_API not installed. Install with: "
-                "uv sync --extra channel-rocketchat"
+            self._status = ChannelStatus.ERROR
+            self._status_reason = (
+                'the client library is not installed; install the "channel-rocketchat" extra'
             )
-        self._status = ChannelStatus.CONNECTED
+            return
+        self._status = ChannelStatus.SEND_ONLY
+        self._status_reason = (
+            "this adapter is outbound only; incoming messages are not received"
+        )
 
     def disconnect(self) -> None:
         """Mark as disconnected."""

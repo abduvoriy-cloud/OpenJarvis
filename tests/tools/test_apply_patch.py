@@ -7,6 +7,22 @@ import pytest
 from openjarvis.tools.apply_patch import ApplyPatchTool
 
 
+@pytest.fixture(autouse=True)
+def _sandbox(tmp_path, monkeypatch):
+    """Bind the no-argument constructor to a real allow-list.
+
+    ``ApplyPatchTool()`` reads ``[security] allowed_dirs`` from the ambient
+    config, and an empty list now correctly denies every path (P1-17). The
+    patch-behaviour tests below therefore get an explicit sandbox instead of
+    inheriting the old "empty means anywhere" behaviour.
+    """
+    from openjarvis.core.config import JarvisConfig
+
+    cfg = JarvisConfig()
+    cfg.security.allowed_dirs = [str(tmp_path)]
+    monkeypatch.setattr("openjarvis.core.config.load_config", lambda *a, **k: cfg)
+
+
 class TestApplyPatchTool:
     def test_spec(self):
         tool = ApplyPatchTool()
@@ -39,6 +55,28 @@ class TestApplyPatchTool:
         content = f.read_text(encoding="utf-8")
         assert "line2_modified" in content
         assert "line2\n" not in content
+
+    def test_dry_run_returns_diff_and_writes_nothing(self, tmp_path):
+        f = tmp_path / "preview.txt"
+        f.write_text("line1\nline2\nline3\n", encoding="utf-8")
+        patch = (
+            "--- a/preview.txt\n"
+            "+++ b/preview.txt\n"
+            "@@ -1,3 +1,3 @@\n"
+            " line1\n"
+            "-line2\n"
+            "+LINE2\n"
+            " line3\n"
+        )
+        result = ApplyPatchTool().execute(patch=patch, path=str(f), dry_run=True)
+
+        assert result.success is True
+        assert result.metadata["preview"] is True
+        assert "+LINE2" in result.metadata["diff"]
+        assert "Preview only" in result.content
+        assert f.read_text(encoding="utf-8") == "line1\nline2\nline3\n"
+        # No backup is created for a preview, because nothing was replaced.
+        assert not (tmp_path / "preview.txt.bak").exists()
 
     def test_multi_hunk_patch(self, tmp_path):
         f = tmp_path / "multi.txt"
@@ -179,12 +217,14 @@ class TestApplyPatchTool:
         lower = result.content.lower()
         assert "malformed" in lower or "no hunks" in lower
 
-    def test_file_not_found(self):
+    def test_file_not_found(self, tmp_path):
         tool = ApplyPatchTool()
         patch = (
             "--- a/nonexistent.txt\n+++ b/nonexistent.txt\n@@ -1 +1 @@\n-old\n+new\n"
         )
-        result = tool.execute(patch=patch, path="/nonexistent/path/file.txt")
+        result = tool.execute(
+            patch=patch, path=str(tmp_path / "nonexistent.txt")
+        )
         assert result.success is False
         assert "not found" in result.content.lower()
 
@@ -412,3 +452,31 @@ class TestApplyPatchTool:
         assert result.success is False
         assert "outside allowed directories" in result.content
         assert outside.read_text(encoding="utf-8") == "before\n"
+
+
+class TestEmptyAllowListDenies:
+    """P1-17: a patch is a write, so an empty allow-list must deny."""
+
+    def test_existing_file_is_not_patched(self, tmp_path):
+        target = tmp_path / "keep.txt"
+        target.write_text("before\n", encoding="utf-8")
+        patch = "@@ -1 +1 @@\n-before\n+after\n"
+
+        result = ApplyPatchTool(allowed_dirs=[]).execute(
+            patch=patch, path=str(target), backup=False
+        )
+
+        assert result.success is False
+        assert "no allowed directories" in result.content.lower()
+        assert target.read_text(encoding="utf-8") == "before\n"
+        assert not (tmp_path / "keep.txt.bak").exists()
+
+    def test_new_file_is_not_created(self, tmp_path):
+        target = tmp_path / "new.txt"
+        patch = "@@ -0,0 +1 @@\n+created\n"
+
+        result = ApplyPatchTool(allowed_dirs=[]).execute(patch=patch, path=str(target))
+
+        assert result.success is False
+        assert "no allowed directories" in result.content.lower()
+        assert not target.exists()

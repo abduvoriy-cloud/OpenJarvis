@@ -181,12 +181,12 @@ class AgentExecutor:
                 instances.append(registered)
             elif isinstance(registered, type) and issubclass(registered, BaseTool):
                 from openjarvis.tools._paths import file_tool_kwargs
+                from openjarvis.tools.desktop_safety import desktop_tool_kwargs
 
-                instances.append(
-                    registered(
-                        **file_tool_kwargs(name, getattr(self._system, "config", None))
-                    )
-                )
+                config = getattr(self._system, "config", None)
+                kwargs = dict(file_tool_kwargs(name, config))
+                kwargs.update(desktop_tool_kwargs(name, config))
+                instances.append(registered(**kwargs))
 
         execution_cls = (
             agent_cls
@@ -282,7 +282,15 @@ class AgentExecutor:
             self._bus.subscribe(EventType.TOOL_CALL_START, _on_tool_start)
             self._bus.subscribe(EventType.TOOL_CALL_END, _on_tool_end)
 
+        # ``tick_start`` is a wall-clock stamp (it is stored as ``started_at``
+        # and shown to users); the *duration* is measured separately with a
+        # monotonic high-resolution clock. ``time.time()`` on Windows can tick
+        # only every ~15.6 ms -- measured on this host: 2000 of 2000
+        # back-to-back calls returned the identical value -- so timing a fast
+        # tick with it recorded ``total_latency_seconds == 0.0`` and made a
+        # trace claim the agent finished instantly.
         tick_start = time.time()
+        tick_started_perf = time.perf_counter()
         result = None
         error_info = None
 
@@ -298,7 +306,7 @@ class AgentExecutor:
                 self._bus.unsubscribe(EventType.TOOL_CALL_START, _on_tool_start)
                 self._bus.unsubscribe(EventType.TOOL_CALL_END, _on_tool_end)
 
-            tick_duration = time.time() - tick_start
+            tick_duration = time.perf_counter() - tick_started_perf
             self._finalize_tick(agent_id, result, error_info, tick_duration)
 
             if self._trace_store:
@@ -401,21 +409,37 @@ class AgentExecutor:
         if router_policy_key and self._system:
             try:
                 from openjarvis.core.registry import RouterPolicyRegistry
+                from openjarvis.learning import ensure_registered
                 from openjarvis.learning.routing.router import (
                     build_routing_context,
                 )
 
+                # Nothing else in this process is guaranteed to have imported the
+                # policy implementations, so the registry would be empty and the
+                # configured policy silently ignored. Register first, then use it.
+                ensure_registered()
+                policy_kwargs: dict[str, Any] = {
+                    "available_models": _available_tick_models(engine, model),
+                }
+                if router_policy_key == "tiered":
+                    policy_kwargs["fast_lane_enabled"] = bool(
+                        config.get("enable_fast_lane", False)
+                    )
                 policy = RouterPolicyRegistry.create(
                     router_policy_key,
-                    available_models=_available_tick_models(engine, model),
+                    **policy_kwargs,
                 )
                 instruction = config.get("instruction", "")
                 ctx = build_routing_context(instruction)
                 selected = policy.select_model(ctx)
                 if selected:
                     model = selected
-            except Exception:
-                pass  # Fall back to configured model
+            except Exception as exc:
+                # Falling back to the configured model is correct, but keeping
+                # this completely silent is what hid a misconfigured policy.
+                logger.warning(
+                    "Router policy %r could not be applied: %s", router_policy_key, exc
+                )
 
         mcp_tools: list[Any] = []
         mcp_clients: list[Any] = []

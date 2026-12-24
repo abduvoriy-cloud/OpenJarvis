@@ -28,14 +28,13 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 from openjarvis.tools.approval_store import (
     DECISION_ALWAYS_APPROVE,
     DECISION_ALWAYS_DENY,
-    STATUS_APPROVED,
-    STATUS_DENIED,
-    STATUS_EXECUTED,
+    STATUS_EXPIRED,
     TIER_HIGH,
     TIER_LOW,
     TIER_MEDIUM,
@@ -76,6 +75,7 @@ class CheckPermissionTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="check_permission",
+            required_capabilities=["memory:read"],
             description=(
                 "Check whether the user has a remembered permission decision for "
                 "an action pattern. Returns 'always_approve', 'always_deny', or 'unknown'."
@@ -127,6 +127,7 @@ class QueueActionTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="queue_action",
+            required_capabilities=["memory:write"],
             description=(
                 "Queue a proposed action. Tier controls whether user approval is required:\n"
                 f"  '{TIER_TRIVIAL}' — execute immediately, no approval needed\n"
@@ -193,7 +194,60 @@ class QueueActionTool(BaseTool):
             tool_name=self.spec.name,
             success=True,
             content=action.id,
-            metadata={"action_id": action.id, "status": action.status},
+            metadata={
+                "action_id": action.id,
+                "status": action.status,
+                # Everything the verifier will look for in a fresh connection.
+                "_verification_store": getattr(store, "_db_path", None),
+                "_verification_queue": {
+                    "action_id": action.id,
+                    "action_type": action.action_type,
+                    "description": action.description,
+                    "payload": action.payload,
+                    "permission_key": action.permission_key,
+                    "tier": action.tier,
+                    "status": action.status,
+                },
+            },
+        )
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Re-open the approval store and confirm the queued row exists."""
+        expected = result.metadata.get("_verification_queue")
+        db_path = result.metadata.get("_verification_store")
+        if not isinstance(expected, dict) or not isinstance(db_path, str):
+            return None
+        matched = False
+        try:
+            store = ApprovalStore(db_path)
+            try:
+                action = store.get_action(str(expected.get("action_id")))
+            finally:
+                store.close()
+            matched = bool(
+                action is not None
+                and action.action_type == expected.get("action_type")
+                and action.description == expected.get("description")
+                and action.payload == expected.get("payload")
+                and action.permission_key == expected.get("permission_key")
+                and action.tier == expected.get("tier")
+                and action.status == expected.get("status")
+            )
+        except Exception:  # noqa: BLE001 - fail closed
+            matched = False
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="queue_action.read_back",
+            evidence={"state_read_back_matched": matched},
         )
 
 
@@ -215,6 +269,7 @@ class GetPendingActionsTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="get_pending_actions",
+            required_capabilities=["memory:read"],
             description="Return all pending actions awaiting user approval as a JSON list.",
             parameters={"type": "object", "properties": {}},
             category="proactive",
@@ -261,6 +316,8 @@ class RecordDecisionTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="record_decision",
+            required_capabilities=["memory:write",
+"system:admin"],
             description=(
                 "Record the user's approval or denial for a pending action. "
                 "Set remember=true to save the decision to permission memory so "
@@ -306,9 +363,21 @@ class RecordDecisionTool(BaseTool):
                 content=f"Action not found: {action_id}",
             )
 
-        new_status = STATUS_APPROVED if approved else STATUS_DENIED
-        store.update_status(action_id, new_status)
+        decided = store.decide(action_id, approved, actor="record_decision")
+        if decided is None:
+            current = store.get_action(action_id)
+            status = current.status if current is not None else "missing"
+            reason = "expired" if status == STATUS_EXPIRED else f"status={status}"
+            return ToolResult(
+                tool_name=self.spec.name,
+                success=False,
+                content=f"Action {action_id} cannot be decided ({reason}).",
+                metadata={"action_id": action_id, "status": status},
+            )
 
+        requested_remember = bool(params.get("remember", False))
+        # High-tier actions are always asked and must never be auto-remembered.
+        remember = requested_remember and action.tier != TIER_HIGH
         if remember:
             decision = DECISION_ALWAYS_APPROVE if approved else DECISION_ALWAYS_DENY
             store.set_permission(
@@ -321,6 +390,8 @@ class RecordDecisionTool(BaseTool):
         msg = f"Action {action_id} {'approved' if approved else 'denied'}."
         if remember:
             msg += f" Permission '{action.permission_key}' saved as {decision}."
+        elif requested_remember and action.tier == TIER_HIGH:
+            msg += " High-tier actions cannot be remembered."
         return ToolResult(
             tool_name=self.spec.name,
             success=True,
@@ -329,7 +400,55 @@ class RecordDecisionTool(BaseTool):
                 "action_id": action_id,
                 "approved": approved,
                 "remembered": remember,
+                "_verification_store": getattr(store, "_db_path", None),
+                "_verification_decision": {
+                    "action_id": action_id,
+                    "status": decided.status,
+                    "remembered": remember,
+                    "permission_key": action.permission_key,
+                    "decision": decision if remember else None,
+                },
             },
+        )
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Re-read the decision (and permission rule) from a fresh connection."""
+        expected = result.metadata.get("_verification_decision")
+        db_path = result.metadata.get("_verification_store")
+        if not isinstance(expected, dict) or not isinstance(db_path, str):
+            return None
+        matched = False
+        try:
+            store = ApprovalStore(db_path)
+            try:
+                action = store.get_action(str(expected.get("action_id")))
+                rule = None
+                if expected.get("remembered"):
+                    rule = store.get_permission(str(expected.get("permission_key")))
+            finally:
+                store.close()
+            matched = bool(
+                action is not None and action.status == expected.get("status")
+            )
+            if matched and expected.get("remembered"):
+                matched = bool(
+                    rule is not None and rule.decision == expected.get("decision")
+                )
+        except Exception:  # noqa: BLE001 - fail closed
+            matched = False
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="record_decision.read_back",
+            evidence={"state_read_back_matched": matched},
         )
 
 
@@ -357,6 +476,9 @@ class ExecutePendingActionsTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="execute_pending_actions",
+            required_capabilities=["channel:send",
+"network:fetch",
+"system:admin"],
             description=(
                 "Execute all approved actions in the queue. "
                 "Returns a JSON summary of what succeeded and what failed."
@@ -386,9 +508,21 @@ class ExecutePendingActionsTool(BaseTool):
 
         results: List[Dict[str, Any]] = []
         for action in actions:
-            success, message = self._run_action(action)
+            claimed = store.claim_for_execution(
+                action.id, actor="execute_pending_actions"
+            )
+            if claimed is None:
+                # Another worker already claimed it, or it expired.
+                continue
+            success, message = self._run_action(claimed)
             if success:
-                store.update_status(action.id, STATUS_EXECUTED)
+                store.mark_executed(action.id, actor="execute_pending_actions")
+            else:
+                store.release_execution(
+                    action.id,
+                    actor="execute_pending_actions",
+                    reason=message[:200],
+                )
             results.append(
                 {
                     "id": action.id,
@@ -584,22 +718,25 @@ def parse_approval_response(
         if target == "all":
             pending = s.list_pending()
             for action in pending:
-                new_status = STATUS_APPROVED if approved else STATUS_DENIED
-                s.update_status(action.id, new_status)
-                if always and action.tier in (TIER_LOW, TIER_MEDIUM):
+                decided = s.decide(action.id, approved, actor="channel_reply")
+                if decided is None:
+                    continue
+                remember = always and action.tier in (TIER_LOW, TIER_MEDIUM)
+                if remember:
                     decision = (
                         DECISION_ALWAYS_APPROVE if approved else DECISION_ALWAYS_DENY
                     )
                     s.set_permission(action.permission_key, decision, approved=approved)
                 processed.append(
-                    {"id": action.id, "approved": approved, "remembered": always}
+                    {"id": action.id, "approved": approved, "remembered": remember}
                 )
         else:
             action = s.get_action(target)
             if action is None:
                 continue
-            new_status = STATUS_APPROVED if approved else STATUS_DENIED
-            s.update_status(target, new_status)
+            decided = s.decide(target, approved, actor="channel_reply")
+            if decided is None:
+                continue
             remember = always and action.tier in (TIER_LOW, TIER_MEDIUM)
             if remember:
                 decision = DECISION_ALWAYS_APPROVE if approved else DECISION_ALWAYS_DENY
@@ -609,6 +746,18 @@ def parse_approval_response(
             )
 
     return processed
+
+
+_register_builtin_verifier_safely(
+    QueueActionTool,
+    "verify",
+    "queue_action.read_back",
+)
+_register_builtin_verifier_safely(
+    RecordDecisionTool,
+    "verify",
+    "record_decision.read_back",
+)
 
 
 __all__ = [

@@ -224,12 +224,23 @@ class TestGetEngine:
         assert result is not None
         assert result[0] == "z-local"
 
-    def test_cross_boundary_default_fallback_is_named(self, caplog) -> None:
+    def test_cross_boundary_default_fallback_is_refused(
+        self, caplog, monkeypatch
+    ) -> None:
+        """P0-12: a local default may never silently fall back to cloud.
+
+        Before the fix this returned ``("cloud-only", ...)`` and only logged a
+        warning. Sending the prompt off-machine is a consent decision, so the
+        new behaviour is ``None`` plus a reason naming both engines.
+        """
         _reg("bad-local", "bad-local")
         _reg("cloud-only", "cloud-only")
 
         class _Cloud(_FakeEngine):
             is_cloud = True
+
+            def generate(self, *a, **k):  # pragma: no cover - must not be called
+                raise AssertionError("cloud engine must not be used implicitly")
 
         cfg = JarvisConfig()
         cfg.engine.default = "bad-local"
@@ -245,9 +256,59 @@ class TestGetEngine:
         ):
             result = get_engine(cfg)
 
+        assert result is None
+        assert "refusing to fall back" in caplog.text
+        assert "bad-local" in caplog.text
+        assert "cloud-only" in caplog.text
+
+    def test_explicit_cloud_default_still_falls_back_within_cloud(self) -> None:
+        """An explicitly-cloud default is consent to cloud; stay in that class."""
+        _reg("cloud-a", "cloud-a")
+        _reg("cloud-b", "cloud-b")
+        _reg("local-a", "local-a")
+
+        class _Cloud(_FakeEngine):
+            is_cloud = True
+
+        cfg = JarvisConfig()
+        cfg.engine.default = "cloud-a"
+
+        def _make(k, c):  # noqa: ANN001
+            if k == "cloud-a":
+                return _Cloud(healthy=False)
+            if k == "cloud-b":
+                return _Cloud(healthy=True)
+            return _FakeEngine(healthy=True)
+
+        with mock.patch(
+            "openjarvis.engine._discovery._make_engine",
+            side_effect=_make,
+        ):
+            result = get_engine(cfg)
+
         assert result is not None
-        assert result[0] == "cloud-only"
-        assert "across the local/cloud boundary" in caplog.text
+        assert result[0] == "cloud-b"
+
+    def test_explicit_cloud_engine_key_is_honoured(self) -> None:
+        _reg("local-a", "local-a")
+        _reg("cloud-a", "cloud-a")
+
+        class _Cloud(_FakeEngine):
+            is_cloud = True
+
+        cfg = JarvisConfig()
+
+        def _make(k, c):  # noqa: ANN001
+            return _Cloud(healthy=True) if k == "cloud-a" else _FakeEngine(healthy=True)
+
+        with mock.patch(
+            "openjarvis.engine._discovery._make_engine",
+            side_effect=_make,
+        ):
+            result = get_engine(cfg, engine_key="cloud-a")
+
+        assert result is not None
+        assert result[0] == "cloud-a"
 
     def test_skips_engine_that_cannot_serve_model(self) -> None:
         """#532: a healthy engine that can't serve the requested model is

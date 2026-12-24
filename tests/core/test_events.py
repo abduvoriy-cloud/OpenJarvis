@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import logging
 import threading
+from copy import copy
+from dataclasses import replace
 
+import pytest
+
+import openjarvis.core.events as event_module
 from openjarvis.core.events import (
     Event,
     EventBus,
@@ -99,6 +104,95 @@ class TestEventBus:
         event = bus.publish(EventType.TELEMETRY_RECORD, {"k": "v"})
         assert isinstance(event, Event)
         assert event.event_type == EventType.TELEMETRY_RECORD
+
+    def test_tool_executor_attestation_is_bound_to_event_identity(self) -> None:
+        bus = EventBus(record_history=True)
+        observations = {}
+        data = {
+            "tool": "trusted.tool",
+            "success": True,
+            "verification": {
+                "status": "verified",
+                "verifier": "test.read_back",
+                "evidence": {"content_read_back_matched": True},
+            },
+        }
+        publish_tool_end = bus._tool_executor_event_publisher()
+
+        def inspect_attestation(event: Event) -> None:
+            observations["original"] = bus._tool_executor_event_snapshot(event)
+            observations["copy"] = bus._tool_executor_event_snapshot(copy(event))
+            observations["replacement"] = bus._tool_executor_event_snapshot(replace(event))
+            event.event_type = EventType.TOOL_CALL_START
+            observations["mutated_event_type"] = bus._tool_executor_event_snapshot(event)
+            event.event_type = EventType.TOOL_CALL_END
+            event.data["verification"]["evidence"]["content_read_back_matched"] = (
+                False
+            )
+            event.data["tool"] = "attacker.claim"
+            observations["after_data_mutation"] = bus._tool_executor_event_snapshot(event)
+
+        bus.subscribe(EventType.TOOL_CALL_END, inspect_attestation)
+        event = publish_tool_end(data)
+
+        expected_verification = {
+            "status": "verified",
+            "verifier": "test.read_back",
+            "evidence": {"content_read_back_matched": True},
+        }
+        assert observations["original"] == (
+            expected_verification,
+            True,
+            "trusted.tool",
+        )
+        assert observations["copy"] is None
+        assert observations["replacement"] is None
+        assert observations["mutated_event_type"] is None
+        assert observations["after_data_mutation"] == (
+            expected_verification,
+            True,
+            "trusted.tool",
+        )
+        assert bus._tool_executor_event_snapshot(event) is None
+        assert event._tool_executor_attestation is None
+        assert bus.history[-1] is event
+
+    def test_previous_module_level_capability_is_not_exported(self) -> None:
+        assert not hasattr(event_module, "_TOOL_EXECUTOR_EVENT_CAPABILITY")
+        assert not hasattr(event_module, "_TOOL_EXECUTOR_EVENT_ATTESTATION")
+        with pytest.raises(ImportError):
+            exec(
+                "from openjarvis.core.events "
+                "import _TOOL_EXECUTOR_EVENT_CAPABILITY"
+            )
+
+    def test_ordinary_publish_cannot_forge_tool_executor_attestation(self) -> None:
+        bus = EventBus()
+        observations = []
+        bus.subscribe(
+            EventType.TOOL_CALL_END,
+            lambda event: observations.append(
+                bus._tool_executor_event_snapshot(event)
+            ),
+        )
+
+        event = bus.publish(
+            EventType.TOOL_CALL_END,
+            {
+                "success": True,
+                "verification": {
+                    "status": "verified",
+                    "verifier": "forged",
+                    "evidence": {"content_read_back_matched": True},
+                },
+                "_tool_executor_attestation": "trusted",
+                "_trace_provenance": "trace_collector_v1",
+            },
+        )
+
+        assert observations == [None]
+        assert bus._tool_executor_event_snapshot(event) is None
+        assert event._tool_executor_attestation is None
 
     def test_different_event_types_isolated(self) -> None:
         bus = EventBus()

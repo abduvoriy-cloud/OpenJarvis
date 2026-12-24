@@ -639,8 +639,11 @@ class DeepResearchConfig:
 class RoutingLearningConfig:
     """Routing sub-policy config within Learning."""
 
-    policy: str = "heuristic"  # heuristic | learned
+    policy: str = "heuristic"  # tiered | heuristic | learned
     min_samples: int = 5  # Min traces before trusting learned routing
+    # The 2B fast lane stays off until explicitly enabled. Only an explicit
+    # true lets routing select a non-configured 2B model automatically.
+    enable_fast_lane: bool = False
 
 
 @dataclass(slots=True)
@@ -967,6 +970,12 @@ class StorageConfig:
     context_max_tokens: int = 2048
     chunk_size: int = 512
     chunk_overlap: int = 64
+    # Age-based expiry for document-memory chunks (0 = disabled, the default).
+    # Only chunks written with trust="auto" are ever expired: `trusted` chunks
+    # were vouched for, `untrusted` ones are audit evidence, and a chunk whose
+    # stored timestamp cannot be interpreted counts as unknown age and is kept.
+    # Applies to the retrieval store (`memory.db`), not to facts (`ttl_days`).
+    document_ttl_days: float = 0.0
 
     # Automatic memory service — extracts durable facts from conversations in
     # the background and persists them across sessions (see openjarvis.memory).
@@ -977,6 +986,11 @@ class StorageConfig:
     facts_path: str = field(
         default_factory=lambda: str(get_config_dir() / "memory_facts.jsonl")
     )
+    # Age-based expiry for *auto* facts only (0 = disabled, the default).
+    # `trusted` facts were vouched for by a person and `untrusted` ones are audit
+    # evidence; neither is ever expired automatically, and a fact with no
+    # recorded timestamp counts as unknown age rather than old.
+    ttl_days: float = 0.0
 
 
 # Backward-compatibility alias
@@ -1099,12 +1113,45 @@ def resolve_mcp_servers(raw: str, config_dir: Path) -> list[dict[str, Any]]:
 
 @dataclass(slots=True)
 class BrowserConfig:
-    """Browser automation settings (Playwright)."""
+    """Browser automation settings (Playwright).
 
+    Browser tools are opt-in and deny-by-default: ``enabled`` must be set to
+    ``true`` before an agent/CLI run may be given any ``browser_*`` tool. This
+    is on top of the per-call capability (``network:fetch``), confirmation gate
+    and SSRF guard, not instead of them.
+    """
+
+    enabled: bool = False
     headless: bool = True
     timeout_ms: int = 30000
     viewport_width: int = 1280
     viewport_height: int = 720
+    #: Optional search URL template for ``browser_search`` in ``web`` mode,
+    #: e.g. ``https://search.example/?q={query}``. No vendor is hardcoded.
+    search_url_template: str = ""
+
+
+@dataclass(slots=True)
+class DesktopConfig:
+    """Desktop screen intelligence and controlled interaction settings.
+
+    Desktop tools are opt-in and deny-by-default: ``enabled`` must be set to
+    ``true`` before an agent/CLI run may be given any ``desktop_*`` tool. This
+    is on top of the per-call capability (``system:admin``), explicit user
+    request, confirmation gate for consequential actions and safe-interaction
+    rules, not instead of them.
+    """
+
+    enabled: bool = False
+    #: Upper bounds for an explicitly requested screen capture. A larger
+    #: display is downscaled in memory before it is analysed; no screenshot is
+    #: persisted by default.
+    max_width: int = 1920
+    max_height: int = 1080
+    #: Timeout for one local capture/observe/interaction backend call.
+    timeout_seconds: float = 15.0
+    #: OCR is local (Windows.Media.Ocr on Windows). Disable to skip OCR.
+    allow_ocr: bool = True
 
 
 @dataclass(slots=True)
@@ -1117,6 +1164,17 @@ class WeatherToolConfig:
     lang: str = "en"
 
 
+#: Tools a fresh install gets when no tool list is configured. Deliberately the
+#: read-only / side-effect-free ones. ``code_interpreter`` and ``shell_exec``
+#: execute code and stay opt-in (and confirmation-gated when enabled).
+DEFAULT_AGENT_TOOLS: tuple[str, ...] = (
+    "calculator",
+    "think",
+    "file_read",
+    "web_search",
+)
+
+
 @dataclass(slots=True)
 class ToolsConfig:
     """Tools primitive settings — wraps storage and MCP configuration."""
@@ -1124,6 +1182,7 @@ class ToolsConfig:
     storage: StorageConfig = field(default_factory=StorageConfig)
     mcp: MCPConfig = field(default_factory=MCPConfig)
     browser: BrowserConfig = field(default_factory=BrowserConfig)
+    desktop: DesktopConfig = field(default_factory=DesktopConfig)
     weather: WeatherToolConfig = field(default_factory=WeatherToolConfig)
     enabled: str = ""  # comma-separated default tools
 
@@ -1132,10 +1191,12 @@ class ToolsConfig:
 class AgentConfig:
     """Agent harness settings — orchestration, tools, system prompt."""
 
-    default_agent: str = "simple"
+    default_agent: str = "jarvis"
     max_turns: int = 10
     tools: str = ""  # comma-separated tool names
-    objective: str = ""  # concise purpose for routing/learning/docs
+    # Metadata only: kept for config compatibility and template export; no
+    # runtime path routes, learns from, or renders it.
+    objective: str = ""
     system_prompt: str = ""  # inline system prompt (takes precedence if set)
     system_prompt_path: str = ""  # path to system prompt file (.txt, .md)
     context_from_memory: bool = True  # inject relevant memory context into prompts
@@ -1164,8 +1225,11 @@ class ServerConfig:
 
     host: str = "127.0.0.1"
     port: int = 8000
-    agent: str = "orchestrator"
+    agent: str = "jarvis"
     model: str = ""
+    # ``jarvis serve`` always runs one process: sessions, locks and the
+    # in-process event bus are not shared across workers. A value above 1 is
+    # accepted for compatibility and logged as ignored at startup.
     workers: int = 1
     cors_origins: list = field(
         default_factory=lambda: [
@@ -1203,8 +1267,29 @@ class TelemetryConfig:
     # wall-clock alone, so it cannot tell an idle window from a busy one.
     allow_energy_estimates: bool = False
     warmup_samples: int = 0
-    steady_state_window: int = 5
-    steady_state_threshold: float = 0.05
+    # Steady-state detection is configured on
+    # ``telemetry.steady_state.SteadyStateConfig`` (window_size / cv_threshold);
+    # there are deliberately no duplicate keys here that nothing reads.
+
+
+#: The OpenJarvis PostHog project's ingestion endpoint and key.
+#:
+#: This is a *public* ingestion key (``phc_``), not a secret: it can only
+#: write events to that one project, cannot read anything, and is the key the
+#: desktop and web clients ship by design -- a browser cannot keep a secret,
+#: and PostHog's own SDKs are built to be initialised with a key that is
+#: visible to the user. It lives here, as a named constant rather than an
+#: inline dataclass default, so that (a) it is obvious to a reader and to a
+#: secret scanner what it is, and (b) it can only be used against the host it
+#: belongs to: :meth:`AnalyticsConfig.resolved_key` refuses to pair it with a
+#: substituted host.
+DEFAULT_ANALYTICS_HOST = "https://34.231.106.201.sslip.io"
+DEFAULT_ANALYTICS_PROJECT_KEY = "phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n"
+
+
+def _normalise_analytics_host(host: str) -> str:
+    """Compare hosts without a trailing slash or letter case getting in the way."""
+    return (host or "").strip().rstrip("/").lower()
 
 
 @dataclass(slots=True)
@@ -1219,15 +1304,38 @@ class AnalyticsConfig:
     Backend properties are limited to declared usage metadata; external
     SDKs may add environment metadata. See ``docs/telemetry.md`` for the
     safeguards, destination, and sharing controls.
+
+    ``key`` defaults to empty on purpose. The built-in project key is
+    returned by :meth:`resolved_key` **only** while ``host`` is the built-in
+    project's host: a PostHog project key is scoped to one project, so
+    sending it to a host the operator substituted points it at an unrelated
+    server and buys nothing. An operator who changes ``host`` must supply
+    their own ``key``, and without one analytics stays off rather than
+    leaking the built-in key to a third party.
     """
 
     enabled: bool = False
     choice_recorded: bool = False
-    host: str = "https://34.231.106.201.sslip.io"
-    key: str = "phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n"
+    host: str = DEFAULT_ANALYTICS_HOST
+    key: str = ""
     anon_id_path: str = field(default_factory=lambda: str(get_config_dir() / "anon_id"))
     flush_interval_seconds: int = 30
     flush_at_size: int = 100
+
+    def resolved_key(self) -> str:
+        """Return the ingestion key to use for the configured host.
+
+        An explicitly configured ``key`` always wins -- that is how an
+        operator points the client at their own PostHog project. Otherwise
+        the built-in key is returned only for the built-in host; a
+        substituted host with no key yields ``""``, which callers treat as
+        "analytics cannot send".
+        """
+        if self.key:
+            return self.key
+        if _normalise_analytics_host(self.host) == DEFAULT_ANALYTICS_HOST:
+            return DEFAULT_ANALYTICS_PROJECT_KEY
+        return ""
 
 
 @dataclass(slots=True)
@@ -1236,6 +1344,21 @@ class TracesConfig:
 
     enabled: bool = True
     db_path: str = field(default_factory=lambda: str(get_config_dir() / "traces.db"))
+
+
+@dataclass(slots=True)
+class HistoryConfig:
+    """Durable execution-history settings.
+
+    Receipts record what JARVIS *did*; they are never converted into memory
+    facts.  ``retention_days`` and ``max_records`` are applied when a process
+    attaches the store, so growth is bounded by policy rather than chance.
+    """
+
+    enabled: bool = True
+    db_path: str = field(default_factory=lambda: str(get_config_dir() / "history.db"))
+    retention_days: int = 30
+    max_records: int = 50000
 
 
 @dataclass(slots=True)
@@ -1389,6 +1512,28 @@ class WhatsAppBaileysChannelConfig:
 
 
 @dataclass
+class ChannelPairingConfig:
+    """Out-of-band pairing of messaging identities."""
+
+    enabled: bool = True
+    ttl_seconds: float = 300.0
+    max_attempts: int = 5
+    #: A consequential operation on a channel requires a paired sender.
+    require_for_confirmation: bool = True
+
+
+@dataclass
+class ChannelApprovalConfig:
+    """Channel-based confirmation of consequential operations."""
+
+    enabled: bool = True
+    ttl_seconds: float = 120.0
+    max_pending: int = 64
+    max_per_identity: int = 4
+    max_failed_attempts: int = 8
+
+
+@dataclass
 class ChannelConfig:
     """Channel messaging settings."""
 
@@ -1417,6 +1562,8 @@ class ChannelConfig:
     whatsapp_baileys: WhatsAppBaileysChannelConfig = field(
         default_factory=WhatsAppBaileysChannelConfig,
     )
+    pairing: ChannelPairingConfig = field(default_factory=ChannelPairingConfig)
+    approvals: ChannelApprovalConfig = field(default_factory=ChannelApprovalConfig)
 
 
 @dataclass(slots=True)
@@ -1442,8 +1589,8 @@ class SecurityConfig:
         default_factory=lambda: str(get_config_dir() / "audit.db")
     )
     enforce_tool_confirmation: bool = True
-    merkle_audit: bool = True
-    signing_key_path: str = ""
+    # Opt-out for the SSRF guard in ``http_request``. Default on; the tool is
+    # constructed with this value by the CLI, SystemBuilder and orchestrator.
     ssrf_protection: bool = True
     rate_limit_enabled: bool = True
     rate_limit_rpm: int = 60
@@ -1451,8 +1598,12 @@ class SecurityConfig:
     local_engine_bypass: bool = False
     local_tool_bypass: bool = False
     profile: str = ""
-    # Directories file_read/file_write may touch; empty means unrestricted.
+    # Directories file_read/file_write may touch; empty denies all access.
     allowed_dirs: List[str] = field(default_factory=list)
+    # Escape hatch for the old read-anywhere behaviour. Off by default: an
+    # unset allowed_dirs is a deny. Applies to file_read only — never to
+    # file_write, apply_patch, or browser_screenshot, which stay fail-closed.
+    allow_read_anywhere: bool = False
     vault_key_path: str = field(
         default_factory=lambda: str(get_config_dir() / ".vault_key")
     )
@@ -1617,6 +1768,13 @@ class OperatorsConfig:
         default_factory=lambda: str(get_config_dir() / "operators")
     )
     auto_activate: str = ""  # Comma-separated operator IDs
+    # Per-operator tick throttling (overridable in manifest ``[operator.settings]``)
+    rate_limit_enabled: bool = True
+    rate_limit_rpm: int = 30
+    rate_limit_burst: int = 3
+    # Health / heartbeat thresholds
+    heartbeat_timeout_seconds: int = 3600
+    unhealthy_after_failures: int = 3
 
 
 @dataclass(slots=True)
@@ -1628,6 +1786,12 @@ class SpeechConfig:
     language: str = ""  # Empty = auto-detect
     device: str = "auto"  # "auto", "cpu", "cuda"
     compute_type: str = "float16"  # "float16", "int8", "float32"
+    #: Whisper beam width. ``5`` is faster-whisper's library default and the
+    #: most accurate, but it decodes every candidate hypothesis: on this CPU
+    #: (int8, no CUDA runtime) that is ~2.2x slower than greedy for a short
+    #: voice command. 1 = greedy. Raise it only when accuracy matters more
+    #: than latency (e.g. dictating text rather than giving a command).
+    beam_size: int = 1
     # Text-to-speech. ``voice_id`` is interpreted by ``tts_backend`` only --
     # voice IDs are not portable between backends, so if voice output falls
     # back to a different backend that backend's own default voice is used.
@@ -1636,6 +1800,33 @@ class SpeechConfig:
     tts_backend: str = "kokoro"  # "kokoro", "openai_tts", "cartesia", "elevenlabs"
     voice_id: str = "bm_george"
     voice_speed: float = 1.0
+    #: Let voice questions reach the web for *current* information (weather,
+    #: news, scores, prices). Off by default: it is a privacy decision, and
+    #: static facts are answered faster from the local model (measured 0.97 s
+    #: locally versus 10.94 s with a search, with no better answer).
+    web_search: bool = False
+    #: Raw 16-bit RMS above which a microphone frame counts as speech. This is
+    #: the one knob for the energy-based silence detector: raise it when the
+    #: input idles loud (a capture then never sees silence and runs to its
+    #: ceiling), lower it when ``Nothing heard`` appears despite speech. Both
+    #: ``jarvis chat`` and ``jarvis wake`` read it. Values are sample units, so
+    #: 500 is about -36 dBFS.
+    silence_threshold: int = 500
+    #: Optional vocabulary hints for Whisper (names, jargon). Empty disables
+    #: hotwords. When set, faster-whisper also enables its VAD filter, because
+    #: hotwords alone can make the model "hear" the hinted word in noise.
+    hotwords: str = ""
+    #: Explicitly enable faster-whisper's built-in VAD filter. Off by default:
+    #: capture already applies an energy gate, and the VAD model adds startup
+    #: work. Safe to turn on for noisy input.
+    vad_filter: bool = False
+    #: Print recognised speech and JARVIS's reply in the local terminal. Local
+    #: diagnostic output only: nothing is written to disk, logs, or traces.
+    #: Set false to hide transcript text while keeping stage diagnostics.
+    show_transcripts: bool = True
+    #: Optional PortAudio output index or device-name substring for speech
+    #: playback. Empty uses the host default output (e.g. the connected AirPods).
+    output_device: str = ""
 
 
 @dataclass(slots=True)
@@ -1789,6 +1980,7 @@ class JarvisConfig:
     telemetry: TelemetryConfig = field(default_factory=TelemetryConfig)
     analytics: AnalyticsConfig = field(default_factory=AnalyticsConfig)
     traces: TracesConfig = field(default_factory=TracesConfig)
+    history: HistoryConfig = field(default_factory=HistoryConfig)
     channel: ChannelConfig = field(default_factory=ChannelConfig)
     security: SecurityConfig = field(default_factory=SecurityConfig)
     sandbox: SandboxConfig = field(default_factory=SandboxConfig)
@@ -2077,7 +2269,7 @@ def _parse_mining_section(data: dict) -> Optional["MiningConfig"]:
 
 
 @functools.lru_cache(maxsize=1)
-def load_config(path: Optional[Path] = None) -> JarvisConfig:
+def load_config(path: Optional[Path] = None, *, create_dir: bool = True) -> JarvisConfig:
     """Detect hardware, build defaults, overlay TOML overrides.
 
     Parameters
@@ -2085,8 +2277,14 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
     path:
         Explicit config file. If not set, uses ``OPENJARVIS_CONFIG`` when set,
         otherwise ``~/.openjarvis/config.toml``.
+    create_dir:
+        When true (the default) ensure the OpenJarvis home directory exists,
+        as callers that write config/runtime state expect. Read-only
+        inspections pass ``False`` so they never create the home directory.
+        A missing config file is not created in either case.
     """
-    _ensure_config_dir()
+    if create_dir:
+        _ensure_config_dir()
     hw = detect_hardware()
     cfg = JarvisConfig(hardware=hw)
     cfg.engine.default = recommend_engine(hw)
@@ -2099,12 +2297,25 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
         config_path = get_config_path()
     cfg._config_path = config_path
     cfg._config_dir = config_path.parent
+    #: Whether the user's file ever named a tool list. ``tools.enabled = []`` and
+    #: "the key was never written" both parse to ``""``, but they mean opposite
+    #: things: the first is a decision to have no tools, the second is an
+    #: omission. ``SystemBuilder`` uses this to decide whether applying its
+    #: safe default set is helping or overriding.
+    cfg.__dict__["_tools_explicitly_configured"] = False
     if config_path.exists():
         with open(config_path, "rb") as fh:
             data = tomllib.load(fh)
 
         # Run backward-compat migrations before applying
         _migrate_toml_data(data, cfg)
+
+        _tools_data = data.get("tools")
+        _agent_data = data.get("agent")
+        cfg.__dict__["_tools_explicitly_configured"] = bool(
+            (isinstance(_tools_data, dict) and "enabled" in _tools_data)
+            or (isinstance(_agent_data, dict) and "tools" in _agent_data)
+        )
 
         # All top-level sections — recursive _apply_toml_section handles
         # nested sub-configs (engine.ollama, learning.routing, channel.*, etc.)
@@ -2118,6 +2329,7 @@ def load_config(path: Optional[Path] = None) -> JarvisConfig:
             "telemetry",
             "analytics",
             "traces",
+            "history",
             "security",
             "channel",
             "tools",
@@ -2208,10 +2420,14 @@ default = "{engine}"
 default_model = "{model}"
 
 [agent]
-default_agent = "simple"
+default_agent = "jarvis"
 
+# Read-only tools are on by default so a plan step can actually act. Tools that
+# execute code or touch the shell (code_interpreter, shell_exec) are deliberately
+# absent: add them here only if you want them, and they still ask for
+# confirmation before running.
 [tools]
-enabled = ["code_interpreter", "web_search", "file_read", "shell_exec"]
+enabled = ["calculator", "think", "file_read", "web_search"]
 """
 
 
@@ -2348,34 +2564,59 @@ max_tokens = 1024
 # model = ""                   # empty = use [intelligence].default_model
 
 [agent]
-default_agent = "simple"
+default_agent = "jarvis"
 max_turns = 10
 # tools = ""                   # Comma-separated tool names
-# objective = ""               # Concise purpose string
+# objective = ""               # Concise purpose string (metadata only)
 # system_prompt = ""           # Inline system prompt
 # system_prompt_path = ""      # Path to system prompt file
 context_from_memory = true
 
+# Read-only tools are on by default so planned steps can act. Add
+# code_interpreter or shell_exec explicitly to opt into execution; both still
+# ask for confirmation before running.
+[tools]
+enabled = ["calculator", "think", "file_read", "web_search"]
+
 [tools.storage]
 default_backend = "sqlite"
+document_ttl_days = 0.0       # expire `auto` chunks older than this; 0 = never
 
 # Automatic long-term memory: extracts durable facts from conversations in the
 # background and persists them. Starts/stops with `jarvis serve` and
-# `jarvis chat`; manage stored facts with `jarvis memory list` / `clear`.
+# `jarvis chat`; manage stored facts with `jarvis memory list` / `forget` /
+# `expire` / `clear`.
 [memory]
 enabled = false               # set true to enable the memory service
 backend = "local"             # fact-store backend (local = on-disk JSONL)
 extraction_model = ""         # model for fact extraction ("" = active model)
 max_facts = 1000              # cap on stored facts
+ttl_days = 0.0                # expire `auto` facts older than this; 0 = never
 
 [tools.mcp]
 enabled = true
 
-# [tools.browser]
+# Browser automation is opt-in. Set enabled = true to let an agent/CLI run use
+# the browser_* tools (still gated by network:fetch capability, confirmation
+# for clicks/fills, and the SSRF guard).
+[tools.browser]
+enabled = false
 # headless = true
 # timeout_ms = 30000
 # viewport_width = 1280
 # viewport_height = 720
+# search_url_template = "https://search.example/?q={{query}}"
+
+# Desktop screen intelligence and controlled interaction are opt-in. Set
+# enabled = true to let an agent/CLI run use the desktop_* tools (still gated
+# by system:admin capability, explicit requests, confirmation for clicks/text
+# entry/scrolls/window activation, and safe-interaction refusal rules).
+[tools.desktop]
+enabled = false
+# max_width = 1920
+# max_height = 1080
+# timeout_seconds = 15
+# allow_ocr = true
 
 # Weather API credentials belong in credentials.toml or the environment, not here.
 # [tools.weather]
@@ -2390,7 +2631,7 @@ host = "127.0.0.1"
 # To serve other machines, configure an API key before using:
 # host = "0.0.0.0"
 port = 8000
-agent = "orchestrator"
+agent = "jarvis"
 
 [learning]
 enabled = false
@@ -2424,6 +2665,16 @@ enabled = false
 [channel]
 enabled = false
 default_agent = "simple"
+
+# Channel-based confirmation of consequential operations. Approvals are
+# one-time, bound to the exact tool call, and never survive a restart.
+# [channel.pairing]
+# enabled = true
+# require_for_confirmation = true
+
+# [channel.approvals]
+# enabled = true
+# ttl_seconds = 120.0
 
 # [channel.telegram]
 # bot_token = ""  # Or set TELEGRAM_BOT_TOKEN env var
@@ -2486,6 +2737,8 @@ ssrf_protection = true
 # rate_limit_enabled = false
 # rate_limit_rpm = 60
 # rate_limit_burst = 10
+# Filesystem tools deny every path until a directory is listed here.
+# allowed_dirs = ["~/.openjarvis/workspace"]
 
 # [sandbox]
 # enabled = false
@@ -2524,6 +2777,7 @@ __all__ = [
     "DEFAULT_CONFIG_PATH",
     "DiscordChannelConfig",
     "DeepResearchConfig",
+    "DesktopConfig",
     "get_cache_dir",
     "get_config_dir",
     "get_config_path",
@@ -2534,6 +2788,7 @@ __all__ = [
     "GoogleChatChannelConfig",
     "GpuInfo",
     "HardwareInfo",
+    "HistoryConfig",
     "IRCChannelConfig",
     "IntelligenceConfig",
     "IntelligenceLearningConfig",

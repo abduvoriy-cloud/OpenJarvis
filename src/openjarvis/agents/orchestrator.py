@@ -19,6 +19,10 @@ import re
 from typing import Any, Callable, List, Optional
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, ToolUsingAgent
+from openjarvis.agents.tool_actions import (
+    absent_action_observation,
+    is_absent_tool_name,
+)
 from openjarvis.core.events import EventBus
 from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import Message, Role, ToolCall, ToolResult
@@ -208,6 +212,9 @@ class OrchestratorAgent(ToolUsingAgent):
 
         all_tool_results: list[ToolResult] = []
         turns = 0
+        # "TOOL: None" is the model declining to act, not a tool name. It is
+        # corrected once, never dispatched (see ``tool_actions``).
+        no_action_nudged = False
 
         for _turn in range(self._max_turns):
             turns += 1
@@ -232,6 +239,26 @@ class OrchestratorAgent(ToolUsingAgent):
             # TOOL -> execute
             if parsed["tool"]:
                 messages.append(Message(role=Role.ASSISTANT, content=content))
+
+                if is_absent_tool_name(
+                    parsed["tool"],
+                    {tool.spec.name for tool in self._tools},
+                ):
+                    if not no_action_nudged:
+                        no_action_nudged = True
+                        messages.append(
+                            Message(
+                                role=Role.USER,
+                                content=absent_action_observation(parsed["tool"]),
+                            )
+                        )
+                        continue
+                    self._emit_turn_end(turns=turns)
+                    return AgentResult(
+                        content=content,
+                        tool_results=all_tool_results,
+                        turns=turns,
+                    )
 
                 tool_call = ToolCall(
                     id=f"orch_{turns}",

@@ -153,6 +153,16 @@ class LoopGuard:
         """Check if a message has role == tool."""
         return getattr(msg, "role", None) == "tool"
 
+    @staticmethod
+    def _is_vision_pinned(msg: object) -> bool:
+        """Image-bearing messages must survive context compression.
+
+        Dropping the only image message midway through a tool loop silently
+        turns the remaining turns into text-only inference: the image is no
+        longer on the wire and the vision route is no longer selected.
+        """
+        return bool(getattr(msg, "images", None))
+
     def compress_context(self, messages: list) -> list:
         """Apply 4-stage context overflow recovery to message list.
 
@@ -182,6 +192,11 @@ class LoopGuard:
                             None,
                         ),
                         name=getattr(msg, "name", None),
+                        images=(
+                            list(getattr(msg, "images", None) or ())
+                            if self._is_vision_pinned(msg)
+                            else None
+                        ),
                     )
                 )
             else:
@@ -190,32 +205,66 @@ class LoopGuard:
         if len(compressed) <= self._config.max_context_messages:
             return compressed
 
-        # Stage 2: Sliding window — keep system + recent
-        system_msgs = [m for m in compressed if self._is_system(m)]
-        non_system = [m for m in compressed if not self._is_system(m)]
-        window_size = self._config.max_context_messages - len(system_msgs)
-        if len(non_system) > window_size:
-            non_system = non_system[-window_size:]
-        compressed = system_msgs + non_system
+        # Stage 2: Sliding window — keep system + image-bearing + recent
+        pinned = [
+            m
+            for m in compressed
+            if self._is_system(m) or self._is_vision_pinned(m)
+        ]
+        unpinned = [
+            m
+            for m in compressed
+            if not self._is_system(m) and not self._is_vision_pinned(m)
+        ]
+        window_size = max(0, self._config.max_context_messages - len(pinned))
+        if len(unpinned) > window_size:
+            unpinned = unpinned[-window_size:] if window_size else []
+        compressed = pinned + unpinned
 
         if len(compressed) <= self._config.max_context_messages:
             return compressed
 
-        # Stage 3: Drop tool call/result pairs from middle
+        # Stage 3: Drop tool call/result pairs from middle. If the pinned set
+        # alone exceeds the cap (many system or image-bearing messages), keep
+        # system prompts first and then the newest attached images.
+        max_messages = self._config.max_context_messages
+        if len(pinned) > max_messages:
+            if max_messages <= 0:
+                return []
+            systems = [m for m in pinned if self._is_system(m)]
+            images = [
+                m
+                for m in pinned
+                if not self._is_system(m) and self._is_vision_pinned(m)
+            ]
+            kept_ids = {id(m) for m in systems[:max_messages]}
+            slots = max_messages - len(kept_ids)
+            if slots > 0:
+                kept_ids.update(id(m) for m in images[-slots:])
+            return [m for m in pinned if id(m) in kept_ids]
+
         keep_start = max(
-            len(system_msgs),
+            len(pinned),
             len(compressed) // 10,
         )
         keep_end = len(compressed) // 2
         compressed = compressed[:keep_start] + compressed[-keep_end:]
 
-        if len(compressed) <= self._config.max_context_messages:
+        if len(compressed) <= max_messages:
             return compressed
 
-        # Stage 4: Extreme — system + last 2 exchanges
-        sys_final = [m for m in compressed if self._is_system(m)]
-        tail = [m for m in compressed if not self._is_system(m)]
-        return sys_final + tail[-4:]
+        # Stage 4: Extreme — pinned + last 2 exchanges
+        pinned_final = [
+            m
+            for m in compressed
+            if self._is_system(m) or self._is_vision_pinned(m)
+        ]
+        tail = [
+            m
+            for m in compressed
+            if not self._is_system(m) and not self._is_vision_pinned(m)
+        ]
+        return pinned_final + tail[-4:]
 
     def reset(self) -> None:
         """Reset all tracking state — always via Rust backend."""

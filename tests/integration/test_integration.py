@@ -505,7 +505,7 @@ class TestSDKAskFlow:
         from openjarvis.sdk import Jarvis
 
         engine = _make_engine("SDK response")
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             result = j.ask("Hello from integration test")
             assert result == "SDK response"
@@ -614,7 +614,7 @@ class TestFullPipeline:
         cfg = JarvisConfig()
         cfg.telemetry.db_path = str(tmp_path / "telemetry.db")
 
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=cfg, model="test-model")
             result = j.ask("Full pipeline test", agent="pipeline-test")
             assert result == "Pipeline response"

@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "frontend/src-tauri/scripts"
 ARM_TARGET = "aarch64-pc-windows-msvc"
 
+#: The sidecar staging script is ``bash`` and the stubs (``curl``, ``uname``)
+#: are shebang scripts. There is no ``bash`` on a stock Windows PATH, so these
+#: are skipped there rather than failing. CI runs them on its Linux/Windows
+#: Git-Bash runners, which is where the emulated-Git-Bash case is meaningful.
+requires_bash = pytest.mark.skipif(
+    shutil.which("bash") is None,
+    reason="needs a POSIX bash to run the sidecar download script",
+)
+
 
 def pe_executable(machine: int) -> bytes:
     header = bytearray(128)
@@ -71,6 +80,7 @@ def download(script, env, *args):
     )
 
 
+@requires_bash
 @pytest.mark.parametrize("explicit_target", [True, False])
 def test_stages_arm64_runtime_even_from_emulated_git_bash(
     sidecar_download, explicit_target
@@ -88,6 +98,7 @@ def test_stages_arm64_runtime_even_from_emulated_git_bash(
     assert not (runtime / "ollama.exe").exists()
 
 
+@requires_bash
 def test_rejects_arm64_archive_without_inference_runtime(sidecar_download):
     script, archive, env = sidecar_download
     with zipfile.ZipFile(archive, "w") as bundle:
@@ -98,6 +109,7 @@ def test_rejects_arm64_archive_without_inference_runtime(sidecar_download):
     assert not (script.parent.parent / "binaries" / f"ollama-{ARM_TARGET}.exe").exists()
 
 
+@requires_bash
 def test_old_binary_only_cache_is_restaged(sidecar_download):
     script, _, env = sidecar_download
     binaries = script.parent.parent / "binaries"
@@ -112,6 +124,7 @@ def test_old_binary_only_cache_is_restaged(sidecar_download):
     ).is_file()
 
 
+@requires_bash
 def test_explicit_x64_target_wins_over_arm_host(sidecar_download):
     script, _, env = sidecar_download
     result = download(script, env, "x86_64-pc-windows-msvc")

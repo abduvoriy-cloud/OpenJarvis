@@ -33,14 +33,22 @@ def _mock_engine_response():
 
 def _patch_ask(monkeypatch, tmp_path, *, engine_result=None, no_engine=False):
     """Set up common mocks for ask tests."""
-    # Re-register SimpleAgent after the autouse `_clean_registries` conftest
-    # fixture clears it. ``JarvisConfig().agent.default_agent`` defaults to
-    # ``"simple"``, so ``jarvis ask "..."`` (no --agent) routes through it.
+    # Re-register the agents after the autouse `_clean_registries` conftest
+    # fixture clears them. ``JarvisConfig().agent.default_agent`` defaults to
+    # ``"jarvis"``, so ``jarvis ask "..."`` (no --agent) plans through the
+    # coordinator and dispatches its step to a specialist (``simple`` here).
+    from openjarvis.agents.jarvis import JarvisAgent
+    from openjarvis.agents.orchestrator import OrchestratorAgent
     from openjarvis.agents.simple import SimpleAgent
     from openjarvis.core.registry import AgentRegistry
 
-    if not AgentRegistry.contains("simple"):
-        AgentRegistry.register_value("simple", SimpleAgent)
+    for name, cls in (
+        ("jarvis", JarvisAgent),
+        ("simple", SimpleAgent),
+        ("orchestrator", OrchestratorAgent),
+    ):
+        if not AgentRegistry.contains(name):
+            AgentRegistry.register_value(name, cls)
 
     cfg = JarvisConfig()
     cfg.telemetry.db_path = str(tmp_path / "telemetry.db")
@@ -49,7 +57,7 @@ def _patch_ask(monkeypatch, tmp_path, *, engine_result=None, no_engine=False):
     monkeypatch.setattr(_ask_mod, "load_config", lambda: cfg)
 
     if no_engine:
-        monkeypatch.setattr(_ask_mod, "get_engine", lambda *a, **kw: None)
+        monkeypatch.setattr(_ask_mod, "resolve_engine", lambda *a, **kw: None)
     else:
         fake_engine = mock.MagicMock()
         fake_engine.engine_id = "mock"
@@ -58,7 +66,7 @@ def _patch_ask(monkeypatch, tmp_path, *, engine_result=None, no_engine=False):
         fake_engine.list_models.return_value = ["test-model"]
         monkeypatch.setattr(
             _ask_mod,
-            "get_engine",
+            "resolve_engine",
             lambda *a, **kw: ("mock", fake_engine),
         )
         monkeypatch.setattr(

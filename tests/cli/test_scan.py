@@ -239,9 +239,10 @@ class TestScreenRecording:
 class TestPlatformFiltering:
     def test_run_all_filters_to_current_platform(self) -> None:
         """run_all() returns only current-platform + 'all' checks."""
+        from openjarvis.cli.scan_cmd import _current_scan_platform
+
         scanner = PrivacyScanner()
-        current_plat = "darwin" if sys.platform == "darwin" else "linux"
-        other_plat = "linux" if current_plat == "darwin" else "darwin"
+        current_plat = _current_scan_platform()
 
         with patch.object(scanner, "_get_all_checks") as mock_get:
             darwin_ck = MagicMock(return_value=ScanResult("d", "ok", "msg", "darwin"))
@@ -252,8 +253,44 @@ class TestPlatformFiltering:
             results = scanner.run_all()
 
         result_platforms = {r.platform for r in results}
+        if current_plat is None:
+            # Unsupported host (e.g. Windows): nothing may be reported, because
+            # every check here is macOS- or Linux-specific.
+            assert results == []
+            return
+        other_plat = "linux" if current_plat == "darwin" else "darwin"
         assert other_plat not in result_platforms
-        assert "all" in result_platforms or current_plat in result_platforms
+        assert current_plat in result_platforms
+        assert "all" in result_platforms
+
+    def test_run_all_reports_nothing_on_unsupported_host(self) -> None:
+        """Windows must not be treated as Linux (the historical defect).
+
+        Before the fix, ``current_plat`` was ``"linux"`` for any non-darwin
+        host, so Linux checks ran on Windows and their results passed the
+        filter.
+        """
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(scanner, "_get_all_checks") as mock_get,
+        ):
+            mock_get.return_value = [
+                MagicMock(return_value=ScanResult("l", "ok", "msg", "linux")),
+                MagicMock(return_value=ScanResult("a", "ok", "msg", "all")),
+            ]
+            assert scanner.run_all() == []
+
+    def test_run_quick_reports_nothing_on_unsupported_host(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(scanner, "check_luks") as luks,
+            patch.object(scanner, "check_cloud_sync_agents") as cloud,
+        ):
+            assert scanner.run_quick() == []
+        luks.assert_not_called()
+        cloud.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Jarvis Fixture: Content</title></head>
+<body>
+  <header id="site-header"><h1>Documentation Portal</h1></header>
+  <nav id="site-nav" role="navigation">
+    <a href="/docs/guide">User guide</a>
+    <a href="/docs/api">API reference</a>
+  </nav>
+  <main id="content">
+    <article>
+      <h2>Getting started</h2>
+      <p>Welcome to the official documentation portal. This paragraph explains installation and setup.</p>
+      <section id="install">
+        <h3>Installation</h3>
+        <p>Install the package with the documented command.</p>
+        <a href="https://example.test/docs/install">Installation instructions</a>
+      </section>
+      <section id="contact">
+        <h3>Contact</h3>
+        <p>Email support at support@example.test for help.</p>
+        <a href="mailto:support@example.test">Email support</a>
+      </section>
+    </article>
+    <form id="search-form" action="/search" method="get">
+      <input id="q" name="q" type="text" placeholder="Search documentation" required>
+      <select id="scope" name="scope" aria-label="Search scope">
+        <option value="all">All</option>
+        <option value="api">API</option>
+      </select>
+      <textarea id="notes" name="notes" placeholder="Notes"></textarea>
+      <button id="search-btn" type="submit">Search docs</button>
+    </form>
+  </main>
+  <footer id="site-footer"><p>Copyright fixture.</p></footer>
+</body>
+</html>

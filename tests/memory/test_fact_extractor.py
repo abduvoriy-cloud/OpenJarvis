@@ -87,14 +87,122 @@ def test_ambiguous_multiple_json_arrays_are_rejected():
     assert extractor.extract("x") == []
 
 
-def test_json_array_with_non_string_values_is_rejected():
-    extractor = FactExtractor(FakeEngine('["valid", {"fact": "value"}]'), "m")
+def test_object_shaped_facts_are_understood():
+    """Small models answer with ``[{"fact": ...}]`` instead of strings.
+
+    Measured on qwen3.5:2b: the object shape is what it returns for a plain
+    personal statement, so rejecting it lost real memory.
+    """
+    extractor = FactExtractor(FakeEngine('[{"fact": "Sam lives in Tbilisi."}]'), "m")
+    assert extractor.extract("My name is Sam and I live in Tbilisi.") == [
+        "Sam lives in Tbilisi."
+    ]
+
+
+def test_mixed_string_and_object_arrays_keep_both_facts():
+    extractor = FactExtractor(FakeEngine('["likes coffee", {"fact": "lives in Berlin"}]'), "m")
+    assert extractor.extract("x") == ["likes coffee", "lives in Berlin"]
+
+
+def test_array_of_unusable_values_is_still_rejected():
+    extractor = FactExtractor(FakeEngine('["valid", {"nope": 3}]'), "m")
     assert extractor.extract("x") == []
 
 
-def test_json_object_wrapping_an_array_is_rejected():
+def test_questions_are_not_facts():
+    extractor = FactExtractor(FakeEngine('["How can I help?", "User lives in Berlin"]'), "m")
+    assert extractor.extract("hi") == ["User lives in Berlin"]
+
+
+def test_greetings_are_not_facts():
+    extractor = FactExtractor(
+        FakeEngine('["Hello", "I am here", "How can I help?", "User prefers tea"]'), "m"
+    )
+    assert extractor.extract("Say hello in three words.") == ["User prefers tea"]
+
+
+def test_arithmetic_results_are_not_facts():
+    """Measured live: the store held ``48*37=1776`` as a "remembered fact".
+
+    A calculator result is a one-off task detail. Storing it means the next
+    retrieval can inject a stale computed number as something the assistant
+    believes about the user.
+    """
+    extractor = FactExtractor(
+        FakeEngine(
+            '["48*37=1776", "48*37 = 1,776.", "plus 2 equals 4", '
+            '"120 / 3 = 40", "User prefers tea"]'
+        ),
+        "m",
+    )
+    assert extractor.extract("what is 48*37?") == ["User prefers tea"]
+
+
+def test_a_computation_about_the_user_is_still_a_fact():
+    """``my rent is 1200 + 300`` is something about them, not a stray result."""
+    extractor = FactExtractor(
+        FakeEngine('["my rent is 1200 + 300", "my commute is 5 + 2 km"]'), "m"
+    )
+    assert extractor.extract("x") == ["my rent is 1200 + 300", "my commute is 5 + 2 km"]
+
+
+def test_numbers_that_are_not_arithmetic_are_kept():
+    extractor = FactExtractor(
+        FakeEngine(
+            '["User lives in Berlin 10115", "User runs 5 km daily", "COVID-19"]'
+        ),
+        "m",
+    )
+    assert extractor.extract("x") == [
+        "User lives in Berlin 10115",
+        "User runs 5 km daily",
+        "COVID-19",
+    ]
+
+
+def test_a_sentence_about_a_sum_is_not_a_bare_result():
+    """Only a bare computation is dropped; "the sum is 12" says something."""
+    extractor = FactExtractor(FakeEngine('["The sum is 12"]'), "m")
+    assert extractor.extract("x") == ["The sum is 12"]
+
+
+def test_json_object_with_a_fact_container_is_understood():
+    """``{"facts": [...]}`` is a container, not an ambiguous wrapper.
+
+    Measured reason for this change: the prompt asks for a bare array, and
+    qwen3.5:2b answers ``{"facts": ["Staging database name is db-beta."]}`` for
+    ordinary personal statements. Rejecting the wrapper meant background memory
+    captured *nothing* on the only model this install has, so the old
+    "reject every object" rule silently disabled the feature.
+    """
     extractor = FactExtractor(FakeEngine('{"facts": ["not a top-level array"]}'), "m")
+    assert extractor.extract("x") == ["not a top-level array"]
+
+
+def test_json_object_without_a_fact_container_is_rejected():
+    for content in (
+        '{"answer": ["not a fact container"]}',
+        '{"note": "no list here"}',
+    ):
+        extractor = FactExtractor(FakeEngine(content), "m")
+        assert extractor.extract("x") == [], content
+
+
+def test_two_fact_containers_are_ambiguous_and_rejected():
+    content = '{"facts": ["a"], "memories": ["b"]}'
+    extractor = FactExtractor(FakeEngine(content), "m")
     assert extractor.extract("x") == []
+
+
+def test_a_container_with_an_unusable_item_is_rejected_whole():
+    # Half-parsing an array would invent a fact count the model did not state.
+    content = '{"facts": ["A real fact", {"count": 3}]}'
+    extractor = FactExtractor(FakeEngine(content), "m")
+    assert extractor.extract("x") == []
+
+
+def test_an_empty_container_returns_no_facts():
+    assert FactExtractor(FakeEngine('{"facts": []}'), "m").extract("x") == []
 
 
 def test_truncates_long_facts():

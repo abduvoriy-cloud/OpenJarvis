@@ -6,6 +6,7 @@ import logging
 import os
 import smtplib
 import threading
+import time
 from email.mime.text import MIMEText
 from typing import Any, Dict, List, Optional
 
@@ -71,36 +72,80 @@ class EmailChannel(BaseChannel):
         self._status = ChannelStatus.DISCONNECTED
         self._listener_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        #: True once an IMAP login has actually succeeded. Until then a
+        #: CONNECTED claim would only mean "a thread was started".
+        self._imap_healthy = False
+        #: Set when the poll loop has a definitive first result (login worked
+        #: or failed), so connect() does not publish CONNECTED on a guess.
+        self._ready_event = threading.Event()
 
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Start IMAP polling for incoming messages (if configured)."""
+        """Start IMAP polling for incoming messages (if configured).
+
+        Without an IMAP host there is nothing to poll, so the channel can send
+        mail but cannot receive it: that is ``SEND_ONLY``, not ``CONNECTED``.
+        """
         if not self._smtp_host or not self._username:
             logger.warning("Email channel not fully configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "the SMTP host or username is not configured"
             return
 
         self._stop_event.clear()
+        self._ready_event.clear()
         self._status = ChannelStatus.CONNECTING
+        self._status_reason = "waiting for the IMAP login to succeed"
 
-        if self._imap_host:
-            self._listener_thread = threading.Thread(
-                target=self._imap_poll_loop,
-                daemon=True,
+        if not self._imap_host:
+            self._status = ChannelStatus.SEND_ONLY
+            self._status_reason = (
+                "no IMAP host is configured, so mail can be sent but incoming "
+                "mail is not received"
             )
-            self._listener_thread.start()
+            logger.info("Email channel send-only (SMTP: %s)", self._smtp_host)
+            return
 
-        self._status = ChannelStatus.CONNECTED
-        logger.info("Email channel connected (SMTP: %s)", self._smtp_host)
+        self._listener_thread = threading.Thread(
+            target=self._imap_poll_loop,
+            daemon=True,
+        )
+        self._listener_thread.start()
+
+        timeout = float(getattr(self, "_HANDSHAKE_TIMEOUT", 8.0))
+        deadline = time.monotonic() + max(0.0, timeout)
+        while time.monotonic() < deadline:
+            if self._ready_event.wait(0.05):
+                break
+            if self._stop_event.is_set():
+                return
+        if self._stop_event.is_set():
+            return
+        if self._imap_healthy:
+            self._status = ChannelStatus.CONNECTED
+            self._status_reason = ""
+            logger.info("Email channel connected (SMTP: %s)", self._smtp_host)
+        elif self._status == ChannelStatus.SEND_ONLY:
+            # The poll loop already proved the login fails; its reason is
+            # more useful than anything connect() could invent.
+            pass
+        else:
+            self._status = ChannelStatus.DEGRADED
+            self._status_reason = (
+                "the IMAP poll loop is running but has not completed a login "
+                f"within {timeout:g}s"
+            )
 
     def disconnect(self) -> None:
         """Stop the IMAP listener thread."""
         self._stop_event.set()
+        self._ready_event.clear()
         if self._listener_thread is not None:
             self._listener_thread.join(timeout=5.0)
             self._listener_thread = None
         self._status = ChannelStatus.DISCONNECTED
+        self._status_reason = ""
 
     # -- send / receive --------------------------------------------------------
 
@@ -176,6 +221,14 @@ class EmailChannel(BaseChannel):
 
                 imap.login(self._username, self._password)
                 imap.select("INBOX")
+                # First successful login is what makes CONNECTED mean
+                # something. Reported here rather than in connect() because
+                # only the poll loop knows the server accepted the credentials.
+                self._imap_healthy = True
+                self._ready_event.set()
+                if not self._stop_event.is_set():
+                    self._status = ChannelStatus.CONNECTED
+                    self._status_reason = ""
 
                 _, data = imap.search(None, "UNSEEN")
                 for num in data[0].split():
@@ -224,6 +277,31 @@ class EmailChannel(BaseChannel):
                 imap.logout()
             except Exception:
                 logger.debug("IMAP poll error", exc_info=True)
+                if not self._stop_event.is_set():
+                    if not self._imap_healthy:
+                        # A started thread is not a working inbox. Say so once,
+                        # and keep the status honest until a login succeeds.
+                        self._status = ChannelStatus.SEND_ONLY
+                        self._status_reason = (
+                            "mail can be sent, but the IMAP login has not "
+                            "succeeded yet, so incoming mail is not received"
+                        )
+                        logger.warning(
+                            "Email IMAP login failed for %s; send-only until it "
+                            "succeeds",
+                            self._imap_host,
+                        )
+                    else:
+                        # It worked before, so outbound is fine but inbound is
+                        # currently down while the loop retries.
+                        self._status = ChannelStatus.DEGRADED
+                        self._status_reason = (
+                            "the IMAP connection was lost; the poll loop is "
+                            "retrying, so incoming mail is temporarily not "
+                            "received"
+                        )
+                    # The first definitive result lets connect() stop waiting.
+                    self._ready_event.set()
 
             self._stop_event.wait(30.0)
 

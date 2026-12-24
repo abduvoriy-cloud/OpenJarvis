@@ -168,7 +168,8 @@ async def test_non_gateway_status_is_preserved(respx_mock, status, method) -> No
         engine.close()
 
 
-def test_health_falls_back_to_models(respx_mock) -> None:
+def test_health_falls_back_to_models(respx_mock, monkeypatch) -> None:
+    monkeypatch.setenv("NIM_API_KEY", "test-token")
     respx_mock.get(f"{_HOST}/v1/health/ready").mock(return_value=httpx.Response(404))
     models = respx_mock.get(f"{_HOST}/v1/models").mock(
         return_value=httpx.Response(200, json={"data": []})
@@ -177,6 +178,51 @@ def test_health_falls_back_to_models(respx_mock) -> None:
 
     assert engine.health() is True
     assert models.called
+    engine.close()
+
+
+def test_remote_nim_without_a_key_is_unhealthy_without_egress(
+    respx_mock, monkeypatch
+) -> None:
+    """P0-12: hosted NIM answered anonymous probes, so it looked healthy.
+
+    A remote endpoint with no ``NIM_API_KEY`` cannot serve a completion. It must
+    report unhealthy *without* making the probe request, otherwise discovery
+    performs avoidable cloud egress during a local-only run.
+    """
+    monkeypatch.delenv("NIM_API_KEY", raising=False)
+    route = respx_mock.get(f"{_HOST}/v1/health/ready").mock(
+        return_value=httpx.Response(200)
+    )
+    engine = NIMEngine(host=_HOST)
+
+    assert engine.health() is False
+    assert not route.called
+    engine.close()
+
+
+def test_remote_nim_list_models_without_a_key_is_empty_without_egress(
+    respx_mock, monkeypatch
+) -> None:
+    monkeypatch.delenv("NIM_API_KEY", raising=False)
+    route = respx_mock.get(f"{_HOST}/v1/models").mock(
+        return_value=httpx.Response(200, json={"data": [{"id": "leak"}]})
+    )
+    engine = NIMEngine(host=_HOST)
+
+    assert engine.list_models() == []
+    assert not route.called
+    engine.close()
+
+
+def test_self_hosted_nim_without_a_key_still_probes(respx_mock, monkeypatch) -> None:
+    """A local-network NIM needs no credential; do not disable it."""
+    monkeypatch.delenv("NIM_API_KEY", raising=False)
+    host = "http://localhost:8000"
+    respx_mock.get(f"{host}/v1/health/ready").mock(return_value=httpx.Response(200))
+    engine = NIMEngine(host=host)
+
+    assert engine.health() is True
     engine.close()
 
 

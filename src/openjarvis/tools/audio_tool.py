@@ -19,7 +19,15 @@ class AudioTranscribeTool(BaseTool):
     """Transcribe audio files using OpenAI Whisper or a local provider."""
 
     tool_id = "audio_transcribe"
+    #: The tool *can* send audio to a cloud provider when asked to, so it is not
+    #: a local-only tool. ``provider="local"`` keeps everything on the machine.
     is_local = False
+
+    def __init__(self, speech_backend=None):
+        #: Injected by tests; otherwise resolved from ``config.speech`` on first
+        #: use. Resolving lazily matters: constructing 60 tools at startup must
+        #: not load a Whisper model just because the tool exists.
+        self._speech_backend = speech_backend
 
     @property
     def spec(self) -> ToolSpec:
@@ -44,14 +52,18 @@ class AudioTranscribeTool(BaseTool):
                         "type": "string",
                         "description": (
                             "Transcription provider: 'openai' or 'local'."
-                            " Default 'openai'."
+                            " Default 'openai'. 'local' runs on this machine"
+                            " (faster-whisper) and sends no audio off-device."
                         ),
                     },
                 },
                 "required": ["file_path"],
             },
             category="media",
-            required_capabilities=["file:read"],
+            # Audio is read from disk and the transcription backend is reached
+            # over the network; both are enforced by the canonical floor, and
+            # the spec says so too.
+            required_capabilities=["file:read", "network:fetch"],
         )
 
     def execute(self, **params: Any) -> ToolResult:
@@ -108,11 +120,7 @@ class AudioTranscribeTool(BaseTool):
         language = params.get("language")
 
         if provider == "local":
-            return ToolResult(
-                tool_name="audio_transcribe",
-                content="Local transcription provider is not yet implemented.",
-                success=False,
-            )
+            return self._transcribe_local(path, suffix, language=language)
 
         if provider != "openai":
             return ToolResult(
@@ -175,6 +183,101 @@ class AudioTranscribeTool(BaseTool):
                 content=f"Transcription error: {exc}",
                 success=False,
             )
+
+    # -- local provider -----------------------------------------------------
+
+    def _local_backend(self):
+        """Return the configured local STT backend, or ``None``.
+
+        Reuses ``config.speech`` and the existing speech registry rather than
+        instantiating a second Whisper in this file: the same backend that
+        powers voice mode transcribes the file, so both paths behave the same
+        way for model size, device, compute type and beam width.
+        """
+        if self._speech_backend is not None:
+            return self._speech_backend
+
+        from openjarvis.core.config import load_config
+        from openjarvis.speech._discovery import get_local_speech_backend
+
+        # Local-only resolution on purpose: ``get_speech_backend`` honours
+        # ``speech.backend``, which may be a cloud provider. Asking for
+        # ``provider='local'`` must never upload the recording.
+        self._speech_backend = get_local_speech_backend(load_config())
+        return self._speech_backend
+
+    def _transcribe_local(self, path: Path, suffix: str, *, language):
+        backend = self._local_backend()
+        if backend is None:
+            return ToolResult(
+                tool_name="audio_transcribe",
+                content=(
+                    "No local speech-to-text backend is available. Install "
+                    "faster-whisper, or check speech.backend / speech.model in "
+                    "config.toml (run 'jarvis doctor' for details). Audio was "
+                    "not sent anywhere."
+                ),
+                success=False,
+            )
+
+        audio_format = suffix.lstrip(".").lower() or "wav"
+        supported = [fmt.lower().lstrip(".") for fmt in (backend.supported_formats() or [])]
+        if supported and audio_format not in supported:
+            return ToolResult(
+                tool_name="audio_transcribe",
+                content=(
+                    f"The local backend '{backend.backend_id}' does not accept "
+                    f"'{audio_format}'. Supported: "
+                    f"{', '.join(sorted(supported))}."
+                ),
+                success=False,
+            )
+
+        try:
+            audio = path.read_bytes()
+            result = backend.transcribe(
+                audio,
+                format=audio_format,
+                language=language or None,
+            )
+        except Exception as exc:
+            return ToolResult(
+                tool_name="audio_transcribe",
+                content=f"Local transcription error: {exc}",
+                success=False,
+            )
+
+        text = (result.text or "").strip()
+        metadata: dict[str, Any] = {
+            "file_path": str(path.resolve()),
+            "provider": "local",
+            "backend": backend.backend_id,
+        }
+        if result.language:
+            metadata["language"] = result.language
+        if result.duration_seconds:
+            metadata["duration_ms"] = int(result.duration_seconds * 1000)
+        if getattr(result, "confidence", None) is not None:
+            metadata["confidence"] = result.confidence
+        if result.segments:
+            metadata["segments"] = len(result.segments)
+
+        if not text:
+            # Silence is not a transcription, and reporting it as success would
+            # let an empty answer look like a completed one.
+            return ToolResult(
+                tool_name="audio_transcribe",
+                content="No speech detected in the audio.",
+                success=False,
+                metadata=metadata,
+            )
+
+        return ToolResult(
+            tool_name="audio_transcribe",
+            content=text,
+            success=True,
+            metadata=metadata,
+        )
 
 
 __all__ = ["AudioTranscribeTool"]

@@ -30,6 +30,7 @@ class RetrievalTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="retrieval",
+            required_capabilities=["memory:read"],
             description=(
                 "Search the knowledge base for relevant"
                 " information. Returns context with sources."

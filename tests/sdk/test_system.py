@@ -168,6 +168,11 @@ class TestJarvisSystem:
         """Passing agent= param should use that agent even if system has a default."""
         from openjarvis.agents._stubs import AgentResult
         from openjarvis.core.registry import AgentRegistry
+        from openjarvis.core.types import (
+            ToolResult,
+            VerificationResult,
+            VerificationStatus,
+        )
 
         class TestAgent:
             agent_id = "test-system-agent"
@@ -176,7 +181,24 @@ class TestJarvisSystem:
                 pass
 
             def run(self, input, context=None, **kwargs):
-                return AgentResult(content="From test agent", turns=1)
+                return AgentResult(
+                    content="From test agent",
+                    turns=1,
+                    tool_results=[
+                        ToolResult(
+                            tool_name="file_write",
+                            content="saved",
+                            verification=VerificationResult(
+                                status=VerificationStatus.VERIFIED,
+                                verifier="read_back",
+                                evidence={
+                                    "completed": True,
+                                    "secret_value": 987654,
+                                },
+                            ),
+                        )
+                    ],
+                )
 
         # Register (or re-register) the agent
         if not AgentRegistry.contains("test-system-agent"):
@@ -193,6 +215,27 @@ class TestJarvisSystem:
         )
         result = system.ask("Hi", agent="test-system-agent")
         assert result["content"] == "From test agent"
+        # completed=True alone records that a check ran, not that it succeeded,
+        # so this claim is not independently verified. The unlisted
+        # secret_value diagnostic is dropped rather than echoed back.
+        assert result["tool_results"] == [
+            {
+                "tool_name": "file_write",
+                "success": True,
+                "verification": {
+                    "status": "not_verified",
+                    "verifier": "",
+                    "evidence": {},
+                },
+            }
+        ]
+        detailed_result = system.ask(
+            "Hi",
+            agent="test-system-agent",
+            include_tool_details=True,
+        )
+        assert detailed_result["tool_results"][0]["content"] == "saved"
+        assert detailed_result["tool_results"][0]["arguments"] == {}
 
     def test_ask_unknown_agent(self):
         """Unknown agent should return an error dict."""
@@ -406,6 +449,116 @@ class TestSystemBuilder:
         assert builder._sandbox is True
         assert builder._scheduler is True
         assert builder._engine_key == "ollama"
+
+
+class TestSystemBuilderToolResolution:
+    """A configured tool that cannot resolve must not disappear silently.
+
+    Measured before the fix: ``tools(["calculator", "calcualtor"])`` resolved to
+    ``["calculator"]`` with no log line, and ``tools(["calcualtor"])`` produced a
+    system with **zero** tools and no warning. Both are config typos whose only
+    symptom was a model that "chose" not to use a tool.
+    """
+
+    def _resolve(self, builder, config):
+        return builder._resolve_tools(
+            config, engine=None, model="", memory_backend=None
+        )
+
+    def test_an_unknown_tool_name_is_reported(self, caplog):
+        import logging
+
+        config = JarvisConfig()
+        builder = SystemBuilder(config)
+        builder.tools(["calculator", "calcualtor"])
+
+        with caplog.at_level(logging.WARNING, logger="openjarvis.system.builder"):
+            resolved = self._resolve(builder, config)
+
+        # The resolved set is unchanged: this is a diagnosability fix only.
+        assert [t.spec.name for t in resolved] == ["calculator"]
+        messages = [r.getMessage() for r in caplog.records]
+        assert any("calcualtor" in m and "not available" in m for m in messages)
+
+    def test_a_fully_unresolved_toolset_warns_that_there_are_no_tools(self, caplog):
+        import logging
+
+        config = JarvisConfig()
+        builder = SystemBuilder(config)
+        builder.tools(["calcualtor"])
+
+        with caplog.at_level(logging.WARNING, logger="openjarvis.system.builder"):
+            resolved = self._resolve(builder, config)
+
+        assert resolved == []
+        messages = [r.getMessage() for r in caplog.records]
+        assert any("no tools at all" in m for m in messages)
+
+    def test_a_fully_valid_toolset_does_not_warn(self, caplog):
+        import logging
+
+        config = JarvisConfig()
+        builder = SystemBuilder(config)
+        builder.tools(["calculator"])
+
+        with caplog.at_level(logging.WARNING, logger="openjarvis.system.builder"):
+            resolved = self._resolve(builder, config)
+
+        assert [t.spec.name for t in resolved] == ["calculator"]
+        assert not [r for r in caplog.records if "not available" in r.getMessage()]
+
+    def test_no_requested_tools_uses_the_safe_default_set(self, caplog):
+        """A bare config means "nobody said", not "no tools".
+
+        An SDK build used to come up with zero tools — no calculator, no file
+        reader — while ``jarvis init``'s template enabled four. Silence is an
+        omission, so the read-only defaults apply. An explicit empty list is a
+        decision and is honoured below.
+        """
+        import logging
+
+        config = JarvisConfig()
+        builder = SystemBuilder(config)
+
+        with caplog.at_level(logging.INFO, logger="openjarvis.system.builder"):
+            resolved = self._resolve(builder, config)
+
+        assert [t.spec.name for t in resolved] == [
+            "calculator",
+            "think",
+            "file_read",
+            "web_search",
+        ]
+        assert any("safe defaults" in r.getMessage() for r in caplog.records)
+
+    def test_an_explicitly_empty_tool_list_stays_empty(self, caplog):
+        """``enabled = []`` is a decision, and defaults must not override it."""
+        import logging
+
+        config = JarvisConfig()
+        config.__dict__["_tools_explicitly_configured"] = True
+        builder = SystemBuilder(config)
+
+        with caplog.at_level(logging.WARNING, logger="openjarvis.system.builder"):
+            resolved = self._resolve(builder, config)
+
+        assert resolved == []
+        assert not [r for r in caplog.records if "safe defaults" in r.getMessage()]
+
+    def test_unknown_tool_names_are_bounded_in_the_message(self, caplog):
+        import logging
+
+        config = JarvisConfig()
+        builder = SystemBuilder(config)
+        builder.tools([f"missing{i}" for i in range(20)])
+
+        with caplog.at_level(logging.WARNING, logger="openjarvis.system.builder"):
+            self._resolve(builder, config)
+
+        joined = " ".join(r.getMessage() for r in caplog.records)
+        assert "missing0" in joined
+        assert "missing19" not in joined
+        assert "+12 more" in joined
 
 
 class TestSystemBuilderEngineInstance:

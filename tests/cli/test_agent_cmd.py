@@ -7,9 +7,128 @@ from unittest.mock import MagicMock, patch
 from click.testing import CliRunner
 
 from openjarvis.cli import cli
+from openjarvis.core.events import EventBus, EventType
 
 
 class TestAgentCmd:
+    def test_agent_ask_shows_execution_and_verification_separately(self) -> None:
+        mgr = MagicMock()
+        mgr.get_agent.return_value = {"id": "agent-id"}
+        mgr.list_messages.return_value = [
+            {
+                "direction": "agent_to_user",
+                "content": "I verified that everything is complete.",
+            }
+        ]
+        bus = EventBus()
+        executor = MagicMock()
+        executor._bus = bus
+
+        def publish_tool_outcomes(agent_id):
+            outcomes = [
+                (True, "verified"),
+                (True, "not_verified"),
+                (True, "verification_failed"),
+                (False, "verified"),
+            ]
+            for index, (success, status) in enumerate(outcomes):
+                bus.publish(
+                    EventType.TOOL_CALL_END,
+                    {
+                        "agent": agent_id,
+                        "tool": f"tool_{index}",
+                        "success": success,
+                        "verification": {
+                            "status": status,
+                            "verifier": "test",
+                            "evidence": {"matched": success},
+                        },
+                        "latency": 0.1,
+                    },
+                )
+
+        executor.execute_tick.side_effect = publish_tool_outcomes
+        with (
+            patch("openjarvis.cli.agent_cmd._get_manager", return_value=mgr),
+            patch(
+                "openjarvis.cli.agent_cmd._get_scheduler_and_executor",
+                return_value=(None, executor, None),
+            ),
+        ):
+            result = CliRunner().invoke(
+                cli,
+                ["agents", "ask", "agent-id", "do something"],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert "Execution succeeded · verification: verified" in result.output
+        assert "Execution succeeded · verification: not_verified" in result.output
+        assert (
+            "Execution succeeded · verification: verification_failed"
+            in result.output
+        )
+        assert "Execution failed · verification: not_verified" in result.output
+        assert "Agent: I verified that everything is complete." in result.output
+
+    def test_agent_ask_requires_confirmation_by_default(self) -> None:
+        mgr = MagicMock()
+        mgr.get_agent.return_value = {"id": "agent-id"}
+        mgr.list_messages.return_value = []
+        executor = MagicMock()
+        approvals = []
+
+        def capture_confirmation(current_executor, _agent_id, _console):
+            approvals.append(current_executor._confirm_callback("Approve tool?"))
+
+        with (
+            patch("openjarvis.cli.agent_cmd._get_manager", return_value=mgr),
+            patch(
+                "openjarvis.cli.agent_cmd._get_scheduler_and_executor",
+                return_value=(None, executor, None),
+            ),
+            patch(
+                "openjarvis.cli.agent_cmd._run_tick_with_live_trace",
+                side_effect=capture_confirmation,
+            ),
+        ):
+            result = CliRunner().invoke(
+                cli,
+                ["agents", "ask", "agent-id", "do something"],
+                input="n\n",
+            )
+
+        assert result.exit_code == 0, result.output
+        assert approvals == [False]
+
+    def test_agent_ask_yes_flag_is_explicit_auto_approval(self) -> None:
+        mgr = MagicMock()
+        mgr.get_agent.return_value = {"id": "agent-id"}
+        mgr.list_messages.return_value = []
+        executor = MagicMock()
+        approvals = []
+
+        def capture_confirmation(current_executor, _agent_id, _console):
+            approvals.append(current_executor._confirm_callback("Approve tool?"))
+
+        with (
+            patch("openjarvis.cli.agent_cmd._get_manager", return_value=mgr),
+            patch(
+                "openjarvis.cli.agent_cmd._get_scheduler_and_executor",
+                return_value=(None, executor, None),
+            ),
+            patch(
+                "openjarvis.cli.agent_cmd._run_tick_with_live_trace",
+                side_effect=capture_confirmation,
+            ),
+        ):
+            result = CliRunner().invoke(
+                cli,
+                ["agents", "ask", "--yes", "agent-id", "do something"],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert approvals == [True]
+
     def test_agent_list_help(self) -> None:
         result = CliRunner().invoke(cli, ["agents", "list", "--help"])
         assert result.exit_code == 0

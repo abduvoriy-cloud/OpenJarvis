@@ -53,6 +53,21 @@ def test_serve_defaults_tools_when_no_selection_is_configured():
     assert explicit is False
 
 
+def test_serve_honours_an_explicitly_empty_tool_list():
+    """``enabled = []`` must not fall back to the defaults.
+
+    Falling back made the one way to expose no tools do the opposite: the server
+    advertised ``file_read`` and ``web_search`` to a config that said "none".
+    """
+    config = JarvisConfig()
+    config.__dict__["_tools_explicitly_configured"] = True
+
+    allowed, explicit = _resolve_allowed_tools(config)
+
+    assert allowed == set()
+    assert explicit is True
+
+
 def test_cors_environment_overrides_configured_defaults(monkeypatch):
     monkeypatch.setenv(
         "OPENJARVIS_CORS_ORIGINS",
@@ -74,45 +89,22 @@ def test_cors_config_is_used_without_environment(monkeypatch):
 
 def _repopulate_cli_registries() -> None:
     """Re-run module registration cleared between tests by conftest."""
-    import importlib
-    import sys
+    from openjarvis.core.registry import AgentRegistry, MemoryRegistry, ToolRegistry
+
+    from ._registry_reload import reload_registers
 
     import openjarvis.agents  # noqa: F401
     import openjarvis.tools  # noqa: F401
     import openjarvis.tools.storage  # noqa: F401
-    from openjarvis.core.registry import AgentRegistry, MemoryRegistry, ToolRegistry
 
     if not AgentRegistry.keys():
-        for mod_name in list(sys.modules):
-            if mod_name.startswith("openjarvis.agents.") and not mod_name.endswith(
-                "_stubs"
-            ):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.agents.")
 
     if not ToolRegistry.keys():
-        for mod_name in list(sys.modules):
-            if (
-                mod_name.startswith("openjarvis.tools.")
-                and not mod_name.endswith("_stubs")
-                and not mod_name.endswith("agent_tools")
-            ):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.tools.")
 
     if not MemoryRegistry.keys():
-        for mod_name in list(sys.modules):
-            if mod_name.startswith(
-                "openjarvis.tools.storage."
-            ) and not mod_name.endswith("_stubs"):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.tools.storage.")
 
 
 def test_build_serve_tools_wires_memory_llm_and_channel_deps():
@@ -126,24 +118,33 @@ def test_build_serve_tools_wires_memory_llm_and_channel_deps():
 
         def __init__(self) -> None:
             self._docs: dict[str, str] = {}
+            self._meta: dict[str, dict] = {}
 
         def store(self, content: str, *, source: str = "", metadata=None) -> str:
             doc_id = f"doc-{len(self._docs) + 1}"
             self._docs[doc_id] = content
+            self._meta[doc_id] = dict(metadata or {})
             return doc_id
 
         def retrieve(self, query: str, *, top_k: int = 5, **kwargs):
             return [
-                RetrievalResult(content=text, score=1.0, source=doc_id)
+                RetrievalResult(
+                    content=text,
+                    score=1.0,
+                    source=doc_id,
+                    metadata=dict(self._meta.get(doc_id, {})),
+                )
                 for doc_id, text in self._docs.items()
                 if query.lower() in text.lower()
             ][:top_k]
 
         def delete(self, doc_id: str) -> bool:
+            self._meta.pop(doc_id, None)
             return self._docs.pop(doc_id, None) is not None
 
         def clear(self) -> None:
             self._docs.clear()
+            self._meta.clear()
 
     _repopulate_cli_registries()
 
@@ -237,7 +238,7 @@ def test_serve_injects_memory_and_channel_backends_into_resolved_tools(
     )
     monkeypatch.setattr(serve_mod, "load_config", lambda *a, **k: config)
     monkeypatch.setattr(serve_mod, "inject_credentials", lambda: None)
-    monkeypatch.setattr(serve_mod, "get_engine", lambda *a, **k: ("mock", engine))
+    monkeypatch.setattr(serve_mod, "resolve_engine", lambda *a, **k: ("mock", engine))
     monkeypatch.setattr(serve_mod, "discover_engines", lambda *a, **k: {})
     monkeypatch.setattr(serve_mod, "discover_models", lambda *a, **k: {})
     monkeypatch.setattr(

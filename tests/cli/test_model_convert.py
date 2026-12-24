@@ -18,6 +18,35 @@ from openjarvis.cli.model import model
 model_module = importlib.import_module("openjarvis.cli.model")
 
 
+def _symlink_or_skip(link: Path, target: Path) -> None:
+    """Create a directory symlink, or skip when the host forbids it.
+
+    ``os.symlink`` on Windows raises ``WinError 1314`` unless Developer Mode is
+    on or the process is elevated. That is a property of the machine, not of
+    the code under test, so a red failure here would misreport product health.
+    """
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"host cannot create symlinks ({exc})")
+
+
+def _flat(output: str) -> str:
+    """Normalise Rich panel output so wrapping cannot break a substring test.
+
+    The success hint is printed inside a ``Panel``, which wraps to the terminal
+    width and draws ``│`` borders on every wrapped line, and breaks long paths
+    mid-word. A long ``--basetemp`` path (longer again under xdist, which adds
+    ``popen-gwN``) therefore splits the message. Removing the box-drawing
+    characters and collapsing whitespace tests the message, not the terminal
+    width or the temporary directory's length.
+    """
+    stripped = "".join(
+        ch for ch in output if not ("\u2500" <= ch <= "\u257f")
+    )
+    return " ".join(stripped.split())
+
+
 class TestModelConvert:
     """Tests for the convert command."""
 
@@ -81,7 +110,7 @@ class TestModelConvert:
         assert Path(convert_calls[0][1]).parent.parent == output_dir.parent
         assert (output_dir / "config.json").is_file()
         assert "jarvis host" in result.output
-        assert "--backend mlx" in result.output
+        assert "--backend mlx" in _flat(result.output)
 
     def test_convert_mlx_missing_extra(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -273,7 +302,11 @@ class TestModelConvert:
         ]
         assert (output_dir / "some--repo.q4_k_m.gguf").read_bytes() == b"quantized"
         assert "jarvis host" in result.output
-        assert "--backend llamacpp" in result.output
+        # A Rich ``Panel`` wraps to the terminal width, and a long ``--basetemp``
+        # path on this host pushes the tail onto a new line. Compare on a
+        # whitespace-normalised copy so the assertion tests the message, not
+        # the wrapping.
+        assert "--backend llamacpp" in _flat(result.output)
 
     def test_convert_gguf_missing_tool(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -478,7 +511,7 @@ class TestModelConvert:
         sentinel = target / "keep.txt"
         sentinel.write_text("keep", encoding="utf-8")
         output_dir = tmp_path / "model-link"
-        output_dir.symlink_to(target, target_is_directory=True)
+        _symlink_or_skip(output_dir, target)
 
         class FakeMLXLM:
             @staticmethod
@@ -524,7 +557,7 @@ class TestModelConvert:
         target = tmp_path / "empty-target"
         target.mkdir()
         output_dir = tmp_path / "model-link"
-        output_dir.symlink_to(target, target_is_directory=True)
+        _symlink_or_skip(output_dir, target)
 
         class FakeConfig:
             class Engine:
@@ -591,7 +624,7 @@ class TestModelConvert:
         assert (output_dir / "Modelfile").read_text(encoding="utf-8") == (
             "FROM ./some--repo.f16.gguf\n"
         )
-        assert "jarvis chat --engine ollama --model repo" in result.output
+        assert "jarvis chat --engine ollama --model repo" in _flat(result.output)
 
     @pytest.mark.parametrize("engine", ["vllm", "sglang"])
     def test_direct_hf_engines_are_noop(
@@ -621,7 +654,7 @@ class TestModelConvert:
 
         assert result.exit_code == 0
         assert not output_dir.exists()
-        assert f"jarvis host some/repo --backend {engine}" in result.output
+        assert f"jarvis host some/repo --backend {engine}" in _flat(result.output)
 
     def test_llamacpp_tools_found_from_configured_binary(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

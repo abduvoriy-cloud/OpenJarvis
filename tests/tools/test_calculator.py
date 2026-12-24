@@ -88,6 +88,14 @@ class TestCalculatorTool:
         result = tool.execute(expression="")
         assert result.success is False
 
+    def test_a_quoted_whole_expression_is_unwrapped(self):
+        """Measured live: ``expression="'1776*2'"`` failed as a string literal."""
+        tool = CalculatorTool()
+        for expression in ("'1776*2'", '"1776*2"'):
+            result = tool.execute(expression=expression)
+            assert result.success is True, result.content
+            assert result.content == "3552.0"
+
     def test_no_expression(self):
         tool = CalculatorTool()
         result = tool.execute()

@@ -70,12 +70,22 @@ class SendBlueChannel(BaseChannel):
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Validate credentials and mark as connected."""
+        """Validate configuration and report ``SEND_ONLY``.
+
+        This adapter is outbound only: it holds no socket, so nothing can be
+        received. Reporting ``CONNECTED`` here told ``jarvis channel status``
+        that incoming messages were arriving when no listener existed.
+        """
         if not self._api_key_id or not self._api_secret_key:
             logger.warning("No SendBlue API credentials configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No SendBlue API credentials configured"
             return
-        self._status = ChannelStatus.CONNECTED
+        self._status = ChannelStatus.SEND_ONLY
+        self._status_reason = (
+            "this adapter is outbound only; incoming messages are not "
+            "received"
+        )
 
     def disconnect(self) -> None:
         """Mark as disconnected."""

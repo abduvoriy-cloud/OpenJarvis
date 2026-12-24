@@ -52,6 +52,22 @@ async function main(): Promise<void> {
   const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
   let sock: WASocket | null = null;
+  // Set by a deliberate shutdown so a pending reconnect timer cannot reopen a
+  // socket after `disconnect` (which would leave an orphan process behind).
+  let stopped = false;
+  let reconnectAttempts = 0;
+
+  function scheduleReconnect(): void {
+    // Reconnecting immediately on `close` spins the process against a failing
+    // service. Back off, capped, and reset once a connection opens. Baileys
+    // reports a dropped socket as `close` even for normal restarts.
+    const delay = Math.min(1000 * 2 ** reconnectAttempts, 30000);
+    reconnectAttempts += 1;
+    setTimeout(() => {
+      if (stopped) return;
+      startSocket();
+    }, delay);
+  }
 
   function startSocket(): void {
     sock = makeWASocket({
@@ -73,19 +89,23 @@ async function main(): Promise<void> {
       }
 
       if (connection === "close") {
-        const statusCode =
-          (lastDisconnect?.error as any)?.output?.statusCode ??
-          DisconnectReason.unknown;
+        // `undefined` when Baileys gives no code: treat that as "not logged
+        // out" and reconnect. There is no `DisconnectReason.unknown` member.
+        const statusCode: number | undefined = (
+          lastDisconnect?.error as any
+        )?.output?.statusCode;
 
         if (statusCode === DisconnectReason.loggedOut) {
+          stopped = true;
           emit({ type: "status", status: "disconnected" });
           emit({ type: "error", message: "Logged out from WhatsApp" });
         } else {
           // Attempt reconnect for transient failures.
           emit({ type: "status", status: "disconnected" });
-          startSocket();
+          scheduleReconnect();
         }
       } else if (connection === "open") {
+        reconnectAttempts = 0;
         emit({ type: "status", status: "connected" });
       }
     });
@@ -134,6 +154,7 @@ async function main(): Promise<void> {
         emit({ type: "error", message: `Send failed: ${err.message}` });
       }
     } else if (cmd.type === "disconnect") {
+      stopped = true;
       if (sock) {
         sock.end(undefined);
       }
@@ -143,6 +164,7 @@ async function main(): Promise<void> {
   });
 
   rl.on("close", () => {
+    stopped = true;
     if (sock) {
       sock.end(undefined);
     }

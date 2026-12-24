@@ -17,7 +17,61 @@ from openjarvis.security.types import (
     SecurityEvent,
     SecurityEventType,
     ThreatLevel,
+    WorkspaceAuditRecord,
 )
+
+_WORKSPACE_COLUMNS = (
+    "id, timestamp, event, tool, workspace_id, root_id, requested, "
+    "classification, status, refusal_category, truncated, files_inspected, "
+    "results_returned, bytes_read, receipt_id, operation_ref"
+)
+
+
+def _int_value(value: object) -> int:
+    try:
+        if isinstance(value, bool):
+            return int(value)
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _workspace_record_from_row(row: tuple) -> WorkspaceAuditRecord:
+    (
+        _rid,
+        ts,
+        event,
+        tool,
+        workspace_id,
+        root_id,
+        requested,
+        classification,
+        status,
+        refusal_category,
+        truncated,
+        files_inspected,
+        results_returned,
+        bytes_read,
+        receipt_id,
+        operation_ref,
+    ) = row
+    return WorkspaceAuditRecord(
+        event=event or "",
+        tool=tool or "",
+        timestamp=float(ts or 0.0),
+        workspace_id=workspace_id or "",
+        root_id=root_id or "",
+        requested=requested or "",
+        classification=classification or "",
+        status=status or "",
+        refusal_category=refusal_category or "",
+        truncated=bool(truncated),
+        files_inspected=_int_value(files_inspected),
+        results_returned=_int_value(results_returned),
+        bytes_read=_int_value(bytes_read),
+        receipt_id=receipt_id or "",
+        operation_ref=operation_ref or "",
+    )
 
 
 def _db_locked(func):
@@ -73,6 +127,7 @@ class AuditLogger:
         )
         self._conn.commit()
         self._migrate_schema()
+        self._ensure_workspace_table()
 
         if bus is not None:
             bus.subscribe(EventType.SECURITY_SCAN, self._on_event)
@@ -99,6 +154,35 @@ class AuditLogger:
             self._conn.execute(
                 "ALTER TABLE security_events ADD COLUMN prev_hash TEXT DEFAULT ''"
             )
+        self._conn.commit()
+
+    @_db_locked
+    def _ensure_workspace_table(self) -> None:
+        """Create the durable workspace-access audit table (same audit DB)."""
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workspace_audit_events (
+                id                INTEGER PRIMARY KEY,
+                timestamp         REAL,
+                event             TEXT,
+                tool              TEXT,
+                workspace_id      TEXT,
+                root_id           TEXT,
+                requested         TEXT,
+                classification    TEXT,
+                status            TEXT,
+                refusal_category  TEXT,
+                truncated         INTEGER DEFAULT 0,
+                files_inspected   INTEGER DEFAULT 0,
+                results_returned  INTEGER DEFAULT 0,
+                bytes_read        INTEGER DEFAULT 0,
+                receipt_id        TEXT DEFAULT '',
+                operation_ref     TEXT DEFAULT '',
+                row_hash          TEXT DEFAULT '',
+                prev_hash         TEXT DEFAULT ''
+            )
+            """
+        )
         self._conn.commit()
 
     # -- public API ----------------------------------------------------------
@@ -177,7 +261,7 @@ class AuditLogger:
             sql += " AND timestamp >= ?"
             params.append(since)
 
-        sql += " ORDER BY timestamp DESC LIMIT ?"
+        sql += " ORDER BY timestamp DESC, id DESC LIMIT ?"
         params.append(limit)
 
         rows = self._conn.execute(sql, params).fetchall()
@@ -232,11 +316,18 @@ class AuditLogger:
         ).fetchall()
 
         expected_prev = ""
+        seen_hashed = False
         for row in rows:
             rid, ts, etype, fj, preview, action, stored_hash, stored_prev = row
-            # Skip rows that predate the Merkle upgrade
+            # Rows that predate the Merkle upgrade sit at the start of the
+            # table and carry no hash. An unhashed row *after* a hashed row is
+            # not legacy data: blanking the newest row's hash would otherwise
+            # skip the check and make tampering pass as a valid chain.
             if not stored_hash:
+                if seen_hashed:
+                    return False, rid
                 continue
+            seen_hashed = True
             # Verify prev_hash link
             if stored_prev != expected_prev:
                 return False, rid
@@ -255,6 +346,162 @@ class AuditLogger:
         row = self._conn.execute("SELECT COUNT(*) FROM security_events").fetchone()
         return row[0] if row else 0
 
+    # -- durable workspace access audit --------------------------------------
+
+    @_db_locked
+    def workspace_tail_hash(self) -> str:
+        """Return the hash of the last workspace audit row, or empty string."""
+        row = self._conn.execute(
+            "SELECT row_hash FROM workspace_audit_events ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        return row[0] if row and row[0] else ""
+
+    @_db_locked
+    def log_workspace(self, record: WorkspaceAuditRecord) -> int:
+        """Append one metadata-only workspace audit row to the hash chain.
+
+        Raises on persistence failure so the caller can report the audit
+        result separately from the operation result.
+        """
+        event = str(record.event or "")[:80]
+        tool = str(record.tool or "")[:60]
+        workspace_id = str(record.workspace_id or "")[:80]
+        root_id = str(record.root_id or "")[:80]
+        requested = str(record.requested or "")[:300]
+        classification = str(record.classification or "")[:60]
+        status = str(record.status or "")[:40]
+        refusal = str(record.refusal_category or "")[:80]
+        receipt_id = str(record.receipt_id or "")[:120]
+        operation_ref = str(record.operation_ref or "")[:80]
+        truncated = 1 if record.truncated else 0
+        files_inspected = _int_value(record.files_inspected)
+        results_returned = _int_value(record.results_returned)
+        bytes_read = _int_value(record.bytes_read)
+        timestamp = float(record.timestamp)
+
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            prev_hash = self.workspace_tail_hash()
+            hash_input = (
+                f"{prev_hash}|{timestamp}|{event}|{tool}|{workspace_id}|"
+                f"{root_id}|{requested}|{classification}|{status}|{refusal}|"
+                f"{truncated}|{files_inspected}|{results_returned}|"
+                f"{bytes_read}|{receipt_id}|{operation_ref}"
+            )
+            row_hash = hashlib.sha256(hash_input.encode()).hexdigest()
+            cursor = self._conn.execute(
+                """
+                INSERT INTO workspace_audit_events
+                    (timestamp, event, tool, workspace_id, root_id, requested,
+                     classification, status, refusal_category, truncated,
+                     files_inspected, results_returned, bytes_read, receipt_id,
+                     operation_ref, row_hash, prev_hash)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    timestamp,
+                    event,
+                    tool,
+                    workspace_id,
+                    root_id,
+                    requested,
+                    classification,
+                    status,
+                    refusal,
+                    truncated,
+                    files_inspected,
+                    results_returned,
+                    bytes_read,
+                    receipt_id,
+                    operation_ref,
+                    row_hash,
+                    prev_hash,
+                ),
+            )
+            row_id = int(cursor.lastrowid)
+            self._conn.commit()
+            return row_id
+        except BaseException:
+            self._conn.rollback()
+            raise
+
+    @_db_locked
+    def query_workspace(
+        self,
+        *,
+        event: Optional[str] = None,
+        tool: Optional[str] = None,
+        workspace_id: Optional[str] = None,
+        status: Optional[str] = None,
+        since: Optional[float] = None,
+        limit: int = 100,
+    ) -> List[WorkspaceAuditRecord]:
+        """Return workspace audit rows, newest first, with optional filters."""
+        sql = f"SELECT {_WORKSPACE_COLUMNS} FROM workspace_audit_events WHERE 1=1"
+        params: list = []
+        if event is not None:
+            sql += " AND event = ?"
+            params.append(event)
+        if tool is not None:
+            sql += " AND tool = ?"
+            params.append(tool)
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
+        if status is not None:
+            sql += " AND status = ?"
+            params.append(status)
+        if since is not None:
+            sql += " AND timestamp >= ?"
+            params.append(since)
+        sql += " ORDER BY id DESC LIMIT ?"
+        try:
+            bounded = max(1, min(int(limit), 1000))
+        except (TypeError, ValueError):
+            bounded = 100
+        params.append(bounded)
+        rows = self._conn.execute(sql, params).fetchall()
+        return [_workspace_record_from_row(row) for row in rows]
+
+    @_db_locked
+    def workspace_count(self) -> int:
+        """Return the total number of durable workspace audit rows."""
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM workspace_audit_events"
+        ).fetchone()
+        return row[0] if row else 0
+
+    @_db_locked
+    def verify_workspace_chain(self) -> Tuple[bool, Optional[int]]:
+        """Verify the workspace audit hash chain (tamper evidence)."""
+        rows = self._conn.execute(
+            "SELECT id, timestamp, event, tool, workspace_id, root_id, requested,"
+            " classification, status, refusal_category, truncated,"
+            " files_inspected, results_returned, bytes_read, receipt_id,"
+            " operation_ref, row_hash, prev_hash"
+            " FROM workspace_audit_events ORDER BY id"
+        ).fetchall()
+        expected_prev = ""
+        seen_hashed = False
+        for row in rows:
+            rid = row[0]
+            stored_hash = row[16]
+            stored_prev = row[17]
+            if not stored_hash:
+                if seen_hashed:
+                    return False, rid
+                continue
+            seen_hashed = True
+            if stored_prev != expected_prev:
+                return False, rid
+            fields = [row[1]] + list(row[2:16])
+            hash_input = f"{stored_prev}|" + "|".join(str(v) for v in fields)
+            computed = hashlib.sha256(hash_input.encode()).hexdigest()
+            if computed != stored_hash:
+                return False, rid
+            expected_prev = stored_hash
+        return True, None
+
     @_db_locked
     def close(self) -> None:
         """Close the SQLite connection."""
@@ -271,7 +518,14 @@ class AuditLogger:
             EventType.SECURITY_ALERT: SecurityEventType.SECRET_DETECTED,
             EventType.SECURITY_BLOCK: SecurityEventType.SECRET_DETECTED,
         }
-        event_type = mapping.get(event.event_type, SecurityEventType.SECRET_DETECTED)
+        if event.event_type == EventType.SECURITY_BLOCK and (
+            data.get("browser_tool") or data.get("desktop_tool")
+        ):
+            event_type = SecurityEventType.TOOL_BLOCKED
+        else:
+            event_type = mapping.get(
+                event.event_type, SecurityEventType.SECRET_DETECTED
+            )
 
         # Extract findings from event data if present
         findings: List[ScanFinding] = []
@@ -298,28 +552,85 @@ class AuditLogger:
 
     def _on_tool_event(self, event: Event) -> None:
         """Handle a TOOL_CALL_END / CAPABILITY_DENIED / RATE_LIMITED event."""
+        from openjarvis.tools.browser_safety import (
+            browser_audit_preview,
+            is_browser_tool_name,
+        )
+        from openjarvis.tools.desktop_safety import (
+            desktop_audit_preview,
+            is_desktop_tool_name,
+        )
+
         data = event.data
+        tool_name = str(data.get("tool", ""))
+        browser_tool = is_browser_tool_name(tool_name)
+        desktop_tool = is_desktop_tool_name(tool_name)
         if event.event_type == EventType.TOOL_CALL_END:
             success = bool(data.get("success"))
-            sec_event = SecurityEvent(
-                event_type=SecurityEventType.TOOL_EXECUTED,
-                timestamp=event.timestamp,
-                findings=[],
-                content_preview=(
-                    f"tool={data.get('tool', '')} agent={data.get('agent', '')}"
-                ),
-                action_taken="success" if success else "failure",
-            )
+            if browser_tool or desktop_tool:
+                metadata = data.get("metadata")
+                metadata = metadata if isinstance(metadata, dict) else {}
+                blocked = bool(metadata.get("blocked"))
+                preview_builder = (
+                    desktop_audit_preview if desktop_tool else browser_audit_preview
+                )
+                preview = preview_builder(
+                    tool_name,
+                    str(data.get("agent", "")),
+                    {},
+                    metadata,
+                    blocked=blocked,
+                    refusal=str(metadata.get("refusal") or ""),
+                    failure_category=str(metadata.get("failure_category") or ""),
+                )
+                sec_event = SecurityEvent(
+                    event_type=(
+                        SecurityEventType.TOOL_BLOCKED
+                        if blocked
+                        else SecurityEventType.TOOL_EXECUTED
+                    ),
+                    timestamp=event.timestamp,
+                    findings=[],
+                    content_preview=preview,
+                    action_taken=(
+                        "blocked"
+                        if blocked
+                        else ("success" if success else "failure")
+                    ),
+                )
+            else:
+                sec_event = SecurityEvent(
+                    event_type=SecurityEventType.TOOL_EXECUTED,
+                    timestamp=event.timestamp,
+                    findings=[],
+                    content_preview=(
+                        f"tool={data.get('tool', '')} agent={data.get('agent', '')}"
+                    ),
+                    action_taken="success" if success else "failure",
+                )
         else:
             # CAPABILITY_DENIED or RATE_LIMITED — both represent a blocked
             # tool call and share the same TOOL_BLOCKED category.
+            agent = str(data.get("agent_id", ""))
+            if browser_tool or desktop_tool:
+                preview_builder = (
+                    desktop_audit_preview if desktop_tool else browser_audit_preview
+                )
+                preview = preview_builder(
+                    tool_name,
+                    agent,
+                    {},
+                    {"blocked": True, "refusal": event.event_type.value},
+                    blocked=True,
+                    refusal=event.event_type.value,
+                )
+            else:
+                preview = f"tool={data.get('tool', '')} agent={agent}"
             sec_event = SecurityEvent(
                 event_type=SecurityEventType.TOOL_BLOCKED,
                 timestamp=event.timestamp,
                 findings=[],
-                content_preview=(
-                    f"tool={data.get('tool', '')} agent={data.get('agent_id', '')}"
-                ),
+                content_preview=preview,
                 action_taken=event.event_type.value,
             )
         self.log(sec_event)

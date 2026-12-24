@@ -13,7 +13,8 @@ from typing import Any, BinaryIO, List
 import psutil
 
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 # Maximum output size per stream (100 KB)
@@ -265,6 +266,37 @@ class ShellExecTool(BaseTool):
                 "working_dir": working_dir,
             },
         )
+
+    def _verify_with_context(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+        context: Any = None,
+    ) -> VerificationResult:
+        """Verify a shell execution without re-executing the command.
+
+        Shell execution side effects are transient and not independently
+        observable without re-running the command. Since re-execution is
+        prohibited (it would repeat side effects and may produce different
+        results), there is no trustworthy execution record to validate
+        against. The tool's own result fields (returncode, stdout, stderr)
+        are self-reported and cannot be independently confirmed.
+
+        Returns NOT_VERIFIED honestly. This verifier:
+          - Never creates a subprocess
+          - Never invokes a shell
+          - Never replays the command
+          - Never makes network requests
+          - Never introduces additional side effects
+        """
+        return VerificationResult()
+
+
+_register_builtin_verifier_safely(
+    ShellExecTool,
+    "_verify_with_context",
+    "shell_exec.read_back",
+)
 
 
 __all__ = ["ShellExecTool"]

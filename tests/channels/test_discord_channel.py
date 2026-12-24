@@ -134,6 +134,106 @@ class TestStatus:
         ch = DiscordChannel()
         ch.connect()
         assert ch.status() == ChannelStatus.ERROR
+        assert "token" in ch.status_reason()
+
+    def test_missing_sdk_is_send_only_not_connected(self):
+        """No discord.py: REST sending works, the gateway does not exist.
+
+        The old code reported CONNECTED here, so `jarvis channel status` said
+        a gateway connection was live while every incoming message was lost.
+        """
+        ch = DiscordChannel(bot_token="my-bot-token")
+        with patch.dict(sys.modules, {"discord": None}):
+            ch.connect()
+
+        assert ch.status() == ChannelStatus.SEND_ONLY
+        assert ch._listener_thread is None
+        assert "discord.py" in ch.status_reason()
+
+    def test_connected_is_published_only_after_the_gateway_reports_ready(self):
+        """CONNECTED is a verified claim, not a "thread was started" claim."""
+        ch = DiscordChannel(bot_token="my-bot-token")
+        seen = {}
+
+        class FakeThread:
+            def __init__(self, **kwargs):
+                seen["kwargs"] = kwargs
+
+            def start(self):
+                # At the moment the thread runs, connect() must still be
+                # waiting -- nothing has proved the gateway is live.
+                seen["status_at_start"] = ch.status()
+                ch._ready_event.set()  # the gateway READY signal
+
+            def is_alive(self):
+                return False
+
+        fake_discord = SimpleNamespace(Intents=MagicMock())
+        with (
+            patch.dict(sys.modules, {"discord": fake_discord}),
+            patch("threading.Thread", FakeThread),
+        ):
+            ch.connect()
+
+        assert seen["status_at_start"] == ChannelStatus.CONNECTING
+        assert ch.status() == ChannelStatus.CONNECTED
+        assert ch.status_reason() == ""
+
+    def test_a_listener_with_no_ready_signal_is_degraded(self):
+        """A started gateway thread that never reports READY is DEGRADED."""
+        ch = DiscordChannel(bot_token="my-bot-token")
+        ch._HANDSHAKE_TIMEOUT = 0.1
+
+        class FakeThread:
+            def __init__(self, **kwargs):
+                pass
+
+            def start(self):
+                pass  # never sets the ready event
+
+            def is_alive(self):
+                return False
+
+        fake_discord = SimpleNamespace(Intents=MagicMock())
+        with (
+            patch.dict(sys.modules, {"discord": fake_discord}),
+            patch("threading.Thread", FakeThread),
+        ):
+            ch.connect()
+
+        assert ch.status() == ChannelStatus.DEGRADED
+        assert "READY" in ch.status_reason()
+
+    def test_gateway_failure_reports_error_with_a_reason(self):
+        """A gateway that cannot log in must not leave a bare CONNECTED."""
+        ch = DiscordChannel(bot_token="my-bot-token")
+
+        class BrokenClient:
+            user = object()
+
+            def event(self, handler):
+                return handler
+
+            def is_closed(self):
+                return True
+
+            async def login(self, token):
+                raise RuntimeError("401 Unauthorized")
+
+            async def connect(self, **kwargs):
+                raise AssertionError("must not connect after a failed login")
+
+            async def close(self):
+                return None
+
+        fake_discord = SimpleNamespace(
+            Intents=MagicMock(), Client=lambda **kwargs: BrokenClient()
+        )
+        with patch.dict(sys.modules, {"discord": fake_discord}):
+            ch._gateway_loop()
+
+        assert ch.status() == ChannelStatus.ERROR
+        assert "gateway" in ch.status_reason()
 
 
 class TestDisconnectStopsRealListener:
@@ -261,7 +361,11 @@ class TestDisconnectStopsRealListener:
                 side_effect=make_event_loop,
             ),
         ):
-            ch.connect()
+            # connect() waits for the gateway handshake, so run it off the
+            # main thread; a disconnect during construction must still win.
+            ch._HANDSHAKE_TIMEOUT = 5.0
+            connect_thread = threading.Thread(target=ch.connect)
+            connect_thread.start()
             assert constructing.wait(timeout=2)
 
             disconnect_thread = threading.Thread(target=ch.disconnect)
@@ -269,8 +373,10 @@ class TestDisconnectStopsRealListener:
             assert ch._stop_event.wait(timeout=2)
             release_client.set()
             disconnect_thread.join(timeout=2)
+            connect_thread.join(timeout=5)
 
         assert not disconnect_thread.is_alive()
+        assert not connect_thread.is_alive()
         assert started == []
         assert closed == [True]
         assert len(loops) == 1
@@ -333,6 +439,7 @@ class TestDisconnectStopsRealListener:
             return loop
 
         ch = DiscordChannel(bot_token="my-bot-token")
+        ch._HANDSHAKE_TIMEOUT = 0.1
         with (
             patch.dict(sys.modules, {"discord": discord}),
             patch(

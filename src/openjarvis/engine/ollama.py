@@ -1,12 +1,15 @@
-"""Ollama inference engine backend."""
+﻿"""Ollama inference engine backend."""
 
 from __future__ import annotations
 
 import json
 import logging
 import os
+import time
 from collections.abc import AsyncIterator, Sequence
-from typing import Any, Dict, List
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Dict, Iterator, List, Optional
 
 import httpx
 
@@ -23,6 +26,7 @@ from openjarvis.engine._http_async import (
     AsyncHTTPEngineMixin,
 )
 from openjarvis.engine._stubs import StreamChunk
+from openjarvis.engine.offload import resolve_num_gpu
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +37,30 @@ logger = logging.getLogger(__name__)
 # into a fully-formed tool_call via the model's chat template, so we have to
 # drop it on our side before the agent executes garbage.
 _QWEN_CONTROL_TOKENS = frozenset({"/think", "/no_think"})
+
+
+#: Per-context sink for engine usage records. A context variable (not an
+#: attribute) so two parallel steps in different threads cannot swap counters,
+#: which would attribute one step's decode tokens to the other's model.
+_USAGE_SINK: ContextVar[Optional[List[Dict[str, Any]]]] = ContextVar(
+    "ollama_usage_sink", default=None
+)
+
+
+@contextmanager
+def capture_usage() -> Iterator[List[Dict[str, Any]]]:
+    """Collect the ``usage`` dict of every ``generate`` call in this context.
+
+    The coordinator uses this to price each step with the engine's own
+    ``load_duration``/``eval_duration`` counters instead of inferring throughput
+    from wall time, which mixes prompt length into the number.
+    """
+    sink: List[Dict[str, Any]] = []
+    token = _USAGE_SINK.set(sink)
+    try:
+        yield sink
+    finally:
+        _USAGE_SINK.reset(token)
 
 
 def _is_control_token_only_args(raw_args: Any) -> bool:
@@ -83,13 +111,94 @@ def _default_num_ctx() -> int:
         return 16384
 
 
+#: How long Ollama keeps a model resident after the last request.
+#:
+#: Ollama's own default is 5 minutes. On a 4 GB card that is actively harmful:
+#: the model is unloaded during a normal pause and the next question re-pays
+#: the full load (measured 5.2-11.4 s on this host, RTX 2050). Keeping it warm
+#: is exactly what a voice assistant wants, because turns arrive minutes apart.
+#:
+#: How long a model stays loaded after a call. Ollama defaults to 5 minutes;
+#: 30 keeps the user's model warm between requests instead of paying a 13-21 s
+#: reload each time (measured on the reference laptop).
+#:
+#: Override with ``JARVIS_OLLAMA_KEEP_ALIVE``. Accepts an Ollama duration
+#: string (``"30m"``, ``"2h"``) or ``0``/``""`` to unload immediately.
+_DEFAULT_KEEP_ALIVE = "30m"
+
+#: How long a model that is *not* the configured one stays resident when a step
+#: legitimately swaps it in. Long enough to serve the rest of a run, short
+#: enough that a one-off quality step does not hold the configured model out of
+#: VRAM for half an hour afterwards. Override with
+#: ``JARVIS_OLLAMA_SWAP_KEEP_ALIVE``.
+_SWAP_KEEP_ALIVE = "5m"
+
+
+def _default_keep_alive() -> str:
+    return os.environ.get("JARVIS_OLLAMA_KEEP_ALIVE", _DEFAULT_KEEP_ALIVE)
+
+
+def _swap_keep_alive() -> str:
+    return os.environ.get("JARVIS_OLLAMA_SWAP_KEEP_ALIVE", _SWAP_KEEP_ALIVE)
+
+
+def _apply_keep_alive(
+    payload: Dict[str, Any],
+    kwargs: Dict[str, Any],
+    *,
+    preferred_model: str = "",
+) -> None:
+    """Set ``keep_alive`` on *payload* unless the caller supplied one.
+
+    ``keep_alive`` is one of the few Ollama fields that is *not* inside
+    ``options``, so it has to be added to every request body separately
+    (generate, stream, and stream_full each build their own).
+
+    When the caller has named a *preferred* (configured) model, any other model
+    in this request is a swap: it gets the shorter keep-alive so it releases
+    VRAM back to the preferred model instead of camping there. A model id with
+    no tag (``qwen3.5``) matches ``qwen3.5:2b`` on the family prefix, the same
+    rule Ollama uses to resolve tags.
+    """
+    explicit = kwargs.get("keep_alive")
+    if explicit is not None:
+        payload["keep_alive"] = explicit
+        return
+    model = str(payload.get("model") or "")
+    if preferred_model and model and not _same_model_family(model, preferred_model):
+        payload["keep_alive"] = _swap_keep_alive()
+        return
+    payload["keep_alive"] = _default_keep_alive()
+
+
+def _same_model_family(left: str, right: str) -> bool:
+    """Whether two Ollama ids name the same model file.
+
+    ``qwen3.5`` and ``qwen3.5:latest`` are the same file; ``qwen3.5:2b`` and
+    ``qwen3.5:9b`` are not, however similar their prefixes.
+    """
+
+    def normalise(model_id: str) -> str:
+        text = str(model_id or "").strip().lower()
+        return text if ":" in text else f"{text}:latest"
+
+    return normalise(left) == normalise(right)
+
+
 def _ollama_request_options(
     *,
     temperature: float,
     max_tokens: int,
     kwargs: Dict[str, Any],
+    model: str = "",
 ) -> Dict[str, Any]:
-    """Build Ollama ``options`` dict from generate/stream kwargs."""
+    """Build Ollama ``options`` dict from generate/stream kwargs.
+
+    When the caller does not name ``num_gpu``, the measured profile for *model*
+    supplies it. That is the difference between a model running at 33 tok/s and
+    at 12 tok/s on the reference laptop, so it must not depend on a caller
+    remembering to pass it.
+    """
     options: Dict[str, Any] = {
         "temperature": temperature,
         "num_predict": max_tokens,
@@ -100,6 +209,10 @@ def _ollama_request_options(
         options["num_ctx"] = _default_num_ctx()
     if kwargs.get("num_gpu") is not None:
         options["num_gpu"] = int(kwargs["num_gpu"])
+    else:
+        resolved = resolve_num_gpu(model)
+        if resolved is not None:
+            options["num_gpu"] = resolved
     return options
 
 
@@ -136,7 +249,19 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
         self._async_transport: httpx.AsyncBaseTransport | None = None
         self._client = httpx.Client(base_url=self._host, timeout=timeout)
         # Last stream usage — captured from Ollama's final chunk
-        self._last_stream_usage: Dict[str, int] = {}
+        self._last_stream_usage: Dict[str, Any] = {}
+        # The model the user configured. Any other model used for one step is a
+        # swap and gets the short keep-alive, so it releases VRAM instead of
+        # holding the configured model out. Empty means "no preference".
+        self._preferred_model = ""
+
+    def prefer_model(self, model_id: str) -> None:
+        """Name the model that should stay resident between requests.
+
+        Set by the coordinator for the user's configured model. Purely a
+        residency hint: it changes no routing decision and no answer.
+        """
+        self._preferred_model = str(model_id or "").strip()
 
     def generate(
         self,
@@ -166,6 +291,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 temperature=temperature,
                 max_tokens=max_tokens,
                 kwargs=kwargs,
+                model=model,
             ),
         }
         # Disable extended thinking by default (Qwen3.5 etc.).
@@ -175,6 +301,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
             payload["think"] = False
         elif kwargs["think"] is not None:
             payload["think"] = kwargs["think"]
+        _apply_keep_alive(payload, kwargs, preferred_model=self._preferred_model)
         # Pass tools if provided
         tools = kwargs.get("tools")
         if tools:
@@ -219,6 +346,17 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
         )
         completion_tokens = data.get("eval_count", 0)
         content = data.get("message", {}).get("content", "")
+        # Ollama reports its own wall-clock breakdown in nanoseconds. Surface it
+        # in ``usage`` so routing can price a *reload* (``load_ms``) and measure a
+        # model's real throughput (``decode_ms_per_token``) instead of inferring
+        # both from end-to-end latency, which mixes prompt length into the number.
+        load_ms = float(data.get("load_duration", 0) or 0) / 1e6
+        eval_ms = float(data.get("eval_duration", 0) or 0) / 1e6
+        prefill_ms = float(data.get("prompt_eval_duration", 0) or 0) / 1e6
+        total_ms = float(data.get("total_duration", 0) or 0) / 1e6
+        decode_ms_per_token = (
+            round(eval_ms / completion_tokens, 4) if completion_tokens > 0 else 0.0
+        )
         result: Dict[str, Any] = {
             "content": content,
             "usage": {
@@ -226,10 +364,18 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 "prompt_tokens_evaluated": prompt_tokens_evaluated,
                 "completion_tokens": completion_tokens,
                 "total_tokens": prompt_tokens + completion_tokens,
+                "load_ms": round(load_ms, 3),
+                "prefill_ms": round(prefill_ms, 3),
+                "decode_ms": round(eval_ms, 3),
+                "decode_ms_per_token": decode_ms_per_token,
+                "total_ms": round(total_ms, 3),
             },
             "model": data.get("model", model),
             "finish_reason": "stop",
         }
+        sink = _USAGE_SINK.get()
+        if sink is not None:
+            sink.append({**result["usage"], "model": data.get("model", model)})
         # Extract timing from Ollama response (nanoseconds → seconds)
         result["ttft"] = data.get("prompt_eval_duration", 0) / 1e9
         result["engine_timing"] = {
@@ -288,6 +434,7 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 temperature=temperature,
                 max_tokens=max_tokens,
                 kwargs=kwargs,
+                model=model,
             ),
         }
         # Mirror generate()'s default: disable extended thinking unless the
@@ -298,6 +445,12 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
             payload["think"] = False
         elif kwargs["think"] is not None:
             payload["think"] = kwargs["think"]
+        _apply_keep_alive(payload, kwargs, preferred_model=self._preferred_model)
+        # Wall clock from the request to the first visible token, which is what
+        # a voice turn's perceived latency is. Ollama's own prompt_eval_duration
+        # excludes queueing and connection setup, so it is not the same number.
+        stream_started = time.monotonic()
+        first_token_ms: Optional[float] = None
         try:
             # ASYNC streaming: ``httpx.AsyncClient`` + ``aiter_lines`` never
             # blocks the event loop between tokens (the previous SYNC
@@ -327,6 +480,9 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                         continue
                     content = chunk.get("message", {}).get("content", "")
                     if content:
+                        if first_token_ms is None:
+                            elapsed_ms = (time.monotonic() - stream_started) * 1000.0
+                            first_token_ms = elapsed_ms
                         yield content
                     if chunk.get("done", False):
                         reported_prompt = chunk.get("prompt_eval_count", 0)
@@ -336,11 +492,28 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                             reported_prompt if reported_prompt > 0 else full_prompt
                         )
                         comp = chunk.get("eval_count", 0)
+                        eval_ms = float(chunk.get("eval_duration", 0) or 0) / 1e6
                         self._last_stream_usage = {
                             "prompt_tokens": full_prompt,
                             "prompt_tokens_evaluated": evaluated,
                             "completion_tokens": comp,
                             "total_tokens": full_prompt + comp,
+                            "load_ms": float(chunk.get("load_duration", 0) or 0)
+                            / 1e6,
+                            "prefill_ms": float(
+                                chunk.get("prompt_eval_duration", 0) or 0
+                            )
+                            / 1e6,
+                            "decode_ms": eval_ms,
+                            "decode_ms_per_token": (
+                                round(eval_ms / comp, 4) if comp > 0 else 0.0
+                            ),
+                            "ttft_ms": round(
+                                first_token_ms
+                                if first_token_ms is not None
+                                else (time.monotonic() - stream_started) * 1000.0,
+                                3,
+                            ),
                         }
                         break
         except STREAM_TRANSPORT_ERRORS as exc:
@@ -387,12 +560,14 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                 temperature=temperature,
                 max_tokens=max_tokens,
                 kwargs=kwargs,
+                model=model,
             ),
         }
         if "think" not in kwargs:
             payload["think"] = False
         elif kwargs["think"] is not None:
             payload["think"] = kwargs["think"]
+        _apply_keep_alive(payload, kwargs, preferred_model=self._preferred_model)
 
         tools = kwargs.get("tools")
         if tools:
@@ -499,11 +674,22 @@ class OllamaEngine(AsyncHTTPEngineMixin, InferenceEngine):
                             reported_prompt if reported_prompt > 0 else full_prompt
                         )
                         comp = chunk.get("eval_count", 0)
+                        eval_ms = float(chunk.get("eval_duration", 0) or 0) / 1e6
                         self._last_stream_usage = {
                             "prompt_tokens": full_prompt,
                             "prompt_tokens_evaluated": evaluated,
                             "completion_tokens": comp,
                             "total_tokens": full_prompt + comp,
+                            "load_ms": float(chunk.get("load_duration", 0) or 0)
+                            / 1e6,
+                            "prefill_ms": float(
+                                chunk.get("prompt_eval_duration", 0) or 0
+                            )
+                            / 1e6,
+                            "decode_ms": eval_ms,
+                            "decode_ms_per_token": (
+                                round(eval_ms / comp, 4) if comp > 0 else 0.0
+                            ),
                         }
                         if finish_reason is None:
                             finish_reason = chunk.get("done_reason") or "stop"

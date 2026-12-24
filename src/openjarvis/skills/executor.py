@@ -3,15 +3,31 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set
 
 from openjarvis.core.events import EventBus, EventType
-from openjarvis.core.types import ToolCall, ToolResult
+from openjarvis.core.types import (
+    SkillStepOutcome,
+    ToolCall,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
+from openjarvis.core.verification import (
+    normalize_verification_result,
+    resolve_tool_result_verification,
+    resolve_verification,
+    resolve_verification_fields,
+)
 from openjarvis.skills.security import validate_capabilities
 from openjarvis.skills.types import SkillManifest
 from openjarvis.tools._stubs import ToolExecutor
+
+logger = logging.getLogger(__name__)
+_MAX_SKILL_OUTCOME_DEPTH = 32
 
 
 @dataclass(slots=True)
@@ -130,6 +146,12 @@ class SkillExecutor:
                 )
                 result = self._tool_executor.execute(tool_call)
 
+            if not _valid_tool_result(result):
+                result = ToolResult(
+                    tool_name=step_id,
+                    content="Skill step returned an invalid tool result.",
+                    success=False,
+                )
             all_results.append(result)
 
             if not result.success:
@@ -170,15 +192,43 @@ class SkillExecutor:
                 success=False,
             )
 
-        # Parse rendered args and merge into a copy of the parent context
+        # Parse rendered args and merge into a copy of the parent context.
         try:
             args: Dict[str, Any] = json.loads(rendered_args)
-        except json.JSONDecodeError:
-            args = {}
+        except (json.JSONDecodeError, TypeError):
+            return ToolResult(
+                tool_name=skill_name,
+                content=f"Invalid arguments for sub-skill '{skill_name}'.",
+                success=False,
+            )
+        if not isinstance(args, dict):
+            return ToolResult(
+                tool_name=skill_name,
+                content=f"Invalid arguments for sub-skill '{skill_name}'.",
+                success=False,
+            )
 
         child_ctx = {**parent_ctx, **args}
 
-        sub_result: SkillResult = self._skill_resolver(skill_name, child_ctx)
+        try:
+            sub_result = self._skill_resolver(skill_name, child_ctx)
+        except Exception:
+            logger.exception("Sub-skill resolver failed for %s", skill_name)
+            return ToolResult(
+                tool_name=skill_name,
+                content=f"Sub-skill '{skill_name}' failed.",
+                success=False,
+            )
+        if not _valid_skill_result(sub_result):
+            logger.error(
+                "Sub-skill resolver returned an invalid result for %s",
+                skill_name,
+            )
+            return ToolResult(
+                tool_name=skill_name,
+                content=f"Sub-skill '{skill_name}' returned an invalid result.",
+                success=False,
+            )
 
         # Expose the final context value under the first output_key, or the
         # last step's content, as the synthetic "content" of this ToolResult.
@@ -200,6 +250,10 @@ class SkillExecutor:
             tool_name=skill_name,
             content=content,
             success=sub_result.success,
+            skill_outcomes=[
+                _skill_step_outcome(step_result)
+                for step_result in sub_result.step_results
+            ],
         )
 
     @staticmethod
@@ -214,6 +268,142 @@ class SkillExecutor:
             return json.dumps(val)
 
         return re.sub(r"\{(\w+)\}", _replace, template)
+
+
+def _valid_skill_result(result: Any) -> bool:
+    if (
+        not isinstance(result, SkillResult)
+        or type(result.success) is not bool
+        or not isinstance(result.context, dict)
+        or not isinstance(result.step_results, list)
+    ):
+        return False
+    if not all(_valid_tool_result(step) for step in result.step_results):
+        return False
+    return not result.success or all(step.success for step in result.step_results)
+
+
+def _valid_tool_result(result: Any) -> bool:
+    return (
+        isinstance(result, ToolResult)
+        and isinstance(result.tool_name, str)
+        and bool(result.tool_name)
+        and type(result.success) is bool
+        and isinstance(result.skill_outcomes, list)
+        and all(_valid_skill_step_outcome(outcome) for outcome in result.skill_outcomes)
+    )
+
+
+def _valid_skill_step_outcome(outcome: Any, depth: int = 0) -> bool:
+    if (
+        depth >= _MAX_SKILL_OUTCOME_DEPTH
+        or not isinstance(outcome, SkillStepOutcome)
+        or not isinstance(outcome.tool_name, str)
+        or not outcome.tool_name
+        or type(outcome.success) is not bool
+        or not isinstance(outcome.verification_status, VerificationStatus)
+        or type(outcome.verifier) is not str
+        or type(outcome.evidence) is not dict
+        or not isinstance(outcome.children, list)
+    ):
+        return False
+
+    verification = _normalize_skill_verification(
+        outcome.verification_status,
+        outcome.verifier,
+        outcome.evidence,
+        outcome.success,
+        outcome.verification_receipt,
+        outcome.tool_name,
+    )
+    return (
+        verification.status == outcome.verification_status
+        and verification.verifier == outcome.verifier
+        and verification.evidence == outcome.evidence
+        and all(
+            _valid_skill_step_outcome(child, depth + 1)
+            for child in outcome.children
+        )
+    )
+
+
+def _normalize_skill_verification(
+    status: Any,
+    verifier: Any,
+    evidence: Any,
+    execution_success: Any,
+    receipt: Any = None,
+    tool_name: Any = None,
+) -> VerificationResult:
+    return resolve_verification_fields(
+        status=status,
+        verifier=verifier,
+        evidence=evidence,
+        execution_success=execution_success,
+        receipt=receipt,
+        tool_name=tool_name,
+    )
+
+
+def _skill_step_outcome(
+    result: ToolResult,
+    depth: int = 0,
+) -> SkillStepOutcome:
+    if not _valid_tool_result(result) or depth >= _MAX_SKILL_OUTCOME_DEPTH:
+        return SkillStepOutcome(tool_name="unknown", success=False)
+
+    # Resolve against the executor-minted receipt. A ToolResult built by hand
+    # (or by a plugin) carries no receipt and resolves to not_verified.
+    verification = resolve_tool_result_verification(result)
+
+    return SkillStepOutcome(
+        tool_name=result.tool_name,
+        success=result.success,
+        verification_status=verification.status,
+        verifier=verification.verifier,
+        evidence=dict(verification.evidence),
+        children=[
+            _safe_skill_step_outcome(child, depth + 1)
+            for child in result.skill_outcomes
+        ],
+        verification_receipt=getattr(result, "verification_receipt", None),
+    )
+
+
+def _safe_skill_step_outcome(
+    outcome: SkillStepOutcome,
+    depth: int,
+) -> SkillStepOutcome:
+    if (
+        depth >= _MAX_SKILL_OUTCOME_DEPTH
+        or not isinstance(outcome, SkillStepOutcome)
+        or not isinstance(outcome.tool_name, str)
+        or not outcome.tool_name
+        or type(outcome.success) is not bool
+        or not isinstance(outcome.children, list)
+    ):
+        return SkillStepOutcome(tool_name="unknown", success=False)
+
+    verification = _normalize_skill_verification(
+        outcome.verification_status,
+        outcome.verifier,
+        outcome.evidence,
+        outcome.success,
+        outcome.verification_receipt,
+        outcome.tool_name,
+    )
+
+    return SkillStepOutcome(
+        tool_name=outcome.tool_name,
+        success=outcome.success,
+        verification_status=verification.status,
+        verifier=verification.verifier,
+        evidence=dict(verification.evidence),
+        children=[
+            _safe_skill_step_outcome(child, depth + 1)
+            for child in outcome.children
+        ],
+    )
 
 
 __all__ = ["SkillExecutor", "SkillResolver", "SkillResult"]

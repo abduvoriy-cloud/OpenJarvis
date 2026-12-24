@@ -49,5 +49,16 @@ class TTSBackend(ABC):
     def health(self) -> bool:
         """Check if the backend is ready."""
 
+    def warm(self, voice_id: str = "") -> bool:
+        """Load whatever the first :meth:`synthesize` call would load.
+
+        Backends that pay a large one-time cost (model and G2P pipeline
+        construction) can override this so an interactive session can warm up
+        during idle time instead of stalling after the wake word. Returning
+        ``False`` means "nothing to do", not "broken"; a warm-up failure must
+        never be fatal because the real call reports its own error.
+        """
+        return False
+
 
 __all__ = ["TTSBackend", "TTSResult"]

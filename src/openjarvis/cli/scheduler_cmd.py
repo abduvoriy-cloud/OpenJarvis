@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import signal
 import sys
+from datetime import datetime
 from typing import Optional
 
 import click
@@ -309,7 +310,42 @@ def scheduler_start(poll_interval: int) -> None:
 
     from openjarvis.scheduler.scheduler import TaskScheduler
 
-    sched = TaskScheduler(store, poll_interval=poll_interval)
+    def announce_reminder(task_id: str, text: str) -> None:
+        """Make a fired reminder visible to the person who is waiting for it.
+
+        The run log is durable but invisible; without this the daemon would
+        fire reminders into a database the user is not watching. Printed
+        without markup so the reminder text is shown exactly as it was stored.
+        """
+        stamp = datetime.now().strftime("%H:%M")
+        console.print(
+            f"\a[bold]Reminder ({stamp}):[/bold] {text}  [dim]({task_id})[/dim]",
+            markup=True,
+        )
+        console.print()
+
+    sched = TaskScheduler(
+        store,
+        poll_interval=poll_interval,
+        on_reminder=announce_reminder,
+    )
+
+    # Build the execution system. A scheduler with no system can only log
+    # "[dry-run]", so a standalone daemon must own one. Build failures are
+    # surfaced instead of silently degrading into dry-runs.
+    try:
+        from openjarvis.system.builder import SystemBuilder
+
+        system = SystemBuilder().build()
+        sched.set_system(system)
+        console.print("[green]Execution system ready.[/green]")
+    except Exception as exc:  # noqa: BLE001
+        console.print(
+            f"[red]Cannot start scheduler: no execution system ({exc}).[/red]"
+        )
+        store.close()
+        raise SystemExit(1) from exc
+
     sched.start()
     console.print(
         f"[green]Scheduler running (poll every {poll_interval}s). "

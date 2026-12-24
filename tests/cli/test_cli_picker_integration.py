@@ -26,7 +26,7 @@ def _chat_patches(engine: MagicMock, config: JarvisConfig | None = None):
     cfg.intelligence.default_model = "default-m"
     return (
         patch("openjarvis.cli.chat_cmd.load_config", return_value=cfg),
-        patch("openjarvis.engine.get_engine", return_value=("ollama", engine)),
+        patch("openjarvis.engine.resolve_engine", return_value=("ollama", engine)),
         patch("openjarvis.intelligence.register_builtin_models"),
     )
 
@@ -166,7 +166,7 @@ class TestChatPickerIntegration:
         cfg.intelligence.default_model = "gpt-4o-mini"
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=cfg),
-            patch("openjarvis.engine.get_engine", return_value=("cloud", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("cloud", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.cli._model_switch.tty_wants_model_picker",
@@ -199,7 +199,7 @@ class TestChatPickerIntegration:
         cfg.intelligence.default_model = "gpt-4o-mini"
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=cfg),
-            patch("openjarvis.engine.get_engine", return_value=("cloud", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("cloud", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.cli._model_switch.tty_wants_model_picker",
@@ -223,7 +223,7 @@ class TestChatPickerIntegration:
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=cfg),
             patch(
-                "openjarvis.engine.get_engine",
+                "openjarvis.engine.resolve_engine",
                 return_value=("[bold]engine[/bold]", engine),
             ),
             patch("openjarvis.intelligence.register_builtin_models"),

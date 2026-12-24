@@ -431,6 +431,8 @@ class DigestCollectTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="digest_collect",
+            required_capabilities=["memory:read",
+"network:fetch"],
             description=(
                 "Fetch recent data from configured connectors (email, calendar, "
                 "health, tasks, etc.) and return a structured, human-readable "

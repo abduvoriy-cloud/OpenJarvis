@@ -62,6 +62,39 @@ def test_config_default_is_empty() -> None:
     assert JarvisConfig().security.allowed_dirs == []
 
 
+def test_read_anywhere_defaults_to_off() -> None:
+    assert JarvisConfig().security.allow_read_anywhere is False
+
+
+@pytest.mark.parametrize(
+    "tool_name", ["file_write", "apply_patch", "browser_screenshot"]
+)
+def test_read_anywhere_is_never_forwarded_to_write_tools(tool_name) -> None:
+    """The opt-in is read-only; write-side tools must stay fail-closed."""
+    from openjarvis.tools._paths import file_tool_kwargs
+
+    cfg = JarvisConfig()
+    cfg.security.allowed_dirs = []
+    cfg.security.allow_read_anywhere = True
+
+    kwargs = file_tool_kwargs(tool_name, cfg)
+
+    assert kwargs == {"allowed_dirs": []}
+    assert "allow_read_anywhere" not in kwargs
+
+
+def test_file_tool_kwargs_forward_read_anywhere_for_file_read() -> None:
+    from openjarvis.tools._paths import file_tool_kwargs
+
+    cfg = JarvisConfig()
+    cfg.security.allow_read_anywhere = True
+
+    assert file_tool_kwargs("file_read", cfg) == {
+        "allowed_dirs": [],
+        "allow_read_anywhere": True,
+    }
+
+
 def test_config_allowed_dirs_restricts_file_read(tmp_path, monkeypatch) -> None:
     inside = tmp_path / "ok"
     inside.mkdir()

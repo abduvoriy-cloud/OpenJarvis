@@ -98,7 +98,10 @@ class TestConnect:
     def test_connect_with_creds(self):
         ch = _make_channel()
         ch.connect()
-        assert ch.status() == ChannelStatus.CONNECTED
+        # SendBlue has no inbound webhook in this adapter: credentials are
+        # enough to send, never enough to receive.
+        assert ch.status() == ChannelStatus.SEND_ONLY
+        assert "outbound only" in ch.status_reason()
 
     def test_disconnect(self):
         ch = _make_channel()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -9,7 +10,8 @@ from pathlib import Path
 from typing import Any, List, Optional
 
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._paths import resolve_allowed_dirs
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
@@ -201,8 +203,13 @@ class ApplyPatchTool(BaseTool):
         ]
 
     def _is_path_allowed(self, path: Path) -> bool:
+        """Return ``True`` only when *path* is inside an allowed directory.
+
+        An empty allow-list denies every path. A patch is a write, so an unset
+        policy must never be read as "anywhere on disk".
+        """
         if not self._allowed_dirs:
-            return True
+            return False
         resolved = path.resolve()
         return any(
             resolved == d or resolved.is_relative_to(d) for d in self._allowed_dirs
@@ -235,6 +242,13 @@ class ApplyPatchTool(BaseTool):
                         "type": "boolean",
                         "description": (
                             "Create a .bak backup before applying (default: true)."
+                        ),
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "description": (
+                            "Preview the patched result as a unified diff and"
+                            " write nothing. Default: false."
                         ),
                     },
                 },
@@ -290,6 +304,16 @@ class ApplyPatchTool(BaseTool):
             )
 
         path = path.resolve()
+        if not self._allowed_dirs:
+            return ToolResult(
+                tool_name="apply_patch",
+                content=(
+                    "Access denied: no allowed directories are configured. "
+                    "Add at least one directory to [security] allowed_dirs to "
+                    "enable file patches."
+                ),
+                success=False,
+            )
         if not self._is_path_allowed(path):
             return ToolResult(
                 tool_name="apply_patch",
@@ -349,6 +373,25 @@ class ApplyPatchTool(BaseTool):
                 success=False,
             )
 
+        # Preview: the patch was parsed and applied to the old text in memory,
+        # which is exactly the change the caller wants to see. Nothing below
+        # this point has touched the filesystem yet.
+        if params.get("dry_run") is True:
+            from openjarvis.tools._diff_preview import preview_result
+
+            summary, preview_metadata = preview_result(
+                label=str(path),
+                before=original,
+                after=patched,
+                would_create=not file_existed,
+            )
+            return ToolResult(
+                tool_name="apply_patch",
+                content=summary,
+                success=True,
+                metadata=preview_metadata,
+            )
+
         # Backup (only if file existed previously)
         backup = params.get("backup", True)
         backup_path: Optional[str] = None
@@ -393,12 +436,87 @@ class ApplyPatchTool(BaseTool):
         if backup_path:
             metadata["backup_path"] = backup_path
 
+        # Identity + digest of exactly what this call wrote, so the verifier can
+        # re-open the file later and prove the bytes on disk are its own output
+        # rather than something a different writer put there.
+        try:
+            stat_result = path.stat()
+            metadata["_verification_identity"] = [
+                stat_result.st_dev,
+                stat_result.st_ino,
+                stat_result.st_size,
+            ]
+            metadata["_verification_sha256"] = hashlib.sha256(
+                patched.encode("utf-8")
+            ).hexdigest()
+        except OSError:
+            metadata["_verification_identity"] = None
+            metadata["_verification_sha256"] = None
+
         return ToolResult(
             tool_name="apply_patch",
             content=f"Patch applied successfully ({len(hunks)} hunk(s)).",
             success=True,
             metadata=metadata,
         )
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Re-read the patched file and compare it with what this call wrote.
+
+        Independent of the write path: it stats and hashes the file again, so a
+        silent truncation, a write to a different file, or a concurrent rewrite
+        all resolve to ``verification_failed`` rather than trusting the tool's
+        own success flag.
+        """
+        if result.metadata.get("preview") is True:
+            # A preview writes nothing; there is no effect to read back.
+            return VerificationResult()
+        path_value = result.metadata.get("path")
+        expected_sha = result.metadata.get("_verification_sha256")
+        identity = result.metadata.get("_verification_identity")
+        matched = False
+
+        if (
+            isinstance(path_value, str)
+            and isinstance(expected_sha, str)
+            and isinstance(identity, list)
+        ):
+            try:
+                path = Path(path_value)
+                stat_result = path.stat()
+                same_file = (
+                    stat_result.st_dev,
+                    stat_result.st_ino,
+                    stat_result.st_size,
+                ) == tuple(identity)
+                data = path.read_bytes()
+                matched = (
+                    same_file
+                    and hashlib.sha256(data).hexdigest() == expected_sha
+                )
+            except (OSError, ValueError):
+                matched = False
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="apply_patch.read_back",
+            evidence={"content_read_back_matched": matched},
+        )
+
+
+_register_builtin_verifier_safely(
+    ApplyPatchTool,
+    "verify",
+    "apply_patch.read_back",
+)
 
 
 __all__ = ["ApplyPatchTool"]

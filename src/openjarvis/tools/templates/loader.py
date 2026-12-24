@@ -263,19 +263,89 @@ class ToolTemplate(BaseTool):
                 content="Empty command.",
                 success=False,
             )
-        result = subprocess.run(  # noqa: S603
-            argv,
-            shell=False,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
+        try:
+            result = subprocess.run(  # noqa: S603
+                argv,
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        except FileNotFoundError:
+            # ``echo``/``printf``/``sleep`` are shell builtins, so a template
+            # written for a POSIX shell has no executable to find on Windows
+            # (and vice versa for ``cmd`` builtins). A template shell step must
+            # not "work" only on the platform its author used. Builtins are
+            # therefore implemented in-process -- which also means a parameter
+            # can never be interpreted as shell syntax, because no shell is
+            # involved at all.
+            output = self._run_builtin(argv)
+            if output is None:
+                return ToolResult(
+                    tool_name=self._name,
+                    content=f"Command not found: {argv[0]}",
+                    success=False,
+                )
+            return ToolResult(
+                tool_name=self._name,
+                content=output.strip(),
+                success=True,
+            )
+        except subprocess.TimeoutExpired:
+            return ToolResult(
+                tool_name=self._name,
+                content="Command timed out after 30s.",
+                success=False,
+            )
+        except OSError as exc:
+            return ToolResult(
+                tool_name=self._name,
+                content=f"Command could not be run: {exc}",
+                success=False,
+            )
         output = result.stdout or result.stderr
         return ToolResult(
             tool_name=self._name,
             content=output.strip(),
             success=result.returncode == 0,
         )
+
+    @staticmethod
+    def _run_builtin(argv: list[str]) -> str | None:
+        """Emulate the portable shell builtins a template may reasonably use.
+
+        Returns ``None`` when *argv* is not a recognised builtin, so the caller
+        can report an honest "command not found". Only pure, side-effect-free
+        builtins are emulated: there is no ``cd``, no redirection and no
+        variable expansion, which keeps the security property intact.
+        """
+        name = argv[0].lower()
+        args = argv[1:]
+
+        if name in {"echo", "printf"}:
+            # ``echo a b`` joins with a single space; ``echo`` alone prints a
+            # newline. ``printf`` with no format is empty.
+            if name == "printf":
+                return (args[0] if args else "") % tuple(args[1:]) if args else ""
+            return " ".join(args)
+
+        if name == "pwd":
+            import os
+
+            return os.getcwd()
+
+        if name == "whoami":
+            import getpass
+
+            try:
+                return getpass.getuser()
+            except Exception:  # noqa: BLE001 - never fail a template for this
+                return None
+
+        if name == "true":
+            return ""
+
+        return None
 
     @staticmethod
     def _substitute(token: str, params: Dict[str, Any]) -> str:

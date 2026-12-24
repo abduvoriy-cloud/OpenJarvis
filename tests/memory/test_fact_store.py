@@ -165,15 +165,26 @@ def test_concurrent_instances_do_not_lose_writes(tmp_path):
     filename lets concurrent flushes interleave into the same temp file
     before either ``os.replace()`` runs. Hammer the same file from several
     instances at once and confirm every write survives.
+
+    A worker exception is re-raised here on purpose. A thread that dies halfway
+    through also loses its remaining writes, and an exception inside a thread is
+    invisible to the parent: without this, a store that *refused* to write
+    (``_replace_with_retry`` giving up under heavy load) was indistinguishable
+    from one that silently dropped data. The assertion then named the wrong
+    cause.
     """
     path = tmp_path / "facts.jsonl"
     n_workers = 8
     n_per_worker = 15
+    failures: list[BaseException] = []
 
     def worker(worker_id: int) -> None:
-        store = LocalFactStore(path)
-        for j in range(n_per_worker):
-            store.add(f"fact-{worker_id}-{j}")
+        try:
+            store = LocalFactStore(path)
+            for j in range(n_per_worker):
+                store.add(f"fact-{worker_id}-{j}")
+        except BaseException as exc:  # noqa: BLE001 - surfaced to the parent
+            failures.append(exc)
 
     threads = [threading.Thread(target=worker, args=(i,)) for i in range(n_workers)]
     for t in threads:
@@ -181,6 +192,11 @@ def test_concurrent_instances_do_not_lose_writes(tmp_path):
     for t in threads:
         t.join(timeout=30)
         assert not t.is_alive(), "worker thread hung"
+
+    if failures:
+        raise AssertionError(
+            f"{len(failures)} worker(s) raised instead of finishing: {failures!r}"
+        )
 
     final = LocalFactStore(path)
     assert final.count() == n_workers * n_per_worker
@@ -571,3 +587,112 @@ def test_load_configured_facts_skips_disabled_memory():
     config = SimpleNamespace(memory=SimpleNamespace(enabled=False))
 
     assert load_configured_facts(config) == []
+
+
+# ---------------------------------------------------------------------------
+# Windows swap-in races
+# ---------------------------------------------------------------------------
+#
+# ``_flush`` publishes new contents with ``os.replace``. On Windows that rename
+# fails with WinError 5/32 while *any* other handle has the destination open,
+# and a reader that opens the target during the swap gets ``PermissionError``.
+# The race tests above hammer this through real processes, which makes them
+# timing-dependent (~50% failure before the retries). These two drive the
+# window deterministically by patching the primitives instead.
+
+
+def test_flush_survives_a_transient_replace_permission_error(tmp_path, monkeypatch):
+    path = tmp_path / "flushed.jsonl"
+    store = LocalFactStore(path)
+    store.add("first fact")
+
+    real_replace = __import__("os").replace
+    calls = {"n": 0}
+
+    def flaky_replace(src, dst):
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            raise PermissionError(13, "Access is denied")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr("os.replace", flaky_replace)
+
+    assert store.add("second fact") is True
+    assert calls["n"] == 4, "the retry must keep trying past the transient errors"
+    # The write really landed: a fresh store sees both facts.
+    assert [f.text for f in LocalFactStore(path).list()] == ["first fact", "second fact"]
+
+
+def test_load_survives_a_transient_read_permission_error(tmp_path, monkeypatch):
+    path = tmp_path / "load.jsonl"
+    LocalFactStore(path).add("persisted")
+
+    real_read_text = Path.read_text
+    calls = {"n": 0}
+
+    def flaky_read_text(self, *args, **kwargs):
+        if self == path:
+            calls["n"] += 1
+            if calls["n"] <= 3:
+                raise PermissionError(13, "Access is denied")
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", flaky_read_text)
+
+    store = LocalFactStore(path)
+    assert [f.text for f in store.list()] == ["persisted"]
+    assert calls["n"] >= 4
+
+
+def test_persistent_replace_error_is_not_swallowed(tmp_path, monkeypatch):
+    """A real, permanent failure must still surface — the retry is bounded."""
+    path = tmp_path / "locked.jsonl"
+    store = LocalFactStore(path)
+
+    def always_denied(src, dst):
+        raise PermissionError(13, "Access is denied")
+
+    monkeypatch.setattr("os.replace", always_denied)
+
+    with pytest.raises(PermissionError):
+        store.add("never lands")
+
+
+def test_read_retries_a_disappearing_file_after_a_permission_error(
+    tmp_path, monkeypatch
+):
+    """A swap-in can briefly leave the target absent; that is not "no facts".
+
+    ``os.replace`` removes the destination name before publishing the new file.
+    A reader that already hit ``PermissionError`` has proof a swap is in
+    flight, so a momentary ``FileNotFoundError`` must be retried. Returning
+    ``None`` there made ``_load`` see an empty store, and the next write would
+    persist that truncation — silent loss of all memory.
+    """
+    path = tmp_path / "swapping.jsonl"
+    LocalFactStore(path).add("survives the swap")
+
+    real_read_text = Path.read_text
+    calls = {"n": 0}
+
+    def flaky_read_text(self, *args, **kwargs):
+        if self == path:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise PermissionError(13, "Access is denied")
+            if calls["n"] in (2, 3):
+                raise FileNotFoundError(2, "No such file or directory")
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", flaky_read_text)
+
+    store = LocalFactStore(path)
+    assert [f.text for f in store.list()] == ["survives the swap"]
+    assert calls["n"] >= 4
+
+
+def test_genuinely_absent_file_still_reads_as_empty(tmp_path):
+    """The retry must not turn "never stored anything" into a hang or an error."""
+    store = LocalFactStore(tmp_path / "absent.jsonl")
+    assert store.list() == []
+    assert store.count() == 0

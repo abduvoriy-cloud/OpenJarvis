@@ -5,7 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 import uuid
-from typing import Any, Dict, Iterable
+from typing import Any, Dict, Iterable, Optional
 
 
 def _accepts_kwarg(agent_cls: Any, name: str) -> bool:
@@ -26,6 +26,9 @@ def agent_security_kwargs(
     capability_policy: Any = None,
     rate_limiter: Any = None,
     agent_id: str = "",
+    confirm_callback: Any = None,
+    interactive: Optional[bool] = None,
+    enforce_confirmation: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """Build supported tool-security kwargs for an agent constructor.
 
@@ -47,6 +50,9 @@ def agent_security_kwargs(
         "capability_policy": capability_policy,
         "rate_limiter": rate_limiter,
         "agent_id": agent_id,
+        "confirm_callback": confirm_callback,
+        "interactive": interactive,
+        "enforce_confirmation": enforce_confirmation,
     }
     return {
         name: value

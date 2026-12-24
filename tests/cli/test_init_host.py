@@ -115,3 +115,82 @@ class TestGenerateTomlHost:
             hw, engine="ollama", host="http://remote:11434"
         )
         assert "http://remote:11434" in toml_str
+
+
+def test_generated_configs_default_to_the_planning_agent() -> None:
+    """``jarvis init`` must produce configs whose default path is the coordinator."""
+    from openjarvis.core.config import (
+        DEFAULT_AGENT_TOOLS,
+        HardwareInfo,
+        generate_default_toml,
+        generate_minimal_toml,
+        load_config,
+    )
+
+    hw = HardwareInfo()
+    default = generate_default_toml(hw, engine="ollama")
+    minimal = generate_minimal_toml(hw, engine="ollama")
+
+    assert 'default_agent = "jarvis"' in default
+    assert 'default_agent = "jarvis"' in minimal
+    # The generated file is valid TOML and parses back to the same defaults.
+    parsed = None
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "config.toml"
+        path.write_text(default, encoding="utf-8")
+        parsed = load_config(path)
+    assert parsed.agent.default_agent == "jarvis"
+    assert parsed.server.agent == "jarvis"
+
+
+def test_generated_tool_allowlist_is_safe_by_default() -> None:
+    """Read-only tools on; code execution stays opt-in and confirmation-gated."""
+    import tempfile
+    from pathlib import Path
+
+    from openjarvis.core.config import (
+        DEFAULT_AGENT_TOOLS,
+        HardwareInfo,
+        generate_default_toml,
+        generate_minimal_toml,
+        load_config,
+    )
+
+    hw = HardwareInfo()
+    for toml_str in (
+        generate_default_toml(hw, engine="ollama"),
+        generate_minimal_toml(hw, engine="ollama"),
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.toml"
+            path.write_text(toml_str, encoding="utf-8")
+            parsed = load_config(path)
+        # Assert on the setting, not on the comment that explains why the
+        # dangerous tools are absent. ``tools.enabled`` is stored as a
+        # comma-separated string, so compare the names it resolves to.
+        assert tuple(parsed.tools.enabled.split(",")) == DEFAULT_AGENT_TOOLS
+        assert "shell_exec" not in parsed.tools.enabled
+        assert "code_interpreter" not in parsed.tools.enabled
+
+
+def test_minimal_config_does_not_enable_code_execution() -> None:
+    """Comments may name the gated tools; the enabled list must not."""
+    from openjarvis.core.config import (
+        HardwareInfo,
+        generate_minimal_toml,
+        load_config,
+    )
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "config.toml"
+        path.write_text(
+            generate_minimal_toml(HardwareInfo(), engine="ollama"), encoding="utf-8"
+        )
+        parsed = load_config(path)
+    assert "shell_exec" not in parsed.tools.enabled
+    assert "code_interpreter" not in parsed.tools.enabled

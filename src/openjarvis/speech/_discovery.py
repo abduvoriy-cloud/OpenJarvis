@@ -35,6 +35,9 @@ def _create_backend(
                 model_size=config.speech.model,
                 device=config.speech.device,
                 compute_type=config.speech.compute_type,
+                beam_size=getattr(config.speech, "beam_size", 1),
+                hotwords=getattr(config.speech, "hotwords", ""),
+                vad_filter=bool(getattr(config.speech, "vad_filter", False)),
             )
         elif key == "openai":
             api_key = os.environ.get("OPENAI_API_KEY", "")
@@ -74,6 +77,43 @@ def get_speech_backend(config: "JarvisConfig") -> Optional["SpeechBackend"]:
 
     # Auto-discovery: try each in priority order
     for key in DISCOVERY_ORDER:
+        backend = _create_backend(key, config)
+        if backend is None:
+            continue
+        try:
+            if backend.health():
+                return backend
+        except Exception:
+            continue
+
+    return None
+
+
+def get_local_speech_backend(
+    config: "JarvisConfig",
+) -> Optional["SpeechBackend"]:
+    """Resolve an **on-device** speech backend, ignoring ``speech.backend``.
+
+    A caller that asks for local transcription is making a privacy decision, so
+    ``config.speech.backend = "deepgram"`` must not silently route its audio to
+    the cloud. Only backends that declare ``is_local`` are considered; a
+    backend that does not declare it is treated as remote, which fails closed.
+    """
+    import openjarvis.speech  # noqa: F401 - trigger registration
+    from openjarvis.core.registry import SpeechRegistry
+
+    # Start from the configured key when it is itself local, then the priority
+    # order, so one local backend can be preferred over another.
+    candidates: list[str] = []
+    configured = getattr(getattr(config, "speech", None), "backend", "auto")
+    if configured and configured != "auto":
+        candidates.append(configured)
+    candidates.extend(key for key in DISCOVERY_ORDER if key not in candidates)
+
+    for key in candidates:
+        cls = SpeechRegistry.get(key) if SpeechRegistry.contains(key) else None
+        if cls is None or not getattr(cls, "is_local", False):
+            continue
         backend = _create_backend(key, config)
         if backend is None:
             continue

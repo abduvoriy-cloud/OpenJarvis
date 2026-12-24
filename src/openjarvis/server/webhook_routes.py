@@ -12,6 +12,13 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 from starlette.responses import PlainTextResponse
 
+from openjarvis.channels.turn import (
+    ChannelTurnError,
+    channel_failure_reply,
+    fence_untrusted,
+    publish_channel_exchange,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -80,6 +87,47 @@ def _format_for_sms(text: str) -> str:
     # Collapse excessive blank lines
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
+
+
+def _deliver_channel_reply(
+    active_bridge: Any,
+    channel_type: str,
+    destination: str,
+    reply: str,
+) -> bool:
+    """Send an agent reply back through the matching adapter.
+
+    ``handle_incoming`` returns the agent's text; discarding it (as the
+    BlueBubbles and WhatsApp handlers used to) means the sender gets nothing.
+    This routes it through the adapter registered for *channel_type*, and
+    reports honestly when no such adapter is configured instead of pretending
+    the reply was delivered.
+    """
+    if not active_bridge or not reply or not destination:
+        return False
+    send_to = getattr(active_bridge, "send_to", None)
+    try:
+        if callable(send_to):
+            return bool(send_to(channel_type, destination, reply))
+        return bool(
+            active_bridge.send(
+                channel_type,
+                reply,
+                destination=destination,
+            )
+        )
+    except TypeError:
+        # Older bridge without ``destination``: fall back to the type label.
+        try:
+            return bool(active_bridge.send(channel_type, reply))
+        except Exception:  # noqa: BLE001 - reply delivery is best effort
+            logger.exception(
+                "Failed to deliver %s reply to %s", channel_type, destination
+            )
+            return False
+    except Exception:  # noqa: BLE001 - reply delivery is best effort
+        logger.exception("Failed to deliver %s reply to %s", channel_type, destination)
+        return False
 
 
 def create_webhook_router(
@@ -186,7 +234,9 @@ def create_webhook_router(
                     from_number,
                     body,
                     "twilio",
+                    metadata={"message_id": params.get("MessageSid", "")},
                     max_length=1600,
+                    conversation_id=from_number,
                 )
             else:
                 # Direct agent fallback
@@ -226,10 +276,33 @@ def create_webhook_router(
                             agent_id="server:webhook:twilio",
                             max_turns=5,
                         )
-                        result = agent.run(body)
-                        response = result.content or ""
+                        from openjarvis.core.execution import (
+                            new_task_id,
+                            operation_context,
+                        )
+
+                        fenced = fence_untrusted(body)
+                        with operation_context(task_id=new_task_id()):
+                            result = agent.run(fenced.query)
+                        response = str(result.content or "").strip()
+                        if not response:
+                            raise ChannelTurnError(
+                                "the research agent returned no reply"
+                            )
+                        publish_channel_exchange(
+                            getattr(request.app.state, "bus", None),
+                            fenced.raw,
+                            response,
+                            channel="twilio",
+                        )
+                except ChannelTurnError as _exc:
+                    logger.warning("Twilio agent reply failed: %s", _exc)
+                    response = channel_failure_reply("twilio", reason=str(_exc))
                 except Exception as _exc:
-                    response = f"Error: {_exc}"
+                    logger.exception("Twilio agent reply failed")
+                    response = channel_failure_reply(
+                        "twilio", reason=type(_exc).__name__
+                    )
 
             # Send response via Twilio
             if response and twilio_client and twilio_from:
@@ -285,14 +358,30 @@ def create_webhook_router(
         sender = handle.get("address", "")
         text = data.get("text", "")
 
-        task = asyncio.create_task(
-            asyncio.to_thread(
-                bridge.handle_incoming,
+        active_bridge = bridge or getattr(
+            request.app.state,
+            "channel_bridge",
+            None,
+        )
+        if active_bridge is None or not sender or not text:
+            return Response("OK", status_code=200)
+
+        def _handle_bluebubbles() -> None:
+            response = active_bridge.handle_incoming(
                 sender,
                 text,
                 "bluebubbles",
+                metadata={"message_id": data.get("guid", "")},
+                conversation_id=sender,
             )
-        )
+            _deliver_channel_reply(
+                active_bridge,
+                "bluebubbles",
+                sender,
+                _format_for_sms(response),
+            )
+
+        task = asyncio.create_task(asyncio.to_thread(_handle_bluebubbles))
         task.add_done_callback(_log_task_exception)
 
         return Response("OK", status_code=200)
@@ -338,6 +427,11 @@ def create_webhook_router(
             return Response("Invalid signature", status_code=403)
 
         payload = json.loads(body_bytes)
+        active_bridge = bridge or getattr(
+            request.app.state,
+            "channel_bridge",
+            None,
+        )
         for entry in payload.get("entry", []):
             for change in entry.get("changes", []):
                 value = change.get("value", {})
@@ -346,15 +440,31 @@ def create_webhook_router(
                         continue
                     sender = message.get("from", "")
                     text = message.get("text", {}).get("body", "")
+                    if not sender or not text or active_bridge is None:
+                        continue
 
-                    task = asyncio.create_task(
-                        asyncio.to_thread(
-                            bridge.handle_incoming,
-                            sender,
-                            text,
+                    message_id = message.get("id", "")
+
+                    def _handle_whatsapp(
+                        _sender: str = sender,
+                        _text: str = text,
+                        _message_id: str = message_id,
+                    ) -> None:
+                        response = active_bridge.handle_incoming(
+                            _sender,
+                            _text,
                             "whatsapp",
+                            metadata={"message_id": _message_id},
+                            conversation_id=_sender,
                         )
-                    )
+                        _deliver_channel_reply(
+                            active_bridge,
+                            "whatsapp",
+                            _sender,
+                            _format_for_sms(response),
+                        )
+
+                    task = asyncio.create_task(asyncio.to_thread(_handle_whatsapp))
                     task.add_done_callback(_log_task_exception)
 
         return Response("OK", status_code=200)
@@ -448,7 +558,16 @@ def create_webhook_router(
 
             try:
                 response = active_bridge.handle_incoming(
-                    from_number, content, "sendblue"
+                    from_number,
+                    content,
+                    "sendblue",
+                    metadata={
+                        "message_id": payload.get(
+                            "message_handle",
+                            payload.get("message_id", ""),
+                        )
+                    },
+                    conversation_id=from_number,
                 )
             finally:
                 done_event.set()

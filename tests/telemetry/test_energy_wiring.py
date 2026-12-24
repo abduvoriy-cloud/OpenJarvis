@@ -158,7 +158,7 @@ class TestCliAskWiring:
         engine = _mock_engine()
         monkeypatch.setattr(
             _ask_mod,
-            "get_engine",
+            "resolve_engine",
             lambda *a, **kw: ("mock", engine),
         )
         monkeypatch.setattr(
@@ -341,7 +341,7 @@ class TestSdkWiring:
         engine = _mock_engine()
         cfg = JarvisConfig()
         with patch(
-            "openjarvis.sdk.get_engine",
+            "openjarvis.sdk.resolve_engine",
             return_value=("mock", engine),
         ):
             j = Jarvis(config=cfg, model="test-model")
@@ -359,7 +359,7 @@ class TestSdkWiring:
 
         with (
             patch(
-                "openjarvis.sdk.get_engine",
+                "openjarvis.sdk.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -382,7 +382,7 @@ class TestSdkWiring:
         cfg.telemetry.gpu_metrics = False
 
         with patch(
-            "openjarvis.sdk.get_engine",
+            "openjarvis.sdk.resolve_engine",
             return_value=("mock", engine),
         ):
             j = Jarvis(config=cfg, model="test-model")
@@ -400,7 +400,7 @@ class TestSdkWiring:
 
         with (
             patch(
-                "openjarvis.sdk.get_engine",
+                "openjarvis.sdk.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -432,7 +432,7 @@ class TestSdkWiring:
 
         with (
             patch(
-                "openjarvis.sdk.get_engine",
+                "openjarvis.sdk.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -457,7 +457,7 @@ class TestSdkWiring:
 
         with (
             patch(
-                "openjarvis.sdk.get_engine",
+                "openjarvis.sdk.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -601,7 +601,7 @@ class TestBenchWiring:
 
         with (
             patch(
-                "openjarvis.cli.bench_cmd.get_engine",
+                "openjarvis.cli.bench_cmd.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -641,7 +641,7 @@ class TestBenchWiring:
 
         with (
             patch(
-                "openjarvis.cli.bench_cmd.get_engine",
+                "openjarvis.cli.bench_cmd.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -675,7 +675,7 @@ class TestBenchWiring:
 
         with (
             patch(
-                "openjarvis.cli.bench_cmd.get_engine",
+                "openjarvis.cli.bench_cmd.resolve_engine",
                 return_value=("mock", engine),
             ),
             patch(
@@ -952,7 +952,7 @@ class TestEndToEndPipeline:
         monkeypatch.setattr(_ask_mod, "load_config", lambda: cfg)
         monkeypatch.setattr(
             _ask_mod,
-            "get_engine",
+            "resolve_engine",
             lambda *a, **kw: ("mock", engine),
         )
         monkeypatch.setattr(
@@ -1001,7 +1001,7 @@ class TestEndToEndPipeline:
         monkeypatch.setattr(_ask_mod, "load_config", lambda: cfg)
         monkeypatch.setattr(
             _ask_mod,
-            "get_engine",
+            "resolve_engine",
             lambda *a, **kw: ("mock", engine),
         )
         monkeypatch.setattr(

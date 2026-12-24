@@ -112,7 +112,9 @@ def test_speak_stops_without_fallback_when_a_later_chunk_fails(monkeypatch):
     )
 
     assert played == [b"Bom dia, senhor, tudo em ordem."]
-    assert discarded == []
+    # A failed synthesis drops the cached backend so the next reply can
+    # re-resolve instead of reusing one that just failed mid-reply.
+    assert discarded == [1]
     assert any("Voice playback stopped" in message for message in console.messages)
 
 

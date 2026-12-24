@@ -136,6 +136,14 @@ class TestToolTimeout:
     def test_repeated_timeouts_use_bounded_workers(self):
         """Timed-out calls must not create one live thread per invocation."""
 
+        # The tool blocks until this event is set. A plain ``sleep`` made the
+        # test depend on how fast 24 submissions completed: if any worker
+        # finished before the burst ended, a queue slot freed up and the call
+        # was never refused. Under ``-n auto`` that turned into a flake
+        # (observed once at 11,543 passed / 2 failed). Nothing can finish while
+        # the event is unset, so the pool saturates deterministically.
+        release = threading.Event()
+
         class BrieflyStuckTool(SlowTool):
             @property
             def spec(self) -> ToolSpec:
@@ -144,6 +152,10 @@ class TestToolTimeout:
                     description="test",
                     timeout_seconds=0.01,
                 )
+
+            def execute(self, **params) -> ToolResult:
+                release.wait(timeout=30.0)
+                return ToolResult(tool_name="slow_tool", content="Done", success=True)
 
         def live_tool_workers() -> set[threading.Thread]:
             return {
@@ -155,18 +167,23 @@ class TestToolTimeout:
         # Workers left by earlier tests may still be alive, so count only new ones.
         workers_before = live_tool_workers()
         executor = ToolExecutor([BrieflyStuckTool(delay=0.3)])
-        results = [
-            executor.execute(ToolCall(id=str(i), name="slow_tool", arguments="{}"))
-            for i in range(24)
-        ]
+        try:
+            results = [
+                executor.execute(ToolCall(id=str(i), name="slow_tool", arguments="{}"))
+                for i in range(24)
+            ]
 
-        workers = live_tool_workers() - workers_before
-        assert len(workers) <= _MAX_TOOL_WORKERS
-        # The pool is shared, so its total size is bounded even when leftover
-        # workers are already alive and the new-worker count above is zero.
-        assert len(live_tool_workers()) <= _MAX_TOOL_WORKERS
-        assert all(not result.success for result in results)
-        assert any("capacity is exhausted" in result.content for result in results)
+            workers = live_tool_workers() - workers_before
+            assert len(workers) <= _MAX_TOOL_WORKERS
+            # The pool is shared, so its total size is bounded even when leftover
+            # workers are already alive and the new-worker count above is zero.
+            assert len(live_tool_workers()) <= _MAX_TOOL_WORKERS
+            assert all(not result.success for result in results)
+            assert any("capacity is exhausted" in result.content for result in results)
+        finally:
+            # Let the blocked workers finish so later tests start from an idle
+            # pool instead of inheriting eight stuck threads.
+            release.set()
 
     def test_timed_out_tool_does_not_delay_process_exit(self):
         """A permanently blocked tool runs only on daemon workers."""
@@ -190,14 +207,28 @@ class BlockingTool(BaseTool):
 result = ToolExecutor([BlockingTool()]).execute(
     ToolCall(id="1", name="blocking", arguments="{}")
 )
-assert not result.success
+assert not result.success, "a blocked tool must report failure"
+workers = [t for t in threading.enumerate() if t.name.startswith("openjarvis-tool-")]
+assert workers, "no worker was left holding the blocked call"
+stuck = [t.name for t in workers if not t.daemon]
+assert not stuck, f"non-daemon workers would delay exit: {stuck}"
+print("ok")
 """
+        # Assert the mechanism (daemon workers) rather than an inner stopwatch.
+        # An inner timer was measured to be vacuous: the executor always
+        # dispatches off the caller's thread, so a blocking tool still returns
+        # to the caller in ~0.03 s. The property that matters is that nothing
+        # keeps the interpreter alive, which is checked directly above and by
+        # the process exiting at all. The outer bound is generous because it
+        # includes interpreter startup (~1.1 s idle, more on a loaded host);
+        # a genuinely stuck non-daemon worker never exits, so it still fails.
         completed = subprocess.run(
             [sys.executable, "-c", script],
             env=env,
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=60,
             check=False,
         )
         assert completed.returncode == 0, completed.stderr
+        assert "ok" in completed.stdout, completed.stdout

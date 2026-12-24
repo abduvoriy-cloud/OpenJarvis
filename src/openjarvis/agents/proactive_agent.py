@@ -8,8 +8,8 @@ Lifecycle per run
 2. Collect overnight data from connected sources via ``digest_collect``.
 3. Use the LLM to classify each item and propose actions with a tier + permission key.
 4. For each proposed action:
-   - TRIVIAL tier          → queue + immediately approve
-   - Known always_approve  → queue + immediately approve
+   - Trusted action minimum determines the lowest permissible tier.
+   - Known always_approve  → auto-approve only low/medium actions.
    - Known always_deny     → skip silently
    - Everything else       → queue as pending, notify user
 5. Execute all approved actions via ``execute_pending_actions``.
@@ -39,6 +39,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import datetime
+from email.utils import parseaddr
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -50,10 +51,12 @@ from openjarvis.core.types import Message, Role, ToolCall
 from openjarvis.tools.approval_store import (
     DECISION_ALWAYS_APPROVE,
     DECISION_ALWAYS_DENY,
-    STATUS_APPROVED,
+    TIER_HIGH,
+    TIER_LOW,
     TIER_MEDIUM,
     TIER_TRIVIAL,
     ApprovalStore,
+    PermissionRule,
 )
 from openjarvis.tools.proactive_tools import get_store
 
@@ -65,6 +68,126 @@ _PROACTIVE_CRON_PROMPT = (
 )
 _PROACTIVE_TASK_KEY = "proactive-daily"
 _PROACTIVE_TASK_KEY_FIELD = "openjarvis_task_key"
+
+_TIER_ORDER = {
+    TIER_TRIVIAL: 0,
+    TIER_LOW: 1,
+    TIER_MEDIUM: 2,
+    TIER_HIGH: 3,
+}
+_ACTION_MINIMUM_TIERS = {
+    "email_delete": TIER_HIGH,
+    "email_archive": TIER_LOW,
+    "sms_send": TIER_HIGH,
+    "sms_draft_reply": TIER_LOW,
+    "calendar_decline": TIER_HIGH,
+    "calendar_accept": TIER_HIGH,
+}
+
+
+def _trusted_action_tier(action_type: str, proposed_tier: Any) -> str:
+    """Apply the trusted action minimum; proposals may only increase it."""
+    minimum = _ACTION_MINIMUM_TIERS.get(action_type)
+    if minimum is None:
+        return TIER_HIGH
+    requested = (
+        proposed_tier
+        if isinstance(proposed_tier, str) and proposed_tier in _TIER_ORDER
+        else TIER_HIGH
+    )
+    return max((minimum, requested), key=_TIER_ORDER.__getitem__)
+
+
+def _may_auto_approve(
+    action_type: str,
+    tier: str,
+    permission_decision: Optional[str],
+) -> bool:
+    """Auto-approve only known, deterministically low-impact actions."""
+    if action_type not in _ACTION_MINIMUM_TIERS:
+        return False
+    if tier == TIER_TRIVIAL:
+        return _ACTION_MINIMUM_TIERS[action_type] == TIER_TRIVIAL
+    return tier in (TIER_LOW, TIER_MEDIUM) and (
+        permission_decision == DECISION_ALWAYS_APPROVE
+    )
+
+
+def _gmail_sender_address(
+    payload: Dict[str, Any],
+    digest_content: str,
+) -> Optional[str]:
+    """Resolve the sender only from the matching Gmail digest record."""
+    doc_id = payload.get("doc_id")
+    message_id = payload.get("message_id")
+    if (
+        not isinstance(doc_id, str)
+        or not isinstance(message_id, str)
+        or doc_id != f"gmail:{message_id}"
+    ):
+        return None
+
+    record_prefix = f"[gmail id={doc_id}] From: "
+    delimiter = ' — "'
+    for line in digest_content.splitlines():
+        if not line.startswith(record_prefix):
+            continue
+        remainder = line[len(record_prefix) :]
+        if remainder.count(delimiter) != 1:
+            return None
+        sender = remainder.split(delimiter, 1)[0].strip()
+        address = parseaddr(sender)[1]
+        if not address or address.count("@") != 1:
+            return None
+        local, domain = address.rsplit("@", 1)
+        if not local or not domain or any(char.isspace() for char in address):
+            return None
+        return address.casefold()
+    return None
+
+
+def _trusted_permission_key(
+    action_type: str,
+    payload: Dict[str, Any],
+    digest_content: str,
+) -> Optional[str]:
+    """Derive the existing action-pattern key from validated action scope."""
+    if not isinstance(payload, dict):
+        return None
+
+    if action_type in {"email_archive", "email_delete"}:
+        sender = _gmail_sender_address(payload, digest_content)
+        if sender is None:
+            return None
+        if action_type == "email_delete":
+            domain = sender.rsplit("@", 1)[1]
+            return f"{action_type}:domain:{domain}"
+        return f"{action_type}:from:{sender}"
+
+    if action_type in {"sms_send", "sms_draft_reply"}:
+        contact = payload.get("contact")
+        if not isinstance(contact, str) or not contact.strip():
+            return None
+        if action_type == "sms_draft_reply":
+            body = payload.get("body")
+            if not isinstance(body, str) or not body.strip():
+                return None
+        return f"{action_type}:contact:{contact.strip()}"
+
+    return None
+
+
+def _lookup_action_permission(
+    store: ApprovalStore,
+    action_type: str,
+    payload: Dict[str, Any],
+    digest_content: str,
+) -> tuple[Optional[str], Optional[PermissionRule]]:
+    key = _trusted_permission_key(action_type, payload, digest_content)
+    if key is None:
+        return None, None
+    return key, store.get_permission(key)
+
 
 _SYSTEM_PROMPT = """You are a proactive personal assistant agent. You have already collected
 data from the user's connected sources (email, messages, calendar). Your job is to:
@@ -88,9 +211,10 @@ Each action object must have these fields:
       - For sms actions: contact (phone/email), body (the message text)
       - For calendar actions: event_id (the part after ``gcalendar:`` in
         the digest's ``id=...``) and calendar_id (default "primary")
-  - permission_key: pattern string like "email_delete:domain:noreply.github.com"
   - tier: one of trivial | low | medium | high
   - reasoning: one sentence why
+
+Do not provide a permission key; it is derived from the validated action scope.
 
 Tier guidance:
   trivial — read-only or categorization only, no external effect
@@ -120,7 +244,6 @@ invite (use exactly this shape; substitute real ids from the digest):
     "action_type": "email_archive",
     "description": "Archive Substack newsletter from on+stories@substack.com",
     "payload": {"doc_id": "gmail:18f9...", "message_id": "18f9..."},
-    "permission_key": "email_archive:from:on+stories@substack.com",
     "tier": "low",
     "reasoning": "Routine newsletter — safe to archive."
   },
@@ -128,7 +251,6 @@ invite (use exactly this shape; substitute real ids from the digest):
     "action_type": "email_delete",
     "description": "Delete Wells Fargo marketing email",
     "payload": {"doc_id": "gmail:18fa...", "message_id": "18fa..."},
-    "permission_key": "email_delete:from:wf.com",
     "tier": "low",
     "reasoning": "Marketing email, user already has account."
   }
@@ -464,16 +586,27 @@ class ProactiveAgent(ToolUsingAgent):
 
         for item in proposed:
             action_type = item.get("action_type", "")
-            tier = item.get("tier", TIER_MEDIUM)
-            permission_key = item.get("permission_key", f"{action_type}:default")
+            if not isinstance(action_type, str):
+                logger.warning("Ignoring proactive proposal with invalid action type")
+                continue
+            action_type = action_type.strip()
+            tier = _trusted_action_tier(action_type, item.get("tier", TIER_MEDIUM))
             description = item.get("description", "")
             payload = item.get("payload", {})
 
             if not action_type or action_type == "no_action":
                 continue
 
-            # Check remembered permission first
-            rule = store.get_permission(permission_key)
+            # Unknown actions are queued at the highest tier and cannot use
+            # permission memory for automatic approval.
+            permission_key, rule = _lookup_action_permission(
+                store,
+                action_type,
+                payload,
+                collect_result.content,
+            )
+            if permission_key is None:
+                permission_key = f"{action_type}:unscoped"
             if rule and rule.decision == DECISION_ALWAYS_DENY:
                 continue
 
@@ -486,11 +619,16 @@ class ProactiveAgent(ToolUsingAgent):
                 tier=tier,
             )
 
-            if tier == TIER_TRIVIAL or (
-                rule and rule.decision == DECISION_ALWAYS_APPROVE
+            if _may_auto_approve(
+                action_type,
+                tier,
+                rule.decision if rule else None,
             ):
-                store.update_status(action.id, STATUS_APPROVED)
-                auto_approve_ids.append(action.id)
+                decided = store.decide(
+                    action.id, True, actor="proactive_auto"
+                )
+                if decided is not None:
+                    auto_approve_ids.append(action.id)
             else:
                 pending_actions.append(action)
 
@@ -525,7 +663,7 @@ class ProactiveAgent(ToolUsingAgent):
             )
             self._executor.execute(send_call)
             for action in pending_actions:
-                store.update_status(action.id, action.status, notification_sent=True)
+                store.mark_notification_sent(action.id)
 
         self._emit_turn_end(turns=1)
         return AgentResult(

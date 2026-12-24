@@ -38,7 +38,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import tempfile
 import time
@@ -163,7 +162,11 @@ def _rewrite_testbed_paths(command: str, workdir: Path) -> str:
         new = f"cd {wd}"
     # Replace any other /testbed path references (word-boundary so we don't
     # clobber e.g. /testbedrock).
-    new = re.sub(r"/testbed(?=/|\b)", wd, new)
+    # A callable replacement is required: the literal replacement string is
+    # escape-processed, and a Windows workdir such as ``C:\Users\...`` contains
+    # ``\U``, which raises ``re.error: bad escape \U`` and aborted every command
+    # that mentioned /testbed.
+    new = re.sub(r"/testbed(?=/|\b)", lambda _match: wd, new)
     return new
 
 
@@ -248,16 +251,16 @@ def _run_bash(
     except subprocess.TimeoutExpired:
         # Kill the whole process group so backgrounded grandchildren can't
         # keep the stdout/stderr pipe open and deadlock the drain below.
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(proc.pid, sig)
-            except (ProcessLookupError, PermissionError):
-                break
-            try:
-                proc.wait(timeout=5)
-                break
-            except subprocess.TimeoutExpired:
-                continue
+        # ``os.killpg``/``signal.SIGKILL`` do not exist on Windows, and the
+        # AttributeError used to escape this handler instead of TimeoutExpired
+        # — leaving the child alive and the pipes open.
+        from openjarvis.core.utils import kill_process_group
+
+        kill_process_group(proc.pid)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
         try:
             stdout_b, stderr_b = proc.communicate(timeout=10)
         except subprocess.TimeoutExpired:

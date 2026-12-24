@@ -16,7 +16,13 @@ from openjarvis.engine._base import (
     looks_like_context_length_error,
     messages_to_dicts,
 )
-from openjarvis.engine._discovery import discover_engines, discover_models, get_engine
+from openjarvis.engine._discovery import (
+    EngineResolution,
+    discover_engines,
+    discover_models,
+    get_engine,
+    resolve_engine,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +47,12 @@ _register_optional_engines()
 __all__ = [
     "EngineConnectionError",
     "EngineContextLengthError",
+    "EngineResolution",
     "InferenceEngine",
     "discover_engines",
     "discover_models",
     "get_engine",
     "looks_like_context_length_error",
     "messages_to_dicts",
+    "resolve_engine",
 ]

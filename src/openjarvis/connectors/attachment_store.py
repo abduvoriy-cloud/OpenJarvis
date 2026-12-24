@@ -100,6 +100,11 @@ class AttachmentStore:
             import os
 
             os.chmod(blob_path, 0o600)
+            # Attachment bytes are user content. On Windows os.chmod does not
+            # restrict access, so apply the owner-only DACL too.
+            from openjarvis.security.file_utils import restrict_to_current_user
+
+            restrict_to_current_user(blob_path)
 
         # Upsert metadata row
         existing = self._conn.execute(

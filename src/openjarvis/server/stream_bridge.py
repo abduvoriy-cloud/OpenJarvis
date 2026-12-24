@@ -24,6 +24,7 @@ from openjarvis.server.models import (
     StreamChoice,
     UsageInfo,
 )
+from openjarvis.tools._stubs import ToolExecutor
 
 # EventTypes we subscribe to and their corresponding SSE event names
 _EVENT_MAP = {
@@ -36,6 +37,14 @@ _EVENT_MAP = {
 
 # Sentinel signalling that the agent thread has finished
 _DONE = object()
+
+# Pacing for replaying the agent's finished answer as SSE deltas. The answer is
+# already complete when this runs, so every millisecond here is added latency
+# the client waits through before ``[DONE]``. A small per-word delay keeps the
+# typewriter feel, but it is capped in total: at a flat 12 ms/word a 600-word
+# answer cost 7.2 s of pure sleep after the agent had finished.
+_REPLAY_WORD_DELAY = 0.012
+_REPLAY_MAX_TOTAL_DELAY = 0.35
 
 
 def _estimate_prompt_tokens(messages: list) -> int:
@@ -237,6 +246,7 @@ class AgentStreamBridge:
                         "success": tr.success,
                         "output": tr.content,
                         "latency_ms": tr.latency_seconds * 1000,
+                        "verification": ToolExecutor._verification_event_payload(tr),
                     }
                 )
 
@@ -256,6 +266,14 @@ class AgentStreamBridge:
             content = agent_result.content or ""
             if content:
                 words = content.split(" ")
+                # Cap the total added latency. Short answers keep the 12 ms
+                # typewriter cadence; long ones widen the step so the client
+                # never waits more than ``_REPLAY_MAX_TOTAL_DELAY`` after the
+                # agent finished. The delay is also skipped on the final word,
+                # where there is nothing left to make feel incremental.
+                step = _REPLAY_WORD_DELAY
+                if len(words) * step > _REPLAY_MAX_TOTAL_DELAY:
+                    step = _REPLAY_MAX_TOTAL_DELAY / len(words)
                 for i, word in enumerate(words):
                     token = word if i == 0 else " " + word
                     chunk = ChatCompletionChunk(
@@ -268,7 +286,8 @@ class AgentStreamBridge:
                         ],
                     )
                     yield f"data: {chunk.model_dump_json()}\n\n"
-                    await asyncio.sleep(0.012)
+                    if i < len(words) - 1:
+                        await asyncio.sleep(step)
 
             # Final chunk: finish_reason + usage
             prompt_tokens = agent_result.metadata.get("prompt_tokens", 0)

@@ -28,6 +28,11 @@ class ChatCompletionRequest(BaseModel):
     max_tokens: int = 1024
     stream: bool = False
     tools: Optional[List[Dict[str, Any]]] = None
+    #: Project scope for remembered context and episode recording. Empty means
+    #: "reuse the single known project, or stay global when several exist".
+    project: str = ""
+    #: Opt out of fact and document context for this request.
+    no_context: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -49,7 +54,31 @@ class ChoiceMessage(BaseModel):
     role: str = "assistant"
     content: Optional[str] = ""
     tool_calls: Optional[List[Dict[str, Any]]] = None
+    tool_call_status: Optional[str] = None
     audio: Optional[AudioMeta] = None
+
+
+class ToolVerificationInfo(BaseModel):
+    status: str = "not_verified"
+    verifier: str = ""
+    evidence: Dict[str, bool] = Field(default_factory=dict)
+
+
+class SkillStepOutcomeInfo(BaseModel):
+    tool_name: str
+    success: bool
+    verification_status: str = "not_verified"
+    evidence: Dict[str, bool] = Field(default_factory=dict)
+    children: List[SkillStepOutcomeInfo] = Field(default_factory=list)
+
+
+class ExecutedToolResult(BaseModel):
+    tool_name: str
+    success: bool
+    verification: ToolVerificationInfo = Field(
+        default_factory=ToolVerificationInfo
+    )
+    skill_outcomes: List[SkillStepOutcomeInfo] = Field(default_factory=list)
 
 
 class Choice(BaseModel):
@@ -72,6 +101,12 @@ class ChatCompletionResponse(BaseModel):
     choices: List[Choice] = Field(default_factory=list)
     usage: UsageInfo = Field(default_factory=UsageInfo)
     complexity: Optional[ComplexityInfo] = None
+    tool_results: List[ExecutedToolResult] = Field(default_factory=list)
+    #: Present only when the agent orchestrated specialist steps. Carries the
+    #: validated plan, per-step agent/model/verification evidence and any
+    #: unresolved problems, so the UI can show what JARVIS actually did instead
+    #: of guessing from prose.
+    orchestration: Optional[Dict[str, Any]] = None
 
 
 # ---------------------------------------------------------------------------

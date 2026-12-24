@@ -1,5 +1,6 @@
 """Tests for Faster-Whisper speech backend."""
 
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -185,10 +186,14 @@ def test_faster_whisper_supported_formats():
         assert "webm" in formats
 
 
+def _segment(text: str):
+    return SimpleNamespace(text=text, start=0.0, end=1.0)
+
+
 def _mock_model():
     model = MagicMock()
     info = MagicMock(language="en", language_probability=0.9, duration=1.0)
-    model.transcribe.return_value = ([], info)
+    model.transcribe.return_value = ([_segment(" hello")], info)
     return model
 
 
@@ -231,10 +236,197 @@ def test_faster_whisper_older_model_accepts_audio_without_unsupported_hint():
     assert result.language == "en"
 
 
+def test_empty_vad_result_retries_once_without_vad_or_hotwords():
+    """VAD can drop a short/soft command; retry once with plain decoding."""
+    info = MagicMock(language="en", language_probability=0.9, duration=1.0)
+    calls = []
+    responses = [([], info), ([_segment("Stop")], info)]
+
+    def transcribe(path, **kwargs):
+        calls.append(dict(kwargs))
+        return responses[len(calls) - 1]
+
+    model = MagicMock()
+    model.transcribe = transcribe
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(
+            model_size="base",
+            device="cpu",
+            beam_size=5,
+            hotwords="Jarvis",
+            vad_filter=True,
+        )
+        result = backend.transcribe(b"audio", language="en")
+
+    assert result.text == "Stop"
+    assert len(calls) == 2
+    assert calls[0]["vad_filter"] is True
+    assert calls[0]["hotwords"] == "Jarvis"
+    assert "vad_filter" not in calls[1]
+    assert "hotwords" not in calls[1]
+    assert calls[1]["language"] == "en"
+    assert calls[1]["beam_size"] == 5
+
+
+def test_successful_vad_result_is_not_retried():
+    model, calls = _recording_model()
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(
+            model_size="base",
+            device="cpu",
+            hotwords="Jarvis",
+            vad_filter=True,
+        )
+        result = backend.transcribe(b"audio", language="en")
+
+    assert result.text == "hello"
+    assert len(calls) == 1
+
+
 def test_faster_whisper_without_hotwords_keeps_defaults():
     model = _mock_model()
     with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
         backend = FasterWhisperBackend(model_size="base", device="cpu")
         backend.transcribe(b"audio", language="en")
 
-    assert model.transcribe.call_args.kwargs == {"language": "en"}
+    # The hotwords/VAD contract is what this test guards: neither may be added
+    # implicitly. ``beam_size`` is always sent now (greedy by default), so it is
+    # named explicitly rather than weakening the assertion to a subset check.
+    assert model.transcribe.call_args.kwargs == {"language": "en", "beam_size": 1}
+
+
+def _recording_model():
+    model = MagicMock()
+    info = MagicMock(language="en", language_probability=0.9, duration=1.0)
+    calls = []
+
+    def transcribe(path, **kwargs):
+        calls.append(dict(kwargs))
+        return [_segment(" hello")], info
+
+    model.transcribe = transcribe
+    return model, calls
+
+
+def test_faster_whisper_configured_hotwords_and_vad_apply_by_default():
+    model, calls = _recording_model()
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(
+            model_size="base",
+            device="cpu",
+            hotwords="  Jarvis  ",
+            vad_filter=True,
+        )
+        backend.transcribe(b"audio", language="en")
+
+    assert calls == [
+        {
+            "language": "en",
+            "beam_size": 1,
+            "hotwords": "Jarvis",
+            "vad_filter": True,
+        }
+    ]
+
+
+def test_narrow_andijan_hotwords_preserve_english_greedy_decode():
+    model, calls = _recording_model()
+    hotwords = "Andijan, weather, forecast, temperature"
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(
+            model_size="base",
+            device="cpu",
+            compute_type="int8",
+            beam_size=1,
+            hotwords=hotwords,
+        )
+        backend.transcribe(b"saved clip", language="en")
+
+    assert calls[0]["language"] == "en"
+    assert calls[0]["beam_size"] == 1
+    assert calls[0]["hotwords"] == hotwords
+    assert backend._device == "cpu"
+    assert backend._compute_type == "int8"
+
+
+def test_control_phrase_hints_are_not_enabled_globally():
+    """Keep Andijan hints opt-in until stop/goodbye regressions are checked."""
+    from openjarvis.core.config import SpeechConfig
+
+    assert SpeechConfig().hotwords == ""
+
+
+def test_faster_whisper_vad_filter_alone_needs_no_hotwords():
+    model, calls = _recording_model()
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(model_size="base", device="cpu", vad_filter=True)
+        backend.transcribe(b"audio", language="en")
+
+    assert calls[0]["vad_filter"] is True
+    assert "hotwords" not in calls[0]
+
+
+def test_faster_whisper_per_call_hotwords_override_and_can_be_cleared():
+    model, calls = _recording_model()
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(
+            model_size="base", device="cpu", hotwords="Jarvis"
+        )
+        backend.transcribe(b"audio", hotwords="Kubernetes")
+        backend.transcribe(b"audio", hotwords="")
+
+    assert calls[0]["hotwords"] == "Kubernetes"
+    assert calls[0]["vad_filter"] is True
+    assert "hotwords" not in calls[1]
+    assert "vad_filter" not in calls[1]
+
+
+def test_faster_whisper_auto_language_does_not_force_english():
+    model, calls = _recording_model()
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=model):
+        backend = FasterWhisperBackend(model_size="base", device="cpu")
+        backend.transcribe(b"audio")
+        backend.transcribe(b"audio", language="")
+        backend.transcribe(b"audio", language="pt")
+
+    assert "language" not in calls[0]
+    assert "language" not in calls[1]
+    assert calls[2]["language"] == "pt"
+
+
+def test_discovery_forwards_configured_whisper_options():
+    from types import SimpleNamespace
+
+    from openjarvis.speech import _discovery
+
+    seen = {}
+
+    class FakeBackend:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+
+    config = SimpleNamespace(
+        speech=SimpleNamespace(
+            model="base",
+            device="cpu",
+            compute_type="int8",
+            beam_size=1,
+            hotwords="Jarvis",
+            vad_filter=True,
+        )
+    )
+    with (
+        patch.object(SpeechRegistry, "contains", return_value=True),
+        patch.object(SpeechRegistry, "get", return_value=FakeBackend),
+    ):
+        backend = _discovery._create_backend("faster-whisper", config)
+
+    assert isinstance(backend, FakeBackend)
+    assert seen == {
+        "model_size": "base",
+        "device": "cpu",
+        "compute_type": "int8",
+        "beam_size": 1,
+        "hotwords": "Jarvis",
+        "vad_filter": True,
+    }

@@ -10,42 +10,77 @@ from rich.console import Console
 from rich.table import Table
 
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
+from openjarvis.security.file_utils import secure_create, secure_write_text
 
 _VAULT_FILE = DEFAULT_CONFIG_DIR / "vault.enc"
 _VAULT_KEY_FILE = DEFAULT_CONFIG_DIR / ".vault_key"
 
+_CRYPTO_MISSING = (
+    "The vault needs the 'cryptography' package, which is not installed. "
+    "Install it with: uv sync --extra security-signing"
+)
 
-def _get_or_create_key() -> bytes:
-    """Get or create a Fernet encryption key."""
+
+def _fernet():
+    """Return ``(Fernet, None)`` or ``(None, reason)``.
+
+    Every command depends on this, so the "no backend" case is resolved once
+    here. Callers surface *reason* and exit non-zero rather than reporting an
+    empty vault, which would read as "you have no secrets" — a misleading
+    answer when in fact nothing could be read at all.
+    """
     try:
         from cryptography.fernet import Fernet
     except ImportError:
-        raise ImportError(
-            "cryptography not installed. Install with: uv sync --extra security-signing"
-        )
+        return None, _CRYPTO_MISSING
+    return Fernet, None
+
+
+def _fail(console: Console, reason: str) -> None:
+    """Report *reason* and exit non-zero."""
+    console.print(f"[red]{reason}[/red]")
+    raise SystemExit(1)
+
+
+def _get_or_create_key() -> bytes:
+    """Get or create a Fernet encryption key."""
+    Fernet, reason = _fernet()
+    if Fernet is None:
+        raise ImportError(reason)
 
     if _VAULT_KEY_FILE.exists():
         return _VAULT_KEY_FILE.read_bytes().strip()
 
     key = Fernet.generate_key()
     DEFAULT_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    _VAULT_KEY_FILE.write_bytes(key)
-    _VAULT_KEY_FILE.chmod(0o600)
+    # The key decrypts the whole vault, so its own protection matters as much
+    # as the ciphertext's. os.chmod alone leaves it readable by SYSTEM and
+    # Administrators on Windows; secure_write_text applies an owner-only DACL.
+    secure_write_text(_VAULT_KEY_FILE, key.decode("ascii"), mode=0o600)
     return key
 
 
 def _load_vault() -> dict:
-    """Load and decrypt vault contents."""
+    """Load and decrypt vault contents.
+
+    A vault file that does not exist yet is an empty vault — that answer needs
+    no crypto backend and is truthful. Only when there *is* a vault file that
+    cannot be decrypted does the absence of the backend become an error, so
+    callers can report it instead of silently answering "empty".
+    """
     if not _VAULT_FILE.exists():
         return {}
+    Fernet, reason = _fernet()
+    if Fernet is None:
+        raise ImportError(reason)
     try:
-        from cryptography.fernet import Fernet
-
         key = _get_or_create_key()
         f = Fernet(key)
         encrypted = _VAULT_FILE.read_bytes()
         decrypted = f.decrypt(encrypted)
         return json.loads(decrypted.decode())
+    except ImportError:
+        raise
     except Exception:
         return {}
 
@@ -59,8 +94,8 @@ def _save_vault(data: dict) -> None:
     plaintext = json.dumps(data).encode()
     encrypted = f.encrypt(plaintext)
     DEFAULT_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    secure_create(_VAULT_FILE, mode=0o600)
     _VAULT_FILE.write_bytes(encrypted)
-    _VAULT_FILE.chmod(0o600)
 
 
 @click.group()
@@ -117,7 +152,9 @@ def vault_list() -> None:
             table.add_row(k, preview)
         console.print(table)
     except ImportError as exc:
-        console.print(f"[red]{exc}[/red]")
+        # Exiting 0 here told the user "Vault is empty" when the truth was
+        # "the vault could not be read at all".
+        _fail(console, str(exc))
 
 
 @vault.command("remove")
@@ -134,7 +171,7 @@ def vault_remove(key: str) -> None:
         else:
             console.print(f"[yellow]Key not found: {key}[/yellow]")
     except ImportError as exc:
-        console.print(f"[red]{exc}[/red]")
+        _fail(console, str(exc))
 
 
 __all__ = ["vault"]

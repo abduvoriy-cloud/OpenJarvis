@@ -121,6 +121,70 @@ class ModelSpec:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
+class VerificationStatus(str, Enum):
+    """States for an independent post-execution verification check."""
+
+    NOT_VERIFIED = "not_verified"
+    VERIFIED = "verified"
+    VERIFICATION_FAILED = "verification_failed"
+
+
+#: Evidence keys a verifier may emit and a receipt may carry.
+#:
+#: ``completed`` is a *liveness* signal ("the check ran"). The rest are
+#: *outcome* signals: each one, when ``True``, is an independent observation that
+#: the requested effect is actually present. A verifier emits exactly one outcome
+#: key so the receipt names the kind of proof it holds, instead of every verifier
+#: pretending to be a file read-back.
+_SAFE_VERIFICATION_EVIDENCE_KEYS = frozenset(
+    {
+        "completed",
+        "content_read_back_matched",
+        "state_read_back_matched",
+        "commit_read_back_matched",
+        "recomputed_value_matched",
+    }
+)
+
+#: Outcome keys: ``True`` here means "I independently observed the effect".
+#: Affirmative resolution requires at least one to be ``True`` and none to be
+#: ``False``; a receipt with only ``completed`` never resolves to ``VERIFIED``.
+AFFIRMATIVE_OUTCOME_KEYS = frozenset(
+    {
+        "content_read_back_matched",
+        "state_read_back_matched",
+        "commit_read_back_matched",
+        # A computation re-derived independently from the request and compared
+        # to the value the tool reported. Only a registered built-in verifier
+        # can mint a receipt carrying it, same as the keys above.
+        "recomputed_value_matched",
+    }
+)
+
+
+@dataclass(slots=True)
+class VerificationResult:
+    """Independent verification outcome for a tool invocation."""
+
+    status: VerificationStatus = VerificationStatus.NOT_VERIFIED
+    verifier: str = ""
+    evidence: Dict[str, bool | int] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class SkillStepOutcome:
+    """Safe execution and verification summary for a skill step."""
+
+    tool_name: str
+    success: bool
+    verification_status: VerificationStatus = VerificationStatus.NOT_VERIFIED
+    verifier: str = ""
+    evidence: Dict[str, bool] = field(default_factory=dict)
+    children: List[SkillStepOutcome] = field(default_factory=list)
+    #: Proof minted by the tool executor. Absent means "not verified".
+    verification_receipt: Any = field(default=None, repr=False, compare=False)
+
+
 @dataclass(slots=True)
 class ToolResult:
     """Result returned by a tool invocation."""
@@ -132,6 +196,19 @@ class ToolResult:
     cost_usd: float = 0.0
     latency_seconds: float = 0.0
     metadata: Dict[str, Any] = field(default_factory=dict)
+    verification: VerificationResult = field(default_factory=VerificationResult)
+    skill_outcomes: List[SkillStepOutcome] = field(default_factory=list)
+    #: Proof minted by the tool executor for this invocation. Display and
+    #: persistence surfaces must resolve through
+    #: ``core.verification.resolve_tool_result_verification`` rather than
+    #: trusting ``verification`` directly. Appended last so existing
+    #: positional construction keeps working.
+    verification_receipt: Any = field(default=None, repr=False, compare=False)
+    #: Unified execution receipt minted by the tool executor (Phase 3). It
+    #: joins this invocation to a ``parent_task_id`` and records execution and
+    #: verification status separately. Like the verification receipt, it is
+    #: proof-of-recording, not a substitute for reading the outcome.
+    operation_receipt: Any = field(default=None, repr=False, compare=False)
 
 
 # Bump when token-counting methodology changes so the leaderboard can
@@ -306,6 +383,7 @@ __all__ = [
     "ModelSpec",
     "Quantization",
     "Role",
+    "SkillStepOutcome",
     "RoutingContext",
     "StepType",
     "TelemetryRecord",
@@ -313,5 +391,7 @@ __all__ = [
     "ToolResult",
     "Trace",
     "TraceStep",
+    "VerificationResult",
+    "VerificationStatus",
     "_message_to_dict",
 ]

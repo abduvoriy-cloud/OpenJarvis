@@ -6,6 +6,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pytest
+
 from openjarvis.core.events import EventBus, EventType
 from openjarvis.core.types import TelemetryRecord
 from openjarvis.telemetry.store import TelemetryStore
@@ -293,3 +295,24 @@ def _count_rows_via_own_connection(db_path: Path) -> int:
     # ``contextlib.closing`` actually closes the connection.
     with contextlib.closing(sqlite3.connect(db_path)) as conn:
         return len(conn.execute("SELECT * FROM telemetry").fetchall())
+
+
+class TestRefusesWorkingDirectoryPath:
+    """An empty telemetry path used to mean "the current directory"."""
+
+    def test_empty_path_is_refused_without_filesystem_work(self, monkeypatch):
+        import openjarvis.security.file_utils as file_utils
+
+        calls: list[object] = []
+        monkeypatch.setattr(
+            file_utils, "secure_create", lambda p, **k: calls.append(p)
+        )
+
+        with pytest.raises(ValueError, match="database file path"):
+            TelemetryStore("")
+
+        assert calls == []
+
+    def test_explicit_current_directory_is_refused(self):
+        with pytest.raises(ValueError, match="database file path"):
+            TelemetryStore(".")

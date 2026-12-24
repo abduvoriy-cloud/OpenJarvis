@@ -102,6 +102,28 @@ def test_concurrent_model_overrides_do_not_corrupt_shared_agent(agent_cls):
     assert agent._model == "default-model"
 
 
+def test_request_model_override_is_explicit_during_run_and_restored():
+    class _ExplicitAgent(_FakeAgent):
+        def __init__(self, model: str) -> None:
+            super().__init__(model)
+            self._explicit_model = False
+            self.seen: list[tuple[str, bool]] = []
+
+        def run(self, input_text: str, context=None) -> AgentResult:
+            self.seen.append((self._model, self._explicit_model))
+            return AgentResult(content=f"{input_text}:{self._model}", turns=1)
+
+    agent = _ExplicitAgent(model="default-model")
+    resp = _handle_agent(
+        agent, "request-model", _make_request("request-model", "hello")
+    )
+
+    assert resp.choices[0].message.content == "hello:request-model"
+    assert agent.seen == [("request-model", True)]
+    assert agent._model == "default-model"
+    assert agent._explicit_model is False
+
+
 def test_model_lock_registry_does_not_retain_idle_locks_or_agents():
     agent = _FakeAgent(model="default-model")
     agent_ref = weakref.ref(agent)

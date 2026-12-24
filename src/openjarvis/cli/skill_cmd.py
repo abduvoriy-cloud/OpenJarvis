@@ -13,7 +13,113 @@ from rich.table import Table
 from openjarvis.core.config import load_config
 from openjarvis.core.events import EventBus
 from openjarvis.core.paths import get_config_dir
+from openjarvis.core.types import (
+    SkillStepOutcome,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
+from openjarvis.core.verification import (
+    resolve_tool_result_verification,
+    resolve_verification_fields,
+)
 from openjarvis.skills.manager import SkillManager
+
+_MAX_SKILL_REPORT_DEPTH = 32
+
+
+def _safe_verification_status(
+    value: object,
+    execution_success: object,
+) -> VerificationStatus:
+    """Resolve a claim against its receipt.
+
+    This used to call ``normalize_verification_result`` directly, which trusts
+    the caller-supplied status. Rendered output goes through
+    ``_print_skill_outcome`` (which resolves properly), so the helper was dead
+    code — but a dead helper that returns ``verified`` for a forged claim is a
+    trap for the next caller. It now applies the same deny-by-default rule.
+    """
+    if isinstance(value, ToolResult):
+        return resolve_tool_result_verification(value).status
+    if isinstance(value, SkillStepOutcome):
+        return resolve_verification_fields(
+            status=value.verification_status,
+            verifier=value.verifier,
+            evidence=value.evidence,
+            execution_success=execution_success,
+            receipt=value.verification_receipt,
+            tool_name=value.tool_name,
+        ).status
+    if isinstance(value, VerificationResult):
+        # A bare VerificationResult cannot carry the proof, so an affirmative
+        # claim here is unattributable by construction.
+        return resolve_verification_fields(
+            status=value.status,
+            verifier=value.verifier,
+            evidence=value.evidence,
+            execution_success=execution_success,
+        ).status
+    return VerificationStatus.NOT_VERIFIED
+
+
+def _print_skill_outcome(
+    console: Console,
+    outcome: object,
+    index: int,
+    *,
+    depth: int = 0,
+) -> None:
+    indent = "  " * depth
+    if depth >= _MAX_SKILL_REPORT_DEPTH or not isinstance(
+        outcome, (ToolResult, SkillStepOutcome)
+    ):
+        console.print(
+            f"{indent}Step {index} (unknown): execution=failed; "
+            "verification=not_verified",
+            markup=False,
+        )
+        return
+
+    tool_name = outcome.tool_name
+    if not isinstance(tool_name, str) or not tool_name:
+        tool_name = "unknown"
+    execution_success = outcome.success
+    execution_status = "success" if execution_success is True else "failed"
+
+    if isinstance(outcome, ToolResult):
+        # Resolve against the executor-minted receipt. A ToolResult that never
+        # passed through the executor carries no receipt and therefore reports
+        # not_verified, however its ``verification`` field was populated.
+        verification_status = resolve_tool_result_verification(outcome).status
+        children = outcome.skill_outcomes
+    else:
+        # A SkillStepOutcome is a flattened claim. Resolve it the same way as
+        # a ToolResult: a negative outcome is preserved, an affirmative one
+        # needs the receipt the executor minted.
+        verification_status = resolve_verification_fields(
+            status=outcome.verification_status,
+            verifier=outcome.verifier,
+            evidence=outcome.evidence,
+            execution_success=execution_success,
+            receipt=getattr(outcome, "verification_receipt", None),
+            tool_name=tool_name,
+        ).status
+        children = outcome.children
+
+    console.print(
+        f"{indent}Step {index} ({tool_name}): execution={execution_status}; "
+        f"verification={verification_status.value}",
+        markup=False,
+    )
+    if isinstance(children, list):
+        for child_index, child in enumerate(children, start=1):
+            _print_skill_outcome(
+                console,
+                child,
+                child_index,
+                depth=depth + 1,
+            )
 
 
 def _get_trace_store():
@@ -191,13 +297,15 @@ def run(skill_name: str, arg: tuple):
     finally:
         if sec.audit_logger is not None:
             sec.audit_logger.close()
-    if result.success:
-        console.print("[green]Success[/green]")
-    else:
-        console.print("[red]Failed[/red]")
-    if result.step_results:
-        console.print(result.step_results[-1].content, markup=False)
-    if not result.success:
+    execution_success = type(result.success) is bool and result.success
+    execution_label = "Success" if execution_success else "Failed"
+    style = "green" if execution_success else "red"
+    console.print(f"Skill execution: [{style}]{execution_label}[/{style}]")
+    console.print("Skill verification: not_verified")
+    if isinstance(result.step_results, list):
+        for index, step_result in enumerate(result.step_results, start=1):
+            _print_skill_outcome(console, step_result, index)
+    if not execution_success:
         raise SystemExit(1)
 
 

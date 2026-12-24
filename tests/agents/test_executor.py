@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -238,3 +239,172 @@ def test_new_agent_without_model_keeps_system_default_unpinned(manager) -> None:
     agent = manager.create_agent("inherits-system-model", config={})
 
     assert "model" not in agent["config"]
+
+
+def test_managed_router_policy_registers_itself_before_use(tmp_path) -> None:
+    """A configured router policy must apply in a process whose registries are
+    otherwise empty (the server/desktop path).
+
+    ``AgentExecutor`` swallows routing failures so a bad policy falls back to the
+    configured model. Without ``ensure_registered()`` the policy registry is empty
+    in that process, so that fallback silently discarded a valid policy.
+    """
+    from openjarvis.agents.executor import AgentExecutor
+    from openjarvis.agents.manager import AgentManager
+    from openjarvis.core.events import EventBus
+    from openjarvis.core.registry import AgentRegistry, RouterPolicyRegistry
+    from tests.agents.fake_engine import FakeEngine
+
+    assert RouterPolicyRegistry.keys() == ()  # conftest clears registries
+
+    class _ModelCapturingAgent:
+        accepts_tools = False
+        captured_model = ""
+
+        def __init__(self, engine, model, **kwargs):
+            type(self).captured_model = model
+
+        def run(self, input_text, context=None):
+            from openjarvis.agents._stubs import AgentResult
+
+            return AgentResult(content="captured")
+
+    AgentRegistry.register_value("router_probe", _ModelCapturingAgent)
+
+    system = SimpleNamespace(
+        engine=FakeEngine([{"content": "unused"}]),
+        model="qwen3.5:4b",
+        memory_backend=None,
+        channel_backend=None,
+        tool_executor=None,
+        mcp_tools=[],
+        _mcp_clients=[],
+        config=None,
+        session_store=None,
+    )
+    system.engine.list_models = lambda: [
+        "qwen3.5:2b",
+        "qwen3.5:4b",
+        "qwen3.5:9b",
+    ]
+
+    manager = AgentManager(db_path=str(tmp_path / "agents.db"))
+    agent = manager.create_agent(
+        "router-probe",
+        agent_type="router_probe",
+        config={"model": "qwen3.5:4b", "router_policy": "tiered", "instruction": "hi"},
+    )
+    try:
+        AgentExecutor(manager, EventBus(), system=system)._invoke_agent(agent)
+        # Fast lane is disabled by default: the configured 4B is kept.
+        assert _ModelCapturingAgent.captured_model == "qwen3.5:4b"
+    finally:
+        manager.close()
+
+
+def test_managed_router_policy_tiered_fast_lane_requires_explicit_flag(tmp_path) -> None:
+    from openjarvis.agents.executor import AgentExecutor
+    from openjarvis.agents.manager import AgentManager
+    from openjarvis.core.events import EventBus
+    from openjarvis.core.registry import AgentRegistry
+    from tests.agents.fake_engine import FakeEngine
+
+    class _ModelCapturingAgent:
+        accepts_tools = False
+        captured_model = ""
+
+        def __init__(self, engine, model, **kwargs):
+            type(self).captured_model = model
+
+        def run(self, input_text, context=None):
+            from openjarvis.agents._stubs import AgentResult
+
+            return AgentResult(content="captured")
+
+    AgentRegistry.register_value("router_probe_fast", _ModelCapturingAgent)
+
+    system = SimpleNamespace(
+        engine=FakeEngine([{"content": "unused"}]),
+        model="qwen3.5:4b",
+        memory_backend=None,
+        channel_backend=None,
+        tool_executor=None,
+        mcp_tools=[],
+        _mcp_clients=[],
+        config=None,
+        session_store=None,
+    )
+    system.engine.list_models = lambda: [
+        "qwen3.5:2b",
+        "qwen3.5:4b",
+        "qwen3.5:9b",
+    ]
+
+    manager = AgentManager(db_path=str(tmp_path / "agents.db"))
+    agent = manager.create_agent(
+        "router-probe-fast",
+        agent_type="router_probe_fast",
+        config={
+            "model": "qwen3.5:4b",
+            "router_policy": "tiered",
+            "instruction": "hi",
+            "enable_fast_lane": True,
+        },
+    )
+    try:
+        AgentExecutor(manager, EventBus(), system=system)._invoke_agent(agent)
+        assert _ModelCapturingAgent.captured_model == "qwen3.5:2b"
+    finally:
+        manager.close()
+
+
+def test_managed_router_policy_failure_is_logged(tmp_path, caplog) -> None:
+    """An unknown policy name falls back to the configured model *and* logs."""
+    import logging
+
+    from openjarvis.agents.executor import AgentExecutor
+    from openjarvis.agents.manager import AgentManager
+    from openjarvis.core.events import EventBus
+    from openjarvis.core.registry import AgentRegistry
+    from tests.agents.fake_engine import FakeEngine
+
+    class _ModelCapturingAgent:
+        accepts_tools = False
+        captured_model = ""
+
+        def __init__(self, engine, model, **kwargs):
+            type(self).captured_model = model
+
+        def run(self, input_text, context=None):
+            from openjarvis.agents._stubs import AgentResult
+
+            return AgentResult(content="captured")
+
+    AgentRegistry.register_value("router_probe_bad", _ModelCapturingAgent)
+
+    system = SimpleNamespace(
+        engine=FakeEngine([{"content": "unused"}]),
+        model="qwen3.5:4b",
+        memory_backend=None,
+        channel_backend=None,
+        tool_executor=None,
+        mcp_tools=[],
+        _mcp_clients=[],
+        config=None,
+        session_store=None,
+    )
+    manager = AgentManager(db_path=str(tmp_path / "agents.db"))
+    agent = manager.create_agent(
+        "router-probe-bad",
+        agent_type="router_probe_bad",
+        config={"model": "qwen3.5:4b", "router_policy": "does-not-exist"},
+    )
+    try:
+        with caplog.at_level(logging.WARNING, logger="openjarvis.agents.executor"):
+            AgentExecutor(manager, EventBus(), system=system)._invoke_agent(agent)
+        assert _ModelCapturingAgent.captured_model == "qwen3.5:4b"
+        assert any(
+            "could not be applied" in record.getMessage() for record in caplog.records
+        )
+    finally:
+        manager.close()

@@ -172,6 +172,50 @@ class TestLoopGuard:
         system_count = sum(1 for m in result if getattr(m, "role", None) == "system")
         assert system_count == 1
 
+    def test_context_compression_preserves_image_bearing_message(self):
+        from openjarvis.core.types import Message, Role
+
+        guard, _ = self._make_guard(max_context_messages=6)
+        image_message = Message(
+            role=Role.USER,
+            content="describe this image",
+            images=["aW1hZ2U="],
+        )
+        messages = (
+            [Message(role=Role.SYSTEM, content="sys"), image_message]
+            + [Message(role=Role.USER, content=f"msg {i}") for i in range(20)]
+            + [
+                Message(role=Role.TOOL, content=f"result {i}", tool_call_id=f"t{i}")
+                for i in range(20)
+            ]
+        )
+
+        result = guard.compress_context(messages)
+
+        assert len(result) <= 6
+        assert any(
+            getattr(message, "images", None) == ["aW1hZ2U="] for message in result
+        )
+        assert sum(1 for m in result if getattr(m, "role", None) == "system") == 1
+
+    def test_context_compression_caps_many_pinned_messages_with_newest_image(self):
+        from openjarvis.core.types import Message, Role
+
+        guard, _ = self._make_guard(max_context_messages=2)
+        messages = [
+            Message(role=Role.SYSTEM, content="sys"),
+            Message(role=Role.USER, content="old image", images=["b2xk"]),
+            Message(role=Role.USER, content="middle image", images=["bWlk"]),
+            Message(role=Role.USER, content="new image", images=["bmV3"]),
+        ]
+
+        result = guard.compress_context(messages)
+
+        assert len(result) == 2
+        assert result[0].role == Role.SYSTEM
+        assert result[1].images == ["bmV3"]
+        assert result[1].content == "new image"
+
     def test_check_response_returns_unblocked(self):
         guard, _ = self._make_guard()
         v = guard.check_response("some content")

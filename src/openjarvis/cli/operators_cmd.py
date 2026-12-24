@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -79,6 +80,64 @@ def list_operators() -> None:
 
 
 @operators.command()
+def status() -> None:
+    """Show operator lifecycle status, health, next/last run and failures."""
+    console = Console(stderr=True)
+    try:
+        _system, manager = _build_system_with_operators()
+        entries = manager.status()
+        if not entries:
+            console.print("[dim]No operators registered.[/dim]")
+            return
+
+        table = Table(title="Operator Status")
+        table.add_column("ID", style="cyan")
+        table.add_column("Status", style="yellow")
+        table.add_column("Health", style="green")
+        table.add_column("Last run", style="dim")
+        table.add_column("Next run", style="dim")
+        table.add_column("Failures", style="magenta")
+        table.add_column("Last error", style="red", max_width=40)
+
+        for entry in entries:
+            health = entry.get("health", "registered")
+            health_style = {
+                "healthy": "green",
+                "degraded": "yellow",
+                "stalled": "red",
+            }.get(health, "dim")
+            failures = (
+                f"{entry.get('consecutive_failures', 0)}"
+                f"/{entry.get('total_failures', 0)}"
+            )
+            table.add_row(
+                str(entry.get("id", "")),
+                str(entry.get("status", "")),
+                f"[{health_style}]{health}[/{health_style}]",
+                str(entry.get("last_run") or "never"),
+                str(entry.get("next_run") or "-"),
+                failures,
+                str(entry.get("last_error") or ""),
+            )
+        console.print(table)
+    except Exception as exc:
+        console.print(f"[red]Error: {exc}[/red]")
+
+
+@operators.command()
+@click.argument("operator_id")
+def metrics(operator_id: str) -> None:
+    """Collect telemetry metrics declared by an operator manifest."""
+    console = Console(stderr=True)
+    try:
+        _system, manager = _build_system_with_operators()
+        data = manager.collect_metrics(operator_id)
+        click.echo(json.dumps(data, indent=2, default=str))
+    except Exception as exc:
+        console.print(f"[red]Error: {exc}[/red]")
+
+
+@operators.command()
 @click.argument("operator_id")
 def info(operator_id: str) -> None:
     """Show detailed info about an operator."""
@@ -100,6 +159,32 @@ def info(operator_id: str) -> None:
         console.print(f"  Temperature: {manifest.temperature}")
         if manifest.metrics:
             console.print(f"  Metrics: {', '.join(manifest.metrics)}")
+        if manifest.required_capabilities:
+            console.print(
+                "  Required capabilities: "
+                f"{', '.join(manifest.required_capabilities)}"
+            )
+        settings = manifest.settings or {}
+        if any(
+            key in settings
+            for key in (
+                "rate_limit_enabled",
+                "rate_limit_rpm",
+                "rate_limit_burst",
+                "heartbeat_timeout_seconds",
+            )
+        ):
+            rate_bits = ", ".join(
+                f"{key}={settings[key]}"
+                for key in (
+                    "rate_limit_enabled",
+                    "rate_limit_rpm",
+                    "rate_limit_burst",
+                    "heartbeat_timeout_seconds",
+                )
+                if key in settings
+            )
+            console.print(f"  Settings: {rate_bits}")
         if manifest.system_prompt:
             preview = manifest.system_prompt[:200].replace("\n", " ")
             console.print(f"  System prompt: {preview}...")
@@ -193,7 +278,10 @@ def logs(operator_id: str, lines: int) -> None:
 
         store = SchedulerStore(db_path=db_path)
         task_id = f"operator:{operator_id}"
-        runs = store.get_runs(task_id, limit=lines)
+        if hasattr(store, "get_run_logs"):
+            runs = store.get_run_logs(task_id, limit=lines)
+        else:
+            runs = store.get_runs(task_id, limit=lines)
 
         if not runs:
             console.print(f"[dim]No logs found for operator {operator_id}[/dim]")

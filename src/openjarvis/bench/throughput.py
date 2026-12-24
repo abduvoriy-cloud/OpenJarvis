@@ -51,10 +51,14 @@ class ThroughputBenchmark(BaseBenchmark):
         errors = 0
 
         for _ in range(num_samples):
-            t0 = time.time()
+            # perf_counter, not time(): time() has ~15.6 ms granularity on
+            # Windows, so a fast (or mocked) call measured as zero elapsed and
+            # reported 0 tokens/second. This is the same trap already fixed
+            # for tool calls in ``tools/_stubs.py``.
+            t0 = time.perf_counter()
             try:
                 result = engine.generate(messages, model=model)
-                elapsed = time.time() - t0
+                elapsed = time.perf_counter() - t0
                 usage = result.get("usage", {})
                 tokens = usage.get("completion_tokens", 0)
 

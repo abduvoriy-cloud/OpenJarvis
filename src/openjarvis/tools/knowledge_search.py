@@ -42,6 +42,7 @@ class KnowledgeSearchTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="knowledge_search",
+            required_capabilities=["memory:read"],
             description=(
                 "Search ingested personal knowledge (emails, Slack messages,"
                 " documents) using full-text BM25 retrieval with optional"

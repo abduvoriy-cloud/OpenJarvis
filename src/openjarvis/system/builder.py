@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any, List, Optional
 
+from openjarvis.core.config import DEFAULT_AGENT_TOOLS as _DEFAULT_AGENT_TOOLS
 from openjarvis.core.config import JarvisConfig, load_config
 from openjarvis.core.events import EventBus, get_event_bus
 from openjarvis.core.paths import get_config_dir
@@ -13,6 +14,20 @@ from openjarvis.system.core import JarvisSystem
 from openjarvis.tools._stubs import BaseTool, ToolExecutor
 
 logger = logging.getLogger(__name__)
+
+
+#: Tools a system gets when the config never named a tool list. Deliberately
+#: the read-only / side-effect-free ones: an SDK build has no keyboard, so
+#: ``code_interpreter`` and ``shell_exec`` (both ``requires_confirmation``)
+#: would only ever return "requires confirmation". Pick the executable ones
+#: explicitly with ``SystemBuilder().tools([...])``, and approve them the same
+#: way ``jarvis chat`` does.
+#:
+#: ``cli/serve.py`` has its own, narrower ``_DEFAULT_TOOLS`` (``think``,
+#: ``calculator``, ``web_search``) because it exposes those tools over HTTP.
+#: That difference is intentional and is not merged here: widening a
+#: network-facing surface is a security decision, not a consistency one.
+DEFAULT_TOOL_NAMES: tuple[str, ...] = _DEFAULT_AGENT_TOOLS
 
 
 class SystemBuilder:
@@ -47,6 +62,7 @@ class SystemBuilder:
         self._workflow: Optional[bool] = None
         self._sessions: Optional[bool] = None
         self._speech: Optional[bool] = None
+        self._connect_channels: bool = False
         self._mcp_clients: List = []
         self._mcp_tools: List[BaseTool] = []
 
@@ -78,6 +94,28 @@ class SystemBuilder:
 
     def tools(self, names: List[str]) -> SystemBuilder:
         self._tool_names = names
+        return self
+
+    def with_default_tools(self) -> SystemBuilder:
+        """Opt in to :data:`DEFAULT_TOOL_NAMES` even if the config is silent.
+
+        Only needed by callers that build a config themselves and want the same
+        usable assistant a fresh install gets; a config file that names its tool
+        list (including an empty one) is always honoured as written.
+        """
+        self._tool_names = list(DEFAULT_TOOL_NAMES)
+        return self
+
+    def connect_channels(self, enabled: bool = True) -> SystemBuilder:
+        """Open the configured channel's socket after building.
+
+        ``build()`` always *wires* the channel (installs the handler that routes
+        an inbound message through the agent), because that is local state and
+        costs nothing. *Connecting* opens a network socket, which a library call
+        should not do behind the caller's back — ``jarvis serve`` does it
+        explicitly, and so must anyone else who wants to receive messages.
+        """
+        self._connect_channels = enabled
         return self
 
     def telemetry(self, enabled: bool) -> SystemBuilder:
@@ -215,16 +253,13 @@ class SystemBuilder:
             capability_policy=sec.capability_policy,
             rate_limiter=sec.rate_limiter,
         )
-        tool_executor = (
-            ToolExecutor(
-                tool_list,
-                bus,
-                capability_policy=sec.capability_policy,
-                agent_id=agent_name,
-                rate_limiter=sec.rate_limiter,
-            )
-            if tool_list
-            else None
+        tool_executor = self._make_tool_executor(
+            tool_list,
+            bus=bus,
+            config=config,
+            agent_id=agent_name,
+            capability_policy=sec.capability_policy,
+            rate_limiter=sec.rate_limiter,
         )
 
         skill_manager = None
@@ -249,14 +284,14 @@ class SystemBuilder:
                     tool_executor=tool_executor,
                 )
                 tool_list.extend(skill_tools)
-                if tool_list:
-                    tool_executor = ToolExecutor(
-                        tool_list,
-                        bus,
-                        capability_policy=sec.capability_policy,
-                        agent_id=agent_name,
-                        rate_limiter=sec.rate_limiter,
-                    )
+                tool_executor = self._make_tool_executor(
+                    tool_list,
+                    bus=bus,
+                    config=config,
+                    agent_id=agent_name,
+                    capability_policy=sec.capability_policy,
+                    rate_limiter=sec.rate_limiter,
+                )
                 skill_few_shot_examples = skill_manager.get_few_shot_examples()
             except Exception as exc:
                 logger.warning("Failed to initialize skills: %s", exc)
@@ -365,7 +400,47 @@ class SystemBuilder:
         system._mcp_clients = list(getattr(self, "_mcp_clients", []))
         if system.agent_executor is not None:
             system.agent_executor.set_system(system)
+        # The scheduler is constructed before the system exists, so it has no
+        # execution target until now. Without this every due task logged
+        # "[dry-run] Would execute" and was recorded as a success.
+        if getattr(system, "scheduler", None) is not None:
+            system.scheduler.set_system(system)
+        self._wire_resolved_channel(system)
         return system
+
+    def _wire_resolved_channel(self, system: JarvisSystem) -> None:
+        """Make an enabled channel actually reach this system's agent.
+
+        ``_resolve_channel`` has always produced a channel instance, but nothing
+        in the builder called ``wire_channel``: the adapter existed, held
+        credentials, and received nothing, because no ``on_message`` handler was
+        ever registered. Only ``jarvis serve`` wired it, by building the channel
+        a second time. A library user who set ``[channel] enabled = true`` got an
+        object that looked configured and did nothing.
+
+        Connecting is separate and opt-in (``connect_channels()``): wiring is
+        local bookkeeping, connecting opens a socket.
+        """
+        channel = getattr(system, "channel_backend", None)
+        if channel is None:
+            return
+        try:
+            system.wire_channel(channel)
+        except Exception as exc:
+            logger.warning("Failed to wire channel %r: %s", channel.channel_id, exc)
+            return
+        if not self._connect_channels:
+            logger.debug(
+                "Channel %r is wired but not connected; call "
+                "SystemBuilder().connect_channels() or channel.connect() to "
+                "receive messages.",
+                channel.channel_id,
+            )
+            return
+        try:
+            channel.connect()
+        except Exception as exc:
+            logger.warning("Failed to connect channel %r: %s", channel.channel_id, exc)
 
     def _resolve_engine(self, config: JarvisConfig):
         # An explicitly injected engine instance always wins and is never
@@ -433,16 +508,9 @@ class SystemBuilder:
             return None
 
     def _resolve_memory(self, config):
-        try:
-            import openjarvis.tools.storage  # noqa: F401 -- trigger registration
-            from openjarvis.core.registry import MemoryRegistry
+        from openjarvis.tools.storage.resolve import resolve_memory_backend
 
-            key = config.memory.default_backend
-            if MemoryRegistry.contains(key):
-                return MemoryRegistry.create(key, db_path=config.memory.db_path)
-        except Exception as exc:
-            logger.warning("Failed to resolve memory backend: %s", exc)
-        return None
+        return resolve_memory_backend(config, purpose="memory tools")
 
     def _resolve_channel(self, config, bus):
         if not config.channel.enabled:
@@ -460,6 +528,36 @@ class SystemBuilder:
         except Exception as exc:
             logger.warning("Failed to resolve channel backend %r: %s", key, exc)
             return None
+
+    def _make_tool_executor(
+        self,
+        tools,
+        *,
+        bus,
+        config,
+        agent_id,
+        capability_policy=None,
+        rate_limiter=None,
+    ):
+        """Build the system-wide executor, honouring the confirmation setting.
+
+        This executor is shared by the scheduler, skills and the system API,
+        none of which can show a prompt. It used to apply the hardcoded
+        "always enforce" policy, so ``security.enforce_tool_confirmation``
+        changed what agents did but not what scheduled work did.
+        """
+        if not tools:
+            return None
+        return ToolExecutor(
+            tools,
+            bus,
+            capability_policy=capability_policy,
+            agent_id=agent_id,
+            rate_limiter=rate_limiter,
+            enforce_confirmation=bool(
+                getattr(config.security, "enforce_tool_confirmation", True)
+            ),
+        )
 
     def _resolve_tools(
         self,
@@ -483,6 +581,7 @@ class SystemBuilder:
             rate_limiter=rate_limiter,
             agent_id="system:mcp",
             allowed_dirs=validate_allowed_dirs(config.security.allowed_dirs),
+            ssrf_protection=bool(getattr(config.security, "ssrf_protection", True)),
         )
         for tool in internal_server.get_tools():
             self._inject_tool_deps(tool, engine, model, memory_backend, channel_backend)
@@ -498,11 +597,100 @@ class SystemBuilder:
                 else:
                     tool_names = [n.strip() for n in raw.split(",") if n.strip()]
             else:
-                tool_names = []
+                # Nothing named a tool list. Applying a default here is only
+                # honest if the user never expressed an opinion: a config that
+                # writes ``enabled = []`` means "no tools", while a bare
+                # ``JarvisConfig()`` means "nobody said". Before this, both
+                # produced a tool-less assistant, so an SDK build (or a fresh
+                # install without ``jarvis init``) silently had no calculator
+                # and no file reader.
+                if getattr(config, "_tools_explicitly_configured", False):
+                    tool_names = []
+                else:
+                    tool_names = list(DEFAULT_TOOL_NAMES)
+                    logger.info(
+                        "No tool list was configured; using the safe defaults "
+                        "%s. Set [tools].enabled or call .tools([...]) to change "
+                        "this.",
+                        ", ".join(DEFAULT_TOOL_NAMES),
+                    )
+
+        from openjarvis.tools.browser_safety import (
+            browser_tools_enabled,
+            is_browser_tool_name,
+        )
+        from openjarvis.tools.desktop_safety import (
+            desktop_tools_enabled,
+            is_desktop_tool_name,
+        )
 
         if tool_names:
-            all_tools = {t.spec.name: t for t in internal_server.get_tools()}
+            browser_allowed = browser_tools_enabled(config)
+            desktop_allowed = desktop_tools_enabled(config)
+            if not browser_allowed:
+                blocked_names = [
+                    n for n in tool_names if is_browser_tool_name(n)
+                ]
+                if blocked_names:
+                    logger.warning(
+                        "Browser tool(s) requested but browser access is disabled: "
+                        "%s (set [tools.browser].enabled = true to allow)",
+                        ", ".join(blocked_names[:8])
+                        + (
+                            f" (+{len(blocked_names) - 8} more)"
+                            if len(blocked_names) > 8
+                            else ""
+                        ),
+                    )
+                tool_names = [
+                    n for n in tool_names if not is_browser_tool_name(n)
+                ]
+            if not desktop_allowed:
+                blocked_desktop = [
+                    n for n in tool_names if is_desktop_tool_name(n)
+                ]
+                if blocked_desktop:
+                    logger.warning(
+                        "Desktop tool(s) requested but desktop access is disabled: "
+                        "%s (set [tools.desktop].enabled = true to allow)",
+                        ", ".join(blocked_desktop[:8])
+                        + (
+                            f" (+{len(blocked_desktop) - 8} more)"
+                            if len(blocked_desktop) > 8
+                            else ""
+                        ),
+                    )
+                tool_names = [
+                    n for n in tool_names if not is_desktop_tool_name(n)
+                ]
+            all_tools = {
+                t.spec.name: t
+                for t in internal_server.get_tools()
+                if (browser_allowed or not is_browser_tool_name(t.spec.name))
+                and (desktop_allowed or not is_desktop_tool_name(t.spec.name))
+            }
             tools = [all_tools[n] for n in tool_names if n in all_tools]
+            # A misspelled or uninstalled tool name used to vanish without a
+            # trace: the system came up with fewer tools than were configured,
+            # and the only symptom was a model that "chose" not to use one.
+            # Name what was dropped; the resolved set itself is unchanged.
+            unknown = [n for n in tool_names if n not in all_tools]
+            if unknown:
+                logger.warning(
+                    "Tool(s) requested but not available, ignored: %s "
+                    "(available: %d)",
+                    ", ".join(unknown[:8])
+                    + (f" (+{len(unknown) - 8} more)" if len(unknown) > 8 else ""),
+                    len(all_tools),
+                )
+            if not tools:
+                # Configured, resolved to nothing: this is a tool-less assistant
+                # built from a config that asked for tools. Silent is the one
+                # thing it must not be.
+                logger.warning(
+                    "No requested tool could be resolved, so this system has no "
+                    "tools at all; check [tools].enabled in the config"
+                )
         else:
             tools = []
 
@@ -518,6 +706,18 @@ class SystemBuilder:
                     try:
                         external_tools = self._discover_external_mcp(server_cfg)
                         self._mcp_tools.extend(external_tools)
+                        if not browser_tools_enabled(config):
+                            external_tools = [
+                                t
+                                for t in external_tools
+                                if not is_browser_tool_name(t.spec.name)
+                            ]
+                        if not desktop_tools_enabled(config):
+                            external_tools = [
+                                t
+                                for t in external_tools
+                                if not is_desktop_tool_name(t.spec.name)
+                            ]
                         if tool_names:
                             external_tools = [
                                 t for t in external_tools if t.spec.name in tool_names
@@ -536,7 +736,7 @@ class SystemBuilder:
     @staticmethod
     def _inject_tool_deps(tool, engine, model, memory_backend, channel_backend):
         name = tool.spec.name
-        if name == "llm":
+        if name in ("llm", "vision_screen"):
             if hasattr(tool, "_engine"):
                 tool._engine = engine
             if hasattr(tool, "_model"):
@@ -686,8 +886,10 @@ class SystemBuilder:
         that transports stay alive for runtime tool calls.
         """
         import json
+        from pathlib import Path
 
         from openjarvis.mcp.client import MCPClient
+        from openjarvis.mcp.manifest import ManifestError, load_manifest
         from openjarvis.mcp.transport import StdioTransport, StreamableHTTPTransport
         from openjarvis.tools.mcp_adapter import MCPToolProvider
 
@@ -700,10 +902,42 @@ class SystemBuilder:
         command = cfg.get("command", "")
         args = cfg.get("args", [])
 
+        manifest = None
+        if cfg.get("manifest") is not None:
+            manifest_base = getattr(self._config, "_config_dir", None)
+            if manifest_base is None:
+                from openjarvis.core.paths import get_config_dir
+
+                manifest_base = get_config_dir()
+            try:
+                manifest = load_manifest(
+                    cfg.get("manifest"), base_dir=Path(manifest_base)
+                )
+            except ManifestError as exc:
+                logger.warning(
+                    "MCP server '%s' has an invalid manifest (%s) — skipping",
+                    name,
+                    exc,
+                )
+                return []
+
         if url:
-            transport = StreamableHTTPTransport(url=url, token=token)
+            if manifest is not None:
+                transport = StreamableHTTPTransport(
+                    url=url,
+                    token=token,
+                    request_timeout=manifest.timeout_seconds,
+                )
+            else:
+                transport = StreamableHTTPTransport(url=url, token=token)
         elif command:
-            transport = StdioTransport(command=[command] + args)
+            if manifest is not None:
+                transport = StdioTransport(
+                    command=[command] + args,
+                    response_timeout=manifest.timeout_seconds,
+                )
+            else:
+                transport = StdioTransport(command=[command] + args)
         else:
             logger.warning(
                 "MCP server '%s' has neither 'url' nor 'command' — skipping",
@@ -735,7 +969,12 @@ class SystemBuilder:
 
         self._mcp_clients.append(client)
 
-        provider = MCPToolProvider(client)
+        if manifest is not None:
+            provider = MCPToolProvider(
+                client, manifest=manifest, server_name=name
+            )
+        else:
+            provider = MCPToolProvider(client)
         discovered = provider.discover()
 
         include_tools = set(cfg.get("include_tools", []))

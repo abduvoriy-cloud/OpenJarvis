@@ -25,6 +25,10 @@ from openjarvis.agents.prompt_loader import (
     load_system_prompt_override,
 )
 from openjarvis.agents.state_memory import retrieve_agent_state, store_agent_state
+from openjarvis.agents.tool_actions import (
+    absent_action_observation,
+    is_absent_tool_name,
+)
 from openjarvis.core.events import EventBus
 from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import Message, Role, ToolCall, ToolResult, _message_to_dict
@@ -247,6 +251,9 @@ class MonitorOperativeAgent(ToolUsingAgent):
         turns = 0
         content = ""
         state_stored_by_tool = False
+        # "Action: None" is the model declining to act. It is corrected once and
+        # never dispatched, so no fabricated tool failure is recorded.
+        no_action_nudged = False
         total_usage: dict[str, int] = {
             "prompt_tokens": 0,
             "completion_tokens": 0,
@@ -289,6 +296,25 @@ class MonitorOperativeAgent(ToolUsingAgent):
             else:
                 # --- Text-based fallback ---
                 tool_info = self._extract_tool_call(content)
+                if tool_info and is_absent_tool_name(
+                    tool_info[0],
+                    {tool.spec.name for tool in self._tools},
+                ):
+                    # The action slot held a "no tool" word. Dispatching it
+                    # records a failure the model never attempted; answer
+                    # instead of inventing a call.
+                    messages.append(Message(role=Role.ASSISTANT, content=content))
+                    if not no_action_nudged:
+                        no_action_nudged = True
+                        messages.append(
+                            Message(
+                                role=Role.USER,
+                                content=absent_action_observation(tool_info[0]),
+                            )
+                        )
+                        continue
+                    content = self._check_continuation(result, messages)
+                    break
                 if tool_info:
                     action, action_input = tool_info
                     messages.append(Message(role=Role.ASSISTANT, content=content))

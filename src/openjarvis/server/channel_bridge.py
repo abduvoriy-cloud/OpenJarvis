@@ -7,7 +7,24 @@ import time
 from typing import Any, Dict, List, Optional
 
 from openjarvis.channels._stubs import BaseChannel, ChannelStatus
+from openjarvis.channels.approvals import (
+    ChannelApprovalBroker,
+    ChannelConfirmationHandler,
+)
+from openjarvis.channels.inbound import (
+    InboundDeduplicator,
+    handle_security_command,
+    inbound_key,
+)
+from openjarvis.channels.turn import (
+    ChannelTurnError,
+    channel_failure_reply,
+    fence_untrusted,
+    publish_channel_exchange,
+    run_channel_turn,
+)
 from openjarvis.core.events import EventBus, EventType
+from openjarvis.security.pairing import PairingStore
 from openjarvis.server.session_store import SessionStore
 
 logger = logging.getLogger(__name__)
@@ -52,6 +69,11 @@ class ChannelBridge:
         system: Any = None,
         agent_manager: Any = None,
         deep_research_agent: Any = None,
+        pairing_store: PairingStore | None = None,
+        approval_broker: ChannelApprovalBroker | None = None,
+        pairing_enabled: bool = True,
+        approvals_enabled: bool = True,
+        require_pairing_for_confirmation: bool = True,
     ) -> None:
         self._channels = channels
         self._session_store = session_store
@@ -59,6 +81,16 @@ class ChannelBridge:
         self._system = system
         self._agent_manager = agent_manager
         self._deep_research_agent = deep_research_agent
+        self._pairing_store = (
+            pairing_store if pairing_store is not None else PairingStore()
+        )
+        self._approval_broker = (
+            approval_broker if approval_broker is not None else ChannelApprovalBroker()
+        )
+        self._pairing_enabled = bool(pairing_enabled)
+        self._approvals_enabled = bool(approvals_enabled)
+        self._require_pairing_for_confirmation = bool(require_pairing_for_confirmation)
+        self._inbound_deduper = InboundDeduplicator()
         self._notification_timestamps: Dict[str, float] = {}
         self._subscribe_notifications()
 
@@ -81,14 +113,58 @@ class ChannelBridge:
         return result
 
     def status(self) -> ChannelStatus:
+        """Aggregate adapter states into one honest bridge state.
+
+        Precedence: ``CONNECTED`` > ``DEGRADED`` > ``ERROR`` > ``SEND_ONLY`` >
+        ``CONNECTING`` > ``DISCONNECTED``.
+
+        ``CONNECTED`` wins because at least one live inbound path exists, which
+        is what the bridge is for. ``DEGRADED`` outranks ``SEND_ONLY`` because a
+        running-but-unconfirmed adapter is closer to working than one that can
+        never receive. ``ERROR`` outranks ``DISCONNECTED`` so a broken adapter
+        is not hidden behind a never-connected one.
+        """
         statuses = [ch.status() for ch in self._channels.values()]
         if not statuses:
             return ChannelStatus.DISCONNECTED
-        if any(s == ChannelStatus.CONNECTED for s in statuses):
-            return ChannelStatus.CONNECTED
-        if all(s == ChannelStatus.ERROR for s in statuses):
-            return ChannelStatus.ERROR
+        for candidate in (
+            ChannelStatus.CONNECTED,
+            ChannelStatus.DEGRADED,
+            ChannelStatus.ERROR,
+            ChannelStatus.SEND_ONLY,
+            ChannelStatus.CONNECTING,
+        ):
+            if any(s == candidate for s in statuses):
+                return candidate
         return ChannelStatus.DISCONNECTED
+
+    def status_detail(self) -> Dict[str, Any]:
+        """Return the aggregate state plus one record per adapter.
+
+        Every status surface (``jarvis channel status``, ``/v1/channels/status``,
+        ``/v1/channels``) reads this so they cannot disagree about the same
+        bridge.
+        """
+        adapters: List[Dict[str, Any]] = []
+        for key, ch in self._channels.items():
+            detail_fn = getattr(ch, "status_detail", None)
+            if callable(detail_fn):
+                detail = dict(detail_fn())
+            else:  # adapter predating the contract
+                state = ch.status()
+                detail = {
+                    "channel_id": key,
+                    "status": state.value,
+                    "reason": "",
+                    "inbound": state.can_receive,
+                    "outbound": state.can_send,
+                }
+            detail["key"] = key
+            adapters.append(detail)
+        return {
+            "status": self.status().value,
+            "adapters": adapters,
+        }
 
     def send(
         self,
@@ -97,17 +173,43 @@ class ChannelBridge:
         *,
         conversation_id: str = "",
         metadata: Dict[str, Any] | None = None,
+        destination: str = "",
     ) -> bool:
+        """Send through the adapter registered for *channel* (a type label).
+
+        ``destination`` is the adapter-native recipient id. When omitted, the
+        type label is used, which only works for adapters whose type label is
+        also their destination (legacy behaviour kept for callers that relied
+        on it). Webhook reply-backs must pass the real destination.
+        """
         for ch in self._channels.values():
             if channel in ch.list_channels():
                 return ch.send(
-                    channel,
+                    destination or channel,
                     content,
                     conversation_id=conversation_id,
                     metadata=metadata,
                 )
         logger.warning("No adapter found for channel %s", channel)
         return False
+
+    def send_to(
+        self,
+        channel_type: str,
+        destination: str,
+        content: str,
+        *,
+        conversation_id: str = "",
+        metadata: Dict[str, Any] | None = None,
+    ) -> bool:
+        """Send *content* to *destination* through the *channel_type* adapter."""
+        return self.send(
+            channel_type,
+            content,
+            conversation_id=conversation_id,
+            metadata=metadata,
+            destination=destination,
+        )
 
     # --------------------------------------------------------------
     # Incoming message handling
@@ -120,7 +222,52 @@ class ChannelBridge:
         channel_type: str,
         metadata: Optional[Dict[str, Any]] = None,
         max_length: int = _DEFAULT_MAX_LENGTH,
+        conversation_id: str = "",
     ) -> str:
+        metadata = metadata or {}
+
+        # Providers retry webhooks. Running the same message twice can execute
+        # an operation twice, so an id seen before is dropped entirely.
+        message_id = ""
+        for key in ("message_id", "event_id", "id"):
+            value = metadata.get(key)
+            if isinstance(value, str) and value:
+                message_id = value
+                break
+        if message_id and self._inbound_deduper.seen(
+            inbound_key(
+                channel_type=channel_type,
+                sender_id=sender_id,
+                conversation_id=conversation_id,
+                message_id=message_id,
+                content=content,
+            )
+        ):
+            logger.info(
+                "Ignored duplicate %s message %s from %s",
+                channel_type,
+                message_id,
+                sender_id,
+            )
+            return ""
+
+        # Pairing and approvals are exact commands handled before chat routing
+        # and before any agent sees the text. Free-form "yes" is not an
+        # approval and falls through to the agent, where it authorizes nothing.
+        security_reply = handle_security_command(
+            content,
+            pairing=self._pairing_store,
+            approvals=self._approval_broker,
+            channel_type=channel_type,
+            sender_id=sender_id,
+            conversation_id=conversation_id,
+            require_pairing=self._require_pairing_for_confirmation,
+            pairing_enabled=self._pairing_enabled,
+            approvals_enabled=self._approvals_enabled,
+        )
+        if security_reply is not None:
+            return security_reply
+
         self._session_store.get_or_create(sender_id, channel_type)
 
         # Command routing
@@ -131,7 +278,25 @@ class ChannelBridge:
                 return result
 
         # Regular chat — route to JarvisSystem.ask()
-        return self._handle_chat(sender_id, stripped, channel_type, max_length)
+        return self._handle_chat(
+            sender_id,
+            stripped,
+            channel_type,
+            max_length,
+            conversation_id=conversation_id,
+        )
+
+    def security_snapshot(self) -> Dict[str, Any]:
+        """Pairing/approval counts for status surfaces. Contains no secrets."""
+        return {
+            "pairing_enabled": self._pairing_enabled,
+            "approvals_enabled": self._approvals_enabled,
+            "require_pairing_for_confirmation": (
+                self._require_pairing_for_confirmation
+            ),
+            "paired_identities": self._pairing_store.snapshot()["paired"],
+            "pending_approvals": self._approval_broker.pending_count(),
+        }
 
     # --------------------------------------------------------------
     # Command parsing
@@ -238,52 +403,111 @@ class ChannelBridge:
         content: str,
         channel_type: str,
         max_length: int,
+        *,
+        conversation_id: str = "",
     ) -> str:
         self._session_store.append_message(sender_id, channel_type, "user", content)
 
-        # Build context from conversation history
+        # Build per-conversation context from this sender's history. It stays
+        # scoped to ``(sender_id, channel_type)`` so one chat cannot see
+        # another's turns.
         session = self._session_store.get_or_create(sender_id, channel_type)
         history = session.get("conversation_history", [])
-        context_lines = []
-        for msg in history[:-1]:  # exclude the message we just appended
-            context_lines.append(f"{msg['role']}: {msg['content']}")
-        context_str = "\n".join(context_lines)
+        prior_messages: List[Any] = []
+        try:
+            from openjarvis.core.types import Message, Role
+        except Exception:  # noqa: BLE001 - context is optional, reply is not
+            Message = None  # type: ignore[assignment]
+            Role = None  # type: ignore[assignment]
+        if Message is not None:
+            for msg in history[:-1]:  # exclude the message just appended
+                try:
+                    role = Role(msg.get("role", "user"))
+                except (ValueError, TypeError):
+                    role = Role.USER
+                prior_messages.append(
+                    Message(role=role, content=str(msg.get("content", "")))
+                )
 
-        query = content
-        if context_str:
-            query = (
-                f"Previous conversation:\n{context_str}\n\nCurrent message: {content}"
+        # Inbound channel text is untrusted. Fence and scan it before any model
+        # sees it; the same helper protects the raw-adapter path.
+        fenced = fence_untrusted(content)
+
+        # Consequential tools block here and ask the sender for a one-time
+        # approval code instead of running. The handler is installed only on
+        # the real-system path; there is no answer without an agent.
+        confirm_handler = None
+        if self._system is not None:
+            confirm_handler = ChannelConfirmationHandler(
+                broker=self._approval_broker,
+                channel_type=channel_type,
+                sender_id=sender_id,
+                conversation_id=conversation_id,
+                send=lambda text: self.send_to(
+                    channel_type,
+                    conversation_id or sender_id,
+                    text,
+                ),
+                pairing_store=self._pairing_store,
+                require_pairing=self._require_pairing_for_confirmation,
+                enabled=self._approvals_enabled,
             )
 
-        # Try DeepResearchAgent first
-        if self._deep_research_agent is not None:
-            try:
-                result = self._deep_research_agent.run(content)
-                response_text = result.content or "No results found."
-            except Exception as exc:
-                logger.error("DeepResearch agent failed: %s", exc)
-                response_text = f"Research error: {exc}"
-        elif self._system is not None:
-            try:
-                result = self._system.ask(query)
-                response_text = result.get("content", str(result))
-            except Exception:
-                logger.exception("Error in JarvisSystem.ask()")
-                error_msg = (
-                    "Sorry, I couldn't process that right now. Try again in a moment."
+        response_text = ""
+        failure_reason = ""
+        try:
+            if self._deep_research_agent is not None:
+                # A SendBlue/iMessage binding can name a research agent. It is
+                # still a real agent call, under a task context, with the same
+                # untrusted-content fence.
+                from openjarvis.core.execution import (
+                    new_task_id,
+                    operation_context,
                 )
-                self._session_store.append_message(
-                    sender_id, channel_type, "assistant", error_msg
+
+                with operation_context(task_id=new_task_id()):
+                    result = self._deep_research_agent.run(fenced.query)
+                response_text = str(getattr(result, "content", "") or "").strip()
+                if not response_text:
+                    raise ChannelTurnError("the research agent returned no reply")
+            elif self._system is not None:
+                response_text = run_channel_turn(
+                    self._system,
+                    fenced,
+                    agent=self._channel_agent_name(),
+                    prior_messages=prior_messages,
+                    confirm_callback=confirm_handler,
                 )
-                return error_msg
-        else:
-            error_msg = (
-                "Sorry, I couldn't process that right now. Try again in a moment."
+            else:
+                raise ChannelTurnError("no agent is configured for this channel")
+        except ChannelTurnError as exc:
+            failure_reason = str(exc)
+            logger.warning(
+                "Channel turn failed on %s: %s",
+                channel_type,
+                failure_reason,
+            )
+        except Exception as exc:  # noqa: BLE001 - answer the sender honestly
+            failure_reason = type(exc).__name__
+            logger.exception("Channel chat error on %s", channel_type)
+
+        if not response_text:
+            # No fabricated conversational reply: say the request failed.
+            response_text = channel_failure_reply(
+                channel_type,
+                reason=failure_reason,
             )
             self._session_store.append_message(
-                sender_id, channel_type, "assistant", error_msg
+                sender_id, channel_type, "assistant", response_text
             )
-            return error_msg
+            return response_text
+
+        publish_channel_exchange(
+            self._bus,
+            fenced.raw,
+            response_text,
+            channel=channel_type,
+        )
 
         # Format and possibly truncate
         formatted = self._format_response(
@@ -293,6 +517,13 @@ class ChannelBridge:
             sender_id, channel_type, "assistant", response_text
         )
         return formatted
+
+    def _channel_agent_name(self) -> str:
+        """Return the configured channel agent, or ``""`` for the default."""
+        name = getattr(self._system, "agent_name", "") if self._system else ""
+        if isinstance(name, str) and name and name != "none":
+            return name
+        return ""
 
     def _format_response(
         self,

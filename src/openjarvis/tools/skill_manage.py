@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
-from typing import Any, List
+from typing import Any, List, Optional
 
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 
@@ -24,6 +26,8 @@ class SkillManageTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="skill_manage",
+            required_capabilities=["file:read",
+"file:write"],
             description="Create, list, load, or delete agent-authored skills.",
             parameters={
                 "type": "object",
@@ -96,11 +100,21 @@ class SkillManageTool(BaseTool):
             if "output_key" in step:
                 lines.append(f'output_key = "{step["output_key"]}"')
             lines.append("")
-        path.write_text("\n".join(lines), encoding="utf-8")
+        payload = "\n".join(lines)
+        # ``newline=""`` keeps the bytes deterministic on Windows so the
+        # verifier's digest matches what is actually on disk.
+        path.write_text(payload, encoding="utf-8", newline="")
         return ToolResult(
             tool_name=self.spec.name,
             success=True,
             content=f"Created skill: {name}",
+            metadata={
+                "_verification_path": str(path),
+                "_verification_sha256": hashlib.sha256(
+                    payload.encode("utf-8")
+                ).hexdigest(),
+                "_verification_action": "created",
+            },
         )
 
     def _list(self) -> ToolResult:
@@ -152,4 +166,54 @@ class SkillManageTool(BaseTool):
             tool_name=self.spec.name,
             success=True,
             content=f"Deleted skill: {name}",
+            metadata={
+                "_verification_path": str(path),
+                "_verification_action": "deleted",
+            },
         )
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Re-read the skills directory to confirm create/delete landed.
+
+        ``create`` must leave a file whose bytes hash to what this call wrote;
+        ``delete`` must leave no file behind. Reads (``list``/``load``) make no
+        claim, so they stay ``NOT_VERIFIED`` rather than claiming success.
+        """
+        action = result.metadata.get("_verification_action")
+        path_value = result.metadata.get("_verification_path")
+        if action not in ("created", "deleted") or not isinstance(path_value, str):
+            return None
+
+        matched = False
+        try:
+            path = Path(path_value)
+            if action == "created":
+                expected = result.metadata.get("_verification_sha256")
+                if isinstance(expected, str):
+                    data = path.read_bytes()
+                    matched = hashlib.sha256(data).hexdigest() == expected
+            else:
+                matched = not path.exists()
+        except (OSError, ValueError):
+            matched = False
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="skill_manage.read_back",
+            evidence={"content_read_back_matched": matched},
+        )
+
+
+_register_builtin_verifier_safely(
+    SkillManageTool,
+    "verify",
+    "skill_manage.read_back",
+)

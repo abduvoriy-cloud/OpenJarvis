@@ -84,6 +84,95 @@ def pytest_unconfigure(config: pytest.Config) -> None:
     _cleanup_test_home()
 
 
+def _redirect_temp_root_if_needed(config: pytest.Config) -> None:
+    """Point pytest at a writable temp root when the default one is unusable.
+
+    Without this, a stale or foreign-owned ``<tempdir>/pytest-of-<user>`` makes
+    every ``tmp_path`` test error at setup, so ``tests/memory`` could only run
+    with a hand-passed ``--basetemp``. See :mod:`tests._pytest_temproot`.
+    """
+    if getattr(config.option, "basetemp", None):
+        return  # an explicit --basetemp is the developer's decision
+    if os.environ.get("PYTEST_DEBUG_TEMPROOT"):
+        return  # already redirected deliberately
+
+    from tests._pytest_temproot import substitute_temproot
+
+    root, note = substitute_temproot()
+    if root is None:
+        return
+    os.environ["PYTEST_DEBUG_TEMPROOT"] = str(root)
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_configure(config: pytest.Config) -> None:
+    """Adjust the temp and cache roots before pytest creates either one.
+
+    ``tryfirst`` matters for the cache directory: the cache provider resolves
+    ``cache_dir`` in its own ``pytest_configure``, so the ini value has to be
+    replaced before that hook runs. Both redirects are no-ops on a healthy
+    host. They live in one function because pytest only treats module-level
+    ``pytest_*`` names as hook implementations.
+    """
+    _clear_ambient_git_config()
+    _redirect_cache_dir_if_needed(config)
+    _redirect_temp_root_if_needed(config)
+
+
+def _clear_ambient_git_config() -> None:
+    """Keep injected numbered Git config overrides out of the test process.
+
+    Desktop runners can inject ``GIT_CONFIG_COUNT`` and numbered key/value
+    variables for their own Git commands. If one value is absent, every Git
+    subprocess in pytest fails with "missing config value". Tests that need a
+    Git override must pass a complete environment to that subprocess instead.
+    """
+    for name in tuple(os.environ):
+        if name == "GIT_CONFIG_COUNT" or name.startswith(
+            ("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):
+            os.environ.pop(name, None)
+
+
+def _redirect_cache_dir_if_needed(config: pytest.Config) -> None:
+    """Move pytest's cache directory when the checkout's copy is unwritable.
+
+    Without this, every run emits two ``PytestCacheWarning`` lines and ``--lf``
+    quietly stops working, because ``.pytest_cache`` was left behind by an
+    elevated process this account cannot write to.
+    """
+    # ``-p no:cacheprovider`` removes both the option and the ini key; a
+    # missing option must not turn pytest's startup into a traceback.
+    try:
+        if config.getoption("cacheclear", default=False):
+            return  # the user asked for this directory; let it report the failure
+        configured_raw = config.getini("cache_dir")
+    except (ValueError, KeyError):  # pragma: no cover - cache provider disabled
+        return
+
+    from _pytest.pathlib import resolve_from_str
+
+    from tests._pytest_temproot import substitute_cache_dir
+
+    try:
+        configured = resolve_from_str(configured_raw, config.rootpath)
+    except Exception:  # pragma: no cover - unexpected ini value
+        return
+    alternate, note = substitute_cache_dir(
+        configured,
+        rootpath=config.rootpath,
+    )
+    if alternate is None:
+        return
+
+    # The only supported way to change it this late is the ini value the cache
+    # provider is about to read. Keep it absolute so it cannot be re-resolved
+    # against the checkout.
+    config._inicache["cache_dir"] = str(alternate)
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _cleanup_session_test_home():
     """Keep the import-time home alive through normal fixture teardown."""
@@ -141,6 +230,41 @@ def _clean_registries() -> None:
     TTSRegistry.clear()
     SkillRegistry.clear()
     reset_event_bus()
+
+    # Observed verifier health is process-global and persists in a snapshot under
+    # OPENJARVIS_HOME. Clear both so one test's tool calls cannot make another
+    # test's doctor report `HEALTHY`. The home here is the throwaway test home.
+    from openjarvis.core.verifier_health import reset_verifier_health
+
+    reset_verifier_health(remove_snapshots=True)
+
+    # Observed model health is process-global too. A live/desktop workflow test
+    # that records an observation would otherwise leave the default registry
+    # populated for the next test, making the default-snapshot test order
+    # dependent.
+    from openjarvis.intelligence.model_health import reset_default_registry
+
+    reset_default_registry()
+
+
+@pytest.fixture(autouse=True)
+def _detach_execution_history():
+    """Keep the durable receipt store from leaking between tests.
+
+    The server and CLI attach it explicitly; a test that forgets to detach
+    would otherwise write its receipts into the next test's store. Detaching
+    (and closing) here makes the process-wide attachment test-local by default.
+    """
+    from openjarvis.core.history import detach_history_store
+
+    detach_history_store()
+    yield
+    store = detach_history_store()
+    if store is not None:
+        try:
+            store.close()
+        except Exception:
+            pass
 
 
 # ---------------------------------------------------------------------------

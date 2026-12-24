@@ -16,7 +16,13 @@ class TestImageGenerateTool:
         assert tool.spec.category == "media"
         assert "prompt" in tool.spec.parameters["properties"]
         assert "prompt" in tool.spec.parameters["required"]
-        assert tool.spec.required_capabilities == ["network:fetch"]
+        # Generating writes a file as well as fetching, which the floor enforces.
+        from openjarvis.security.capabilities import canonical_tool_capabilities
+
+        floor = sorted(cap.value for cap in canonical_tool_capabilities(tool))
+        assert sorted(tool.spec.required_capabilities) == floor
+        assert "network:fetch" in floor
+        assert "file:write" in floor
 
     def test_tool_id(self):
         tool = ImageGenerateTool()

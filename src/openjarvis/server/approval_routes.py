@@ -6,8 +6,6 @@ import logging
 from typing import Any, Dict, Optional
 
 from openjarvis.tools.approval_store import (
-    STATUS_APPROVED,
-    STATUS_DENIED,
     ApprovalStore,
     PendingAction,
 )
@@ -54,26 +52,38 @@ async def list_pending_approvals() -> Dict[str, Any]:
     return {"actions": [_serialize(a) for a in actions], "count": len(actions)}
 
 
+def _decide_or_conflict(
+    store: ApprovalStore, action_id: str, approved: bool
+) -> Dict[str, Any]:
+    if store.get_action(action_id) is None:
+        raise HTTPException(status_code=404, detail="Action not found")
+    decided = store.decide(action_id, approved, actor="approval_api")
+    if decided is None:
+        current = store.get_action(action_id)
+        if current is not None and current.status == "expired":
+            raise HTTPException(status_code=409, detail="Action expired")
+        status = current.status if current is not None else "missing"
+        raise HTTPException(
+            status_code=409,
+            detail=f"Action already decided (status={status})",
+        )
+    return {"status": decided.status, "id": action_id}
+
+
 @router.post("/v1/approvals/{action_id}/approve")
 async def approve_action(action_id: str) -> Dict[str, Any]:
     store = _get_store()
-    action = store.get_action(action_id)
-    if action is None:
-        raise HTTPException(status_code=404, detail="Action not found")
-    store.update_status(action_id, STATUS_APPROVED)
+    payload = _decide_or_conflict(store, action_id, True)
     logger.info("Action %s approved via UI", action_id)
-    return {"status": "approved", "id": action_id}
+    return payload
 
 
 @router.post("/v1/approvals/{action_id}/deny")
 async def deny_action(action_id: str) -> Dict[str, Any]:
     store = _get_store()
-    action = store.get_action(action_id)
-    if action is None:
-        raise HTTPException(status_code=404, detail="Action not found")
-    store.update_status(action_id, STATUS_DENIED)
+    payload = _decide_or_conflict(store, action_id, False)
     logger.info("Action %s denied via UI", action_id)
-    return {"status": "denied", "id": action_id}
+    return payload
 
 
 __all__ = ["router"]

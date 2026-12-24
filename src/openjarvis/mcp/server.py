@@ -31,6 +31,10 @@ _TOOL_ANNOTATIONS: Dict[str, Dict[str, Any]] = {
     "retrieval": {"readOnlyHint": True, "destructiveHint": False},
     "llm": {"readOnlyHint": False, "destructiveHint": False},
     "file_read": {"readOnlyHint": True, "destructiveHint": False},
+    "workspace_list": {"readOnlyHint": True, "destructiveHint": False},
+    "workspace_search": {"readOnlyHint": True, "destructiveHint": False},
+    "workspace_read": {"readOnlyHint": True, "destructiveHint": False},
+    "workspace_analyze": {"readOnlyHint": True, "destructiveHint": False},
     "web_search": {"readOnlyHint": True, "destructiveHint": False},
     "code_interpreter": {"destructiveHint": True, "readOnlyHint": False},
     "repl": {"destructiveHint": True, "readOnlyHint": False},
@@ -63,6 +67,7 @@ class MCPServer:
         rate_limiter: Optional[Any] = None,
         agent_id: str = _MCP_AGENT_ID,
         allowed_dirs: Optional[List[str]] = None,
+        ssrf_protection: bool = True,
     ) -> None:
         """Create an MCP server with the same dispatch gates as other agents.
 
@@ -78,7 +83,10 @@ class MCPServer:
         their own constructor policy.
         """
         if tools is None:
-            tools = self._auto_discover_tools(allowed_dirs=allowed_dirs)
+            tools = self._auto_discover_tools(
+                allowed_dirs=allowed_dirs,
+                ssrf_protection=ssrf_protection,
+            )
         self._tools: Dict[str, BaseTool] = {t.spec.name: t for t in tools}
         self._executor = ToolExecutor(
             tools,
@@ -90,7 +98,9 @@ class MCPServer:
 
     @staticmethod
     def _auto_discover_tools(
-        *, allowed_dirs: Optional[List[str]] = None
+        *,
+        allowed_dirs: Optional[List[str]] = None,
+        ssrf_protection: bool = True,
     ) -> List[BaseTool]:
         """Auto-discover all built-in tools by direct import.
 
@@ -119,6 +129,20 @@ class MCPServer:
             _tool_classes.append(FileReadTool)
         except ImportError:
             pass
+        for _module_name, _class_name in (
+            ("workspace_list", "WorkspaceListTool"),
+            ("workspace_search", "WorkspaceSearchTool"),
+            ("workspace_read", "WorkspaceReadTool"),
+            ("workspace_analyze", "WorkspaceAnalyzeTool"),
+        ):
+            try:
+                _module = __import__(
+                    f"openjarvis.tools.{_module_name}",
+                    fromlist=[_class_name],
+                )
+                _tool_classes.append(getattr(_module, _class_name))
+            except (ImportError, AttributeError):
+                pass
         try:
             from openjarvis.tools.web_search import WebSearchTool
 
@@ -194,13 +218,20 @@ class MCPServer:
 
         for cls in _tool_classes:
             try:
-                if getattr(cls, "tool_id", None) in {
+                tool_id = getattr(cls, "tool_id", None)
+                if tool_id in {
                     "file_read",
                     "file_write",
                     "apply_patch",
                     "browser_screenshot",
+                    "workspace_list",
+                    "workspace_search",
+                    "workspace_read",
+                    "workspace_analyze",
                 }:
                     tools.append(cls(allowed_dirs=allowed_dirs))
+                elif tool_id == "http_request":
+                    tools.append(cls(ssrf_protection=ssrf_protection))
                 else:
                     tools.append(cls())
             except Exception as exc:
@@ -214,17 +245,21 @@ class MCPServer:
             for key in ToolRegistry.keys():
                 if key not in known_names:
                     try:
-                        kwargs = (
-                            {"allowed_dirs": allowed_dirs}
-                            if key
-                            in {
-                                "file_read",
-                                "file_write",
-                                "apply_patch",
-                                "browser_screenshot",
-                            }
-                            else {}
-                        )
+                        if key in {
+                            "file_read",
+                            "file_write",
+                            "apply_patch",
+                            "browser_screenshot",
+                            "workspace_list",
+                            "workspace_search",
+                            "workspace_read",
+                            "workspace_analyze",
+                        }:
+                            kwargs: Dict[str, Any] = {"allowed_dirs": allowed_dirs}
+                        elif key == "http_request":
+                            kwargs = {"ssrf_protection": ssrf_protection}
+                        else:
+                            kwargs = {}
                         tool = ToolRegistry.create(key, **kwargs)
                         if isinstance(tool, BaseTool):
                             tools.append(tool)

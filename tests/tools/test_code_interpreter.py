@@ -81,6 +81,24 @@ class TestCodeInterpreterTool:
         assert result.success is False
         assert "Blocked" in result.content
 
+    def test_dangerous_format_string_dunder_blocked(self):
+        tool = CodeInterpreterTool()
+        result = tool.execute(
+            code="print('{0.__class__.__base__.__subclasses__}'.format(1))"
+        )
+        assert result.success is False
+        assert "Blocked" in result.content
+        # The blocked input's attribute name may be echoed; no class repr or
+        # bound method may be.
+        assert "built-in method" not in result.content
+        assert "class '" not in result.content
+
+    def test_plain_format_string_still_works(self):
+        tool = CodeInterpreterTool()
+        result = tool.execute(code="print('{} + {} = {}'.format(1, 2, 3))")
+        assert result.success is True
+        assert "1 + 2 = 3" in result.content
+
     def test_reexported_process_module_blocked(self):
         tool = CodeInterpreterTool()
         result = tool.execute(code="import platform; platform.os.system('true')")

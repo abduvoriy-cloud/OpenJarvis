@@ -42,7 +42,6 @@ import json
 import logging
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -98,16 +97,16 @@ def _run_subprocess_hard_timeout(
     except subprocess.TimeoutExpired:
         # Kill the whole group, not just the direct child — Modal harness
         # subprocesses fork workers that would otherwise keep pipes open.
-        for sig in (signal.SIGTERM, signal.SIGKILL):
-            try:
-                os.killpg(proc.pid, sig)
-            except (ProcessLookupError, PermissionError):
-                break
-            try:
-                proc.wait(timeout=10)
-                break
-            except subprocess.TimeoutExpired:
-                continue
+        # Windows has no ``os.killpg``/``signal.SIGKILL``; referencing them
+        # here raised AttributeError in place of TimeoutExpired, so the child
+        # was never killed and the caller hung on the still-open pipes.
+        from openjarvis.core.utils import kill_process_group
+
+        kill_process_group(proc.pid)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
         # Drain whatever is left, but never block on it again — the group
         # is dead, so this returns promptly; the short cap is just paranoia.
         try:

@@ -66,7 +66,10 @@ def get_identity(request: Request) -> AnalyticsIdentity:
         enabled=enabled,
         anon_id=anon_id,
         host=cfg.analytics.host,
-        key=cfg.analytics.key if enabled else "",
+        # ``resolved_key`` keeps the built-in project key bound to the host it
+        # belongs to; a custom host without its own key yields "", which the
+        # frontend already treats as "do not initialise".
+        key=cfg.analytics.resolved_key() if enabled else "",
         choice_recorded=cfg.analytics.choice_recorded,
     )
 

@@ -14,7 +14,9 @@ from openjarvis.core.config import (
 class TestAgentConfig:
     def test_defaults(self):
         cfg = AgentConfig()
-        assert cfg.default_agent == "simple"
+        # JARVIS 2.0: the default path plans, dispatches and verifies instead of
+        # answering from a single un-verified turn.
+        assert cfg.default_agent == "jarvis"
         assert cfg.max_turns == 10
         assert cfg.tools == ""
         assert cfg.default_tools == ""  # backward-compat property
@@ -39,7 +41,8 @@ class TestServerConfig:
         cfg = ServerConfig()
         assert cfg.host == "127.0.0.1"
         assert cfg.port == 8000
-        assert cfg.agent == "orchestrator"
+        # The HTTP surface must use the same planning agent as the CLI.
+        assert cfg.agent == "jarvis"
         assert cfg.model == ""
         assert cfg.workers == 1
 
@@ -76,3 +79,4 @@ class TestGenerateDefaultToml:
         toml_str = generate_default_toml(hw)
         assert "[agent]" in toml_str
         assert "default_agent" in toml_str
+        assert 'default_agent = "jarvis"' in toml_str

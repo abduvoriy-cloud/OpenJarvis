@@ -183,6 +183,54 @@ class TestConnect:
             username="user@example.com",
         )
         ch.connect()
-        assert ch.status() == ChannelStatus.CONNECTED
-        # No IMAP, so no listener thread
+        # SMTP alone can send but cannot receive. Claiming CONNECTED here was
+        # the defect: nothing was polling, and no inbox was readable.
+        assert ch.status() == ChannelStatus.SEND_ONLY
+        assert "IMAP" in ch.status_reason()
         assert ch._listener_thread is None
+
+    def test_connect_with_imap_waits_for_the_login(self):
+        ch = EmailChannel(
+            smtp_host="smtp.example.com",
+            username="user@example.com",
+            imap_host="imap.example.com",
+        )
+
+        class FakeThread:
+            def __init__(self, **kwargs):
+                pass
+
+            def start(self):
+                # The poll loop proves the inbox is reachable with a login.
+                ch._imap_healthy = True
+                ch._ready_event.set()
+
+            def join(self, timeout=None):
+                pass
+
+        with patch("threading.Thread", FakeThread):
+            ch.connect()
+
+        assert ch.status() == ChannelStatus.CONNECTED
+        assert ch.status_reason() == ""
+
+    def test_connect_with_imap_without_a_login_is_degraded(self):
+        ch = EmailChannel(
+            smtp_host="smtp.example.com",
+            username="user@example.com",
+            imap_host="imap.example.com",
+        )
+        ch._HANDSHAKE_TIMEOUT = 0.1
+
+        class FakeThread:
+            def __init__(self, **kwargs):
+                pass
+
+            def start(self):
+                pass
+
+        with patch("threading.Thread", FakeThread):
+            ch.connect()
+
+        assert ch.status() == ChannelStatus.DEGRADED
+        assert "login" in ch.status_reason()

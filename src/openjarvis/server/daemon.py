@@ -30,6 +30,20 @@ class DaemonServer(uvicorn.Server):
 
 
 def run_server(app: Any, *, host: str, port: int, log_level: str = "info") -> None:
+    # Defense in depth for embedders that built an app for loopback (or with a
+    # hand-rolled ASGI app) and then chose a public interface here. The CLI
+    # already checks before building; this is the last chokepoint before a
+    # socket is opened.
+    from openjarvis.server.auth_middleware import enforce_bind_safety
+
+    state = getattr(app, "state", None)
+    api_key = getattr(state, "api_key", "") if state is not None else ""
+    if not isinstance(api_key, str):
+        api_key = ""
+    enforce_bind_safety(
+        host,
+        api_key=api_key or os.environ.get("OPENJARVIS_API_KEY", ""),
+    )
     server = DaemonServer(
         uvicorn.Config(app, host=host, port=port, log_level=log_level)
     )

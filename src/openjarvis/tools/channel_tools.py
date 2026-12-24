@@ -28,6 +28,7 @@ class ChannelSendTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="channel_send",
+            required_capabilities=["channel:send"],
             description="Send a message to a channel (Telegram, Discord, Slack, etc.).",
             parameters={
                 "type": "object",
@@ -103,6 +104,7 @@ class ChannelListTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="channel_list",
+            required_capabilities=["system:admin"],
             description="List available messaging channels.",
             parameters={
                 "type": "object",
@@ -152,6 +154,7 @@ class ChannelStatusTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="channel_status",
+            required_capabilities=["system:admin"],
             description="Check the connection status of the messaging channel.",
             parameters={
                 "type": "object",

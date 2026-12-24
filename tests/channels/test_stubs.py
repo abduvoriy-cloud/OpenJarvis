@@ -16,6 +16,8 @@ from openjarvis.channels._stubs import (
 class TestChannelStatus:
     def test_channel_status_values(self) -> None:
         assert ChannelStatus.CONNECTED == "connected"
+        assert ChannelStatus.DEGRADED == "degraded"
+        assert ChannelStatus.SEND_ONLY == "send_only"
         assert ChannelStatus.DISCONNECTED == "disconnected"
         assert ChannelStatus.CONNECTING == "connecting"
         assert ChannelStatus.ERROR == "error"
@@ -25,7 +27,30 @@ class TestChannelStatus:
 
     def test_channel_status_membership(self) -> None:
         values = {s.value for s in ChannelStatus}
-        assert values == {"connected", "disconnected", "connecting", "error"}
+        assert values == {
+            "connected",
+            "degraded",
+            "send_only",
+            "disconnected",
+            "connecting",
+            "error",
+        }
+
+    def test_connected_means_inbound_is_live(self) -> None:
+        """Only CONNECTED claims reception; DEGRADED still sends."""
+        assert ChannelStatus.CONNECTED.can_receive is True
+        assert ChannelStatus.CONNECTED.can_send is True
+
+        assert ChannelStatus.DEGRADED.can_receive is False
+        assert ChannelStatus.DEGRADED.can_send is True
+
+        assert ChannelStatus.SEND_ONLY.can_receive is False
+        assert ChannelStatus.SEND_ONLY.can_send is True
+
+        assert ChannelStatus.DISCONNECTED.can_receive is False
+        assert ChannelStatus.DISCONNECTED.can_send is False
+
+        assert len({ChannelStatus.CONNECTED, ChannelStatus.SEND_ONLY}) == 2
 
 
 class TestChannelMessage:

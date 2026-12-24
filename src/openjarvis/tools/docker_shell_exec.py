@@ -16,6 +16,11 @@ The expected lifecycle is:
         set_active_container(None)
 
 The TB v2.1 task environment sets/clears this context automatically.
+
+Because a container is the only thing this tool can touch, confirmation is
+required when no container is bound and skipped when one is: binding a
+throwaway container is the harness's explicit statement that the run is
+unattended and disposable. See ``DockerShellExecTool.spec``.
 """
 
 from __future__ import annotations
@@ -25,6 +30,8 @@ import threading
 from typing import Any, Optional
 
 from openjarvis.core.registry import ToolRegistry
+from openjarvis.core.types import VerificationResult
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolResult, ToolSpec
 
 # NOTE: We use a module-level (process-wide) variable rather than a
@@ -91,7 +98,14 @@ class DockerShellExecTool(BaseTool):
                 "required": ["command"],
             },
             category="system",
-            requires_confirmation=False,
+            # Confirmation is required unless this process has deliberately
+            # bound a disposable task container. Without one the tool refuses
+            # to run at all, so this can never guard a host shell — but when a
+            # container *is* bound and the caller has not opted in, running
+            # command after command is still an action that deserves approval.
+            # The TB v2.1 harness binds the container precisely to declare an
+            # unattended sandbox, so it is not prompted for every `ls`.
+            requires_confirmation=get_active_container() is None,
             timeout_seconds=float(_MAX_TIMEOUT),
             required_capabilities=["code:execute"],
         )
@@ -163,6 +177,39 @@ class DockerShellExecTool(BaseTool):
                 "stderr": r.stderr,
             },
         )
+
+    def _verify_with_context(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+        context: Any = None,
+    ) -> VerificationResult:
+        """Verify a docker shell execution without re-executing the command.
+
+        Docker container command execution is not independently observable
+        without re-running the command (or otherwise interacting with the
+        Docker daemon/container). Since re-execution and daemon interaction
+        are prohibited (they would repeat side effects and may produce
+        different results), there is no trustworthy execution record to
+        validate against. The tool's own result fields (exit code, stdout,
+        stderr) are self-reported and cannot be independently confirmed.
+
+        Returns NOT_VERIFIED honestly. This verifier:
+          - Never re-runs a Docker command
+          - Never executes another command inside the container
+          - Never starts or restarts containers
+          - Never connects to the Docker daemon
+          - Never makes network requests
+          - Never modifies container or host state
+        """
+        return VerificationResult()
+
+
+_register_builtin_verifier_safely(
+    DockerShellExecTool,
+    "_verify_with_context",
+    "docker_shell_exec.read_back",
+)
 
 
 __all__ = [

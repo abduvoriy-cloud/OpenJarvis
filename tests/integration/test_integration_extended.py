@@ -192,10 +192,16 @@ class TestOpenHandsPipeline:
             _simple_response("The result is 4."),
         ]
         engine = _make_engine(responses)
+        # ``code_interpreter`` requires confirmation now, so the autonomous
+        # code path has to be approved the same way `jarvis chat` approves it.
+        # Without this the snippet is blocked and the model is told so - which
+        # `test_openhands_code_execution_requires_approval` pins.
         agent = NativeOpenHandsAgent(
             engine,
             "test-model",
             tools=[CodeInterpreterTool()],
+            interactive=True,
+            confirm_callback=lambda _prompt: True,
         )
         result = agent.run("What is 2+2?")
 
@@ -204,6 +210,37 @@ class TestOpenHandsPipeline:
         assert len(result.tool_results) == 1
         # The code_interpreter actually runs print(2+2)
         assert "4" in result.tool_results[0].content
+
+    def test_openhands_code_execution_requires_approval(self):
+        """No callback means no execution - and the model is told, not fooled."""
+        _register_all()
+        from openjarvis.agents.native_openhands import NativeOpenHandsAgent
+        from openjarvis.tools.code_interpreter import CodeInterpreterTool
+
+        if not ToolRegistry.contains("code_interpreter"):
+            ToolRegistry.register_value(
+                "code_interpreter",
+                CodeInterpreterTool,
+            )
+
+        responses = [
+            _simple_response("I'll calculate this:\n```python\nprint(2 + 2)\n```"),
+            _simple_response("I could not run the code."),
+        ]
+        agent = NativeOpenHandsAgent(
+            _make_engine(responses),
+            "test-model",
+            tools=[CodeInterpreterTool()],
+        )
+        result = agent.run("What is 2+2?")
+
+        assert len(result.tool_results) == 1
+        blocked = result.tool_results[0]
+        assert blocked.success is False
+        assert "requires confirmation" in blocked.content
+        # The observation the model receives is the block, so it cannot report
+        # a result it never computed.
+        assert "4" not in blocked.content
 
     def test_openhands_direct_answer(self):
         """OpenHands returns directly when no code is needed."""

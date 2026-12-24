@@ -8,7 +8,8 @@ import operator
 from typing import Any
 
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 # Allowed binary operators
@@ -89,26 +90,59 @@ def _safe_eval_node(node: ast.AST) -> Any:
     raise ValueError(f"Unsupported expression type: {type(node).__name__}")
 
 
+def _python_safe_eval(expression: str) -> float:
+    """Evaluate with the pure-Python AST walker, never the Rust backend.
+
+    Kept separate from :func:`safe_eval` so the verifier can recompute through
+    a different implementation than the tool's preferred backend. When the Rust
+    extension is present the tool evaluates in Rust and the verifier in Python,
+    which is a genuine cross-implementation check.
+    """
+    # Support ^ as the power operator (common math/calculator notation).
+    expression = expression.replace("^", "**")
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError as exc:
+        raise ValueError(f"Syntax error in expression: {exc}") from exc
+    try:
+        return float(_safe_eval_node(tree.body))
+    except ZeroDivisionError:
+        return math.inf
+
+
+def normalize_expression(expression: Any) -> Any:
+    """Clean a model-supplied expression without changing its meaning.
+
+    Measured live: the model wrapped the whole expression in a quote
+    (``"'1776*2'"``), which the evaluator correctly rejected as a string
+    literal. A calculator has no use for a quoted string, so one matching
+    outer pair is a formatting artefact, not an operand.
+
+    Both :meth:`CalculatorTool.execute` and its verifier must apply this, or
+    the tool would evaluate ``1776*2`` while the independent recomputation
+    compared against ``'1776*2'`` and failed a correct call.
+    """
+    if not isinstance(expression, str):
+        return expression
+    text = expression.strip()
+    if (
+        len(text) >= 2
+        and text[0] == text[-1]
+        and text[0] in "'\""
+    ):
+        text = text[1:-1].strip()
+    return text
+
+
 def safe_eval(expression: str) -> float:
-    """Evaluate a math expression safely — Rust backend with Python fallback."""
+    """Evaluate a math expression safely - Rust backend with Python fallback."""
     try:
         from openjarvis._rust_bridge import get_rust_module
 
         _rust = get_rust_module()
         return float(_rust.CalculatorTool().execute(expression))
     except ImportError:
-        import ast as _ast
-
-        # Support ^ as the power operator (common math/calculator notation).
-        expression = expression.replace("^", "**")
-        try:
-            tree = _ast.parse(expression, mode="eval")
-        except SyntaxError as exc:
-            raise ValueError(f"Syntax error in expression: {exc}") from exc
-        try:
-            return float(_safe_eval_node(tree.body))
-        except ZeroDivisionError:
-            return math.inf
+        return _python_safe_eval(expression)
 
 
 @ToolRegistry.register("calculator")
@@ -142,11 +176,14 @@ class CalculatorTool(BaseTool):
         )
 
     def execute(self, **params: Any) -> ToolResult:
-        expression = params.get("expression", "")
+        expression = normalize_expression(params.get("expression", ""))
         if not expression:
             return ToolResult(
                 tool_name="calculator",
-                content="No expression provided.",
+                content=(
+                    'No expression provided. Call calculator with '
+                    '{"expression": "<math expression>"}.'
+                ),
                 success=False,
             )
         try:
@@ -168,6 +205,56 @@ class CalculatorTool(BaseTool):
                 content=f"Error: {exc}",
                 success=False,
             )
+
+    def _verify_with_context(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+        context: Any = None,
+    ) -> VerificationResult:
+        """Recompute the expression independently and compare to the output.
+
+        The tool reports a number; this re-derives the same number from the
+        original expression through the pure-Python evaluator. A tool bug, a
+        truncated result, or a corrupted value fails the comparison instead of
+        passing silently.
+        """
+        expression = normalize_expression(params.get("expression"))
+        matched = False
+        expected = None
+        claimed = None
+        try:
+            claimed = float(result.content)
+        except (TypeError, ValueError):
+            claimed = None
+        if isinstance(expression, str) and expression and claimed is not None:
+            try:
+                expected = _python_safe_eval(expression)
+            except (ValueError, SyntaxError, TypeError):
+                expected = None
+        if expected is not None and claimed is not None:
+            if math.isnan(expected) or math.isnan(claimed):
+                matched = False
+            elif math.isinf(expected) or math.isinf(claimed):
+                matched = expected == claimed
+            else:
+                matched = math.isclose(claimed, expected, rel_tol=1e-9, abs_tol=1e-9)
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="calculator.recompute",
+            evidence={"recomputed_value_matched": matched},
+        )
+
+
+_register_builtin_verifier_safely(
+    CalculatorTool,
+    "_verify_with_context",
+    "calculator.recompute",
+)
 
 
 __all__ = ["CalculatorTool", "safe_eval"]

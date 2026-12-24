@@ -18,6 +18,8 @@ from openjarvis.core.types import (
     TelemetryRecord,
     ToolCall,
     ToolResult,
+    VerificationResult,
+    VerificationStatus,
 )
 from openjarvis.core.utils import (
     get_python_executable,
@@ -40,6 +42,8 @@ __all__ = [
     "ToolCall",
     "ToolRegistry",
     "ToolResult",
+    "VerificationResult",
+    "VerificationStatus",
     "get_python_executable",
     "open_browser",
     "process_alive",

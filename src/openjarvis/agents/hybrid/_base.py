@@ -407,6 +407,21 @@ class LocalCloudAgent(BaseAgent):
     # shell commands without owning a ToolExecutor.
     uses_direct_operations: bool = True
 
+    @classmethod
+    def is_delegable(cls) -> Tuple[bool, str]:
+        """Never offered as an orchestrated step's specialist.
+
+        These paradigms coordinate a *cloud* supervisor against a locally
+        served model and expect bench-shaped ``context.metadata``
+        (``problem_statement``, hints, …). Handed a plain user goal they fail
+        with e.g. ``ModuleNotFoundError: No module named 'anthropic'`` -
+        observed live, where the planner picked ``minions`` for "which drink do
+        I prefer" and the question was answered only after a recovery
+        reassignment. They remain reachable by name (``jarvis chat --agent
+        minions``); they are just not advertised as general specialists.
+        """
+        return False, "hybrid local+cloud bench harness; needs a cloud provider"
+
     def __init__(
         self,
         engine: InferenceEngine,

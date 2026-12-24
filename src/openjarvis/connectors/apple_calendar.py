@@ -60,6 +60,12 @@ def _to_apple_ts(dt: datetime) -> float:
     return (dt - _APPLE_EPOCH).total_seconds()
 
 
+def _format_hour_minute(value: datetime) -> str:
+    """Format like ``%-I:%M %p`` without the POSIX-only ``%-`` directive."""
+    hour = value.hour % 12 or 12
+    return f"{hour}:{value.minute:02d} {value:%p}"
+
+
 def _open_db(path: Path) -> sqlite3.Connection | None:
     try:
         return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
@@ -240,11 +246,17 @@ class AppleCalendarConnector(BaseConnector):
         )
 
         if all_day:
-            date_str = start_dt.strftime("%A, %B %-d %Y (all day)")
+            date_str = f"{start_dt:%A, %B} {start_dt.day} {start_dt:%Y} (all day)"
         else:
-            date_str = start_dt.strftime("%A, %B %-d %Y at %-I:%M %p")
+            # %-d / %-I are POSIX extensions; Windows strftime raises
+            # ValueError on them. Composing the no-leading-zero forms by hand
+            # keeps the same output on every platform.
+            date_str = (
+                f"{start_dt:%A, %B} {start_dt.day} {start_dt:%Y} at "
+                f"{_format_hour_minute(start_dt)}"
+            )
             if end_dt:
-                date_str += end_dt.strftime(" – %-I:%M %p")
+                date_str += f" – {_format_hour_minute(end_dt)}"
             if start_tz and start_tz != "_float":
                 date_str += f" ({start_tz})"
 
@@ -417,6 +429,9 @@ class AppleCalendarConnector(BaseConnector):
                     },
                 },
                 category="knowledge",
+                # Reads the local Calendar database; the canonical floor
+                # enforces file:read and the spec now agrees.
+                required_capabilities=["file:read"],
             ),
             ToolSpec(
                 name="calendar_search",
@@ -437,5 +452,6 @@ class AppleCalendarConnector(BaseConnector):
                     "required": ["query"],
                 },
                 category="knowledge",
+                required_capabilities=["file:read"],
             ),
         ]

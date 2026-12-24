@@ -52,7 +52,9 @@ class ImageGenerateTool(BaseTool):
                 "required": ["prompt"],
             },
             category="media",
-            required_capabilities=["network:fetch"],
+            # The generated image is written to disk as well as fetched, which
+            # the canonical floor already enforces.
+            required_capabilities=["network:fetch", "file:write"],
         )
 
     def execute(self, **params: Any) -> ToolResult:

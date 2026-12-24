@@ -13,6 +13,9 @@ from openjarvis.agents.tool_resolver import (
     BROWSER_SUB_TOOLS as _BROWSER_SUB_TOOLS,
 )
 from openjarvis.agents.tool_resolver import (
+    DESKTOP_SUB_TOOLS as _DESKTOP_SUB_TOOLS,
+)
+from openjarvis.agents.tool_resolver import (
     build_deep_research_tools,
     instantiate_registered_tool,
     resolve_agent_tools,
@@ -21,7 +24,14 @@ from openjarvis.agents.tool_resolver import (
 from openjarvis.agents.tool_resolver import (
     ensure_registries_populated as _ensure_registries_populated,
 )
+from openjarvis.core.types import (
+    SkillStepOutcome,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
 from openjarvis.server.model_capabilities import is_embed_only_model
+from openjarvis.skills.executor import _safe_skill_step_outcome
 
 try:
     from fastapi import APIRouter, HTTPException, Request
@@ -396,7 +406,7 @@ def build_tools_list() -> List[Dict[str, Any]]:
     items: List[Dict[str, Any]] = []
 
     for name, tool_cls in ToolRegistry.items():
-        if name in _BROWSER_SUB_TOOLS:
+        if name in _BROWSER_SUB_TOOLS or name in _DESKTOP_SUB_TOOLS:
             continue
         # `spec` is an instance @property on BaseTool subclasses, so
         # we have to instantiate the tool to read it. The earlier
@@ -445,6 +455,25 @@ def build_tools_list() -> List[Dict[str, Any]]:
                         " (navigate, click, type, screenshot, extract)"
                     ),
                     "category": "browser",
+                    "source": "tool",
+                    "requires_credentials": False,
+                    "credential_keys": [],
+                    "configured": True,
+                }
+            )
+    except Exception:
+        pass
+
+    try:
+        if any(ToolRegistry.contains(n) for n in _DESKTOP_SUB_TOOLS):
+            items.append(
+                {
+                    "name": "desktop",
+                    "description": (
+                        "Desktop screen observation and controlled interaction"
+                        " (capture, understand, click, type, scroll, activate)"
+                    ),
+                    "category": "desktop",
                     "source": "tool",
                     "requires_credentials": False,
                     "credential_keys": [],
@@ -865,6 +894,76 @@ def _tool_progress_label(tool_name: str, args: str) -> str:
     return label
 
 
+def _skill_outcome_payload(outcome: SkillStepOutcome) -> Dict[str, Any]:
+    return {
+        "tool_name": outcome.tool_name,
+        "success": outcome.success,
+        "verification_status": (
+            outcome.verification_status.value
+            if isinstance(outcome.verification_status, VerificationStatus)
+            else VerificationStatus.NOT_VERIFIED.value
+        ),
+        "evidence": outcome.evidence,
+        "children": [
+            _skill_outcome_payload(child)
+            for child in outcome.children
+        ],
+    }
+
+
+def _safe_skill_outcome_payloads(outcomes: Any) -> List[Dict[str, Any]]:
+    if not isinstance(outcomes, list):
+        outcomes = [outcomes]
+    return [
+        _skill_outcome_payload(_safe_skill_step_outcome(outcome, 0))
+        for outcome in outcomes
+    ]
+
+
+def _managed_tool_outcome_summary(result: Any) -> Dict[str, Any]:
+    """Build a bounded execution/verification summary without verifier IDs."""
+    if not isinstance(result, ToolResult):
+        return {
+            "success": False,
+            "verification": {
+                "status": VerificationStatus.NOT_VERIFIED.value,
+                "evidence": {},
+            },
+            "skill_outcomes": [],
+        }
+
+    success = result.success if type(result.success) is bool else False
+    verification = (
+        result.verification
+        if isinstance(result.verification, VerificationResult)
+        else VerificationResult()
+    )
+    outcome = _safe_skill_step_outcome(
+        SkillStepOutcome(
+            tool_name=(
+                result.tool_name if isinstance(result.tool_name, str) else "unknown"
+            ),
+            success=success,
+            verification_status=verification.status,
+            verifier=verification.verifier,
+            evidence=verification.evidence,
+            # Carry executor provenance through the flattening step, otherwise
+            # an affirmative claim is downgraded here even when the executor
+            # really verified the write.
+            verification_receipt=getattr(result, "verification_receipt", None),
+        ),
+        0,
+    )
+    return {
+        "success": outcome.success,
+        "verification": {
+            "status": outcome.verification_status.value,
+            "evidence": outcome.evidence,
+        },
+        "skill_outcomes": _safe_skill_outcome_payloads(result.skill_outcomes),
+    }
+
+
 async def _stream_managed_agent(
     *,
     manager: AgentManager,
@@ -1038,8 +1137,7 @@ async def _stream_managed_agent(
                     agent_id=agent_id,
                     max_turns=int(config.get("max_turns", 8)),
                     temperature=float(config.get("temperature", 0.3)),
-                    interactive=True,
-                    confirm_callback=lambda _prompt: True,
+                    interactive=False,
                 )
                 if resolved_toolkit.mcp_clients:
                     dr_agent._mcp_clients = resolved_toolkit.mcp_clients
@@ -1073,18 +1171,25 @@ async def _stream_managed_agent(
                     _tool_start = _dr_time.monotonic()
                     result = original_execute(tc)
                     _tool_latency_ms = (_dr_time.monotonic() - _tool_start) * 1000
+                    outcome_summary = _managed_tool_outcome_summary(result)
+                    result_content = (
+                        result.content
+                        if isinstance(result, ToolResult)
+                        and isinstance(result.content, str)
+                        else ""
+                    )
 
                     # Log tool result
                     try:
-                        _ok = "succeeded" if result.success else "failed"
-                        _clen = len(result.content) if result.content else 0
+                        _ok = "succeeded" if outcome_summary["success"] else "failed"
+                        _clen = len(result_content)
                         manager.add_learning_log(
                             agent_id,
                             "tool_result",
                             f"{tool_name} {_ok} ({_clen} chars)",
                             {
                                 "tool": tool_name,
-                                "success": result.success,
+                                "success": outcome_summary["success"],
                                 "output_length": _clen,
                             },
                         )
@@ -1096,9 +1201,11 @@ async def _stream_managed_agent(
                             "type": "tool_end",
                             "tool": tool_name,
                             "arguments": full_args,
-                            "success": result.success,
+                            "success": outcome_summary["success"],
                             "latency": _tool_latency_ms,
-                            "result": result.content or "",
+                            "result": result_content,
+                            "verification": outcome_summary["verification"],
+                            "skill_outcomes": outcome_summary["skill_outcomes"],
                         }
                     )
                     return result
@@ -1217,6 +1324,15 @@ async def _stream_managed_agent(
 
                     elif event["type"] == "tool_end":
                         tool = event["tool"]
+                        event_verification = event.get(
+                            "verification",
+                            {
+                                "status": VerificationStatus.NOT_VERIFIED.value,
+                                "evidence": {},
+                            },
+                        )
+                        event_skill_outcomes = event.get("skill_outcomes", [])
+                        event_success = event.get("success") is True
                         dr_tool_calls.append(
                             {
                                 "tool": tool,
@@ -1224,17 +1340,21 @@ async def _stream_managed_agent(
                                     "arguments", _pending_dr_starts.get(tool, "")
                                 ),
                                 "result": event.get("result", ""),
-                                "success": bool(event.get("success", False)),
+                                "success": event_success,
                                 "latency": float(event.get("latency", 0.0)),
+                                "verification": event_verification,
+                                "skill_outcomes": event_skill_outcomes,
                             }
                         )
                         _pending_dr_starts.pop(tool, None)
                         _end_payload = json.dumps(
                             {
                                 "tool": tool,
-                                "success": bool(event.get("success", False)),
+                                "success": event_success,
                                 "latency": float(event.get("latency", 0.0)),
                                 "result": event.get("result", ""),
+                                "verification": event_verification,
+                                "skill_outcomes": event_skill_outcomes,
                             }
                         )
                         yield f"event: tool_call_end\ndata: {_end_payload}\n\n"
@@ -1327,8 +1447,6 @@ async def _stream_managed_agent(
     stream_tool_executor = ToolExecutor(
         tools=resolved_toolkit.instances,
         bus=bus,
-        interactive=True,
-        confirm_callback=lambda _prompt: True,
         capability_policy=getattr(app_state, "capability_policy", None),
         rate_limiter=getattr(app_state, "rate_limiter", None),
         agent_id=agent_id,
@@ -1513,6 +1631,11 @@ async def _stream_managed_agent(
                     tool_args = tc["function"]["arguments"]
                     tool_result_content = f"Tool '{tool_name}' not available"
                     tool_succeeded = False
+                    tool_verification = {
+                        "status": VerificationStatus.NOT_VERIFIED.value,
+                        "evidence": {},
+                    }
+                    tool_skill_outcomes: List[Dict[str, Any]] = []
 
                     _start_payload = json.dumps(
                         {"tool": tool_name, "arguments": tool_args}
@@ -1538,8 +1661,16 @@ async def _stream_managed_agent(
                                     arguments=tool_args,
                                 )
                             )
-                            tool_result_content = result.content
-                            tool_succeeded = bool(result.success)
+                            outcome_summary = _managed_tool_outcome_summary(result)
+                            tool_result_content = (
+                                result.content
+                                if isinstance(result, ToolResult)
+                                and isinstance(result.content, str)
+                                else ""
+                            )
+                            tool_succeeded = outcome_summary["success"]
+                            tool_verification = outcome_summary["verification"]
+                            tool_skill_outcomes = outcome_summary["skill_outcomes"]
                         else:
                             logger.warning(
                                 "Tool '%s' was not included in the resolved toolkit",
@@ -1562,6 +1693,8 @@ async def _stream_managed_agent(
                             "result": tool_result_content,
                             "success": tool_succeeded,
                             "latency": tool_latency_ms,
+                            "verification": tool_verification,
+                            "skill_outcomes": tool_skill_outcomes,
                         }
                     )
                     # Update the shared persist state so mid-stream
@@ -1588,6 +1721,8 @@ async def _stream_managed_agent(
                             "success": tool_succeeded,
                             "latency": tool_latency_ms,
                             "result": tool_result_content,
+                            "verification": tool_verification,
+                            "skill_outcomes": tool_skill_outcomes,
                         }
                     )
                     yield f"event: tool_call_end\ndata: {_end_payload}\n\n"
@@ -1898,8 +2033,7 @@ def create_agent_manager_router(
                                         request.app.state, "rate_limiter", None
                                     ),
                                     agent_id=agent_id,
-                                    interactive=True,
-                                    confirm_callback=lambda _prompt: True,
+                                    interactive=False,
                                 )
 
                                 def handler(text: str) -> str:
@@ -1945,8 +2079,8 @@ def create_agent_manager_router(
                         bridge._channels["sendblue"] = sb_channel
                     else:
                         # Create a new ChannelBridge with DeepResearch
-                        from openjarvis.server.channel_bridge import (
-                            ChannelBridge,
+                        from openjarvis.server.bridge_factory import (
+                            build_channel_bridge,
                         )
                         from openjarvis.server.session_store import (
                             SessionStore,
@@ -1981,18 +2115,19 @@ def create_agent_manager_router(
                                         request.app.state, "rate_limiter", None
                                     ),
                                     agent_id=agent_id,
-                                    interactive=True,
-                                    confirm_callback=lambda _prompt: True,
+                                    interactive=False,
                                 )
                         bus = getattr(request.app.state, "bus", None)
                         if bus is None:
                             from openjarvis.core.events import EventBus
 
                             bus = EventBus()
-                        bridge = ChannelBridge(
+                        bridge = build_channel_bridge(
                             channels={"sendblue": sb_channel},
                             session_store=session_store,
                             bus=bus,
+                            config=getattr(request.app.state, "config", None),
+                            system=getattr(request.app.state, "system", None),
                             agent_manager=manager,
                             deep_research_agent=dr_agent,
                         )

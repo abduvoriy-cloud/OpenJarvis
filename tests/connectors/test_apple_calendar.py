@@ -74,7 +74,12 @@ def test_timezone_is_converted_before_display(tmp_path):
 
     document = list(AppleCalendarConnector(db_path=str(db)).sync())[0]
     local_start = start.astimezone(ZoneInfo("America/Los_Angeles"))
-    assert local_start.strftime("%-I:%M %p") in document.content
+    # Build the expectation without %-I: the Windows C runtime rejects the
+    # POSIX-only "%-" flag with ValueError, which would fail the test itself
+    # rather than the code under test.
+    hour = local_start.hour % 12 or 12
+    expected = f"{hour}:{local_start.minute:02d} {local_start:%p}"
+    assert expected in document.content
     assert document.metadata["start"] == local_start.isoformat()
 
 

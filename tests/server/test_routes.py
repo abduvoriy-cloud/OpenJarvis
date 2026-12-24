@@ -19,6 +19,46 @@ from openjarvis.server.app import create_app  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
+_receipt_seq = 0
+# Receipts bind to an executor instance. Production instances get a fresh
+# uuid4, so every helper here must use its own: a shared fixed id makes
+# invocation counters collide across test modules and the replay guard then
+# (correctly) rejects the second claim.
+_receipt_executor = "test-executor-server-routes"
+
+
+def _issued_receipt(result, *, status, verifier, evidence):
+    """Mint a receipt as a trusted verifier would, for propagation tests.
+
+    Consumers are what these tests assert about, and a receipt cannot otherwise
+    exist without a real filesystem write.
+    """
+    global _receipt_seq
+    from openjarvis.core.types import VerificationResult
+    from openjarvis.core.verification import (
+        _RECEIPT_ISSUER_CAPABILITY,
+        _issue_verification_receipt,
+    )
+
+    _receipt_seq += 1
+    receipt = _issue_verification_receipt(
+        _capability=_RECEIPT_ISSUER_CAPABILITY,
+        executor_instance=_receipt_executor,
+        invocation_id=f"{_receipt_seq:016x}",
+        tool_name=result.tool_name,
+        tool_call_id="test-call",
+        verification=VerificationResult(
+            status=status,
+            verifier=verifier,
+            evidence=evidence,
+        ),
+        trusted_verifier_id=verifier,
+        execution_success=result.success,
+    )
+    assert receipt is not None, "test setup failed to mint a receipt"
+    return receipt
+
+
 def _make_engine(content="Hello from server", models=None):
     engine = MagicMock()
     engine.engine_id = "mock"
@@ -391,6 +431,8 @@ class TestChatCompletions:
         assert resp.status_code == 200
         data = resp.json()
         assert data["choices"][0]["message"]["tool_calls"] is not None
+        assert data["choices"][0]["message"]["tool_call_status"] == "proposed"
+        assert data["tool_results"] == []
 
     def test_agent_mode(self, client_with_agent):
         resp = client_with_agent.post(
@@ -403,6 +445,391 @@ class TestChatCompletions:
         assert resp.status_code == 200
         data = resp.json()
         assert data["choices"][0]["message"]["content"] == "Hello from agent"
+
+    @pytest.mark.parametrize("stream", [False, True])
+    @pytest.mark.parametrize(
+        ("success", "status", "expected_status"),
+        [
+            (True, "verified", "verified"),
+            (True, "not_verified", "not_verified"),
+            (True, "verification_failed", "verification_failed"),
+            (False, "verified", "not_verified"),
+        ],
+    )
+    def test_agent_tool_results_report_execution_and_safe_verification(
+        self, stream, success, status, expected_status
+    ):
+        """Only an executor-backed claim may reach the API as ``verified``.
+
+        ``status`` above is what a forged result *claims*. When the claimed
+        status is affirmative the test mints the receipt the real executor
+        would attach; without it the resolver downgrades the claim. That is the
+        security property this test now pins.
+        """
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.types import (
+            ToolResult,
+            VerificationResult,
+            VerificationStatus,
+        )
+
+        verification_status = VerificationStatus(status)
+        evidence = {
+            "completed": True,
+            "content_read_back_matched": True,
+            "secret_count": 98765,
+            "path_is_safe": True,
+        }
+        tool_result = ToolResult(
+            tool_name="file_write",
+            content="private tool output",
+            success=success,
+            verification=VerificationResult(
+                status=verification_status,
+                verifier="read_back",
+                evidence=evidence,
+            ),
+        )
+        if expected_status != "not_verified":
+            tool_result.verification_receipt = _issued_receipt(
+                tool_result,
+                status=verification_status,
+                verifier="read_back",
+                evidence=evidence,
+            )
+        agent = _make_agent()
+        agent.run.return_value = AgentResult(
+            content="The requested action is complete.",
+            tool_results=[tool_result],
+        )
+        client = TestClient(
+            create_app(
+                _make_engine(),
+                "test-model",
+                agent=agent,
+                config=_test_config(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Perform the action"}],
+                "stream": stream,
+            },
+        )
+
+        assert response.status_code == 200
+        if stream:
+            tool_event = next(
+                block
+                for block in response.text.split("\n\n")
+                if block.startswith("event: tool_results\n")
+            )
+            result = json.loads(tool_event.split("data: ", 1)[1])["results"][0]
+        else:
+            result = response.json()["tool_results"][0]
+
+        assert result["tool_name"] == "file_write"
+        assert result["success"] is success
+        assert result["verification"]["status"] == expected_status
+        assert result["verification"]["verifier"] == ""
+        assert result["skill_outcomes"] == []
+        assert "private tool output" not in response.text
+        assert "secret_count" not in response.text
+        assert "path_is_safe" not in response.text
+        if expected_status == "not_verified":
+            assert result["verification"]["evidence"] == {}
+        else:
+            assert result["verification"]["evidence"] == {
+                "completed": True,
+                "content_read_back_matched": True,
+            }
+
+    @pytest.mark.parametrize("stream", [False, True])
+    def test_agent_nested_skill_outcomes_are_serialized_safely(self, stream):
+        """A nested outcome claiming ``verified`` without provenance is downgraded."""
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.types import (
+            SkillStepOutcome,
+            ToolResult,
+            VerificationStatus,
+        )
+
+        agent = _make_agent()
+        agent.run.return_value = AgentResult(
+            content="The skill ran.",
+            tool_results=[
+                ToolResult(
+                    tool_name="skill",
+                    content="private outer tool output",
+                    success=True,
+                    skill_outcomes=[
+                        SkillStepOutcome(
+                            tool_name="write_file",
+                            success=True,
+                            verification_status=VerificationStatus.VERIFIED,
+                            verifier="private-verifier",
+                            evidence={
+                                "completed": True,
+                                "content_read_back_matched": True,
+                            },
+                            children=[
+                                SkillStepOutcome(
+                                    tool_name="read_back",
+                                    success=True,
+                                    verification_status=VerificationStatus.VERIFIED,
+                                    verifier="child-verifier",
+                                    evidence={"content_read_back_matched": True},
+                                )
+                            ],
+                        )
+                    ],
+                )
+            ],
+        )
+        client = TestClient(
+            create_app(
+                _make_engine(),
+                "test-model",
+                agent=agent,
+                config=_test_config(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Run the skill"}],
+                "stream": stream,
+            },
+        )
+
+        assert response.status_code == 200
+        if stream:
+            tool_event = next(
+                block
+                for block in response.text.split("\n\n")
+                if block.startswith("event: tool_results\n")
+            )
+            result = json.loads(tool_event.split("data: ", 1)[1])["results"][0]
+        else:
+            result = response.json()["tool_results"][0]
+
+        # Neither outcome carries a receipt, so both affirmative claims are
+        # downgraded. Verifier identity and raw content must not escape either.
+        assert result["skill_outcomes"] == [
+            {
+                "tool_name": "write_file",
+                "success": True,
+                "verification_status": "not_verified",
+                "evidence": {},
+                "children": [
+                    {
+                        "tool_name": "read_back",
+                        "success": True,
+                        "verification_status": "not_verified",
+                        "evidence": {},
+                        "children": [],
+                    }
+                ],
+            }
+        ]
+        assert "private-verifier" not in response.text
+        assert "child-verifier" not in response.text
+        assert "private outer tool output" not in response.text
+        assert "secret_count" not in response.text
+
+    @pytest.mark.parametrize(
+        ("status", "expected_status", "evidence"),
+        [
+            ("not_verified", "not_verified", {}),
+            (
+                "verification_failed",
+                "verification_failed",
+                {"completed": False},
+            ),
+        ],
+    )
+    def test_agent_nested_outcome_preserves_nonverified_statuses(
+        self, status, expected_status, evidence
+    ):
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.types import (
+            SkillStepOutcome,
+            ToolResult,
+            VerificationStatus,
+        )
+
+        agent = _make_agent()
+        agent.run.return_value = AgentResult(
+            content="Done.",
+            tool_results=[
+                ToolResult(
+                    tool_name="skill",
+                    content="",
+                    success=True,
+                    skill_outcomes=[
+                        SkillStepOutcome(
+                            tool_name="step",
+                            success=True,
+                            verification_status=VerificationStatus(status),
+                            verifier="internal-verifier",
+                            evidence=evidence,
+                        )
+                    ],
+                )
+            ],
+        )
+        client = TestClient(
+            create_app(
+                _make_engine(),
+                "test-model",
+                agent=agent,
+                config=_test_config(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Run it"}],
+            },
+        )
+
+        assert response.status_code == 200
+        outcome = response.json()["tool_results"][0]["skill_outcomes"][0]
+        assert outcome["success"] is True
+        assert outcome["verification_status"] == expected_status
+        assert outcome["evidence"] == evidence
+        assert "internal-verifier" not in response.text
+
+    def test_agent_nested_failed_and_malformed_outcomes_fail_closed(self):
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.types import (
+            SkillStepOutcome,
+            ToolResult,
+            VerificationStatus,
+        )
+
+        agent = _make_agent()
+        agent.run.return_value = AgentResult(
+            content="Done.",
+            tool_results=[
+                ToolResult(
+                    tool_name="skill",
+                    content="",
+                    success=True,
+                    skill_outcomes=[
+                        SkillStepOutcome(
+                            tool_name="failed_step",
+                            success=False,
+                            verification_status=VerificationStatus.VERIFIED,
+                            verifier="invalid-for-failure",
+                            evidence={"completed": True},
+                        ),
+                        SkillStepOutcome(
+                            tool_name="malformed_verification",
+                            success=True,
+                            verification_status="verified",
+                            verifier=object(),
+                            evidence={"secret_count": True, "completed": "yes"},
+                            children=["not-a-skill-outcome"],
+                        ),
+                    ],
+                )
+            ],
+        )
+        client = TestClient(
+            create_app(
+                _make_engine(),
+                "test-model",
+                agent=agent,
+                config=_test_config(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Run it"}],
+            },
+        )
+
+        assert response.status_code == 200
+        outcomes = response.json()["tool_results"][0]["skill_outcomes"]
+        assert outcomes[0]["success"] is False
+        assert outcomes[0]["verification_status"] == "not_verified"
+        assert outcomes[1]["success"] is True
+        assert outcomes[1]["verification_status"] == "not_verified"
+        assert outcomes[1]["evidence"] == {}
+        assert outcomes[1]["children"] == [
+            {
+                "tool_name": "unknown",
+                "success": False,
+                "verification_status": "not_verified",
+                "evidence": {},
+                "children": [],
+            }
+        ]
+
+    def test_agent_nested_outcomes_enforce_skill_depth_limit(self):
+        from openjarvis.agents._stubs import AgentResult
+        from openjarvis.core.types import SkillStepOutcome, ToolResult
+
+        outcome = SkillStepOutcome(tool_name="deepest", success=True)
+        for index in range(35):
+            outcome = SkillStepOutcome(
+                tool_name=f"step_{index}",
+                success=True,
+                children=[outcome],
+            )
+
+        agent = _make_agent()
+        agent.run.return_value = AgentResult(
+            content="Done.",
+            tool_results=[
+                ToolResult(
+                    tool_name="skill",
+                    content="",
+                    success=True,
+                    skill_outcomes=[outcome],
+                )
+            ],
+        )
+        client = TestClient(
+            create_app(
+                _make_engine(),
+                "test-model",
+                agent=agent,
+                config=_test_config(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Run it"}],
+            },
+        )
+
+        assert response.status_code == 200
+        current = response.json()["tool_results"][0]["skill_outcomes"][0]
+        for _ in range(32):
+            assert current["success"] is True
+            current = current["children"][0]
+        assert current == {
+            "tool_name": "unknown",
+            "success": False,
+            "verification_status": "not_verified",
+            "evidence": {},
+            "children": [],
+        }
 
     def test_with_tools_bypasses_agent(self):
         """Regression for #414.
@@ -609,6 +1036,44 @@ class TestChatCompletions:
                 if delta_content:
                     content += delta_content
         assert content == "Hello world"
+
+    def test_server_info_reports_which_backend_serves_the_model(self):
+        """``engine: "multi"`` alone does not say where a request goes.
+
+        Two engines can advertise the same model id; measured on this host, both
+        Ollama and a vLLM server offered ``qwen3.5:2b``. The info route names the
+        owning backend and lists ids more than one engine claims.
+        """
+        from openjarvis.engine.multi import MultiEngine
+
+        first = MagicMock()
+        first.list_models.return_value = ["qwen3.5:2b"]
+        first.health.return_value = True
+        second = MagicMock()
+        second.list_models.return_value = ["qwen3.5:2b", "other/model"]
+        second.health.return_value = True
+
+        engine = MultiEngine([("ollama", first), ("vllm", second)])
+        app = create_app(engine, "qwen3.5:2b", config=_test_config())
+
+        with TestClient(app) as client:
+            info = client.get("/v1/info").json()
+
+        assert info["served_by"] == "ollama"
+        assert info["ambiguous_models"] == ["qwen3.5:2b"]
+
+    def test_server_info_is_unchanged_without_ambiguity(self):
+        """A single engine adds no fields, so existing clients see the same shape."""
+        engine = MagicMock()
+        engine.health.return_value = True
+        engine.list_models.return_value = ["m"]
+        app = create_app(engine, "m", config=_test_config())
+
+        with TestClient(app) as client:
+            info = client.get("/v1/info").json()
+
+        assert set(info) == {"model", "agent", "engine"}
+        assert info["model"] == "m"
 
     def test_multi_engine_local_fallback_reports_actual_ollama_route(self):
         """Finish telemetry follows the backend that produced the tokens."""
@@ -824,11 +1289,14 @@ class TestChatCompletions:
 
         tool_call_names: list[str] = []
         finish_reasons: list[str] = []
+        proposal_statuses: list[str] = []
         collected_content = ""
         for line in resp.text.strip().split("\n"):
             if not line.startswith("data:") or "[DONE]" in line:
                 continue
             data = json.loads(line[5:].strip())
+            if data.get("tool_call_status"):
+                proposal_statuses.append(data["tool_call_status"])
             choice = data.get("choices", [{}])[0]
             delta = choice.get("delta", {})
             for tc in delta.get("tool_calls") or []:
@@ -842,6 +1310,9 @@ class TestChatCompletions:
         assert "get_weather" in tool_call_names
         # finish_reason must signal tool_calls, not a plain stop.
         assert "tool_calls" in finish_reasons
+        assert proposal_statuses
+        assert set(proposal_statuses) == {"proposed"}
+        assert "event: tool_results" not in resp.text
         # The agent's filler must NOT have been streamed...
         assert "GENERIC AGENT FILLER" not in collected_content
         # ...and the agent must not have been invoked at all.
@@ -1207,6 +1678,83 @@ class TestIdentityPromptInjection:
         assert "OpenJarvis" in system_messages[0].content
         assert "favorite color is blue" in system_messages[0].content
 
+    def test_api_no_context_skips_memory_retrieval(self):
+        class _MemoryService:
+            def list_facts(self):
+                raise AssertionError("no_context must skip the memory store")
+
+        captured: list = []
+        engine = _make_capturing_engine(captured)
+        cfg = _identity_config()
+        cfg.agent.context_from_memory = True
+        client = TestClient(
+            create_app(
+                engine,
+                "test-model",
+                config=cfg,
+                memory_service=_MemoryService(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "no_context": True,
+                "messages": [
+                    {"role": "user", "content": "What is my favorite color?"}
+                ],
+            },
+        )
+
+        assert response.status_code == 200
+        prompt = "\n".join(
+            message.content for message in engine.generate.call_args.args[0]
+        )
+        assert "favorite color is blue" not in prompt
+
+    def test_api_no_context_reaches_agent_and_disables_attached_memory(self):
+        from openjarvis.agents.simple import SimpleAgent
+
+        class _MemoryService:
+            def list_facts(self):
+                raise AssertionError("no_context must skip the memory store")
+
+        captured: list = []
+        context_flags: list[bool] = []
+        engine = _make_capturing_engine(captured)
+        cfg = _identity_config()
+        cfg.agent.context_from_memory = True
+        agent = SimpleAgent(engine, "test-model")
+        original_run = agent.run
+
+        def capture_context(input, context=None, **kwargs):
+            context_flags.append(context.memory_context_enabled)
+            return original_run(input, context=context, **kwargs)
+
+        agent.run = capture_context
+        client = TestClient(
+            create_app(
+                engine,
+                "test-model",
+                agent=agent,
+                config=cfg,
+                memory_service=_MemoryService(),
+            )
+        )
+
+        response = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "test-model",
+                "no_context": True,
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+
+        assert response.status_code == 200
+        assert context_flags == [False]
+
     def test_direct_never_sends_quarantined_fact_to_engine(self):
         from openjarvis.memory.store import Fact
 
@@ -1236,7 +1784,10 @@ class TestIdentityPromptInjection:
             "/v1/chat/completions",
             json={
                 "model": "test-model",
-                "messages": [{"role": "user", "content": "What do I prefer?"}],
+                # Relevance-ranked request retrieval keeps facts that share a
+                # content word with the question; the point of this test is that
+                # the hostile *untrusted* fact is still quarantined.
+                "messages": [{"role": "user", "content": "What tea do I prefer?"}],
             },
         )
 

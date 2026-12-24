@@ -9,6 +9,7 @@ from openjarvis.workflow.types import (
     WorkflowNode,
     WorkflowResult,
     WorkflowStepResult,
+    WorkflowToolResult,
 )
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "WorkflowNode",
     "WorkflowResult",
     "WorkflowStepResult",
+    "WorkflowToolResult",
     "load_workflow",
 ]

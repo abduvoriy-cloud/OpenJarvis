@@ -31,6 +31,9 @@ def _isolate_traces_db(tmp_path, monkeypatch):
     def _patched_load_config(*args, **kwargs):
         cfg = real_load_config(*args, **kwargs)
         cfg.traces.db_path = db_path
+        # Execution history is written by every tool call. Keep it in the same
+        # per-test directory so one test's receipts cannot be read by another.
+        cfg.history.db_path = str(tmp_path / "history.db")
         return cfg
 
     monkeypatch.setattr(_config, "load_config", _patched_load_config)

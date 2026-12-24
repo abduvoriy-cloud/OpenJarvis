@@ -61,19 +61,35 @@ class ZulipChannel(BaseChannel):
     # -- connection lifecycle ---------------------------------------------------
 
     def connect(self) -> None:
-        """Validate credentials and mark as connected."""
+        """Validate configuration and report the real state.
+
+        These adapters are outbound only: no socket is opened, so nothing is
+        received. ``CONNECTED`` here used to mean "the credentials look
+        present and the library imports", which told ``jarvis channel status``
+        that incoming messages were arriving when no listener existed.
+
+        A missing client library is reported as ``ERROR`` instead of raising,
+        because ``connect()`` must never raise -- a status command would
+        otherwise die with a traceback on a host missing an optional extra.
+        """
         has_explicit_creds = self._email and self._api_key and self._site
         if not has_explicit_creds and not self._zuliprc:
             logger.warning("No Zulip credentials or zuliprc configured")
             self._status = ChannelStatus.ERROR
+            self._status_reason = "No Zulip credentials or zuliprc configured"
             return
         try:
             import zulip  # noqa: F401
         except ImportError:
-            raise ImportError(
-                "zulip not installed. Install with: uv sync --extra channel-zulip"
+            self._status = ChannelStatus.ERROR
+            self._status_reason = (
+                "the client library is not installed; install the 'channel-zulip' extra"
             )
-        self._status = ChannelStatus.CONNECTED
+            return
+        self._status = ChannelStatus.SEND_ONLY
+        self._status_reason = (
+            "this adapter is outbound only; incoming messages are not received"
+        )
 
     def disconnect(self) -> None:
         """Mark as disconnected."""

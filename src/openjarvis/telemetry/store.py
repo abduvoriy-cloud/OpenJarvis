@@ -188,6 +188,18 @@ class TelemetryStore:
 
         self._db_path = str(db_path)
         if self._db_path != ":memory:":
+            # An empty path is not a database. ``Path("")`` is ``Path(".")``,
+            # so this used to resolve to the process's current working
+            # directory: ``secure_create`` then chmod'ed it and, on Windows,
+            # replaced its DACL. Measured at 41s for a repo root, and it
+            # silently changed the permissions of a directory that had nothing
+            # to do with telemetry. Every caller treats telemetry as
+            # best-effort, so raising here disables it cleanly instead.
+            if self._db_path.strip() in {"", "."}:
+                raise ValueError(
+                    "TelemetryStore requires a database file path, not an "
+                    "empty path or the current directory"
+                )
             from openjarvis.security.file_utils import secure_create
 
             secure_create(Path(self._db_path))

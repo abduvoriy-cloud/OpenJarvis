@@ -1,10 +1,12 @@
 """Render Blueprint stays aligned with settings the server consumes."""
 
 import json
+import os
 import shlex
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from openjarvis.cli.serve import serve
@@ -12,6 +14,16 @@ from openjarvis.cli.serve import serve
 RENDER_BLUEPRINT = Path(__file__).resolve().parents[2] / "render.yaml"
 RENDER_DOC = Path(__file__).resolve().parents[2] / "docs/deployment/render.md"
 DOCKERFILE = Path(__file__).resolve().parents[2] / "deploy/docker/Dockerfile"
+
+#: The Docker image's ENTRYPOINT is ``/bin/sh``-style exec form, and the fake
+#: binary below is a shell script. Neither can run on a Windows host without a
+#: POSIX shell, so these argv-semantics tests are Linux/macOS-only by nature
+#: (they run in CI on a Linux runner). Skipping is honest here; silently
+#: failing them on Windows made the suite look broken.
+requires_posix_shell = pytest.mark.skipif(
+    os.name == "nt",
+    reason="Docker exec-form ENTRYPOINT semantics need a POSIX shell",
+)
 
 
 def _service() -> dict:
@@ -55,6 +67,7 @@ def _run_fake_jarvis(tmp_path: Path, argv: list[str]) -> list[str]:
     return completed.stdout.rstrip(b"\0").decode().split("\0")
 
 
+@requires_posix_shell
 def test_render_selects_cloud_engine_through_the_serve_cli(tmp_path: Path) -> None:
     service = _service()
     command = service["dockerCommand"]
@@ -86,6 +99,7 @@ def test_render_selects_cloud_engine_through_the_serve_cli(tmp_path: Path) -> No
     assert _env_vars(service)["PORT"] == {"key": "PORT", "value": "10000"}
 
 
+@requires_posix_shell
 def test_docker_and_compose_command_overrides_remain_jarvis_subcommands(
     tmp_path: Path,
 ) -> None:

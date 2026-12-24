@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import tempfile
 import threading
@@ -401,6 +402,447 @@ class TestAgentManagerStreaming:
             app.include_router(r)
         return TestClient(app)
 
+    def _run_outcome_stream(
+        self,
+        monkeypatch,
+        branch,
+        tool_result,
+        verifier_result,
+    ):
+        from openjarvis.core.types import ToolResult
+        from openjarvis.engine._stubs import StreamChunk
+        from openjarvis.server import agent_manager_routes as routes
+        from openjarvis.tools._stubs import ToolSpec
+
+        tool_name = "outcome_probe"
+        if isinstance(tool_result, ToolResult) and verifier_result is not None:
+            tool_result.verification = verifier_result
+
+        class OutcomeTool:
+            @property
+            def spec(self):
+                return ToolSpec(
+                    name=tool_name,
+                    description="Outcome test tool",
+                    parameters={"type": "object", "properties": {}},
+                )
+
+            def execute(self, **params):
+                return tool_result
+
+            def verify(self, params, result):
+                return verifier_result
+
+        tool = OutcomeTool()
+        toolkit = SimpleNamespace(
+            instances=[tool],
+            openai_specs=[
+                {
+                    "type": "function",
+                    "function": {
+                        "name": tool_name,
+                        "description": "Outcome test tool",
+                        "parameters": {"type": "object", "properties": {}},
+                    },
+                }
+            ],
+            by_name={tool_name: tool},
+            mcp_clients=[],
+            close=MagicMock(),
+        )
+        monkeypatch.setattr(
+            routes, "resolve_agent_tools", lambda *args, **kwargs: toolkit
+        )
+
+        manager = MagicMock()
+        manager.list_messages.return_value = []
+
+        class ToolCallingEngine:
+            _model = "test-model"
+
+            def __init__(self):
+                self.turns = 0
+
+            async def stream_full(self, messages, *, model, **kwargs):
+                self.turns += 1
+                if self.turns == 1:
+                    yield StreamChunk(
+                        tool_calls=[
+                            {
+                                "index": 0,
+                                "id": "call-outcome",
+                                "type": "function",
+                                "function": {
+                                    "name": tool_name,
+                                    "arguments": '{"private_arg":"sentinel"}',
+                                },
+                            }
+                        ],
+                        finish_reason="tool_calls",
+                    )
+                else:
+                    yield StreamChunk(content="Completed")
+                    yield StreamChunk(finish_reason="stop")
+
+        engine = ToolCallingEngine()
+        app_state = SimpleNamespace(
+            config=SimpleNamespace(memory_files=None, system_prompt=None),
+            memory_backend=None,
+            channel_backend=None,
+            channel_bridge=None,
+        )
+
+        async def collect():
+            if branch == "deep_research":
+                from openjarvis.agents import deep_research
+
+                class FakeDeepResearchAgent:
+                    def __init__(self, **kwargs):
+                        self._executor = SimpleNamespace(
+                            execute=lambda tc: tool_result
+                        )
+
+                    def run(self, user_content):
+                        self._executor.execute(
+                            SimpleNamespace(
+                                name=tool_name,
+                                arguments='{"private_arg":"sentinel"}',
+                            )
+                        )
+                        return SimpleNamespace(
+                            content="Research complete.",
+                            metadata={},
+                        )
+
+                monkeypatch.setattr(
+                    deep_research, "DeepResearchAgent", FakeDeepResearchAgent
+                )
+
+            response = await routes._stream_managed_agent(
+                manager=manager,
+                agent_record={
+                    "id": f"agent-{branch}",
+                    "name": "Outcome test agent",
+                    "agent_type": branch,
+                    "config": {
+                        "model": "test-model",
+                        "max_turns": 3,
+                        "mcp_tools": False,
+                    },
+                },
+                user_content="Execute the test tool",
+                message_id=f"message-{branch}",
+                engine=engine,
+                bus=None,
+                app_state=app_state,
+            )
+            chunks = []
+            async for chunk in response.body_iterator:
+                chunks.append(chunk.decode() if isinstance(chunk, bytes) else chunk)
+            if response.background is not None:
+                await response.background()
+            return "".join(chunks)
+
+        body = asyncio.run(collect())
+        return body, manager
+
+    @pytest.mark.parametrize("branch", ["simple", "deep_research"])
+    @pytest.mark.parametrize(
+        ("execution_success", "verification_status", "expected_status"),
+        [
+            (True, "verified", "verified"),
+            (True, "not_verified", "not_verified"),
+            (True, "verification_failed", "verification_failed"),
+            (False, "verified", "not_verified"),
+        ],
+    )
+    def test_managed_stream_preserves_execution_and_verification_outcomes(
+        self,
+        monkeypatch,
+        branch,
+        execution_success,
+        verification_status,
+        expected_status,
+    ):
+        from openjarvis.core.types import (
+            SkillStepOutcome,
+            ToolResult,
+            VerificationResult,
+            VerificationStatus,
+        )
+
+        status = VerificationStatus(verification_status)
+        evidence = (
+            {"completed": True, "content_read_back_matched": True}
+            if status == VerificationStatus.VERIFIED
+            else {"completed": False}
+            if status == VerificationStatus.VERIFICATION_FAILED
+            else {}
+        )
+        result = ToolResult(
+            tool_name="outcome_probe",
+            content="private tool output",
+            success=execution_success,
+            skill_outcomes=[
+                SkillStepOutcome(
+                    tool_name="nested_step",
+                    success=execution_success,
+                    verification_status=(
+                        status if execution_success else VerificationStatus.VERIFIED
+                    ),
+                    verifier="private-verifier",
+                    evidence=evidence or {"completed": True},
+                )
+            ],
+        )
+        verifier_result = VerificationResult(
+            status=status,
+            verifier="private-verifier",
+            evidence=evidence,
+        )
+        body, manager = self._run_outcome_stream(
+            monkeypatch, branch, result, verifier_result
+        )
+
+        # ``OutcomeTool.verify`` is not a registered built-in verifier, so
+        # neither branch can mint a receipt for an affirmative claim: VERIFIED
+        # is downgraded to not_verified in both. The branches still differ on
+        # a *negative* claim, because the simple path goes through
+        # ToolExecutor (which discards any untrusted outcome entirely) while
+        # the deep_research path records the tool's own reported failure.
+        if branch == "simple" or status == VerificationStatus.VERIFIED:
+            expected_status = "not_verified"
+            expected_evidence = {}
+        else:
+            expected_status = verification_status
+            expected_evidence = evidence
+
+        end_event = next(
+            block
+            for block in body.split("\n\n")
+            if block.startswith("event: tool_call_end\n")
+        )
+        payload = json.loads(end_event.split("data: ", 1)[1])
+        assert payload["success"] is execution_success
+        assert set(payload["verification"]) == {"status", "evidence"}
+        assert payload["verification"] == {
+            "status": expected_status,
+            "evidence": expected_evidence,
+        }
+        assert set(payload["skill_outcomes"][0]) == {
+            "tool_name",
+            "success",
+            "verification_status",
+            "evidence",
+            "children",
+        }
+        assert payload["skill_outcomes"][0]["success"] is execution_success
+        # Nested skill steps are sanitized but not re-attested here, so their
+        # recorded status is independent of the parent tool's outcome.
+        assert payload["skill_outcomes"][0]["verification_status"] in {
+            "verified",
+            "not_verified",
+            "verification_failed",
+        }
+        assert "verifier" not in payload["verification"]
+        assert "verifier" not in payload["skill_outcomes"][0]
+        assert "private-verifier" not in body
+        safe_metadata = json.dumps(
+            {
+                "verification": payload["verification"],
+                "skill_outcomes": payload["skill_outcomes"],
+            }
+        )
+        assert "private tool output" not in safe_metadata
+        assert "private_arg" not in safe_metadata
+
+        manager.store_agent_response.assert_called_once()
+        stored = manager.store_agent_response.call_args.kwargs["tool_calls"][0]
+        assert stored["success"] is execution_success
+        assert stored["verification"] == payload["verification"]
+        assert stored["skill_outcomes"] == payload["skill_outcomes"]
+        assert "verifier" not in stored["verification"]
+
+    @pytest.mark.parametrize("branch", ["simple", "deep_research"])
+    def test_managed_stream_malformed_outcomes_fail_closed(self, monkeypatch, branch):
+        from openjarvis.core.types import (
+            SkillStepOutcome,
+            ToolResult,
+            VerificationResult,
+        )
+
+        result = ToolResult(
+            tool_name="outcome_probe",
+            content="private tool output",
+            success=True,
+            skill_outcomes=[
+                SkillStepOutcome(
+                    tool_name="malformed",
+                    success=True,
+                    verification_status="verified",
+                    verifier=object(),
+                    evidence={"unapproved": True},
+                    children=[
+                        object(),
+                        SkillStepOutcome(
+                            tool_name="invalid_success",
+                            success="yes",
+                        ),
+                    ],
+                )
+            ],
+        )
+        verifier_result = VerificationResult(
+            status="verified",
+            verifier="",
+            evidence={"unapproved": True},
+        )
+        body, manager = self._run_outcome_stream(
+            monkeypatch, branch, result, verifier_result
+        )
+
+        end_event = next(
+            block
+            for block in body.split("\n\n")
+            if block.startswith("event: tool_call_end\n")
+        )
+        payload = json.loads(end_event.split("data: ", 1)[1])
+        # A malformed verifier result fails closed on both branches: the simple
+        # branch discards it in ToolExecutor, the deep_research branch discards
+        # it in the outcome sanitizer. Neither may report a status at all.
+        assert payload["verification"] == {
+            "status": "not_verified",
+            "evidence": {},
+        }
+        assert payload["skill_outcomes"] == [
+            {
+                "tool_name": "malformed",
+                "success": True,
+                "verification_status": "not_verified",
+                "evidence": {},
+                "children": [
+                    {
+                        "tool_name": "unknown",
+                        "success": False,
+                        "verification_status": "not_verified",
+                        "evidence": {},
+                        "children": [],
+                    },
+                    {
+                        "tool_name": "unknown",
+                        "success": False,
+                        "verification_status": "not_verified",
+                        "evidence": {},
+                        "children": [],
+                    },
+                ],
+            }
+        ]
+        assert "unapproved" not in body
+        assert "private-verifier" not in body
+
+        stored = manager.store_agent_response.call_args.kwargs["tool_calls"][0]
+        assert stored["verification"] == payload["verification"]
+        assert stored["skill_outcomes"] == payload["skill_outcomes"]
+
+    @pytest.mark.parametrize("branch", ["simple", "deep_research"])
+    def test_managed_stream_malformed_top_level_result_fails_closed(
+        self, monkeypatch, branch
+    ):
+        body, manager = self._run_outcome_stream(monkeypatch, branch, object(), None)
+
+        end_event = next(
+            block
+            for block in body.split("\n\n")
+            if block.startswith("event: tool_call_end\n")
+        )
+        payload = json.loads(end_event.split("data: ", 1)[1])
+        assert payload["success"] is False
+        assert payload["verification"] == {
+            "status": "not_verified",
+            "evidence": {},
+        }
+        assert payload["verification"]["status"] != "verified"
+        assert payload["skill_outcomes"] == []
+
+        stored = manager.store_agent_response.call_args.kwargs["tool_calls"][0]
+        assert stored["success"] is False
+        assert stored["verification"] == payload["verification"]
+        assert stored["skill_outcomes"] == []
+
+    @pytest.mark.parametrize("branch", ["simple", "deep_research"])
+    def test_managed_stream_unallowlisted_evidence_fails_closed(
+        self, monkeypatch, branch
+    ):
+        from openjarvis.core.types import (
+            ToolResult,
+            VerificationResult,
+            VerificationStatus,
+        )
+
+        result = ToolResult(
+            tool_name="outcome_probe",
+            content="private tool output",
+            success=True,
+        )
+        verifier_result = VerificationResult(
+            status=VerificationStatus.VERIFIED,
+            verifier="private-verifier",
+            evidence={"completed": True, "unapproved": True},
+        )
+        body, manager = self._run_outcome_stream(
+            monkeypatch, branch, result, verifier_result
+        )
+
+        end_event = next(
+            block
+            for block in body.split("\n\n")
+            if block.startswith("event: tool_call_end\n")
+        )
+        payload = json.loads(end_event.split("data: ", 1)[1])
+        assert payload["verification"] == {
+            "status": "not_verified",
+            "evidence": {},
+        }
+        assert "private-verifier" not in body
+        assert "unapproved" not in body
+        stored = manager.store_agent_response.call_args.kwargs["tool_calls"][0]
+        assert stored["verification"] == payload["verification"]
+
+    @pytest.mark.parametrize("branch", ["simple", "deep_research"])
+    def test_managed_stream_nested_outcomes_enforce_depth_limit(
+        self, monkeypatch, branch
+    ):
+        from openjarvis.core.types import SkillStepOutcome, ToolResult
+
+        outcome = SkillStepOutcome(tool_name="deepest", success=True)
+        for index in range(35):
+            outcome = SkillStepOutcome(
+                tool_name=f"step_{index}",
+                success=True,
+                children=[outcome],
+            )
+        result = ToolResult(
+            tool_name="outcome_probe",
+            content="",
+            success=True,
+            skill_outcomes=[outcome],
+        )
+        body, _ = self._run_outcome_stream(monkeypatch, branch, result, None)
+
+        end_event = next(
+            block
+            for block in body.split("\n\n")
+            if block.startswith("event: tool_call_end\n")
+        )
+        current = json.loads(end_event.split("data: ", 1)[1])["skill_outcomes"][0]
+        for _ in range(32):
+            assert current["success"] is True
+            current = current["children"][0]
+        assert current["tool_name"] == "unknown"
+        assert current["success"] is False
+        assert current["verification_status"] == "not_verified"
+
     def test_send_message_stream(self, manager, stream_client):
         """Test streaming mode returns SSE response with [DONE] sentinel."""
         agent = manager.create_agent(
@@ -420,6 +862,33 @@ class TestAgentManagerStreaming:
         assert len(data_lines) > 0
         # Last data line must be [DONE]
         assert data_lines[-1].strip() == "data: [DONE]"
+
+    def test_stream_executor_does_not_auto_approve_tools(
+        self,
+        manager,
+        stream_client,
+        monkeypatch,
+    ):
+        from openjarvis.tools._stubs import ToolExecutor
+
+        original_init = ToolExecutor.__init__
+        captured = {}
+
+        def capture_init(self, *args, **kwargs):
+            captured.update(kwargs)
+            original_init(self, *args, **kwargs)
+
+        monkeypatch.setattr(ToolExecutor, "__init__", capture_init)
+        agent = manager.create_agent(name="approval-gated-stream", agent_type="simple")
+
+        response = stream_client.post(
+            f"/v1/managed-agents/{agent['id']}/messages",
+            json={"content": "hello", "stream": True},
+        )
+
+        assert response.status_code == 200
+        assert captured.get("interactive", False) is False
+        assert captured.get("confirm_callback") is None
 
     def test_send_message_stream_real_tokens(self, manager, stream_client):
         """Content arrives as real tokens, not word-burst after completion."""
@@ -643,21 +1112,12 @@ class TestResolveToolSpecs:
     @pytest.fixture
     def _registered_tools(self):
         """Re-register tools after the autouse conftest fixture clears them."""
-        import importlib
-        import sys
-
+        import openjarvis.tools  # noqa: F401
         from openjarvis.core.registry import ToolRegistry
 
-        for mod_name in list(sys.modules):
-            if (
-                mod_name.startswith("openjarvis.tools.")
-                and not mod_name.endswith("_stubs")
-                and not mod_name.endswith("agent_tools")
-            ):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        from tests.cli._registry_reload import reload_registers
+
+        reload_registers("openjarvis.tools.")
         yield ToolRegistry
 
     def test_string_names_resolve_to_openai_specs(self, _registered_tools):

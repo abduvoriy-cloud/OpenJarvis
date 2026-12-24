@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 
@@ -24,6 +26,8 @@ class UserProfileManageTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="user_profile_manage",
+            required_capabilities=["file:read",
+"file:write"],
             description=("Read, add, update, or remove entries in user profile."),
             parameters={
                 "type": "object",
@@ -92,13 +96,13 @@ class UserProfileManageTool(BaseTool):
             if self._user_path.exists()
             else ""
         )
-        self._user_path.write_text(
-            existing.rstrip() + f"\n- {entry}\n", encoding="utf-8"
-        )
+        payload = existing.rstrip() + f"\n- {entry}\n"
+        self._user_path.write_text(payload, encoding="utf-8", newline="")
         return ToolResult(
             tool_name=self.spec.name,
             success=True,
             content=f"Added: {entry}",
+            metadata=self._verification_metadata(payload),
         )
 
     def _update(self, old: str, new: str) -> ToolResult:
@@ -115,11 +119,13 @@ class UserProfileManageTool(BaseTool):
                 success=False,
                 content=f"Entry not found: {old}",
             )
-        self._user_path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        payload = text.replace(old, new, 1)
+        self._user_path.write_text(payload, encoding="utf-8", newline="")
         return ToolResult(
             tool_name=self.spec.name,
             success=True,
             content=f"Updated: {old} -> {new}",
+            metadata=self._verification_metadata(payload),
         )
 
     def _remove(self, entry: str) -> ToolResult:
@@ -138,9 +144,55 @@ class UserProfileManageTool(BaseTool):
                 success=False,
                 content=f"Entry not found: {entry}",
             )
-        self._user_path.write_text("\n".join(new_lines), encoding="utf-8")
+        payload = "\n".join(new_lines)
+        self._user_path.write_text(payload, encoding="utf-8", newline="")
         return ToolResult(
             tool_name=self.spec.name,
             success=True,
             content=f"Removed: {entry}",
+            metadata=self._verification_metadata(payload),
         )
+
+    def _verification_metadata(self, payload: str) -> dict[str, Any]:
+        """Digest of exactly what this call wrote, for a later read-back."""
+        return {
+            "_verification_path": str(self._user_path),
+            "_verification_sha256": hashlib.sha256(
+                payload.encode("utf-8")
+            ).hexdigest(),
+            "_verification_action": "write",
+        }
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Read the profile file back and compare bytes with what was written."""
+        if result.metadata.get("_verification_action") != "write":
+            return None
+        path_value = result.metadata.get("_verification_path")
+        expected = result.metadata.get("_verification_sha256")
+        matched = False
+        if isinstance(path_value, str) and isinstance(expected, str):
+            try:
+                data = Path(path_value).read_bytes()
+                matched = hashlib.sha256(data).hexdigest() == expected
+            except (OSError, ValueError):
+                matched = False
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="user_profile_manage.read_back",
+            evidence={"content_read_back_matched": matched},
+        )
+
+
+_register_builtin_verifier_safely(
+    UserProfileManageTool,
+    "verify",
+    "user_profile_manage.read_back",
+)

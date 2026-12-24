@@ -167,3 +167,106 @@ async def test_multi_routes_stream_full_by_model():
         result_b.append(chunk)
 
     assert result_b[0].content == "from B"
+
+
+# ---------------------------------------------------------------------------
+# MultiEngine model ownership when two engines advertise the same model id
+# ---------------------------------------------------------------------------
+
+
+class _ListedEngine(_FakeStreamFullEngine):
+    """Fake engine whose model list can be changed between refreshes."""
+
+    def __init__(self, models: list[str], *, label: str = "") -> None:
+        super().__init__([])
+        self.models = models
+        self.label = label
+        self.generate_calls = 0
+
+    def list_models(self) -> List[str]:
+        return list(self.models)
+
+    def generate(self, messages, *, model, **kwargs) -> Dict[str, Any]:
+        self.generate_calls += 1
+        return {"content": f"from {self.label}", "usage": {}}
+
+
+def test_the_first_engine_keeps_a_model_two_engines_advertise(caplog):
+    """Measured live: a vLLM server also offered ``qwen3.5:2b`` and won it.
+
+    ``serve.py`` puts the engine the user asked for first, and
+    ``discover_engines()`` puts the configured default first. A later entry
+    overwriting that ownership sent every request for the chosen model to a
+    server that answered HTTP 500.
+    """
+    requested = _ListedEngine(["qwen3.5:2b"], label="ollama")
+    other = _ListedEngine(["qwen3.5:2b", "bigcode/starcoder2-15b"], label="vllm")
+
+    with caplog.at_level("WARNING", logger="openjarvis.engine.multi"):
+        multi = MultiEngine([("ollama", requested), ("vllm", other)])
+
+    assert multi.engine_key_for("qwen3.5:2b") == "ollama"
+    assert multi._engine_for("qwen3.5:2b") is requested
+    # A model only the other engine has is still its own.
+    assert multi.engine_key_for("bigcode/starcoder2-15b") == "vllm"
+    # The ambiguity is reported, not silent.
+    warnings = [
+        r.getMessage() for r in caplog.records if "qwen3.5:2b" in r.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert "routing to ollama" in warnings[0]
+
+
+def test_the_duplicate_is_exposed_for_diagnostics(caplog):
+    requested = _ListedEngine(["m"], label="a")
+    other = _ListedEngine(["m"], label="b")
+
+    with caplog.at_level("WARNING", logger="openjarvis.engine.multi"):
+        multi = MultiEngine([("a", requested), ("b", other)])
+
+    assert multi.duplicate_models() == {"m": ["b"]}
+    assert multi.engine_key_for("m") == "a"
+
+
+def test_the_duplicate_warns_once_per_refresh_cycle(caplog):
+    """``list_models()`` and a failed lookup both refresh; the log must not spam."""
+    requested = _ListedEngine(["m"], label="a")
+    other = _ListedEngine(["m"], label="b")
+
+    with caplog.at_level("WARNING", logger="openjarvis.engine.multi"):
+        multi = MultiEngine([("a", requested), ("b", other)])
+        for _ in range(4):
+            multi.list_models()
+
+    warnings = [
+        r
+        for r in caplog.records
+        if "advertised by more than one engine" in r.getMessage()
+    ]
+    assert len(warnings) == 1
+
+
+def test_the_second_engine_takes_over_when_the_first_stops_serving_it():
+    requested = _ListedEngine(["m"], label="a")
+    other = _ListedEngine(["m"], label="b")
+    multi = MultiEngine([("a", requested), ("b", other)])
+    assert multi.engine_key_for("m") == "a"
+
+    # The user unloads the model from the first engine: no stale ownership.
+    requested.models = []
+    multi._refresh_map()
+
+    assert multi.engine_key_for("m") == "b"
+    assert multi._engine_for("m") is other
+
+
+def test_a_request_for_the_shared_model_goes_to_the_first_engine():
+    requested = _ListedEngine(["m"], label="a")
+    other = _ListedEngine(["m"], label="b")
+    multi = MultiEngine([("a", requested), ("b", other)])
+
+    out = multi.generate([Message(role=Role.USER, content="hi")], model="m")
+
+    assert out["content"] == "from a"
+    assert requested.generate_calls == 1
+    assert other.generate_calls == 0

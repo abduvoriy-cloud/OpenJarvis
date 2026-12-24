@@ -39,6 +39,7 @@ class ScanChunksTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="scan_chunks",
+            required_capabilities=["memory:read"],
             description=(
                 "Semantic search — feeds chunks from the knowledge store to an LM "
                 "that reads the actual text looking for relevant information. "

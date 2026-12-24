@@ -1808,3 +1808,57 @@ class TestYouComContentsExtraction:
 
         assert result.success is False
         assert "private IP blocked" in result.content
+
+class TestSourceProvenance:
+    """A search snippet is not a retrieved source (Phase 3 / R1)."""
+
+    def test_search_results_are_only_mentions(self):
+        from openjarvis.core.execution import SOURCE_SEARCH_RESULT_ONLY
+        from openjarvis.core.types import ToolResult
+
+        result = ToolResult(
+            tool_name="web_search",
+            content=(
+                "### Title\nSource: https://example.test/a\nSummary: a snippet\n\n"
+                "---\n\n### Other\nSource: https://example.test/b\nSummary: b\n"
+            ),
+            success=True,
+            metadata={"engine": "duckduckgo", "num_results": 2},
+        )
+        provenance = WebSearchTool().source_provenance({"query": "q"}, result)
+        assert [item.url for item in provenance] == [
+            "https://example.test/a",
+            "https://example.test/b",
+        ]
+        assert {item.status for item in provenance} == {SOURCE_SEARCH_RESULT_ONLY}
+        # A mention carries no digest: nothing was fetched.
+        assert all(item.content_sha256 == "" for item in provenance)
+
+    def test_fetch_mode_is_retrieved_with_digest(self):
+        from openjarvis.core.execution import SOURCE_RETRIEVED
+        from openjarvis.core.types import ToolResult
+
+        result = ToolResult(
+            tool_name="web_search",
+            content="full page text",
+            success=True,
+            metadata={"url": "https://example.test/page", "mode": "fetch"},
+        )
+        provenance = WebSearchTool().source_provenance({"query": "https://example.test/page"}, result)
+        assert len(provenance) == 1
+        assert provenance[0].status == SOURCE_RETRIEVED
+        assert len(provenance[0].content_sha256) == 64
+
+    def test_failed_fetch_is_not_a_source(self):
+        from openjarvis.core.execution import SOURCE_RETRIEVAL_FAILED
+        from openjarvis.core.types import ToolResult
+
+        result = ToolResult(
+            tool_name="web_search",
+            content="Failed to fetch URL: timeout",
+            success=False,
+            metadata={"url": "https://example.test/page", "mode": "fetch"},
+        )
+        provenance = WebSearchTool().source_provenance({"query": "https://example.test/page"}, result)
+        assert provenance[0].status == SOURCE_RETRIEVAL_FAILED
+        assert provenance[0].content_sha256 == ""

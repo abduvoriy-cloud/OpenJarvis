@@ -399,10 +399,113 @@ class TestSkillRoutes:
 
 
 class TestSessionRoutes:
-    def test_list_sessions(self):
-        client = TestClient(_make_app())
+    @staticmethod
+    def _client(tmp_path):
+        app = _make_app()
+        app.state.config = SimpleNamespace(
+            sessions=SimpleNamespace(
+                db_path=str(tmp_path / "sessions.db"),
+                max_age_hours=24.0,
+                consolidation_threshold=100,
+            )
+        )
+        return TestClient(app)
+
+    def test_list_sessions_empty_store_is_error_free(self, tmp_path):
+        client = self._client(tmp_path)
         resp = client.get("/v1/sessions")
         assert resp.status_code == 200
+        data = resp.json()
+        assert data == {"sessions": []}
+        assert "error" not in data
+        # A read-only listing must not create a session database.
+        assert not (tmp_path / "sessions.db").exists()
+
+    def test_canonical_session_roundtrip(self, tmp_path):
+        from openjarvis.sessions.session import SessionStore
+
+        store = SessionStore(db_path=tmp_path / "sessions.db")
+        try:
+            session = store.get_or_create("user-api", display_name="API User")
+            store.save_message(session.session_id, "user", "Hello canonical")
+        finally:
+            store.close()
+
+        client = self._client(tmp_path)
+        listed = client.get("/v1/sessions")
+        assert listed.status_code == 200
+        data = listed.json()
+        assert "error" not in data
+        assert [item["session_id"] for item in data["sessions"]] == [
+            session.session_id
+        ]
+        assert data["sessions"][0]["user_id"] == "user-api"
+        assert data["sessions"][0]["messages"][0]["content"] == "Hello canonical"
+
+        detail = client.get(f"/v1/sessions/{session.session_id}")
+        assert detail.status_code == 200
+        payload = detail.json()
+        assert payload["session_id"] == session.session_id
+        assert payload["display_name"] == "API User"
+        assert payload["messages"][0]["role"] == "user"
+
+    def test_missing_session_returns_404(self, tmp_path):
+        from openjarvis.sessions.session import SessionStore
+
+        SessionStore(db_path=tmp_path / "sessions.db").close()
+        client = self._client(tmp_path)
+        resp = client.get("/v1/sessions/does-not-exist")
+        assert resp.status_code == 404
+        assert resp.json()["detail"] == "Session not found"
+
+    def test_create_get_delete_roundtrip(self, tmp_path):
+        client = self._client(tmp_path)
+        created = client.post(
+            "/v1/sessions",
+            json={"user_id": "u1", "display_name": "Alice"},
+        )
+        assert created.status_code == 200
+        session_id = created.json()["session_id"]
+        assert created.json()["user_id"] == "u1"
+        assert created.json()["display_name"] == "Alice"
+
+        fetched = client.get(f"/v1/sessions/{session_id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["user_id"] == "u1"
+
+        deleted = client.delete(f"/v1/sessions/{session_id}")
+        assert deleted.status_code == 200
+        assert deleted.json() == {"session_id": session_id, "deleted": True}
+        assert client.get(f"/v1/sessions/{session_id}").status_code == 404
+        assert client.delete(f"/v1/sessions/{session_id}").status_code == 404
+
+    def test_list_sessions_surfaces_backend_errors(self, tmp_path, monkeypatch):
+        from openjarvis.sessions.session import SessionStore
+
+        SessionStore(db_path=tmp_path / "sessions.db").close()
+
+        def _boom(self, **kwargs):
+            raise RuntimeError("session db is unreadable")
+
+        monkeypatch.setattr(SessionStore, "list_sessions", _boom)
+        client = self._client(tmp_path)
+        resp = client.get("/v1/sessions")
+        assert resp.status_code == 500
+        detail = resp.json()["detail"]
+        assert detail["code"] == "session_store_error"
+        assert "session db is unreadable" in detail["message"]
+        assert "sessions" not in resp.json()
+
+    def test_routes_use_canonical_store_import(self):
+        from pathlib import Path
+
+        source = Path(
+            inspect.getsourcefile(
+                __import__("openjarvis.server.api_routes", fromlist=["api_routes"])
+            )
+        ).read_text(encoding="utf-8")
+        assert "openjarvis.sessions.store" not in source
+        assert "openjarvis.sessions.session" in source
 
 
 class TestTraceRoutes:

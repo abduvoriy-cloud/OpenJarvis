@@ -13,7 +13,13 @@ from click.testing import CliRunner
 from openjarvis.cli import cli
 from openjarvis.core.config import JarvisConfig
 from openjarvis.core.events import EventBus, EventType
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import (
+    SkillStepOutcome,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
+from openjarvis.skills.executor import SkillResult
 
 
 def write_skill(root: Path, name: str, steps: list[dict]) -> None:
@@ -70,8 +76,20 @@ def test_executes_real_registered_tool_and_nested_skill(skill_cli):
     )
     result = CliRunner().invoke(cli, ["skill", "run", "parent", "-a", "value=3"])
     assert result.exit_code == 0, result.output
-    assert "Success" in result.output
-    assert "5" in result.output
+    assert "Skill execution: Success" in result.output
+    # The skill as a whole still makes no claim: a skill is a sequence, and
+    # nothing verifies the *composition*. The tool inside it is now genuinely
+    # checked, which is the important part.
+    assert "Skill verification: not_verified" in result.output
+    assert (
+        "Step 1 (child): execution=success; verification=not_verified"
+        in result.output
+    )
+    assert (
+        "Step 1 (calculator): execution=success; verification=verified"
+        in result.output
+    )
+    assert "\n5\n" not in result.output
     calls = [
         event for event in bus.history if event.event_type == EventType.TOOL_CALL_START
     ]
@@ -125,7 +143,8 @@ def test_default_deny_blocks_real_shell_before_dispatch(skill_cli):
     with patch("openjarvis.tools.shell_exec.ShellExecTool.execute") as execute:
         result = CliRunner().invoke(cli, ["skill", "run", "shell"], input="y\n")
     assert result.exit_code != 0
-    assert "code:execute" in result.output and "denied" in result.output
+    assert "Skill execution: Failed" in result.output
+    assert "Step 1 (shell_exec): execution=failed" in result.output
     execute.assert_not_called()
     denied = [
         event
@@ -179,7 +198,271 @@ def test_granted_shell_still_requires_user_confirmation(
     assert execute.call_count == expected_calls
     assert "Allow execution" in result.output
     assert (result.exit_code == 0) is bool(expected_calls), result.output
-    assert ("STEP_RAN" in result.output) is bool(expected_calls)
+    assert "STEP_RAN" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("verification_status", "evidence"),
+    [
+        (
+            VerificationStatus.VERIFIED,
+            {"content_read_back_matched": True},
+        ),
+        (
+            VerificationStatus.NOT_VERIFIED,
+            {"completed": True},
+        ),
+        (
+            VerificationStatus.VERIFICATION_FAILED,
+            {"content_read_back_matched": False},
+        ),
+    ],
+)
+def test_skill_run_reports_step_verification_separately(
+    skill_cli,
+    verification_status,
+    evidence,
+):
+    """An unprovenanced step cannot report *success*, but may report failure.
+
+    ``verification_status`` above is what the (forged) result *claims*. The
+    receipt resolver ignores affirmative claims, so ``verified`` must print
+    ``not_verified``. A negative claim is a downgrade, not an escalation, and
+    is preserved — hiding it would conceal a real failure. Raw verifier ids and
+    evidence must never reach the output either way. A genuine executor-minted
+    receipt is exercised by ``test_skill_run_reports_receipt_backed_verification``
+    below.
+    """
+    root, _, _ = skill_cli
+    write_skill(
+        root,
+        "report",
+        [
+            {
+                "tool_name": "calculator",
+                "arguments_template": '{"expression": "1+1"}',
+            }
+        ],
+    )
+    step_result = ToolResult(
+        tool_name="calculator",
+        content="PRIVATE_STEP_CONTENT",
+        success=True,
+        verification=VerificationResult(
+            status=verification_status,
+            verifier="private verifier",
+            evidence=evidence,
+        ),
+    )
+    skill_result = SkillResult(
+        skill_name="report",
+        success=True,
+        step_results=[step_result],
+    )
+    with patch(
+        "openjarvis.skills.manager.SkillManager.execute",
+        return_value=skill_result,
+    ):
+        result = CliRunner().invoke(cli, ["skill", "run", "report"])
+
+    expected = (
+        "verification_failed"
+        if verification_status is VerificationStatus.VERIFICATION_FAILED
+        else "not_verified"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Skill execution: Success" in result.output
+    assert "Skill verification: not_verified" in result.output
+    assert (
+        f"Step 1 (calculator): execution=success; verification={expected}"
+    ) in result.output
+    assert "PRIVATE_STEP_CONTENT" not in result.output
+    assert "private verifier" not in result.output
+    assert "completed" not in result.output
+
+
+def test_skill_run_execution_failure_is_not_reported_verified(skill_cli):
+    root, _, _ = skill_cli
+    write_skill(
+        root,
+        "report_failure",
+        [
+            {
+                "tool_name": "calculator",
+                "arguments_template": '{"expression": "1+1"}',
+            }
+        ],
+    )
+    skill_result = SkillResult(
+        skill_name="report_failure",
+        success=False,
+        step_results=[
+            ToolResult(
+                tool_name="calculator",
+                content="PRIVATE_FAILURE_CONTENT",
+                success=False,
+                verification=VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="private verifier",
+                    evidence={"completed": True},
+                ),
+            )
+        ],
+    )
+    with patch(
+        "openjarvis.skills.manager.SkillManager.execute",
+        return_value=skill_result,
+    ):
+        result = CliRunner().invoke(cli, ["skill", "run", "report_failure"])
+
+    assert result.exit_code != 0
+    assert "Skill execution: Failed" in result.output
+    assert "Skill verification: not_verified" in result.output
+    assert (
+        "Step 1 (calculator): execution=failed; verification=not_verified"
+        in result.output
+    )
+    assert "PRIVATE_FAILURE_CONTENT" not in result.output
+
+
+def test_skill_run_malformed_verification_fails_closed(skill_cli):
+    root, _, _ = skill_cli
+    write_skill(
+        root,
+        "malformed",
+        [
+            {
+                "tool_name": "calculator",
+                "arguments_template": '{"expression": "1+1"}',
+            }
+        ],
+    )
+    skill_result = SkillResult(
+        skill_name="malformed",
+        success=True,
+        step_results=[
+            ToolResult(
+                tool_name="calculator",
+                content="PRIVATE_CONTENT",
+                success=True,
+                verification=VerificationResult(
+                    status="verified",
+                    verifier=object(),
+                    evidence={"secret": 123},
+                ),
+            )
+        ],
+    )
+    with patch(
+        "openjarvis.skills.manager.SkillManager.execute",
+        return_value=skill_result,
+    ):
+        result = CliRunner().invoke(cli, ["skill", "run", "malformed"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Step 1 (calculator): execution=success; verification=not_verified"
+        in result.output
+    )
+    assert "PRIVATE_CONTENT" not in result.output
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        {"content_read_back_matched": True},
+        {"completed": True},
+    ],
+)
+def test_skill_run_reports_nested_outcomes_without_raw_content(
+    skill_cli,
+    evidence,
+):
+    root, _, _ = skill_cli
+    write_skill(
+        root,
+        "nested",
+        [
+            {
+                "tool_name": "calculator",
+                "arguments_template": '{"expression": "1+1"}',
+            }
+        ],
+    )
+    skill_result = SkillResult(
+        skill_name="nested",
+        success=True,
+        step_results=[
+            ToolResult(
+                tool_name="nested-skill",
+                content="PRIVATE_PARENT_CONTENT",
+                success=True,
+                skill_outcomes=[
+                    SkillStepOutcome(
+                        tool_name="calculator",
+                        success=True,
+                        verification_status=VerificationStatus.VERIFIED,
+                        verifier="private verifier",
+                        evidence=evidence,
+                    )
+                ],
+            )
+        ],
+    )
+    with patch(
+        "openjarvis.skills.manager.SkillManager.execute",
+        return_value=skill_result,
+    ):
+        result = CliRunner().invoke(cli, ["skill", "run", "nested"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Step 1 (nested-skill): execution=success; verification=not_verified"
+        in result.output
+    )
+    assert (
+        "  Step 1 (calculator): execution=success; verification=not_verified"
+        in result.output
+    )
+    assert "PRIVATE_PARENT_CONTENT" not in result.output
+    assert "private verifier" not in result.output
+
+
+def test_skill_run_prints_rich_markup_in_tool_name_literally(skill_cli):
+    root, _, _ = skill_cli
+    write_skill(
+        root,
+        "markup_name",
+        [
+            {
+                "tool_name": "calculator",
+                "arguments_template": '{"expression": "1+1"}',
+            }
+        ],
+    )
+    skill_result = SkillResult(
+        skill_name="markup_name",
+        success=True,
+        step_results=[
+            ToolResult(
+                tool_name="[red]untrusted[/red]",
+                content="PRIVATE_CONTENT",
+                success=True,
+            )
+        ],
+    )
+    with patch(
+        "openjarvis.skills.manager.SkillManager.execute",
+        return_value=skill_result,
+    ):
+        result = CliRunner().invoke(cli, ["skill", "run", "markup_name"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Step 1 ([red]untrusted[/red]): execution=success; "
+        "verification=not_verified"
+    ) in result.output
+    assert "Step 1 (untrusted):" not in result.output
 
 
 def test_rate_limit_applies_across_skill_steps(skill_cli):
@@ -195,7 +478,8 @@ def test_rate_limit_applies_across_skill_steps(skill_cli):
     )
     result = CliRunner().invoke(cli, ["skill", "run", "twice"])
     assert result.exit_code != 0
-    assert "Rate limit exceeded" in result.output
+    assert "Skill execution: Failed" in result.output
+    assert "Step 2 (calculator): execution=failed" in result.output
     limited = [
         event for event in bus.history if event.event_type == EventType.RATE_LIMITED
     ]

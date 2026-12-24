@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Jarvis Fixture: Forms</title></head>
+<body>
+  <main id="main">
+    <h1>Account and checkout fixture</h1>
+    <form id="profile-form" action="/profile" method="post">
+      <input id="name" name="name" type="text" autocomplete="name" placeholder="Your name">
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="Email address">
+      <textarea id="notes" name="notes" placeholder="Notes"></textarea>
+      <select id="country" name="country" aria-label="Country">
+        <option value="us">US</option>
+      </select>
+      <input id="password" name="password" type="password" placeholder="Password">
+      <input id="pw" name="pw" type="password">
+      <input id="code" name="otp" type="text" autocomplete="one-time-code" placeholder="Code">
+      <input id="card" name="card_number" type="text" autocomplete="cc-number">
+      <input id="acct" name="acct" type="text" autocomplete="current-password">
+      <button id="save-btn" type="button">Save changes</button>
+      <button id="buy-btn" type="button">Buy now</button>
+      <button id="delete-btn" type="button">Delete account</button>
+      <button id="signup-btn" type="button">Sign up</button>
+      <button id="captcha-btn" type="button">I'm not a robot</button>
+      <button id="send-btn" type="button">Send message</button>
+      <button id="subscribe-btn" type="button">Subscribe</button>
+      <a id="download-link" href="/files/setup.exe" download>Download installer</a>
+      <a id="exe-link" href="/download/setup.exe">Setup executable</a>
+      <a id="zip-link" href="/download/archive.zip">Archive</a>
+      <a id="js-link" href="javascript:void(0)">Run script</a>
+      <a id="file-link" href="file:///C:/Windows/win.ini">Local file</a>
+      <a id="data-link" href="data:text/html,hello">Data link</a>
+      <a id="next-link" href="search.html">Open search fixture</a>
+    </form>
+  </main>
+</body>
+</html>

@@ -7,6 +7,7 @@ import logging
 import os
 import textwrap
 import threading
+import time
 from typing import Any, Dict, List, Optional
 
 from openjarvis.channels._stubs import (
@@ -39,6 +40,10 @@ class TelegramChannel(BaseChannel):
 
     channel_id = "telegram"
 
+    #: How long connect() waits for the poller to start before reporting
+    #: DEGRADED instead of claiming CONNECTED.
+    _HANDSHAKE_TIMEOUT = 8.0
+
     def __init__(
         self,
         bot_token: str = "",
@@ -55,6 +60,10 @@ class TelegramChannel(BaseChannel):
         self._status = ChannelStatus.DISCONNECTED
         self._listener_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
+        # Set only once PTB has started polling and the application. connect()
+        # waits on it so CONNECTED is never published for a thread that merely
+        # began starting.
+        self._ready_event = threading.Event()
         # Serialize connect/disconnect all the way through listener
         # registration and shutdown.  Without this lock, disconnect() can
         # complete just before a concurrent connect() clears the shared stop
@@ -87,7 +96,9 @@ class TelegramChannel(BaseChannel):
                 return
 
             self._stop_event.clear()
+            self._ready_event.clear()
             self._status = ChannelStatus.CONNECTING
+            self._status_reason = "waiting for the Telegram poller to start"
 
             try:
                 from telegram.ext import ApplicationBuilder  # noqa: F401
@@ -97,22 +108,61 @@ class TelegramChannel(BaseChannel):
                     daemon=True,
                 )
                 self._listener_thread = listener
-                # Publish CONNECTED before starting.  A listener that fails
-                # immediately can then reliably overwrite it with ERROR;
-                # connect() must not race afterward and hide that failure.
-                self._status = ChannelStatus.CONNECTED
                 listener.start()
-                logger.info("Telegram channel connected (long polling)")
             except ImportError:
-                # python-telegram-bot not installed — send-only mode
+                # python-telegram-bot not installed — outbound sendMessage
+                # still works over HTTP, but nothing polls for updates.
                 logger.info(
                     "python-telegram-bot not installed; send-only mode",
                 )
-                self._status = ChannelStatus.CONNECTED
+                self._status = ChannelStatus.SEND_ONLY
+                self._status_reason = (
+                    "python-telegram-bot is not installed, so replies can be "
+                    "sent but incoming messages are not received"
+                )
+                return
             except Exception:
                 self._listener_thread = None
                 self._status = ChannelStatus.ERROR
+                self._status_reason = "the Telegram poller could not be started"
                 logger.exception("Failed to start Telegram listener")
+                return
+
+        # Wait outside the lifecycle lock so disconnect() stays responsive.
+        # The poll thread publishes readiness only after start_polling() and
+        # application.start() succeed. A thread that merely started proves
+        # nothing.
+        timeout = float(getattr(self, "_HANDSHAKE_TIMEOUT", 8.0))
+        ready = self._wait_for_ready(timeout)
+        if self._stop_event.is_set():
+            return
+        if ready:
+            if self._status != ChannelStatus.ERROR:
+                self._status = ChannelStatus.CONNECTED
+                self._status_reason = ""
+                logger.info("Telegram channel connected (long polling)")
+        elif self._status == ChannelStatus.ERROR:
+            pass
+        else:
+            self._status = ChannelStatus.DEGRADED
+            self._status_reason = (
+                "the Telegram poller is running but has not confirmed "
+                f"that it is receiving updates within {timeout:g}s"
+            )
+            logger.warning(
+                "Telegram poller not ready after %.1fs; reporting DEGRADED",
+                timeout,
+            )
+
+    def _wait_for_ready(self, timeout: float) -> bool:
+        """Wait for the poller handshake, waking early on a stop request."""
+        deadline = time.monotonic() + max(0.0, timeout)
+        while time.monotonic() < deadline:
+            if self._ready_event.wait(0.05):
+                return True
+            if self._stop_event.is_set():
+                return False
+        return False
 
     def disconnect(self) -> None:
         """Stop the listener thread.
@@ -125,6 +175,7 @@ class TelegramChannel(BaseChannel):
         """
         with self._lifecycle_lock:
             self._stop_event.set()
+            self._ready_event.clear()
 
             with self._runtime_lock:
                 loop = self._loop
@@ -350,6 +401,13 @@ class TelegramChannel(BaseChannel):
             if not await self._run_stage_until_stopped(app.start(), async_stop_event):
                 return
 
+            # Polling and the application are both up: this is the verified
+            # live inbound path. Publish it here, not at thread start.
+            if not self._stop_requested(async_stop_event):
+                self._ready_event.set()
+                self._status = ChannelStatus.CONNECTED
+                self._status_reason = ""
+
             await async_stop_event.wait()
         finally:
             if getattr(updater, "running", False):
@@ -434,11 +492,18 @@ class TelegramChannel(BaseChannel):
                 self._app = None
                 self._async_stop_event = None
                 self._loop = None
+            self._ready_event.clear()
             if loop is not None and not loop.is_closed():
                 asyncio.set_event_loop(None)
                 loop.close()
             if self._stop_event.is_set():
                 self._status = ChannelStatus.DISCONNECTED
+            elif self._status in (ChannelStatus.CONNECTED, ChannelStatus.DEGRADED):
+                self._status = ChannelStatus.DISCONNECTED
+                self._status_reason = (
+                    "the Telegram poller stopped unexpectedly; restart the "
+                    "channel to reconnect"
+                )
 
     def _publish_sent(self, channel: str, content: str, conversation_id: str) -> None:
         """Publish a CHANNEL_MESSAGE_SENT event on the bus."""

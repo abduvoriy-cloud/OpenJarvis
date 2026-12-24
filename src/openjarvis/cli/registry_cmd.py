@@ -2,13 +2,49 @@
 
 from __future__ import annotations
 
+import logging
+
 import click
 from rich.console import Console
 from rich.table import Table
 
+logger = logging.getLogger(__name__)
+
+#: Packages whose components register themselves the first time the package is
+#: imported. The CLI entry point imports some of these eagerly (tools, agents,
+#: engines, channels, memory) and others lazily, so a registry listing that does
+#: not import them reports a misleading zero. Each import is isolated: a broken
+#: optional subsystem must not hide the registries that do work.
+_LAZY_POPULATORS = (
+    "openjarvis.learning",
+    "openjarvis.bench",
+    "openjarvis.skills",
+    "openjarvis.speech",
+)
+
+
+def _populate_registries() -> list[str]:
+    """Import lazy subsystems so their registry entries exist. Returns warnings."""
+    import importlib
+
+    failures: list[str] = []
+    for module_name in _LAZY_POPULATORS:
+        try:
+            module = importlib.import_module(module_name)
+            # Packages that expose an explicit hook are asked to run it; ones
+            # that register at import time need nothing further.
+            hook = getattr(module, "ensure_registered", None)
+            if callable(hook):
+                hook()
+        except Exception as exc:  # noqa: BLE001 - diagnostics must not crash
+            logger.debug("Could not populate registry from %s: %s", module_name, exc)
+            failures.append(f"{module_name}: {exc}")
+    return failures
+
 
 def _load_registry_map() -> tuple[dict[str, object], dict[str, object]]:
     """Import all registries and return (by_name, aliases) lookup dicts."""
+    _populate_registries()
     from openjarvis.core.registry import (
         AgentRegistry,
         BenchmarkRegistry,

@@ -87,7 +87,7 @@ def test_serve_wires_persona_builder_into_served_agent(
 
     engine = _fake_engine()
     monkeypatch.setattr(serve_mod, "load_config", lambda *a, **k: config)
-    monkeypatch.setattr(serve_mod, "get_engine", lambda *a, **k: ("mock", engine))
+    monkeypatch.setattr(serve_mod, "resolve_engine", lambda *a, **k: ("mock", engine))
     monkeypatch.setattr(serve_mod, "discover_engines", lambda *a, **k: {})
     monkeypatch.setattr(serve_mod, "discover_models", lambda *a, **k: {})
 
@@ -102,6 +102,7 @@ def test_serve_wires_persona_builder_into_served_agent(
 
     def _capture_create_app(*args, **kwargs):
         captured["agent"] = kwargs.get("agent")
+        captured["host"] = kwargs.get("host")
         return MagicMock(name="app")
 
     with (
@@ -113,6 +114,9 @@ def test_serve_wires_persona_builder_into_served_agent(
         )
 
     assert result.exit_code == 0, result.output
+    # T-83 / E4: the resolved bind host reaches the factory so its bind-safety
+    # check sees the same interface the CLI checked.
+    assert captured.get("host") == "127.0.0.1"
     agent = captured.get("agent")
     assert agent is not None, (
         "serve did not construct an agent or never reached create_app; "

@@ -98,6 +98,7 @@ def cli(ctx: click.Context, verbose: bool, quiet: bool, pick_model_bare: bool) -
 cli.add_command(scan, "scan")
 if not _DATA_BOUNDARY_BOOTSTRAP:
     from openjarvis.cli._bootstrap import bootstrap_cmd
+    from openjarvis.cli.a2a_cmd import a2a
     from openjarvis.cli.add_cmd import add
     from openjarvis.cli.agent_cmd import agent
     from openjarvis.cli.ask import ask
@@ -106,33 +107,45 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     from openjarvis.cli.channels_cmd import channels
     from openjarvis.cli.chat_cmd import chat
     from openjarvis.cli.compose_cmd import compose
+    from openjarvis.cli.computer_cmd import computer
     from openjarvis.cli.config_cmd import config
     from openjarvis.cli.connect_cmd import connect
+    from openjarvis.cli.context_cmd import context
     from openjarvis.cli.daemon_cmd import restart, start, status, stop
     from openjarvis.cli.digest_cmd import digest
     from openjarvis.cli.doctor_cmd import doctor
     from openjarvis.cli.eval_cmd import eval_group
     from openjarvis.cli.feedback_cmd import feedback_group
     from openjarvis.cli.gateway_cmd import gateway
+    from openjarvis.cli.goals_cmd import focus, goals, progress
     from openjarvis.cli.gui_cmd import gui
     from openjarvis.cli.host_cmd import host
     from openjarvis.cli.init_cmd import init
     from openjarvis.cli.memory_cmd import memory
     from openjarvis.cli.mine_cmd import mine
     from openjarvis.cli.model import model
+    from openjarvis.cli.observability_cmd import register_observability_cli
     from openjarvis.cli.operators_cmd import operators
+    from openjarvis.cli.ops_cmd import ops
     from openjarvis.cli.optimize_cmd import optimize_group
     from openjarvis.cli.pearl_cmd import pearl
     from openjarvis.cli.quickstart_cmd import quickstart
     from openjarvis.cli.registry_cmd import registry
+    from openjarvis.cli.reminder_cmd import reminder
     from openjarvis.cli.scheduler_cmd import scheduler
     from openjarvis.cli.self_update_cmd import self_update
     from openjarvis.cli.serve import serve
     from openjarvis.cli.skill_cmd import skill
+    from openjarvis.cli.task_cmd import task
     from openjarvis.cli.telemetry_cmd import telemetry
     from openjarvis.cli.tool_cmd import tool
     from openjarvis.cli.vault_cmd import vault
+    from openjarvis.cli.vision_cmd import vision
+    from openjarvis.cli.wake_cmd import wake
     from openjarvis.cli.workflow_cmd import workflow
+    from openjarvis.cli.workspace_cmd import workspace
+
+    register_observability_cli(cli)
 
     cli.add_command(init, "init")
     cli.add_command(ask, "ask")
@@ -147,15 +160,25 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(channel, "channel")
     cli.add_command(channels, "channels")
     cli.add_command(scheduler, "scheduler")
+    cli.add_command(reminder, "reminder")
     cli.add_command(doctor, "doctor")
     cli.add_command(agent, "agents")
     cli.add_command(workflow, "workflow")
+    cli.add_command(task, "task")
+    cli.add_command(context, "context")
+    cli.add_command(ops, "ops")
+    cli.add_command(goals, "goals")
+    cli.add_command(focus, "focus")
+    cli.add_command(progress, "progress")
     cli.add_command(skill, "skill")
     cli.add_command(start, "start")
     cli.add_command(stop, "stop")
     cli.add_command(restart, "restart")
     cli.add_command(status, "status")
     cli.add_command(vault, "vault")
+    cli.add_command(vision, "vision")
+    cli.add_command(wake, "wake")
+    cli.add_command(workspace, "workspace")
     cli.add_command(add, "add")
     cli.add_command(operators, "operators")
     cli.add_command(eval_group, "eval")
@@ -165,8 +188,10 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(feedback_group, "feedback")
     cli.add_command(compose, "compose")
     cli.add_command(gateway, "gateway")
+    cli.add_command(a2a, "a2a")
     cli.add_command(gui, "gui")
     cli.add_command(tool, "tool")
+    cli.add_command(computer, "computer")
     cli.add_command(registry, "registry")
     cli.add_command(config, "config")
     cli.add_command(connect, "connect")

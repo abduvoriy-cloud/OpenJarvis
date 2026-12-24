@@ -314,7 +314,10 @@ async def test_disconnected_research_stream_keeps_tick_until_worker_finishes(
 
         def run(self, query):
             started.set()
-            assert release.wait(5)
+            # Generous bound: this only fails if the release is never set. A
+            # loaded host (the suite runs 8 workers) can delay this thread past
+            # 5s, which used to turn a correctness test into a flake.
+            assert release.wait(60)
             return AgentResult(content="finished")
 
     monkeypatch.setattr(routes, "resolve_agent_tools", lambda *args, **kwargs: toolkit)

@@ -147,7 +147,9 @@ class JarvisSystem:
         system_prompt: Optional[str] = None,
         operator_id: Optional[str] = None,
         prior_messages: Optional[List[Message]] = None,
+        include_tool_details: bool = False,
     ) -> Dict[str, Any]:
+        """Execute a query; omit raw tool details unless explicitly requested."""
         return self._get_orchestrator().ask(
             query,
             context=context,
@@ -158,6 +160,7 @@ class JarvisSystem:
             system_prompt=system_prompt,
             operator_id=operator_id,
             prior_messages=prior_messages,
+            include_tool_details=include_tool_details,
         )
 
     def _detect_agent_intent(self, query: str) -> Optional[str]:
@@ -204,7 +207,24 @@ class JarvisSystem:
             A connected :class:`~openjarvis.channels._stubs.BaseChannel`
             instance whose ``on_message`` method accepts a callable.
         """
+        from openjarvis.channels.approvals import (
+            ChannelApprovalBroker,
+            ChannelConfirmationHandler,
+        )
+        from openjarvis.channels.inbound import (
+            InboundDeduplicator,
+            handle_security_command,
+            inbound_key,
+        )
+        from openjarvis.channels.turn import (
+            ChannelTurnError,
+            channel_failure_reply,
+            fence_untrusted,
+            publish_channel_exchange,
+            run_channel_turn,
+        )
         from openjarvis.core.types import Message
+        from openjarvis.security.pairing import PairingStore
         from openjarvis.sessions.session import SessionStore
 
         if self.session_store is None:
@@ -218,7 +238,66 @@ class JarvisSystem:
 
         _system = self  # capture for closure
 
+        # One pairing store, approval broker and deduplicator per wired
+        # adapter, shared by every inbound message on it. The store reloads
+        # from disk, so `jarvis channel pair` in another process is visible.
+        _channel_cfg = getattr(self.config, "channel", None)
+        _pairing_cfg = getattr(_channel_cfg, "pairing", None)
+        _approval_cfg = getattr(_channel_cfg, "approvals", None)
+        _pairing_enabled = bool(getattr(_pairing_cfg, "enabled", True))
+        _approvals_enabled = bool(getattr(_approval_cfg, "enabled", True))
+        _require_pairing = bool(getattr(_pairing_cfg, "require_for_confirmation", True))
+        pairing_store = PairingStore(
+            ttl_seconds=float(getattr(_pairing_cfg, "ttl_seconds", 300.0)),
+        )
+        approval_broker = ChannelApprovalBroker(
+            ttl_seconds=float(getattr(_approval_cfg, "ttl_seconds", 120.0)),
+            max_pending=int(getattr(_approval_cfg, "max_pending", 64)),
+            max_per_identity=int(getattr(_approval_cfg, "max_per_identity", 4)),
+        )
+        inbound_deduper = InboundDeduplicator()
+
         def _on_channel_message(cm) -> None:
+            message_id = str(getattr(cm, "message_id", "") or "")
+            conversation_id = str(getattr(cm, "conversation_id", "") or "")
+            if message_id and inbound_deduper.seen(
+                inbound_key(
+                    channel_type=cm.channel,
+                    sender_id=cm.sender,
+                    conversation_id=conversation_id,
+                    message_id=message_id,
+                    content=cm.content,
+                )
+            ):
+                logger.info(
+                    "Ignored duplicate %s message %s",
+                    cm.channel,
+                    message_id,
+                )
+                return
+
+            security_reply = handle_security_command(
+                cm.content,
+                pairing=pairing_store,
+                approvals=approval_broker,
+                channel_type=cm.channel,
+                sender_id=cm.sender,
+                conversation_id=conversation_id,
+                require_pairing=_require_pairing,
+                pairing_enabled=_pairing_enabled,
+                approvals_enabled=_approvals_enabled,
+            )
+            if security_reply is not None:
+                try:
+                    channel_bridge.send(
+                        conversation_id,
+                        security_reply,
+                        conversation_id=message_id,
+                    )
+                except Exception:
+                    logger.exception("Channel security reply send error")
+                return
+
             session_key = f"{cm.channel}:{cm.conversation_id}"
             session = _system.session_store.get_or_create(
                 session_key,
@@ -234,26 +313,56 @@ class JarvisSystem:
                     role = Role.USER
                 prior_msgs.append(Message(role=role, content=sm.content))
 
+            # Channel text is untrusted: fence it, scan it, and never let it
+            # act as instructions. Same helper the webhook bridge uses.
+            fenced = fence_untrusted(cm.content)
+
+            confirm_handler = ChannelConfirmationHandler(
+                broker=approval_broker,
+                channel_type=cm.channel,
+                sender_id=cm.sender,
+                conversation_id=conversation_id,
+                send=lambda text: channel_bridge.send(
+                    conversation_id,
+                    text,
+                    conversation_id=message_id,
+                ),
+                pairing_store=pairing_store,
+                require_pairing=_require_pairing,
+                enabled=_approvals_enabled,
+            )
+
             reply = ""
+            succeeded = False
             try:
-                if _system.agent_name and _system.agent_name != "none":
-                    result = _system.ask(
-                        cm.content,
-                        context=False,
-                        agent=_system.agent_name,
-                        prior_messages=prior_msgs,
-                    )
-                    reply = result.get("content", "")
-                else:
-                    result = _system.ask(
-                        cm.content,
-                        context=False,
-                        prior_messages=prior_msgs,
-                    )
-                    reply = result.get("content", "")
-            except Exception:
+                reply = run_channel_turn(
+                    _system,
+                    fenced,
+                    agent=(
+                        _system.agent_name
+                        if _system.agent_name and _system.agent_name != "none"
+                        else ""
+                    ),
+                    prior_messages=prior_msgs,
+                    confirm_callback=confirm_handler,
+                )
+                succeeded = True
+            except ChannelTurnError as exc:
+                logger.warning("Channel turn failed: %s", exc)
+                reply = channel_failure_reply(cm.channel, reason=str(exc))
+            except Exception as exc:  # noqa: BLE001 - answer the sender honestly
                 logger.exception("Channel message handler error")
-                reply = "Sorry, I encountered an error processing your message."
+                reply = channel_failure_reply(cm.channel, reason=type(exc).__name__)
+
+            # A completed exchange feeds long-term memory just like chat/serve.
+            # Operational failures are not exchanges and must not become facts.
+            if succeeded and reply:
+                publish_channel_exchange(
+                    _system.bus,
+                    fenced.raw,
+                    reply,
+                    channel=cm.channel,
+                )
 
             try:
                 _system.session_store.save_message(

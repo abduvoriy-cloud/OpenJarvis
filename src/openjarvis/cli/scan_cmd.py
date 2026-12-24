@@ -21,6 +21,21 @@ from openjarvis.security.data_boundary_audit import (
 # Engine ports that should only be listening on localhost.
 _ENGINE_PORTS = {11434, 8080, 8000, 30000, 1234, 52415, 18181}
 
+# Platforms the individual checks are written for. ``run_all``/``run_quick``
+# use this instead of assuming "not darwin == linux": on Windows every check
+# would otherwise run, fail to find ``lsblk``/``fdesetup``/``pgrep`` and report
+# itself as a Linux result, so the platform filter could never exclude it.
+_SUPPORTED_PLATFORMS = frozenset({"darwin", "linux"})
+
+
+def _current_scan_platform() -> str | None:
+    """Return the scan platform for this host, or ``None`` when unsupported."""
+    if sys.platform == "darwin":
+        return "darwin"
+    if sys.platform.startswith("linux"):
+        return "linux"
+    return None
+
 # Processes associated with cloud-sync agents.
 _CLOUD_SYNC_PROCS = ["Dropbox", "OneDrive", "Google Drive", "iCloudDrive"]
 
@@ -411,7 +426,12 @@ class PrivacyScanner:
 
     def run_all(self) -> list[ScanResult]:
         """Run all checks, filter to the current platform, hide 'skip' results."""
-        current_plat = "darwin" if sys.platform == "darwin" else "linux"
+        current_plat = _current_scan_platform()
+        if current_plat is None:
+            # No check is written for this host. Returning nothing is honest;
+            # labelling Windows results "linux" would present macOS/Linux-only
+            # findings (and their absence) as though they applied here.
+            return []
         results: list[ScanResult] = []
         for check_fn in self._get_all_checks():
             result = check_fn()
@@ -424,7 +444,9 @@ class PrivacyScanner:
 
     def run_quick(self) -> list[ScanResult]:
         """Run only critical checks: disk encryption + cloud sync agents."""
-        current_plat = "darwin" if sys.platform == "darwin" else "linux"
+        current_plat = _current_scan_platform()
+        if current_plat is None:
+            return []
         quick_checks: list[Callable[[], ScanResult]]
         if current_plat == "darwin":
             quick_checks = [self.check_filevault, self.check_cloud_sync_agents]

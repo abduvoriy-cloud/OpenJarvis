@@ -45,6 +45,13 @@ class MemoryStoreRequest(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
+class SessionCreateRequest(BaseModel):
+    user_id: str
+    channel: str = ""
+    channel_user_id: str = ""
+    display_name: str = ""
+
+
 class MemorySearchRequest(BaseModel):
     query: str
     top_k: int = 5
@@ -597,39 +604,138 @@ async def remove_skill(skill_name: str, request: Request):
 
 
 # ---- Sessions routes ----
+#
+# These routes read and write the canonical session store
+# (``openjarvis.sessions.session.SessionStore``). The channel-delivery store
+# (``openjarvis.server.session_store``) is a separate adapter and must not be
+# imported here.
 
 sessions_router = APIRouter(prefix="/v1/sessions", tags=["sessions"])
 
 
+def _session_store_config(request: Request) -> tuple[Path, Dict[str, Any]]:
+    """Resolve the canonical session DB path and store options."""
+    from openjarvis.core.config import get_config_dir
+
+    config = getattr(getattr(request, "app", None), "state", None)
+    sessions_cfg = getattr(getattr(config, "config", None), "sessions", None)
+    db_path = (
+        getattr(sessions_cfg, "db_path", None) if sessions_cfg is not None else None
+    )
+    options: Dict[str, Any] = {}
+    if sessions_cfg is not None:
+        max_age = getattr(sessions_cfg, "max_age_hours", None)
+        if max_age is not None:
+            options["max_age_hours"] = max_age
+        threshold = getattr(sessions_cfg, "consolidation_threshold", None)
+        if threshold is not None:
+            options["consolidation_threshold"] = threshold
+    return Path(db_path or (get_config_dir() / "sessions.db")), options
+
+
+def _open_session_store(request: Request):
+    """Open a canonical :class:`SessionStore` for one request."""
+    from openjarvis.sessions.session import SessionStore
+
+    db_path, options = _session_store_config(request)
+    return SessionStore(db_path=db_path, **options)
+
+
+def _session_store_error(exc: Exception) -> HTTPException:
+    """Build a structured 5xx error without leaking a stack trace."""
+    return HTTPException(
+        status_code=500,
+        detail={"code": "session_store_error", "message": str(exc)},
+    )
+
+
 @sessions_router.get("")
 async def list_sessions(request: Request, limit: int = 20):
-    """List active sessions."""
+    """List active sessions from the canonical store."""
     try:
-        from openjarvis.sessions.store import SessionStore
-
-        store = SessionStore()
-        sessions = store.recent(limit=limit)
-        items = [s.to_dict() if hasattr(s, "to_dict") else str(s) for s in sessions]
-        return {"sessions": items}
+        db_path, _ = _session_store_config(request)
+        # A read-only listing must not create a session database on the
+        # user's machine just because none exists yet.
+        if not db_path.is_file():
+            return {"sessions": []}
+        store = _open_session_store(request)
+        try:
+            sessions = store.list_sessions(limit=limit, include_messages=True)
+        finally:
+            store.close()
+        return {"sessions": [session.to_dict() for session in sessions]}
     except Exception as exc:
-        return {"sessions": [], "error": str(exc)}
+        logger.warning("Failed to list sessions: %s", exc)
+        raise _session_store_error(exc) from exc
+
+
+@sessions_router.post("")
+async def create_session(req: SessionCreateRequest, request: Request):
+    """Create (or resume) the canonical session for a user."""
+    if not req.user_id.strip():
+        raise HTTPException(status_code=400, detail="user_id is required")
+    try:
+        store = _open_session_store(request)
+        try:
+            session = store.get_or_create(
+                req.user_id,
+                channel=req.channel,
+                channel_user_id=req.channel_user_id,
+                display_name=req.display_name,
+            )
+            fresh = store.get(session.session_id) or session
+        finally:
+            store.close()
+        return fresh.to_dict()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Failed to create session: %s", exc)
+        raise _session_store_error(exc) from exc
 
 
 @sessions_router.get("/{session_id}")
 async def get_session(session_id: str, request: Request):
-    """Get a specific session."""
+    """Get a specific session from the canonical store."""
     try:
-        from openjarvis.sessions.store import SessionStore
-
-        store = SessionStore()
-        session = store.get(session_id)
+        db_path, _ = _session_store_config(request)
+        if not db_path.is_file():
+            raise HTTPException(status_code=404, detail="Session not found")
+        store = _open_session_store(request)
+        try:
+            session = store.get(session_id)
+        finally:
+            store.close()
         if session is None:
             raise HTTPException(status_code=404, detail="Session not found")
-        return session.to_dict() if hasattr(session, "to_dict") else {"id": session_id}
+        return session.to_dict()
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        logger.warning("Failed to get session %s: %s", session_id, exc)
+        raise _session_store_error(exc) from exc
+
+
+@sessions_router.delete("/{session_id}")
+async def delete_session(session_id: str, request: Request):
+    """Delete a session and its messages from the canonical store."""
+    try:
+        db_path, _ = _session_store_config(request)
+        if not db_path.is_file():
+            raise HTTPException(status_code=404, detail="Session not found")
+        store = _open_session_store(request)
+        try:
+            deleted = store.delete(session_id)
+        finally:
+            store.close()
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Session not found")
+        return {"session_id": session_id, "deleted": True}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Failed to delete session %s: %s", session_id, exc)
+        raise _session_store_error(exc) from exc
 
 
 # ---- Budget routes ----

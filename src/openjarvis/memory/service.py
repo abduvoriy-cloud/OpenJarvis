@@ -39,6 +39,11 @@ _THREAT_LEVELS = frozenset({"low", "medium", "high", "critical"})
 # Sentinel pushed onto the queue to wake the worker for shutdown.
 _STOP = object()
 
+#: Source recorded for background-extracted facts. Distinct from ``"user"`` on
+#: purpose: it is a weaker channel, so an extraction can never overwrite a fact
+#: the user stated (see ``memory/conflicts.py``).
+AUTO_SOURCE = "auto"
+
 
 class MemoryService:
     """Background long-term-memory extraction and persistence service."""
@@ -51,12 +56,15 @@ class MemoryService:
         event_bus: EventBus | None = None,
         scanner: Any = None,
         max_queue: int = 256,
+        ttl_seconds: float = 0.0,
     ) -> None:
         self._store = store
         self._extractor = extractor
         self._event_bus = event_bus
         self._scanner = scanner
         self._subscribed = False
+        self._ttl_seconds = max(0.0, float(ttl_seconds or 0.0))
+        self._ttl_unavailable_logged = False
         self._queue: "queue.Queue[Any]" = queue.Queue(maxsize=max(1, max_queue))
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Event()
@@ -89,6 +97,11 @@ class MemoryService:
                 self._thread = None
                 self._unsubscribe_events()
                 raise
+        # Sweep once on startup so a quiet install still ages out facts;
+        # `_process` then sweeps on every background pass.  Deliberately outside
+        # the lifecycle lock so slow disk I/O cannot delay `stop()`; and
+        # `_enforce_ttl` never raises.
+        self._enforce_ttl()
         logger.debug("Memory service started")
 
     def stop(self, timeout: float = 2.0) -> None:
@@ -261,6 +274,10 @@ class MemoryService:
 
     def _process(self, job: Any) -> None:
         user_text, assistant_text = job
+        # Run the TTL sweep before the early returns below: an exchange that is
+        # dropped or yields no facts must not stop ageing.  Fresh facts added
+        # later in this pass are stamped "now" and cannot be older than the TTL.
+        self._enforce_ttl()
         # Assistant output is not sent to the extractor and must not affect
         # whether user-authored memory is captured.
         exchange_scan = self._scan(user_text)
@@ -291,17 +308,87 @@ class MemoryService:
                 else clean
             )
             target.append(fact)
-        stored = self._store.add_many_with_trust(clean, source="auto", trust=TRUST_AUTO)
+        stored = self._store_many(clean, trust=TRUST_AUTO)
         if quarantined:
-            stored += self._store.add_many_with_trust(
-                quarantined, source="auto", trust=TRUST_UNTRUSTED
-            )
+            stored += self._store_many(quarantined, trust=TRUST_UNTRUSTED)
             logger.info(
                 "Memory: quarantined %d extracted fact(s) as untrusted",
                 len(quarantined),
             )
         if stored:
             logger.debug("Memory service stored %d new fact(s)", stored)
+
+    def _store_many(self, facts: List[str], *, trust: str) -> int:
+        """Persist extracted facts, routing them through conflict detection.
+
+        The store's ``add`` path appends blindly, which is how two contradictory
+        values ended up both recallable: a background extraction of the *user's
+        own words* could contradict a fact the user stated explicitly, and both
+        were then injected into later prompts. Automatic extraction is a
+        different channel from an explicit statement, so a contradiction is a
+        conflict, not a correction: the new fact is stored as ``conflicted`` and
+        withheld until the user decides (``jarvis memory conflicts``).
+
+        A store without the richer API keeps the legacy behaviour, because the
+        integration must keep working with third-party backends.
+        """
+        recorder = getattr(self._store, "record", None)
+        if not callable(recorder):
+            return self._store.add_many_with_trust(
+                facts, source=AUTO_SOURCE, trust=trust
+            )
+        from openjarvis.memory.intelligence import MemoryIntelligence
+
+        intelligence = MemoryIntelligence(self._store)
+        stored = 0
+        for text in facts:
+            try:
+                outcome = intelligence.remember(
+                    text,
+                    source=AUTO_SOURCE,
+                    trust=trust,
+                    # Pass trust explicitly: the text was already scanned per
+                    # fact above, and re-scanning would give a second, possibly
+                    # different verdict for the same string.
+                )
+            except Exception:  # noqa: BLE001 - one bad fact must not lose the others
+                logger.debug("Memory: could not store extracted fact", exc_info=True)
+                continue
+            if outcome.written:
+                stored += 1
+            if outcome.needs_decision:
+                logger.info(
+                    "Memory: extracted fact contradicts an existing one; "
+                    "withheld pending a decision"
+                )
+        return stored
+
+    def _enforce_ttl(self) -> None:
+        """Expire ``auto`` facts past ``ttl_days``, if TTL is enabled.
+
+        Called once on startup and once per background pass.  Expiry is
+        best-effort: a store that does not implement ``expire`` (a third-party
+        backend) must not break extraction, so ``NotImplementedError`` is logged
+        once and then ignored.  Any other failure is logged and swallowed for the
+        same reason — losing an extraction is worse than skipping one expiry
+        pass.
+        """
+        if self._ttl_seconds <= 0:
+            return
+        try:
+            expired = self._store.expire(ttl_seconds=self._ttl_seconds)
+        except NotImplementedError:
+            if not self._ttl_unavailable_logged:
+                logger.info(
+                    "Memory TTL is configured but this fact store cannot expire facts"
+                )
+                self._ttl_unavailable_logged = True
+            return
+        except Exception:  # noqa: BLE001 — expiry must never break extraction
+            logger.warning("Memory TTL expiry failed", exc_info=True)
+            return
+        if expired:
+            logger.info("Memory: expired %d fact(s) past TTL", len(expired))
 
     # -- store passthroughs -------------------------------------------------
 
@@ -350,8 +437,13 @@ def build_memory_service(
         max_facts=getattr(mem, "max_facts", 1000),
     )
     extractor = FactExtractor(engine, model)
+    ttl_days = float(getattr(mem, "ttl_days", 0.0) or 0.0)
     return MemoryService(
-        store, extractor, event_bus=event_bus, scanner=_build_scanner()
+        store,
+        extractor,
+        event_bus=event_bus,
+        scanner=_build_scanner(),
+        ttl_seconds=ttl_days * 86400.0,
     )
 
 

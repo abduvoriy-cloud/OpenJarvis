@@ -23,10 +23,21 @@ from __future__ import annotations
 
 import logging
 import os
+import re
+import threading
+import time
+from collections import OrderedDict
 from typing import Any
 from urllib.parse import urljoin
 
 from openjarvis import __version__
+from openjarvis.core.execution import (
+    SOURCE_RETRIEVAL_FAILED,
+    SOURCE_RETRIEVED,
+    SOURCE_SEARCH_RESULT_ONLY,
+    SourceProvenance,
+    content_sha256,
+)
 from openjarvis.core.registry import ToolRegistry
 from openjarvis.core.types import ToolResult
 from openjarvis.security.ssrf import check_ssrf
@@ -68,6 +79,16 @@ FIRECRAWL_KEYS_URL = (
 )
 
 ENGINE_ENV = "OPENJARVIS_WEB_SEARCH_ENGINE"
+
+#: How long a search result is reused. Short on purpose: the point is to stop a
+#: repeated question inside one conversation from costing a second round-trip,
+#: not to serve stale news.
+CACHE_TTL_SECONDS = 120.0
+
+#: How long a failed engine is skipped before it is tried again. Keyless You.com
+#: rate-limits every other call on this host, and each failure cost 5.7-6.8 s.
+FAILURE_COOLDOWN_SECONDS = 60.0
+
 ENGINES = ("auto", "youcom", "tavily", "duckduckgo", "serply", "firecrawl")
 
 # Identifies OpenJarvis to You.com. The keyless tier carries no API key, so the
@@ -95,6 +116,82 @@ _KEY_UPGRADE_HINT = (
 
 class _WebSearchEngineError(RuntimeError):
     """An engine failed in a way that should be reported, not swallowed."""
+
+
+class _ResultCache:
+    """Small TTL cache for search results.
+
+    A voice assistant asks the same question more than once ("what's the
+    weather", "who won"), and a repeated search used to cost the full network
+    round-trip. Bounded on purpose: this is a latency fix, not a database.
+    """
+
+    def __init__(self, *, ttl: float, max_entries: int = 32) -> None:
+        self._ttl = ttl
+        self._max = max_entries
+        self._entries: "OrderedDict[str, tuple[float, Any]]" = OrderedDict()
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def key(query: str, max_results: int, engine: str) -> str:
+        return f"{engine}|{max_results}|{' '.join(query.lower().split())}"
+
+    def get(self, key: str, *, now: float | None = None) -> Any | None:
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None:
+                return None
+            stored_at, value = entry
+            age = (time.monotonic() if now is None else now) - stored_at
+            if age > self._ttl:
+                del self._entries[key]
+                return None
+            self._entries.move_to_end(key)
+            return value
+
+    def put(self, key: str, value: Any, *, now: float | None = None) -> None:
+        with self._lock:
+            self._entries[key] = (time.monotonic() if now is None else now, value)
+            self._entries.move_to_end(key)
+            while len(self._entries) > self._max:
+                self._entries.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+
+class _FailureCooldown:
+    """Remember engines that just failed, so a dead engine is not retried.
+
+    Keyless You.com rate-limits every other call on this host: each failure cost
+    5.7-6.8 s and returned a 31-character error. Paying that repeatedly inside
+    one conversation is worse than briefly preferring the fallback.
+    """
+
+    def __init__(self, *, cooldown: float) -> None:
+        self._cooldown = cooldown
+        self._failed_at: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    def is_cooling(self, engine: str, *, now: float | None = None) -> bool:
+        with self._lock:
+            failed = self._failed_at.get(engine)
+            if failed is None:
+                return False
+            age = (time.monotonic() if now is None else now) - failed
+            if age > self._cooldown:
+                del self._failed_at[engine]
+                return False
+            return True
+
+    def record_failure(self, engine: str, *, now: float | None = None) -> None:
+        with self._lock:
+            self._failed_at[engine] = time.monotonic() if now is None else now
+
+    def record_success(self, engine: str) -> None:
+        with self._lock:
+            self._failed_at.pop(engine, None)
 
 
 @ToolRegistry.register("web_search")
@@ -152,6 +249,8 @@ class WebSearchTool(BaseTool):
             )
             requested = "auto"
         self._engine = requested
+        self._cache = _ResultCache(ttl=CACHE_TTL_SECONDS)
+        self._cooldown = _FailureCooldown(cooldown=FAILURE_COOLDOWN_SECONDS)
 
     def _resolve_engine(self) -> str:
         """Resolve ``auto`` to a concrete engine from what the env can serve.
@@ -180,6 +279,7 @@ class WebSearchTool(BaseTool):
         engine = self._resolve_engine()
         return ToolSpec(
             name="web_search",
+            required_capabilities=["network:fetch"],
             description=(
                 "Search the web for current information."
                 " Returns relevant search results."
@@ -196,6 +296,11 @@ class WebSearchTool(BaseTool):
                 "required": ["query"],
             },
             category="search",
+            # Live research measured on this host: the keyless You.com tier
+            # needs ~35-45 s, so the generic 30 s tool bound turned a working
+            # search into a timeout. 60 s is a bound, not a guarantee; a slow
+            # engine still fails honestly rather than being retried forever.
+            timeout_seconds=60.0,
             metadata={
                 # Kept for backwards compatibility: existing readers (Settings
                 # UI, tools endpoint) expect a single Tavily key name here.
@@ -648,6 +753,49 @@ class WebSearchTool(BaseTool):
         formatted = "\n\n---\n\n".join(results)
         return formatted
 
+    _SOURCE_URL_RE = re.compile(r"^Source:\s*(\S+)\s*$", re.MULTILINE)
+
+    def source_provenance(self, params: Any, result: ToolResult) -> Any:
+        """Separate retrieved pages from search-result mentions.
+
+        A search response lists URLs and snippets.  That is evidence that the
+        engine *mentioned* a page, not that JARVIS read it.  Only the fetch mode
+        (where this tool actually downloads and extracts a URL) may report
+        ``retrieved``; every other result is ``search_result_only`` so a later
+        synthesis step cannot quote a snippet as a retrieved source.
+        """
+        metadata = result.metadata if isinstance(result.metadata, dict) else {}
+        url = metadata.get("url")
+        if metadata.get("mode") == "fetch" and isinstance(url, str) and url:
+            if result.success:
+                return (
+                    SourceProvenance(
+                        url=url,
+                        status=SOURCE_RETRIEVED,
+                        retrieved_at=time.time(),
+                        content_sha256=content_sha256(result.content),
+                        detail=str(metadata.get("extractor", ""))[:80],
+                    ),
+                )
+            return (
+                SourceProvenance(
+                    url=url,
+                    status=SOURCE_RETRIEVAL_FAILED,
+                    retrieved_at=time.time(),
+                    detail=str(result.content)[:160],
+                ),
+            )
+
+        urls = self._SOURCE_URL_RE.findall(str(result.content or ""))
+        seen: list[str] = []
+        for candidate in urls:
+            if candidate.startswith(("http://", "https://")) and candidate not in seen:
+                seen.append(candidate)
+        return tuple(
+            SourceProvenance(url=item, status=SOURCE_SEARCH_RESULT_ONLY)
+            for item in seen[:20]
+        )
+
     def execute(self, **params: Any) -> ToolResult:
         query = params.get("query", "")
         if not query:
@@ -718,21 +866,70 @@ class WebSearchTool(BaseTool):
         max_results = params.get("max_results", self._max_results)
         engine = self._resolve_engine()
 
+        cache_key = _ResultCache.key(query, max_results, engine)
+        cached = self._cache.get(cache_key)
+        if cached is not None:
+            # Same ToolResult shape, marked so callers (and tests) can tell a
+            # cache hit from a fresh search without guessing from timings.
+            metadata = dict(cached.metadata or {})
+            metadata["cached"] = True
+            return ToolResult(
+                tool_name=cached.tool_name,
+                content=cached.content,
+                success=cached.success,
+                metadata=metadata,
+            )
+
         if engine == "duckduckgo":
-            return self._duckduckgo_result(query, max_results)
+            return self._cached_duckduckgo(query, max_results, cache_key)
+
+        if self._cooldown.is_cooling(engine):
+            # This engine failed moments ago (typically a rate limit). Paying
+            # another 5-7 s timeout to relearn that is exactly what the user
+            # hears as "the assistant is slow".
+            reason = "recent failure; cooling down"
+            logger.info(
+                "%s engine is cooling down after a recent failure; using DuckDuckGo",
+                engine,
+            )
+            return self._duckduckgo_result(
+                query, max_results, fallback_from=engine, reason=reason
+            )
 
         try:
             if engine == "youcom":
-                return self._youcom_search(query, max_results)
-            if engine == "serply":
-                return self._serply_search(query, max_results)
-            if engine == "firecrawl":
-                return self._firecrawl_search(query, max_results)
-            return self._tavily_search(query, max_results)
+                result = self._youcom_search(query, max_results)
+            elif engine == "serply":
+                result = self._serply_search(query, max_results)
+            elif engine == "firecrawl":
+                result = self._firecrawl_search(query, max_results)
+            else:
+                result = self._tavily_search(query, max_results)
         except _WebSearchEngineError as exc:
             reason = str(exc)
         except Exception as exc:  # engine SDKs raise their own error types
             reason = f"{type(exc).__name__}: {exc}"
+        else:
+            if not result.success:
+                # Some engines *return* a failure instead of raising (keyless
+                # You.com returns a 31-char error string). Both shapes must arm
+                # the cooldown, or every call re-pays the timeout.
+                self._cooldown.record_failure(engine)
+                reason = f"engine reported failure: {result.content[:80]}"
+                logger.warning(
+                    "%s engine returned an unsuccessful result (%s); falling "
+                    "back to DuckDuckGo",
+                    engine,
+                    reason,
+                )
+                return self._duckduckgo_result(
+                    query, max_results, fallback_from=engine, reason=reason
+                )
+            self._cooldown.record_success(engine)
+            self._cache.put(cache_key, result)
+            return result
+
+        self._cooldown.record_failure(engine)
 
         # Falling back is a degradation in result quality, so say so at WARNING
         # rather than DEBUG — a typo'd key used to look like a quiet install.
@@ -776,6 +973,16 @@ class WebSearchTool(BaseTool):
                 "credits": (response.get("usage") or {}).get("credits"),
             },
         )
+
+    def _cached_duckduckgo(
+        self, query: str, max_results: int, cache_key: str
+    ) -> ToolResult:
+        result = self._duckduckgo_result(query, max_results)
+        # Only successful scrapes are worth reusing; a transient failure should
+        # be retried rather than pinned for the TTL.
+        if result.success:
+            self._cache.put(cache_key, result)
+        return result
 
     def _duckduckgo_result(
         self,

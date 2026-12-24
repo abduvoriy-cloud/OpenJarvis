@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional
 from openjarvis._rust_bridge import get_rust_module
 from openjarvis.core.events import EventType, get_event_bus
 from openjarvis.core.registry import MemoryRegistry
+from openjarvis.tools.storage._query import lexical_query
 from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
 
 _rust = get_rust_module()
@@ -63,13 +64,19 @@ class BM25Memory(MemoryBackend):
         top_k: int = 5,
         **kwargs: Any,
     ) -> List[RetrievalResult]:
-        """Search for *query* and return the top-k results — always via Rust backend."""
+        """Search for *query*, top-k, via the Rust backend."""
         if not query.strip():
+            return []
+        # Same reasoning as the sqlite backend: the Rust scorer is an OR over
+        # query tokens, so a function word alone scores 0.29 against an
+        # unrelated document. Filter it before searching.
+        search = lexical_query(query)
+        if not search:
             return []
         from openjarvis._rust_bridge import retrieval_results_from_json
 
         results = retrieval_results_from_json(
-            self._rust_impl.retrieve(query, top_k),
+            self._rust_impl.retrieve(search, top_k),
         )
         bus = get_event_bus()
         bus.publish(

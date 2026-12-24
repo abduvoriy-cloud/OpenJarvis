@@ -20,6 +20,13 @@ def _make_mock_page():
     page.title.return_value = "Test Page"
     page.inner_text.return_value = "Hello World"
     page.screenshot.return_value = b"\x89PNG\x00fake-screenshot-data"
+    # ``page.url`` is a string attribute in Playwright, never a callable. The
+    # adapter now validates where the browser actually landed (a redirect can
+    # reach a private address the requested URL check would have allowed), so a
+    # bare MagicMock here would look like an unparseable URL.
+    page.url = "https://example.com/page"
+    page.evaluate.return_value = "https://example.com/page\nHello World\n"
+    page.input_value.return_value = ""
 
     response = MagicMock()
     response.status = 200
@@ -40,6 +47,12 @@ def _make_mock_session(page=None):
         page = _make_mock_page()
     session = MagicMock()
     type(session).page = PropertyMock(return_value=page)
+    # The real session serializes every Playwright call onto one owning thread
+    # via ``run``. A mock that returns another MagicMock would hide the tool's
+    # actual work, so the double invokes the callable inline - the same
+    # contract, with the threading removed.
+    session.run.side_effect = lambda fn, timeout=300.0: fn()
+    session.started = True
     return session
 
 
@@ -51,6 +64,8 @@ def _make_import_error_session():
             "playwright not installed. Install with: uv sync --extra browser"
         )
     )
+    session.run.side_effect = lambda fn, timeout=300.0: fn()
+    session.started = True
     return session
 
 
@@ -216,7 +231,7 @@ class TestBrowserNavigateTool:
             tool.execute(url="https://example.com", wait_for="networkidle")
 
         page.goto.assert_called_once_with(
-            "https://example.com", wait_until="networkidle"
+            "https://example.com", wait_until="networkidle", timeout=30000
         )
 
     def test_execute_invalid_wait_for_defaults_to_load(self):
@@ -229,7 +244,9 @@ class TestBrowserNavigateTool:
             tool = BrowserNavigateTool()
             tool.execute(url="https://example.com", wait_for="invalid")
 
-        page.goto.assert_called_once_with("https://example.com", wait_until="load")
+        page.goto.assert_called_once_with(
+            "https://example.com", wait_until="load", timeout=30000
+        )
 
     def test_execute_content_truncation(self):
         from openjarvis.tools.browser import BrowserNavigateTool
@@ -770,7 +787,7 @@ class TestBrowserScreenshotTool:
         save_path = str(tmp_path / "test_screenshot.png")
 
         with patch("openjarvis.tools.browser._session", session):
-            tool = BrowserScreenshotTool()
+            tool = BrowserScreenshotTool(allowed_dirs=[str(tmp_path)])
             result = tool.execute(path=save_path)
 
         assert result.success is True
@@ -778,6 +795,40 @@ class TestBrowserScreenshotTool:
         # Verify file was written
         with open(save_path, "rb") as f:
             assert f.read() == fake_png
+
+    def test_execute_screenshot_rejects_save_with_empty_allow_list(self, tmp_path):
+        """P1-17: saving with no configured directory must fail closed."""
+        from openjarvis.tools.browser import BrowserScreenshotTool
+
+        page = _make_mock_page()
+        page.screenshot.return_value = b"\x89PNGblocked"
+        session = _make_mock_session(page)
+
+        with patch("openjarvis.tools.browser._session", session):
+            result = BrowserScreenshotTool(allowed_dirs=[]).execute(path="shot.png")
+
+        assert result.success is False
+        assert "no allowed directories" in result.content.lower()
+        assert not (tmp_path / "shot.png").exists()
+        page.screenshot.assert_not_called()
+
+    def test_execute_screenshot_rejects_absolute_save_with_empty_allow_list(
+        self, tmp_path
+    ):
+        from openjarvis.tools.browser import BrowserScreenshotTool
+
+        save_path = str(tmp_path / "absolute.png")
+        page = _make_mock_page()
+        page.screenshot.return_value = b"\x89PNGblocked"
+        session = _make_mock_session(page)
+
+        with patch("openjarvis.tools.browser._session", session):
+            result = BrowserScreenshotTool(allowed_dirs=[]).execute(path=save_path)
+
+        assert result.success is False
+        assert "outside allowed directories" in result.content.lower()
+        assert not (tmp_path / "absolute.png").exists()
+        page.screenshot.assert_not_called()
 
     def test_execute_screenshot_rejects_path_outside_allowed_dirs(self, tmp_path):
         from openjarvis.tools.browser import BrowserScreenshotTool
@@ -1143,3 +1194,33 @@ class TestRegistryIntegration:
         assert "BrowserTypeTool" in __all__
         assert "BrowserScreenshotTool" in __all__
         assert "BrowserExtractTool" in __all__
+
+class TestBrowserCapability:
+    """Report the boundary; never simulate a browser (Phase 3 / B1)."""
+
+    def test_report_is_explicit_and_never_simulated(self):
+        from openjarvis.tools.browser import browser_capability
+
+        report = browser_capability()
+        assert report["backend"] == "playwright"
+        assert report["simulated"] is False
+        assert isinstance(report["available"], bool)
+        if not report["available"]:
+            assert "uv sync --extra browser" in report["reason"]
+
+    def test_navigate_fails_closed_without_playwright(self, monkeypatch):
+        import openjarvis.tools.browser as browser
+
+        def _boom(self):
+            raise ImportError("playwright not installed")
+
+        monkeypatch.setattr(browser._BrowserSession, "_ensure_browser", _boom)
+        # Isolate the missing-backend behaviour from network resolution: the
+        # SSRF guard resolves DNS and fails closed on an unresolvable name, which
+        # would otherwise mask the ImportError this test is about.
+        monkeypatch.setattr(
+            "openjarvis.security.ssrf.check_ssrf", lambda _url: None
+        )
+        result = browser.BrowserNavigateTool().execute(url="https://example.test")
+        assert result.success is False
+        assert "playwright not installed" in result.content

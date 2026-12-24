@@ -2,12 +2,22 @@
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+
+#: This test runs the workflow's ``bash -e -o pipefail`` step verbatim, with a
+#: Python ``gh`` stub on PATH. Windows has no ``bash``, so skip there instead of
+#: failing; CI exercises it on a Linux runner.
+requires_bash = pytest.mark.skipif(
+    shutil.which("bash") is None,
+    reason="needs a POSIX bash to execute the release workflow step",
+)
 
 
 def test_stable_publication_waits_for_every_build_and_manifest():
@@ -26,6 +36,7 @@ def test_stable_publication_waits_for_every_build_and_manifest():
     assert jobs["refresh-stable-channel"]["needs"] == ["publish-stable-release"]
 
 
+@requires_bash
 def test_download_aliases_copy_the_verified_versioned_files(tmp_path):
     jobs = yaml.safe_load((ROOT / ".github/workflows/desktop.yml").read_text())["jobs"]
     script = next(

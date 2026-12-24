@@ -225,3 +225,75 @@ temperature = 0.7
         result = CliRunner().invoke(cli, ["config", "loaded"])
         assert result.exit_code != 0
         assert "no such" in result.output.lower() or "unknown" in result.output.lower()
+
+
+class TestRoutingVisibility:
+    """``config`` must say which routing policy actually runs.
+
+    A configured policy that silently does nothing is worse than no policy, so
+    the block reports the effective policy and the reason for it.
+    """
+
+    def _show(self, tmp_path: Path, body: str) -> str:
+        config_file = tmp_path / "routing.toml"
+        config_file.write_text(body)
+        result = CliRunner().invoke(
+            cli, ["config", "show", "loaded", "--path", str(config_file)]
+        )
+        assert result.exit_code == 0
+        return result.output
+
+    def test_reports_default_policy_does_not_route(self, tmp_path: Path) -> None:
+        output = self._show(
+            tmp_path,
+            '[learning.routing]\npolicy = "heuristic"\n'
+            "[learning]\nenabled = false\n",
+        )
+        assert "Routing Configuration" in output
+        assert "heuristic" in output
+        assert "none" in output.lower()
+
+    def test_reports_non_default_policy_is_effective(self, tmp_path: Path) -> None:
+        output = self._show(
+            tmp_path,
+            '[learning.routing]\npolicy = "tiered"\n[learning]\nenabled = false\n',
+        )
+        assert "Routing Configuration" in output
+        assert "tiered" in output
+
+    def test_reports_learning_enabled(self, tmp_path: Path) -> None:
+        output = self._show(
+            tmp_path,
+            '[learning.routing]\npolicy = "tiered"\n[learning]\nenabled = true\n',
+        )
+        assert "Learning Enabled" in output
+
+    def test_shadowed_config_is_flagged(self, tmp_path: Path, monkeypatch) -> None:
+        """Editing ``~/.openjarvis/config.toml`` while XDG is set must not be
+        silent."""
+        from openjarvis.cli import config_cmd
+
+        active = tmp_path / "xdg" / "openjarvis" / "config.toml"
+        legacy = tmp_path / "home" / ".openjarvis" / "config.toml"
+        active.parent.mkdir(parents=True)
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("[engine]\ndefault = 'ollama'\n")
+        monkeypatch.setattr(config_cmd.Path, "home", lambda: tmp_path / "home")
+        assert config_cmd._shadowed_config_path(active) == legacy.resolve()
+
+    def test_no_shadow_when_active_is_the_legacy_file(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        from openjarvis.cli import config_cmd
+
+        legacy = tmp_path / "home" / ".openjarvis" / "config.toml"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("[engine]\n")
+        monkeypatch.setattr(config_cmd.Path, "home", lambda: tmp_path / "home")
+        assert config_cmd._shadowed_config_path(legacy) is None
+
+    def test_no_shadow_when_legacy_absent(self, tmp_path: Path, monkeypatch) -> None:
+        from openjarvis.cli import config_cmd
+
+        monkeypatch.setattr(config_cmd.Path, "home", lambda: tmp_path / "home")
+        assert config_cmd._shadowed_config_path(tmp_path / "active.toml") is None

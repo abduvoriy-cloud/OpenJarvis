@@ -1,6 +1,19 @@
 """Session management — cross-channel persistent sessions.
 
 Supports consolidation and decay.
+
+Two behaviours are worth stating because both were previously wrong:
+
+* **Consolidation is extractive and loss-reporting.** ``SessionStore`` has no
+  model, so it cannot *summarise* meaning — it can only preserve a bounded trace
+  of the messages it deletes. Every discarded message contributes a line; the
+  caps below bound that trace, and whatever the caps drop is counted in the
+  header instead of vanishing silently.
+* **Decay actually runs.** ``decay`` removes expired sessions, and
+  :meth:`SessionStore.maybe_decay` calls it from ``get_or_create`` — the one
+  method every channel, CLI and server path goes through. Before this, expired
+  sessions were replaced in place and their rows were never deleted, so the
+  database grew without bound.
 """
 
 from __future__ import annotations
@@ -14,6 +27,25 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
+
+#: Header every consolidation summary starts with. Shared so that a later
+#: consolidation can recognise an earlier one and fold it in instead of nesting
+#: a summary inside a summary (which used to truncate the older summary to 100
+#: characters on the second pass).
+_SUMMARY_HEADER = "Session history summary:"
+
+#: Per-message cap inside a summary. One huge message must not consume the
+#: whole budget and starve every other discarded message.
+_SUMMARY_ENTRY_CHARS = 200
+
+#: Total summary budget. At the default consolidation threshold the discarded
+#: half is ~50 messages, so 50 x 200 fits; a larger threshold keeps a bounded
+#: (and reported) prefix instead of an unbounded summary.
+_SUMMARY_TOTAL_CHARS = 10_000
+
+#: ``decay`` is a whole-table sweep. Running it once per store instance is
+#: enough; a busy channel must not issue a DELETE scan for every message.
+_DECAY_INTERVAL_SECONDS = 3600.0
 
 
 @dataclass(slots=True)
@@ -61,6 +93,29 @@ class Session:
         )
         self.last_activity = time.time()
 
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize the session into the public API representation."""
+        identity = self.identity
+        return {
+            "session_id": self.session_id,
+            "user_id": identity.user_id if identity else "",
+            "display_name": identity.display_name if identity else "",
+            "channel_ids": dict(identity.channel_ids) if identity else {},
+            "messages": [
+                {
+                    "role": message.role,
+                    "content": message.content,
+                    "channel": message.channel,
+                    "timestamp": message.timestamp,
+                    "metadata": message.metadata,
+                }
+                for message in self.messages
+            ],
+            "created_at": self.created_at,
+            "last_activity": self.last_activity,
+            "metadata": self.metadata,
+        }
+
 
 class SessionStore:
     """SQLite-backed session persistence with consolidation and decay."""
@@ -77,6 +132,9 @@ class SessionStore:
         self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
         self._max_age_hours = max_age_hours
         self._consolidation_threshold = consolidation_threshold
+        # ``None`` means "never swept by this instance"; a real timestamp would
+        # make the first ``get_or_create`` wait an hour before cleaning up.
+        self._last_decay: Optional[float] = None
         self._create_tables()
 
     def _create_tables(self) -> None:
@@ -107,6 +165,35 @@ class SessionStore:
         """)
         self._conn.commit()
 
+    def maybe_decay(self, *, force: bool = False) -> int:
+        """Run :meth:`decay`, but at most once per ``_DECAY_INTERVAL_SECONDS``.
+
+        ``get_or_create`` is the sole entry point the channel bridge, the CLI
+        and the HTTP server share, so it is the natural heartbeat. Throttling
+        keeps a chatty channel from issuing a ``DELETE`` scan per message while
+        still guaranteeing that idle rows are eventually removed.
+
+        Parameters
+        ----------
+        force:
+            Run even if the interval has not elapsed. Tests and explicit
+            maintenance calls use this; production does not.
+
+        Returns
+        -------
+        int
+            Number of sessions removed by this call (0 when throttled).
+        """
+        now = time.time()
+        if (
+            not force
+            and self._last_decay is not None
+            and now - self._last_decay < _DECAY_INTERVAL_SECONDS
+        ):
+            return 0
+        self._last_decay = now
+        return self.decay()
+
     def get_or_create(
         self,
         user_id: str,
@@ -116,6 +203,11 @@ class SessionStore:
         display_name: str = "",
     ) -> Session:
         """Get existing session for user or create a new one."""
+        # Expired sessions used to be replaced here while their rows stayed
+        # behind, so nothing ever reclaimed them. Any activity now triggers the
+        # sweep (hourly at most).
+        self.maybe_decay()
+
         row = self._conn.execute(
             "SELECT session_id, user_id, display_name,"
             " channel_ids, created_at, last_activity,"
@@ -130,6 +222,11 @@ class SessionStore:
             # Check age
             age_hours = (time.time() - (row[5] or 0)) / 3600
             if age_hours > self._max_age_hours:
+                # Remove the expired row instead of only ignoring it. It used to
+                # be left behind forever; the periodic sweep in ``maybe_decay``
+                # would eventually catch it, but the session we are replacing
+                # right now must not wait for that.
+                self._delete_session(session_id)
                 # Session expired, create new
                 return self._create_session(
                     user_id,
@@ -234,27 +331,83 @@ class SessionStore:
         if count > self._consolidation_threshold:
             self.consolidate(session_id)
 
+    @staticmethod
+    def _one_line(text: str, limit: int) -> str:
+        """Collapse whitespace and bound one message to a single summary line."""
+        flat = " ".join(text.split())
+        if len(flat) <= limit:
+            return flat
+        return flat[: max(limit - 1, 0)].rstrip() + "…"
+
+    def _render_summary(self, old_messages: List[SessionMessage]) -> str:
+        """Render the messages about to be deleted as a bounded trace.
+
+        There is no model in this class, so this cannot paraphrase. It keeps one
+        line per discarded message, in order, and states how many lines the
+        budget forced it to drop. Previously only the first ten messages were
+        kept (100 characters each) and the rest of the discarded half was
+        deleted without a trace.
+        """
+        lines: List[str] = []
+        for msg in old_messages:
+            body = msg.content
+            if msg.role == "system" and body.startswith(_SUMMARY_HEADER):
+                # Fold an earlier summary in at its original position instead of
+                # nesting it, so a second consolidation stops truncating the
+                # history the first one preserved.
+                lines.extend(line for line in body.splitlines()[1:] if line.strip())
+            else:
+                lines.append(
+                    f"[{msg.role}] {self._one_line(body, _SUMMARY_ENTRY_CHARS)}"
+                )
+
+        # Drop the oldest lines first: the retained recent half continues from
+        # the tail, so those lines are the least useful for context. The count is
+        # reported rather than hidden.
+        total = sum(len(line) + 1 for line in lines)
+        dropped = 0
+        while lines and total > _SUMMARY_TOTAL_CHARS:
+            total -= len(lines.pop(0)) + 1
+            dropped += 1
+
+        header = _SUMMARY_HEADER
+        if dropped:
+            header += f" ({dropped} earlier line(s) omitted for space)"
+        return header + "\n" + "\n".join(lines)
+
     def consolidate(self, session_id: str) -> None:
-        """Consolidate old messages: summarize oldest half, keep recent half."""
+        """Summarize the oldest half and keep the recent half verbatim.
+
+        The summary is a bounded, loss-reporting trace of *every* discarded
+        message (see :meth:`_render_summary`), not a sample of the first ten.
+        """
         messages = self._load_messages(session_id)
         if len(messages) <= self._consolidation_threshold // 2:
             return
 
         split = len(messages) // 2
         old_messages = messages[:split]
+        summary = self._render_summary(old_messages)
 
-        # Create summary of old messages
-        summary_parts = []
-        for msg in old_messages[:10]:  # summarize first 10 of old batch
-            summary_parts.append(f"[{msg.role}] {msg.content[:100]}")
-        summary = "Session history summary:\n" + "\n".join(summary_parts)
-
-        # Delete old messages
-        oldest_ts = old_messages[-1].timestamp if old_messages else 0
-        self._conn.execute(
-            "DELETE FROM session_messages WHERE session_id = ? AND timestamp <= ?",
-            (session_id, oldest_ts),
-        )
+        # Delete old messages by id, not by timestamp. ``timestamp`` comes from
+        # ``time.time()``, which only advances every ~15.6 ms on Windows, so a
+        # burst of messages shares one value; ``timestamp <= oldest_ts`` then
+        # matched every row and deleted the recent half this method exists to
+        # keep (measured: 40 messages collapsed to 1 summary). ``old_messages``
+        # are the first ``len // 2`` rows in id order, so delete exactly those.
+        if old_messages:
+            old_ids = [
+                row[0]
+                for row in self._conn.execute(
+                    "SELECT id FROM session_messages WHERE session_id = ?"
+                    " ORDER BY id LIMIT ?",
+                    (session_id, len(old_messages)),
+                ).fetchall()
+            ]
+            self._conn.executemany(
+                "DELETE FROM session_messages WHERE id = ?",
+                [(i,) for i in old_ids],
+            )
         # Insert summary as system message
         self._conn.execute(
             "INSERT INTO session_messages"
@@ -265,9 +418,25 @@ class SessionStore:
         )
         self._conn.commit()
 
+    def _delete_session(self, session_id: str) -> None:
+        """Delete one session and its messages (does not commit)."""
+        self._conn.execute(
+            "DELETE FROM session_messages WHERE session_id = ?",
+            (session_id,),
+        )
+        self._conn.execute(
+            "DELETE FROM sessions WHERE session_id = ?",
+            (session_id,),
+        )
+
     def decay(self, max_age_hours: Optional[float] = None) -> int:
-        """Remove sessions older than max_age_hours. Returns count removed."""
-        age = max_age_hours or self._max_age_hours
+        """Remove sessions older than ``max_age_hours``. Returns count removed.
+
+        Production reaches this through :meth:`maybe_decay` (called from
+        ``get_or_create``); before that wiring, the method had no caller and
+        expired rows accumulated forever.
+        """
+        age = self._max_age_hours if max_age_hours is None else max_age_hours
         cutoff = time.time() - (age * 3600)
         cur = self._conn.execute(
             "SELECT session_id FROM sessions WHERE last_activity < ?",
@@ -275,14 +444,7 @@ class SessionStore:
         )
         session_ids = [row[0] for row in cur.fetchall()]
         for sid in session_ids:
-            self._conn.execute(
-                "DELETE FROM session_messages WHERE session_id = ?",
-                (sid,),
-            )
-            self._conn.execute(
-                "DELETE FROM sessions WHERE session_id = ?",
-                (sid,),
-            )
+            self._delete_session(sid)
         self._conn.commit()
         return len(session_ids)
 
@@ -301,11 +463,49 @@ class SessionStore:
             )
             self._conn.commit()
 
+    def get(self, session_id: str) -> Optional[Session]:
+        """Return one session with its messages, or ``None`` if absent."""
+        row = self._conn.execute(
+            "SELECT session_id, user_id, display_name,"
+            " channel_ids, created_at, last_activity, metadata "
+            "FROM sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        channel_ids = json.loads(row[3]) if row[3] else {}
+        metadata = json.loads(row[6]) if row[6] else {}
+        return Session(
+            session_id=row[0],
+            identity=SessionIdentity(
+                user_id=row[1] or "",
+                display_name=row[2] or "",
+                channel_ids=channel_ids,
+            ),
+            messages=self._load_messages(row[0]),
+            created_at=row[4] or 0.0,
+            last_activity=row[5] or 0.0,
+            metadata=metadata,
+        )
+
+    def delete(self, session_id: str) -> bool:
+        """Delete one session and its messages. Returns ``True`` if it existed."""
+        row = self._conn.execute(
+            "SELECT 1 FROM sessions WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        self._delete_session(session_id)
+        self._conn.commit()
+        return True
+
     def list_sessions(
         self,
         *,
         active_only: bool = True,
         limit: int = 50,
+        include_messages: bool = False,
     ) -> List[Session]:
         """List sessions, optionally filtering to active only."""
         sql = (
@@ -328,9 +528,12 @@ class SessionStore:
                 Session(
                     session_id=row[0],
                     identity=SessionIdentity(
-                        user_id=row[1],
+                        user_id=row[1] or "",
                         display_name=row[2] or "",
                         channel_ids=json.loads(row[3]) if row[3] else {},
+                    ),
+                    messages=(
+                        self._load_messages(row[0]) if include_messages else []
                     ),
                     created_at=row[4] or 0.0,
                     last_activity=row[5] or 0.0,
@@ -342,7 +545,12 @@ class SessionStore:
     def _load_messages(self, session_id: str) -> List[SessionMessage]:
         rows = self._conn.execute(
             "SELECT role, content, channel, timestamp, metadata "
-            "FROM session_messages WHERE session_id = ? ORDER BY timestamp",
+            # ``id`` is an ``INTEGER PRIMARY KEY`` (the rowid alias), so it is
+            # the insertion counter. Ordering by ``timestamp`` alone left tied
+            # rows — ``time.time()`` only steps every ~15.6 ms on Windows — in
+            # whatever order SQLite returned, which could replay a user/assistant
+            # exchange backwards.
+            "FROM session_messages WHERE session_id = ? ORDER BY id",
             (session_id,),
         ).fetchall()
         return [

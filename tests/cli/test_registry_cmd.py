@@ -152,3 +152,32 @@ class TestRegistryCmd:
                 result = CliRunner().invoke(cli, ["registry", "show", "tool"])
                 assert result.exit_code == 0
                 assert "error" in result.output.lower()
+
+
+class TestLazyRegistryPopulation:
+    """``registry`` must import lazy subsystems before reporting counts.
+
+    Before this, ``registry show RouterPolicyRegistry`` said "empty" because
+    only the registry classes were imported, never the packages that register
+    into them. That made a working policy look missing.
+    """
+
+    def test_router_policy_registry_is_not_empty(self) -> None:
+        result = CliRunner().invoke(
+            cli, ["registry", "show", "RouterPolicyRegistry", "-v"]
+        )
+        assert result.exit_code == 0
+        assert "empty" not in result.output.lower()
+        for policy in ("heuristic", "learned", "tiered"):
+            assert policy in result.output
+
+    def test_registry_show_by_alias(self) -> None:
+        result = CliRunner().invoke(cli, ["registry", "show", "router"])
+        assert result.exit_code == 0
+        assert "tiered" in result.output
+
+    def test_populators_never_raise(self) -> None:
+        from openjarvis.cli.registry_cmd import _populate_registries
+
+        # Returns a list of failures; a healthy install has none.
+        assert _populate_registries() == []

@@ -134,6 +134,44 @@ def test_clean_facts_are_tagged_auto_and_stay_recallable(tmp_path):
         svc.stop()
 
 
+class _ScriptedEngine:
+    """Engine stub that returns fixed extraction JSON."""
+
+    engine_id = "test"
+
+    def __init__(self, content):
+        self._content = content
+
+    def generate(self, messages, *, model, temperature=0.7, max_tokens=1024, **kwargs):
+        return {"content": self._content}
+
+
+def test_the_service_drops_arithmetic_results_end_to_end(tmp_path):
+    """Real ``FactExtractor`` inside the real service: only the fact is stored.
+
+    The unit tests cover ``_clean_fact``; this exercises the path the server
+    actually uses — submit → worker thread → extractor → store — so a filter
+    that is correct in isolation but bypassed in wiring cannot pass.
+    """
+    from openjarvis.memory.extractor import FactExtractor
+
+    extractor = FactExtractor(
+        _ScriptedEngine(
+            '["48*37=1776", "plus 2 equals 4", "48*37 = 1,776.", '
+            '"You prefer jasmine tea"]'
+        ),
+        "qwen3.5:2b",
+    )
+    svc = _service(tmp_path, extractor)
+    svc.start()
+    try:
+        svc.submit("what is 48*37? I prefer jasmine tea", "")
+        assert _wait_until(lambda: svc.fact_count() >= 1)
+        assert [fact.text for fact in svc.list_facts()] == ["You prefer jasmine tea"]
+    finally:
+        svc.stop()
+
+
 def test_extracted_facts_reach_model_context_end_to_end(tmp_path):
     """The whole point of the feature: a captured fact must come back out.
 
@@ -568,3 +606,68 @@ def test_build_memory_service_falls_back_to_default_model(tmp_path):
     )
     svc = build_memory_service(cfg, object(), "active-model")
     assert isinstance(svc, MemoryService)
+
+
+def test_extraction_cannot_silently_overwrite_a_user_fact(tmp_path):
+    """A background extraction is a weaker channel than an explicit statement.
+
+    Measured reason for this test: ``_process`` appended every extracted fact,
+    so an extraction that contradicted something the user had stated left two
+    contradictory values in the store, and both were recallable.
+    """
+    from openjarvis.memory.intelligence import MemoryIntelligence
+
+    svc = _service(
+        tmp_path,
+        FakeExtractor(["The staging database is db-beta"]),
+        scanner=FakeScanner(),
+    )
+    # The user stated the value explicitly, in the user channel.
+    MemoryIntelligence(svc._store).remember(
+        "The staging database is db-alpha", source="user"
+    )
+
+    svc.start()
+    try:
+        svc.submit("whatever", "")
+        assert _wait_until(lambda: svc.fact_count() == 2)
+    finally:
+        svc.stop()
+
+    by_text = {fact.text: fact for fact in svc.list_facts()}
+    assert by_text["The staging database is db-alpha"].status == "active"
+    assert by_text["The staging database is db-beta"].status == "conflicted"
+    # The disputed extraction is stored for audit but cannot be recalled.
+    assert by_text["The staging database is db-beta"].recallable is False
+
+
+def test_extraction_supersedes_an_earlier_extraction(tmp_path):
+    """Two extractions in the same channel: the later one wins, tracked."""
+    svc = _service(
+        tmp_path,
+        FakeExtractor(["The deploy window is Friday"]),
+        scanner=FakeScanner(),
+    )
+    svc.start()
+    try:
+        svc.submit("first", "")
+        assert _wait_until(lambda: svc.fact_count() == 1)
+    finally:
+        svc.stop()
+
+    svc2 = _service(
+        tmp_path,
+        FakeExtractor(["The deploy window is Saturday"]),
+        scanner=FakeScanner(),
+    )
+    svc2.start()
+    try:
+        svc2.submit("second", "")
+        assert _wait_until(lambda: svc2.fact_count() == 2)
+    finally:
+        svc2.stop()
+
+    facts = {fact.text: fact for fact in svc2.list_facts()}
+    assert facts["The deploy window is Friday"].status == "superseded"
+    assert facts["The deploy window is Saturday"].status == "active"
+    assert facts["The deploy window is Friday"].superseded_by

@@ -49,49 +49,26 @@ def _repopulate_registries() -> None:
     as they would be on a fresh process — otherwise serve would resolve an
     empty tool list and no memory backend, masking the very wiring under test.
     """
-    import importlib
-    import sys
-
-    import openjarvis.agents  # noqa: F401
-    import openjarvis.tools  # noqa: F401
-    import openjarvis.tools.storage  # noqa: F401
     from openjarvis.core.registry import (
         AgentRegistry,
         MemoryRegistry,
         ToolRegistry,
     )
 
+    from ._registry_reload import reload_registers
+
+    import openjarvis.agents  # noqa: F401
+    import openjarvis.tools  # noqa: F401
+    import openjarvis.tools.storage  # noqa: F401
+
     if not AgentRegistry.keys():
-        for mod_name in list(sys.modules):
-            if mod_name.startswith("openjarvis.agents.") and not mod_name.endswith(
-                "_stubs"
-            ):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.agents.")
 
     if not ToolRegistry.keys():
-        for mod_name in list(sys.modules):
-            if (
-                mod_name.startswith("openjarvis.tools.")
-                and not mod_name.endswith("_stubs")
-                and not mod_name.endswith("agent_tools")
-            ):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.tools.")
 
     if not MemoryRegistry.keys():
-        for mod_name in list(sys.modules):
-            if mod_name.startswith(
-                "openjarvis.tools.storage."
-            ) and not mod_name.endswith("_stubs"):
-                try:
-                    importlib.reload(sys.modules[mod_name])
-                except Exception:
-                    pass
+        reload_registers("openjarvis.tools.storage.")
 
 
 def _run_serve(
@@ -148,7 +125,7 @@ def _run_serve(
     )
 
     monkeypatch.setattr(serve_mod, "load_config", lambda *a, **k: config)
-    monkeypatch.setattr(serve_mod, "get_engine", lambda *a, **k: ("mock", engine))
+    monkeypatch.setattr(serve_mod, "resolve_engine", lambda *a, **k: ("mock", engine))
     monkeypatch.setattr(serve_mod, "discover_engines", lambda *a, **k: {})
     monkeypatch.setattr(serve_mod, "discover_models", lambda *a, **k: {})
     if channel_backend is not None:

@@ -427,5 +427,10 @@ async def test_sse_memory_tools_resolve_backend_when_context_injection_is_off(
     resolver.assert_called_once_with(app_config)
     assert app_state.memory_backend is backend
     assert app_state._owns_memory_backend is True
-    backend.store.assert_called_once_with("remember me", source="")
+    # MemoryStoreTool tags every write with its trust classification so recall
+    # can quarantine untrusted content; that is a security control, so the
+    # assertion has to include the tag rather than pin the pre-tag call shape.
+    backend.store.assert_called_once_with(
+        "remember me", source="", metadata={"trust": "auto"}
+    )
     assert engine.observed_tool_result == "Stored as doc-1"

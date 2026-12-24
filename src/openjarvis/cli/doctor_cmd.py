@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional
@@ -80,6 +81,19 @@ def _ensure_engines_imported() -> None:
     """Import engine modules to trigger registration decorators."""
     try:
         import openjarvis.engine  # noqa: F401
+    except Exception:
+        pass
+
+
+def _ensure_tools_imported() -> None:
+    """Import built-in tools so their verifiers register.
+
+    Diagnostics must read the same registry the executor consults. Without
+    this import the verifier table is empty and doctor would report a
+    capability gap that does not exist.
+    """
+    try:
+        import openjarvis.tools  # noqa: F401
     except Exception:
         pass
 
@@ -314,6 +328,34 @@ def _check_optional_deps() -> List[CheckResult]:
                     f"Not installed ({install_hint})",
                 )
             )
+
+    # External executables are optional too: each unlocks a feature but is not
+    # required for the core assistant. Missing ones are warnings, never errors.
+    optional_binaries = [
+        (
+            "ffmpeg",
+            "install FFmpeg and add it to PATH",
+            "FFmpeg audio/video conversion",
+        ),
+        ("docker", "install Docker Desktop", "Docker sandbox / eval environments"),
+        (
+            "cloudflared",
+            "install cloudflared",
+            "Cloudflare tunnel (cloudflared)",
+        ),
+    ]
+    for binary, install_hint, description in optional_binaries:
+        path = shutil.which(binary)
+        if path:
+            results.append(CheckResult(f"Optional: {description}", "ok", path))
+        else:
+            results.append(
+                CheckResult(
+                    f"Optional: {description}",
+                    "warn",
+                    f"Not found on PATH ({install_hint})",
+                )
+            )
     return results
 
 
@@ -358,6 +400,49 @@ def _check_speech_backend() -> CheckResult:
         )
 
 
+def _check_voice_capabilities() -> CheckResult:
+    """Report which voice stages can run, and how to install the rest.
+
+    Distinct from :func:`_check_speech_backend`, which only asks whether an STT
+    backend object loads. A host can pass that check and still be unable to wake
+    (no detector), record (no capture) or speak (no TTS), which is exactly the
+    silent failure this check exists to end.
+    """
+    try:
+        from openjarvis.speech._voice_diagnostics import (
+            check_capabilities,
+            install_command,
+            model_install_hint,
+            pip_bootstrap_hint,
+        )
+
+        reports = check_capabilities()
+        if all(report.ready for report in reports):
+            return CheckResult(
+                "Voice capabilities",
+                "ok",
+                "wake, capture, STT and TTS ready",
+            )
+
+        missing = [report for report in reports if not report.ready]
+        details = "; ".join(report.line() for report in missing)
+        if any(report.missing_packages for report in missing):
+            details += f". Install with: {install_command()}"
+            bootstrap = pip_bootstrap_hint()
+            if bootstrap:
+                details += f". {bootstrap}"
+        if any(report.missing_models for report in missing):
+            details += f". {model_install_hint()}"
+        return CheckResult(
+            "Voice capabilities",
+            "warn",
+            f"{len(missing)} of {len(reports)} stages unavailable",
+            details=details,
+        )
+    except Exception as exc:  # noqa: BLE001 - doctor never fails a check
+        return CheckResult("Voice capabilities", "warn", f"Could not check: {exc}")
+
+
 def _check_security_profile() -> CheckResult:
     """Check if a security profile is configured."""
     try:
@@ -382,6 +467,331 @@ def _check_security_profile() -> CheckResult:
             status="fail",
             message=f"Could not check: {exc}",
         )
+
+
+def _check_credential_storage() -> CheckResult:
+    """Report whether saved tool credentials are encrypted at rest.
+
+    Saying nothing would let a plaintext store pass as secure. The status is
+    derived from the file on disk, never from an assumption about the
+    environment.
+    """
+    try:
+        from pathlib import Path
+
+        from openjarvis.core.credentials import credential_store_status
+
+        status = credential_store_status()
+    except Exception as exc:  # pragma: no cover - defensive
+        return CheckResult(
+            "Credential storage", "warn", f"Could not check: {exc}"
+        )
+
+    if status["reason"]:
+        return CheckResult(
+            "Credential storage",
+            "fail",
+            f"Unreadable: {status['reason']}",
+            details="The file was left untouched. Fix the key or restore it before saving.",
+        )
+    if not Path(status["path"]).exists():
+        return CheckResult(
+            "Credential storage",
+            "ok",
+            "No stored credentials yet",
+        )
+    if status["encrypted"]:
+        return CheckResult(
+            "Credential storage",
+            "ok",
+            "Encrypted at rest",
+            details=status["path"],
+        )
+    if status["crypto_available"]:
+        details = "This store predates encryption. Revise a credential to encrypt it."
+    else:
+        details = (
+            "The 'cryptography' package is not installed. Install it with "
+            "`uv sync --extra security-signing`, then save a credential to "
+            "encrypt the store."
+        )
+    return CheckResult(
+        "Credential storage",
+        "warn",
+        "Stored in plaintext",
+        details=details,
+    )
+
+
+def _check_verification_capability() -> CheckResult:
+    """Report which tools can independently prove their effect.
+
+    ``supported_verifiable_tools()`` is derived from the executor's own trust
+    registry, so this cannot advertise a capability the executor would refuse.
+    A user should be able to see, before asking for anything, which tools will
+    report ``verified`` and which will honestly report ``not_verified``.
+    """
+    _ensure_tools_imported()
+    try:
+        from openjarvis.core.verification import (
+            supported_verifiable_tools,
+            verifier_registration_problems,
+        )
+
+        supported = supported_verifiable_tools()
+        problems = verifier_registration_problems()
+    except Exception as exc:  # pragma: no cover - defensive
+        return CheckResult(
+            "Tool verification",
+            "fail",
+            f"Verifier registry unavailable: {exc}",
+        )
+
+    if not supported:
+        return CheckResult(
+            "Tool verification",
+            "fail",
+            "No trusted verifier is registered",
+            details=(
+                "Every tool would report not_verified. Run "
+                "`python -c \"import openjarvis.tools\"` to see the import error."
+            ),
+        )
+
+    verifier_ids = ", ".join(
+        verifier_id for _module, _name, verifier_id in supported
+    )
+    if problems:
+        return CheckResult(
+            "Tool verification",
+            "warn",
+            (
+                f"{len(supported)} tools can prove their effect; "
+                f"{len(problems)} verifier registration problem(s)"
+            ),
+            details=f"{verifier_ids}\n{'; '.join(problems)}"[:2000],
+        )
+    return CheckResult(
+        "Tool verification",
+        "ok",
+        (
+            f"{len(supported)} tools can prove their effect; "
+            "the rest report not_verified"
+        ),
+        details=verifier_ids[:2000],
+    )
+
+
+def _check_browser_capability() -> CheckResult:
+    """Report whether browser actions can run, without trying one.
+
+    Browser support is an optional extra, so a missing Playwright is a warning,
+    not a broken installation.  The important part is that the user learns the
+    limitation *before* asking JARVIS to drive a page: the browser tools fail
+    closed, and this check explains why.
+    """
+    try:
+        from openjarvis.tools.browser import browser_capability
+
+        report = browser_capability()
+    except Exception as exc:  # pragma: no cover - defensive
+        return CheckResult(
+            "Browser automation",
+            "warn",
+            f"Browser adapter unavailable: {exc}",
+        )
+    if report.get("available"):
+        # "The package imports" is not "a browser is ready": the Chromium
+        # binary is a separate download. Saying "browser tools can run" here
+        # would be a claim this check has not measured - the first real call
+        # would then fail with an install hint the user was told they did not
+        # need.
+        details = (
+            "CDP attach configured (OPENJARVIS_BROWSER_CDP_URL): "
+            "existing Chromium/Chrome/Edge tabs are reused"
+            if report.get("cdp_configured")
+            else "The Chromium binary is installed separately: "
+            "python -m playwright install chromium"
+        )
+        return CheckResult(
+            "Browser automation",
+            "ok",
+            "Playwright is installed"
+            + (" (CDP attach)" if report.get("cdp_configured") else ""),
+            details=details,
+        )
+    return CheckResult(
+        "Browser automation",
+        "warn",
+        "Browser actions are unavailable (optional dependency)",
+        details=str(report.get("reason", ""))[:300],
+    )
+
+
+def _age_text(seconds: float) -> str:
+    """Render an age in plain ASCII, rounded to the useful unit."""
+    seconds = max(0.0, float(seconds))
+    if seconds < 90:
+        return f"{seconds:.0f}s ago"
+    if seconds < 90 * 60:
+        return f"{seconds / 60:.0f}m ago"
+    return f"{seconds / 3600:.0f}h ago"
+
+
+def _verifier_state_status(state: str) -> str:
+    """Map a verifier state to a doctor status.
+
+    Only ``HEALTHY`` is ``ok``. ``UNKNOWN`` is a warning, never a pass: no
+    evidence is not the same as good evidence.
+    """
+    if state == "HEALTHY":
+        return "ok"
+    if state == "UNKNOWN":
+        return "warn"
+    return "fail"
+
+
+def _check_verifier_health_rows() -> List[CheckResult]:
+    """Return one doctor row per audited verifier.
+
+    Read-only: the report never writes a snapshot, so running doctor cannot
+    modify the user's state.
+    """
+    _ensure_tools_imported()
+    try:
+        from openjarvis.core.verifier_health import (
+            verifier_health_report,
+        )
+
+        rows = verifier_health_report()
+    except Exception as exc:  # pragma: no cover - defensive
+        return [
+            CheckResult(
+                "Verifier health",
+                "fail",
+                f"Could not read verifier health: {exc}",
+            )
+        ]
+
+    checks: List[CheckResult] = []
+    for row in rows:
+        if row.state == "MISSING":
+            timeout_text = "timeout=n/a"
+        elif row.timeout is None:
+            timeout_text = "timeout=inline"
+        else:
+            observed = (
+                " (observed)" if row.timeout_source == "observed" else " (default)"
+            )
+            timeout_text = f"timeout={row.timeout:g}s{observed}"
+
+        message = (
+            f"{row.state}, {timeout_text}, "
+            f"verified={row.verified} failed={row.failed}"
+        )
+        if row.failed:
+            message += (
+                f" (mismatch={row.mismatched}, error={row.errored}, "
+                f"timeout={row.timed_out})"
+            )
+
+        detail_parts = [f"{row.module}.{row.class_name}"]
+        if row.last_outcome_at is not None:
+            detail_parts.append(
+                f"last outcome {_age_text(time.time() - row.last_outcome_at)}"
+            )
+        detail_parts.append(f"{row.samples} sample(s) in 24h")
+        detail_parts.append(row.detail)
+        registry_evidence = _runtime_status_evidence()
+        if registry_evidence:
+            detail_parts.append(f"status registry: {registry_evidence}")
+
+        checks.append(
+            CheckResult(
+                f"Verifier: {row.verifier_id}",
+                _verifier_state_status(row.state),
+                message,
+                details=" | ".join(detail_parts)[:400],
+            )
+        )
+    return checks
+
+
+def _runtime_status_evidence() -> str:
+    """Compact status-registry evidence for verifier rows. Read-only."""
+    try:
+        from openjarvis.observability import status_registry as registry
+
+        if not registry.publisher_enabled():
+            return ""
+        statuses = registry.collect_statuses()
+    except Exception:  # noqa: BLE001 - diagnostics must never crash doctor
+        return ""
+    fresh = [
+        f"{status.name}={status.state}"
+        for status in statuses
+        if status.state != registry.UNKNOWN
+    ]
+    if not fresh:
+        return "no fresh component evidence"
+    return ", ".join(fresh)
+
+
+def _status_state_to_check(state: str) -> str:
+    """Map a registry state to a doctor status. Only READY is ``ok``."""
+    if state == "READY":
+        return "ok"
+    if state == "FAILED":
+        return "fail"
+    return "warn"
+
+
+def _check_status_registry() -> List[CheckResult]:
+    """One read-only doctor row per runtime status component.
+
+    ``UNKNOWN``/``STANDBY``/``DEGRADED`` warn instead of passing, so missing
+    or stale evidence is visible. Doctor never writes a status record.
+    """
+    try:
+        from openjarvis.observability import status_registry as registry
+
+        if not registry.publisher_enabled():
+            return []
+        statuses = registry.collect_statuses()
+    except Exception as exc:  # pragma: no cover - defensive
+        return [
+            CheckResult(
+                "Runtime status registry",
+                "warn",
+                f"Could not read runtime status: {exc}",
+            )
+        ]
+
+    checks: List[CheckResult] = []
+    for status in statuses:
+        age = status.age_seconds()
+        if status.updated_at is None:
+            freshness = "never published"
+        elif age is not None:
+            freshness = f"updated {_age_text(age)}"
+        else:
+            freshness = "timestamp unavailable"
+        details = f"ttl={status.ttl:g}s | {freshness}"
+        if status.details:
+            safe_details = ", ".join(
+                f"{key}={value}" for key, value in status.details
+            )
+            details = f"{details} | {safe_details}"
+        message = status.reason or status.state
+        checks.append(
+            CheckResult(
+                f"Status: {status.name}",
+                _status_state_to_check(status.state),
+                f"{status.state} - {message}",
+                details=details[:400],
+            )
+        )
+    return checks
 
 
 def _check_nodejs() -> CheckResult:
@@ -452,8 +862,14 @@ def _run_all_checks(*, probe_remote: bool = False) -> List[CheckResult]:
                     pass
     checks.extend(_check_optional_deps())
     checks.append(_check_speech_backend())
+    checks.append(_check_voice_capabilities())
     checks.append(_check_nodejs())
     checks.append(_check_security_profile())
+    checks.append(_check_credential_storage())
+    checks.append(_check_verification_capability())
+    checks.append(_check_browser_capability())
+    checks.extend(_check_verifier_health_rows())
+    checks.extend(_check_status_registry())
     return checks
 
 
@@ -484,7 +900,10 @@ def doctor(as_json: bool, probe_remote: bool) -> None:
 
     table = Table(show_header=True, header_style="bold")
     table.add_column("Status", width=3, justify="center")
-    table.add_column("Check")
+    # Names must stay readable: a truncated verifier id (`Verifier:` with the id
+    # dropped) makes two different verifiers render identically, which is the
+    # one thing a per-verifier report cannot afford. The result column wraps.
+    table.add_column("Check", no_wrap=True)
     table.add_column("Result")
 
     for check in checks:

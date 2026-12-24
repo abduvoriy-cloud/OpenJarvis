@@ -149,6 +149,47 @@ class TestMerkleAudit:
         assert events[0].content_preview == "test query"
         logger.close()
 
+    def test_blanking_the_newest_row_hash_is_detected(self, tmp_path):
+        import sqlite3
+
+        db_path = tmp_path / "audit.db"
+        logger = AuditLogger(db_path=db_path)
+        logger.log(_make_event(content="first"))
+        logger.log(_make_event(content="second"))
+        rows = logger._conn.execute(
+            "SELECT id FROM security_events ORDER BY id"
+        ).fetchall()
+        last_id = rows[-1][0]
+        # Simulate tampering that clears the hash on the newest row.
+        logger._conn.execute(
+            "UPDATE security_events SET row_hash = '' WHERE id = ?", (last_id,)
+        )
+        logger._conn.commit()
+        valid, broken_at = logger.verify_chain()
+        assert valid is False
+        assert broken_at == last_id
+        logger.close()
+
+        # A table that predates the Merkle upgrade still verifies.
+        legacy = tmp_path / "legacy.db"
+        conn = sqlite3.connect(str(legacy))
+        conn.execute(
+            "CREATE TABLE security_events ("
+            "id INTEGER PRIMARY KEY, timestamp REAL, event_type TEXT,"
+            "findings_json TEXT, content_preview TEXT, action_taken TEXT,"
+            "row_hash TEXT DEFAULT '', prev_hash TEXT DEFAULT '')"
+        )
+        conn.execute(
+            "INSERT INTO security_events"
+            " (timestamp, event_type, findings_json, content_preview, action_taken)"
+            " VALUES (1.0, 'secret_detected', '[]', 'old row', 'warn')"
+        )
+        conn.commit()
+        conn.close()
+        old_logger = AuditLogger(db_path=legacy)
+        assert old_logger.verify_chain() == (True, None)
+        old_logger.close()
+
     def test_schema_migration_idempotent(self, tmp_path):
         db_path = tmp_path / "audit.db"
         logger1 = AuditLogger(db_path=db_path)

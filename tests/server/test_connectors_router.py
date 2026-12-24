@@ -8,6 +8,7 @@ import stat
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -561,8 +562,15 @@ def test_connect_granola_invalid_key_returns_400_keeps_existing(
     from unittest.mock import patch
 
     from openjarvis.connectors.granola import GranolaConnector, GranolaKeyError
-    from openjarvis.server.connectors_router import _instances
+    from openjarvis.server.connectors_router import (
+        _ensure_connectors_registered,
+        _instances,
+    )
 
+    # The test-wide registry reset can leave connector modules cached but
+    # unregistered. Repopulate them BEFORE installing the mock so the router's
+    # lazy registration cannot reload the module and overwrite the patch.
+    _ensure_connectors_registered()
     creds = tmp_path / "granola.json"
     creds.write_text(json.dumps({"token": "grl_real_existing_key"}))
     _instances["granola"] = GranolaConnector(credentials_path=str(creds))
@@ -719,11 +727,21 @@ def test_connect_news_rss_requires_and_persists_feeds(app, tmp_path: Path) -> No
     instance.sync = lambda **_kwargs: iter(())
     _instances["news_rss"] = instance
     try:
-        assert app.post("/v1/connectors/news_rss/connect", json={}).status_code == 400
-        resp = app.post(
-            "/v1/connectors/news_rss/connect",
-            json={"config": {"feeds": [{"url": "https://example.com/feed.xml"}]}},
-        )
+        with (
+            patch("openjarvis.security.ssrf.check_ssrf", return_value=None),
+            patch(
+                "openjarvis.connectors.news_rss._resolve_host_addresses",
+                return_value=("93.184.216.34",),
+            ),
+        ):
+            assert (
+                app.post("/v1/connectors/news_rss/connect", json={}).status_code
+                == 400
+            )
+            resp = app.post(
+                "/v1/connectors/news_rss/connect",
+                json={"config": {"feeds": [{"url": "https://example.com/feed.xml"}]}},
+            )
         assert resp.status_code == 200, resp.text
         assert resp.json()["connected"] is True
         assert json.loads(path.read_text())["feeds"] == [

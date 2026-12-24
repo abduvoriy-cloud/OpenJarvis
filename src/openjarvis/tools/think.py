@@ -14,6 +14,9 @@ class ThinkTool(BaseTool):
     """Reasoning scratchpad that echoes input for chain-of-thought."""
 
     tool_id = "think"
+    #: A zero-cost scratchpad. Its output is its own input, so it cannot attest
+    #: anything about the world and must not be graded as unverified evidence.
+    contributes_evidence = False
 
     @property
     def spec(self) -> ToolSpec:

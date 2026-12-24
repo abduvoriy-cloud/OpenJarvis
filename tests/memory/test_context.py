@@ -21,6 +21,7 @@ from openjarvis.tools.storage.context import (
     filter_trusted_results,
     format_context,
     inject_context,
+    select_context,
 )
 
 # -- Fake backend for testing ------------------------------------------------
@@ -137,6 +138,148 @@ def test_inject_context_filters_low_score():
     )
     # Low score filtered out — no context added
     assert len(augmented) == 1
+
+
+TRUSTED_HIT = {"trust": TRUST_TRUSTED}
+
+
+def test_a_score_threshold_that_removes_everything_is_counted():
+    """Measured: scores here are reciprocal-rank magnitudes (~1e-6).
+
+    ``context_min_score=0.3`` reads like "fairly strict", but on this sparse
+    backend it removes every result. The count is reported so an emptied recall
+    is not indistinguishable from an index miss.
+    """
+    backend = _FakeMemory(
+        [RetrievalResult(content="hit", score=3.4e-06, metadata=TRUSTED_HIT)]
+    )
+
+    selection = select_context(
+        "query", backend, config=ContextConfig(min_score=0.3)
+    )
+
+    assert selection.empty is True
+    assert selection.dropped_by_score == 1
+
+
+def test_zero_min_score_counts_nothing_as_dropped():
+    backend = _FakeMemory(
+        [RetrievalResult(content="hit", score=3.4e-06, metadata=TRUSTED_HIT)]
+    )
+
+    selection = select_context("query", backend, config=ContextConfig(min_score=0.0))
+
+    assert len(selection.results) == 1
+    assert selection.dropped_by_score == 0
+
+
+def test_a_partial_score_filter_still_reports_the_drop():
+    backend = _FakeMemory(
+        [
+            RetrievalResult(content="strong", score=2.0, metadata=TRUSTED_HIT),
+            RetrievalResult(content="weak", score=0.01, metadata=TRUSTED_HIT),
+        ]
+    )
+
+    selection = select_context("query", backend, config=ContextConfig(min_score=1.0))
+
+    assert [r.content for r in selection.results] == ["strong"]
+    assert selection.dropped_by_score == 1
+
+
+def test_the_emptying_threshold_warns_once(caplog):
+    backend = _FakeMemory(
+        [RetrievalResult(content="hit", score=3.4e-06, metadata=TRUSTED_HIT)]
+    )
+    cfg = ContextConfig(min_score=0.4)
+    with caplog.at_level("WARNING", logger="openjarvis.tools.storage.context"):
+        for _ in range(3):
+            select_context("query", backend, config=cfg)
+
+    warnings = [r for r in caplog.records if "context_min_score" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "removed all 1 retrieved document" in warnings[0].getMessage()
+
+
+def test_a_threshold_that_keeps_something_does_not_warn(caplog):
+    backend = _FakeMemory(
+        [RetrievalResult(content="strong", score=2.0, metadata=TRUSTED_HIT)]
+    )
+    with caplog.at_level("WARNING", logger="openjarvis.tools.storage.context"):
+        select_context("query", backend, config=ContextConfig(min_score=1.0))
+
+    assert not [r for r in caplog.records if "context_min_score" in r.getMessage()]
+
+
+def _budget_doc(words: int, source: str, score: float = 1.0) -> RetrievalResult:
+    """A trusted document with an exact, known token count."""
+    return RetrievalResult(
+        content=" ".join(f"w{i}" for i in range(words)),
+        score=score,
+        source=source,
+        metadata={"trust": TRUST_TRUSTED},
+    )
+
+
+def test_a_budget_drop_is_counted_separately_from_a_score_drop():
+    """Two matches, a budget that fits one: the second is a capacity drop.
+
+    Without this count the X-Ray says "1 document" and the user cannot tell
+    whether the index held one match or the budget refused the other.
+    """
+    backend = _FakeMemory([_budget_doc(10, "a.md"), _budget_doc(10, "b.md", 0.9)])
+
+    selection = select_context(
+        "query", backend, config=ContextConfig(max_context_tokens=12)
+    )
+
+    assert [r.source for r in selection.results] == ["a.md"]
+    assert selection.dropped_by_budget == 1
+    assert selection.dropped_by_score == 0
+
+
+def test_a_budget_that_removes_the_only_match_is_counted_and_warned(caplog):
+    """A budget that deletes the only match must not look like an empty index."""
+    from openjarvis.tools.storage import context as context_module
+
+    # The warning is deliberately once per process per budget value. Two suites
+    # use the same small budget, so a shared table made this assertion depend on
+    # collection order (a test in tests/orchestration had already tripped it).
+    context_module._WARNED_BUDGETS.clear()
+    backend = _FakeMemory([_budget_doc(50, "big.md")])
+    with caplog.at_level("WARNING", logger="openjarvis.tools.storage.context"):
+        selection = select_context(
+            "query", backend, config=ContextConfig(max_context_tokens=10)
+        )
+
+    assert selection.results == []
+    assert selection.dropped_by_budget == 1
+    warnings = [r for r in caplog.records if "context_max_tokens" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "removed all 1 retrieved document" in warnings[0].getMessage()
+
+
+def test_facts_evicted_for_a_document_are_counted_as_budget_drops():
+    """A fact the user wrote may lose to one oversized document; count it."""
+    # Fact budget is half of 60 = 30, so only one 20-token fact fits; the 50-token
+    # document then fits the total budget alone, which clears the fact.
+    backend = _FakeMemory([_budget_doc(50, "doc.md")])
+    facts = [
+        Fact(text=" ".join(f"f{i}" for i in range(20)), source="auto", trust="auto")
+        for _ in range(3)
+    ]
+
+    selection = select_context(
+        "query",
+        backend,
+        config=ContextConfig(max_context_tokens=60),
+        facts=facts,
+    )
+
+    assert len(selection.results) == 1
+    assert selection.facts == []
+    assert selection.facts_dropped == 3
+    assert selection.dropped_by_budget == 0
 
 
 def test_inject_context_respects_max_tokens():

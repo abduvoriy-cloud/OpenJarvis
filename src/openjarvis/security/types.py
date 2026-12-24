@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import List, Optional
@@ -95,8 +96,37 @@ class SecurityEvent:
     action_taken: str = ""
 
 
+@dataclass(slots=True)
+class WorkspaceAuditRecord:
+    """One content-free, metadata-only workspace access audit record.
+
+    Nothing here may carry file contents, credentials, or tokens.  The
+    ``requested`` field holds a sanitized workspace-relative path (or a masked
+    ``<outside>/name`` marker), never a raw absolute path.  ``root_id`` is a
+    stable hash of the canonical authorized root, so audit rows do not disclose
+    the user's directory layout.
+    """
+
+    event: str
+    tool: str
+    timestamp: float = field(default_factory=time.time)
+    workspace_id: str = ""
+    root_id: str = ""
+    requested: str = ""
+    classification: str = ""
+    status: str = ""
+    refusal_category: str = ""
+    truncated: bool = False
+    files_inspected: int = 0
+    results_returned: int = 0
+    bytes_read: int = 0
+    receipt_id: str = ""
+    operation_ref: str = ""
+
+
 __all__ = [
     "RedactionMode",
+    "WorkspaceAuditRecord",
     "ScanFinding",
     "ScanResult",
     "SecurityEvent",

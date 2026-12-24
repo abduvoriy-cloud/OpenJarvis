@@ -184,8 +184,46 @@ def terminate_process(pid: int | None, *, grace_seconds: float = 3.0) -> None:
             pass
 
 
+def kill_process_group(pid: int) -> bool:
+    """Force-kill *pid* and everything it spawned. Cross-platform.
+
+    Returns ``True`` when a kill was issued. POSIX signals the process group
+    created by ``start_new_session=True``; Windows has no ``killpg``,
+    ``os.setsid`` or ``signal.SIGKILL`` at all (all three ``AttributeError``
+    there), so ``taskkill /F /T`` is the tree kill.
+
+    Callers that used to write ``os.killpg(proc.pid, signal.SIGKILL)`` crash on
+    Windows inside a ``subprocess.TimeoutExpired`` handler: the
+    ``AttributeError`` replaces the ``TimeoutExpired`` and the child is never
+    reaped, so a hung child keeps the pipes open and the caller hangs too.
+    """
+    if platform.system() == "Windows":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(pid)],
+                capture_output=True,
+                check=False,
+                timeout=10,
+            )
+            return True
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+        return True
+    except (AttributeError, OSError, ProcessLookupError):
+        # No dedicated group (or it already exited): fall back to the process.
+        try:
+            os.kill(pid, signal.SIGKILL)
+            return True
+        except (AttributeError, OSError, ProcessLookupError):
+            return False
+
+
 __all__ = [
     "get_python_executable",
+    "kill_process_group",
     "open_browser",
     "process_alive",
     "terminate_process",

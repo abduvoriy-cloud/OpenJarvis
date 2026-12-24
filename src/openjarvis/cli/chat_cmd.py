@@ -14,7 +14,7 @@ from rich.markup import escape
 from openjarvis.cli._runtime_panel import runtime_cli_options
 from openjarvis.cli._tool_names import resolve_tool_names
 from openjarvis.cli._voice_chat import VOICE_EXIT, VoiceSession, read_voice_input, speak
-from openjarvis.core.config import load_config
+from openjarvis.core.config import DEFAULT_AGENT_TOOLS, load_config
 from openjarvis.core.events import EventBus
 from openjarvis.core.types import Message, Role
 from openjarvis.memory import publish_completed_exchange
@@ -154,6 +154,12 @@ def chat(
     config = load_config()
     bus = EventBus(record_history=False)
 
+    # Document-memory ageing. Off unless [tools.storage] document_ttl_days is
+    # positive; a failure is reported once and never blocks the chat.
+    from openjarvis.tools.storage.lifecycle import sweep_document_memory
+
+    sweep_document_memory(config, purpose="jarvis chat")
+
     import dataclasses as _dc
 
     effective_mf = (
@@ -163,24 +169,30 @@ def chat(
     )
 
     # Resolve engine
-    from openjarvis.engine import get_engine
+    from openjarvis.engine import EngineResolution, resolve_engine
     from openjarvis.intelligence import register_builtin_models
 
     register_builtin_models()
 
-    resolved = get_engine(config, engine_key)
-    if resolved is None:
-        console.print("[red]No inference engine available.[/red]")
+    resolution = EngineResolution.coerce(resolve_engine(config, engine_key))
+    if resolution.engine is None:
+        console.print(
+            "[red]No inference engine available.[/red]\n"
+            f"[dim]{resolution.reason}[/dim]"
+        )
         sys.exit(1)
 
-    engine_name, engine = resolved
+    engine_name, engine = resolution.as_tuple()
     from openjarvis.cli._model_switch import (
         interactive_pick_model,
         resolve_chat_cli_model,
+        sanitize_model_id,
         tty_wants_model_picker,
+        variant_preset_model,
     )
 
     model = ""
+    picked_model = ""
     if tty_wants_model_picker(pick_model):
         console.print(
             "[dim]Pick a model below, or press Enter for config default "
@@ -188,7 +200,8 @@ def chat(
         )
         picked = interactive_pick_model(console, engine)
         if picked:
-            model = picked
+            picked_model = sanitize_model_id(str(picked))
+            model = picked_model
     if not model:
         model = resolve_chat_cli_model(
             console=console,
@@ -201,6 +214,17 @@ def chat(
     if not model:
         console.print("[red]No model available.[/red]")
         sys.exit(1)
+
+    cli_requested = sanitize_model_id(str(model_name or ""))
+    if cli_requested.lower() == "smart":
+        cli_requested = ""
+    requested_model = picked_model or cli_requested
+    explicit_model_selection = bool(requested_model)
+    configured_model = sanitize_model_id(
+        variant_preset_model(config, "chat")
+        or (getattr(config.intelligence, "default_model", "") or "")
+    )
+    effective_model = model
 
     from openjarvis.cli._runtime_panel import (
         ChatRuntimeOptions,
@@ -233,12 +257,29 @@ def chat(
     security = setup_security(config, engine, bus)
     engine = security.engine
 
+    # Document backend for retrieval. Built before the agent so a planning agent
+    # can retrieve per step under the same trust filters and budget the chat
+    # path uses; without this a delegated step saw no memory of its own.
+    memory_backend = None
+    if config.agent.context_from_memory:
+        from openjarvis.cli.ask import _get_memory_backend
+
+        try:
+            memory_backend = _get_memory_backend(config)
+        except Exception as exc:  # noqa: BLE001 - memory is best effort
+            logger.debug("Memory backend unavailable for agent: %s", exc)
+
     # Resolve agent (optional)
     agent = None
     mcp_clients: list = []
     context = click.get_current_context()
     context.call_on_close(lambda: _close_mcp_clients(mcp_clients))
-    agent_key = agent_name or config.agent.default_agent
+    # ``-a ""`` is the explicit opt-out: keep direct-to-engine mode instead of
+    # falling back to the configured default agent.
+    if agent_name is None:
+        agent_key = config.agent.default_agent
+    else:
+        agent_key = agent_name
     if agent_key and agent_key != "none":
         try:
             import openjarvis.agents  # noqa: F401 — trigger registration
@@ -249,18 +290,55 @@ def chat(
                 kwargs: dict = {"bus": bus}
 
                 if getattr(agent_cls, "accepts_tools", False):
-                    tool_names_list = resolve_tool_names(
+                    # What the user explicitly selected, before any defaults.
+                    # MCP servers are filtered by this: adding built-in defaults
+                    # must not silently hide every MCP tool the user configured.
+                    selected_tools = resolve_tool_names(
                         tools,
                         getattr(config.tools, "enabled", None),
                         getattr(config.agent, "tools", None),
                     )
+                    tool_names_list = resolve_tool_names(
+                        tools,
+                        getattr(config.tools, "enabled", None),
+                        getattr(config.agent, "tools", None),
+                        default=DEFAULT_AGENT_TOOLS,
+                    )
                     tool_instances = []
+                    from openjarvis.tools.browser_safety import (
+                        browser_tools_enabled,
+                        is_browser_tool_name,
+                    )
+                    from openjarvis.tools.desktop_safety import (
+                        desktop_tool_kwargs,
+                        desktop_tools_enabled,
+                        is_desktop_tool_name,
+                    )
+
+                    browser_allowed = browser_tools_enabled(config)
+                    desktop_allowed = desktop_tools_enabled(config)
                     if tool_names_list:
                         import openjarvis.tools  # noqa: F401 — trigger registration
                         from openjarvis.core.registry import ToolRegistry
                         from openjarvis.tools._stubs import BaseTool
 
                         for tname in tool_names_list:
+                            if is_browser_tool_name(tname) and not browser_allowed:
+                                logger.warning(
+                                    "Browser tool '%s' is disabled; set"
+                                    " [tools.browser].enabled = true to allow"
+                                    " browser access.",
+                                    tname,
+                                )
+                                continue
+                            if is_desktop_tool_name(tname) and not desktop_allowed:
+                                logger.warning(
+                                    "Desktop tool '%s' is disabled; set"
+                                    " [tools.desktop].enabled = true to allow"
+                                    " desktop access.",
+                                    tname,
+                                )
+                                continue
                             if ToolRegistry.contains(tname):
                                 tcls = ToolRegistry.get(tname)
                                 if isinstance(tcls, type) and issubclass(
@@ -268,14 +346,48 @@ def chat(
                                 ):
                                     from openjarvis.tools._paths import file_tool_kwargs
 
-                                    tool_instances.append(
-                                        tcls(**file_tool_kwargs(tname, config))
+                                    kwargs_for_tool = dict(
+                                        file_tool_kwargs(tname, config)
                                     )
+                                    kwargs_for_tool.update(
+                                        desktop_tool_kwargs(tname, config)
+                                    )
+                                    tool_instances.append(tcls(**kwargs_for_tool))
                                 elif isinstance(tcls, BaseTool):
                                     tool_instances.append(tcls)
                     mcp_tools, mcp_clients = _load_mcp_tools(
-                        config, tool_names_list, tool_instances, console
+                        config, selected_tools, tool_instances, console
                     )
+                    if not browser_allowed or not desktop_allowed:
+                        kept_mcp_tools = []
+                        for tool in mcp_tools:
+                            tool_name = getattr(
+                                getattr(tool, "spec", None), "name", ""
+                            )
+                            if (
+                                not browser_allowed
+                                and is_browser_tool_name(tool_name)
+                            ):
+                                logger.warning(
+                                    "Browser tool '%s' is disabled; set"
+                                    " [tools.browser].enabled = true to allow"
+                                    " browser access.",
+                                    tool_name,
+                                )
+                                continue
+                            if (
+                                not desktop_allowed
+                                and is_desktop_tool_name(tool_name)
+                            ):
+                                logger.warning(
+                                    "Desktop tool '%s' is disabled; set"
+                                    " [tools.desktop].enabled = true to allow"
+                                    " desktop access.",
+                                    tool_name,
+                                )
+                                continue
+                            kept_mcp_tools.append(tool)
+                        mcp_tools = kept_mcp_tools
                     tool_instances.extend(mcp_tools)
                     if tool_instances:
                         kwargs["tools"] = tool_instances
@@ -317,6 +429,16 @@ def chat(
                         system_prompt_config=config.system_prompt,
                     )
 
+                # Same guarded wiring as ``ask``: a planning agent gets the
+                # config and backend it needs to retrieve memory per step.
+                _params = set(_inspect.signature(agent_cls.__init__).parameters)
+                if "config" in _params:
+                    kwargs["config"] = config
+                if "memory_backend" in _params:
+                    kwargs["memory_backend"] = memory_backend
+                if "explicit_model" in _params:
+                    kwargs["explicit_model"] = explicit_model_selection
+
                 agent = agent_cls(engine, model, **kwargs)
                 from openjarvis.security.runtime import wire_agent_security
 
@@ -342,11 +464,28 @@ def chat(
 
     # Keep voice state outside the core chat path so picker/runtime changes can
     # be layered independently. Loaded speech models live for this session.
+    if voice_mode:
+        # Local Kokoro/Whisper use the existing HF cache; mirror wake assist so
+        # Hub metadata requests do not stall startup. setdefault preserves an
+        # explicit HF_HUB_OFFLINE=0 override for first-time downloads.
+        import os
+
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")
     voice_session = VoiceSession(config) if voice_mode else None
     if voice_session is not None and sys.stdin.isatty():
         # Overlap model loading with the user's first utterance instead of
         # paying for it inside the first turn.
         voice_session.warm_up()
+    if voice_session is not None:
+        try:
+            summary = voice_session.diagnostics()
+            console.print(
+                "[dim]  Voice diagnostics: "
+                + ", ".join(f"{key}={value}" for key, value in summary.items())
+                + "[/dim]"
+            )
+        except Exception:  # noqa: BLE001 - diagnostics must never block chat
+            pass
 
     # Print banner
     voice_hint = (
@@ -355,11 +494,24 @@ def chat(
         if voice_mode
         else ""
     )
+    identity_line = ""
+    if (
+        (requested_model and requested_model != effective_model)
+        or (configured_model and configured_model != effective_model)
+    ):
+        identity_line = (
+            "  Requested: [cyan]"
+            f"{_safe_rich_label(requested_model or '(none)')}[/cyan]  "
+            "Configured: [cyan]"
+            f"{_safe_rich_label(configured_model or '(none)')}[/cyan]  "
+            f"Effective: [cyan]{_safe_rich_label(effective_model)}[/cyan]\n"
+        )
     console.print(
         f"[green bold]OpenJarvis Chat[/green bold]\n"
         f"  Engine: [cyan]{_safe_rich_label(engine_name)}[/cyan]  "
-        f"Model: [cyan]{_safe_rich_label(model)}[/cyan]"
+        f"Model: [cyan]{_safe_rich_label(effective_model)}[/cyan]"
         f"  Agent: [cyan]{_safe_rich_label(agent_key or 'direct')}[/cyan]\n"
+        f"{identity_line}"
         f"  Runtime: [cyan]{runtime_opts.summary(engine_name=engine_name)}[/cyan]\n"
         f"{voice_hint}"
         f"  Type /help for commands, /quit to exit.\n",
@@ -395,11 +547,6 @@ def chat(
     # The document backend and automatic fact store are separate persistence
     # mechanisms. Context injection combines both at read time so facts from
     # previous sessions are immediately available without a manual index step.
-    memory_backend = None
-    if config.agent.context_from_memory:
-        from openjarvis.cli.ask import _get_memory_backend
-
-        memory_backend = _get_memory_backend(config)
 
     # Conversation state
     if not system_prompt:
@@ -451,9 +598,20 @@ def chat(
             console.print("[dim]History cleared.[/dim]")
             continue
         elif cmd == "/model":
+            requested_label = (
+                _safe_rich_label(requested_model) if requested_model else "(none)"
+            )
+            configured_label = (
+                _safe_rich_label(configured_model) if configured_model else "(none)"
+            )
             console.print(
-                f"Model: [cyan]{_safe_rich_label(model)}[/cyan]  "
+                f"Model: [cyan]{_safe_rich_label(effective_model)}[/cyan]  "
                 f"Engine: [cyan]{_safe_rich_label(engine_name)}[/cyan]"
+            )
+            console.print(
+                f"  Effective: [cyan]{_safe_rich_label(effective_model)}[/cyan]  "
+                f"Requested: [cyan]{requested_label}[/cyan]  "
+                f"Configured: [cyan]{configured_label}[/cyan]"
             )
             continue
         elif cmd == "/runtime":
@@ -481,7 +639,12 @@ def chat(
                 for msg in history:
                     role_str = msg.role if isinstance(msg.role, str) else msg.role.value
                     role = role_str.upper()
-                    console.print(f"[bold]{role}:[/bold] {msg.content[:200]}")
+                    # `escape()`: stored content is user/model text. Rich deletes
+                    # anything that parses as a tag, and measured on this host
+                    # nearly every `[word]` is deleted ("[todo]", "[note]",
+                    # "[completed]"), so an unescaped history would silently drop
+                    # words the user or model actually wrote.
+                    console.print(f"[bold]{role}:[/bold] {escape(msg.content[:200])}")
             continue
 
         # Add user message
@@ -522,6 +685,8 @@ def chat(
                 logger.debug("Failed to inject memory context", exc_info=True)
 
         # Generate response even when optional memory context is unavailable.
+        if voice_mode:
+            console.print("[dim]text passed to LLM[/dim]")
         try:
             if agent is not None:
                 from openjarvis.agents._stubs import AgentContext
@@ -533,6 +698,15 @@ def chat(
                     if msg.role != Role.SYSTEM:
                         agent_context.conversation.add(msg)
                 response = agent.run(user_input, context=agent_context)
+                agent_effective = str(
+                    getattr(agent, "effective_model", "") or ""
+                ).strip()
+                if agent_effective and agent_effective != effective_model:
+                    effective_model = agent_effective
+                    console.print(
+                        "[dim]Effective model: "
+                        f"{_safe_rich_label(effective_model)}[/dim]"
+                    )
                 content = (
                     response.content if hasattr(response, "content") else str(response)
                 )
@@ -551,9 +725,23 @@ def chat(
             history.append(Message(role=Role.ASSISTANT, content=content))
             console.print()
             console.print(Markdown(content))
+            if agent is not None:
+                from openjarvis.orchestration.summary import summarise_orchestration
+
+                summary = summarise_orchestration(
+                    getattr(response, "metadata", None)
+                )
+                if summary:
+                    from openjarvis.cli.ask import _format_orchestration
+
+                    console.print()
+                    console.print(
+                        escape(_format_orchestration(summary)), style="dim"
+                    )
             console.print()
             if voice_mode:
                 assert voice_session is not None
+                console.print("[dim]response generated[/dim]")
                 speak(content, console, voice_session)
 
             publish_completed_exchange(

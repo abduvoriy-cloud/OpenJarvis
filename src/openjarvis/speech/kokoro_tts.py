@@ -14,6 +14,8 @@ female (prefix ``z`` → ``lang_code="z"``).
 from __future__ import annotations
 
 import builtins
+import contextlib
+import importlib.util
 import io
 import logging
 import sys
@@ -23,6 +25,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List
 
 from openjarvis.core.registry import TTSRegistry
+from openjarvis.speech._import_guard import HEAVY_IMPORT_LOCK
 from openjarvis.speech.tts import TTSBackend, TTSResult
 
 logger = logging.getLogger(__name__)
@@ -50,6 +53,45 @@ _KOKORO_REPO_ID = "hexgrad/Kokoro-82M"
 _IMPORT_LOCK = threading.RLock()
 
 
+class _DiscardStream:
+    """No-op text stream for interpreter hosts that have no stdio.
+
+    ``pythonw.exe`` (used by the Startup launcher) starts with ``sys.stdout``
+    and ``sys.stderr`` set to ``None``. Some dependencies log unconditionally
+    at import time -- ``kokoro`` registers a loguru sink on ``sys.stderr`` --
+    and fail with ``TypeError: Cannot log to objects of type 'NoneType'``.
+    """
+
+    encoding = "utf-8"
+
+    def write(self, text: str) -> int:
+        return len(text)
+
+    def flush(self) -> None:
+        return None
+
+    def isatty(self) -> bool:
+        return False
+
+
+@contextlib.contextmanager
+def _guard_missing_stdio():
+    """Bind ``None`` stdio streams to a discard sink for the guarded import.
+
+    Only streams that are actually missing are replaced, and they are restored
+    to ``None`` afterwards. Third-party loggers that captured the sink keep a
+    working (discarding) target for the rest of the process.
+    """
+    missing = [name for name in ("stdout", "stderr") if getattr(sys, name) is None]
+    for name in missing:
+        setattr(sys, name, _DiscardStream())
+    try:
+        yield
+    finally:
+        for name in missing:
+            setattr(sys, name, None)
+
+
 def _import_kokoro() -> Any:
     """Import ``kokoro``, tolerating a spaCy install that cannot be loaded.
 
@@ -60,9 +102,11 @@ def _import_kokoro() -> Any:
     it. When spaCy is the culprit, stub it so espeak-based voices (e.g.
     ``pf_dora``) keep working; English pipelines then fail on first use.
     """
-    # Serialize hook installation across backend instances. The replacement
-    # module is visible only to this thread, never through sys.modules.
-    with _IMPORT_LOCK:
+    # Serialize hook installation across backend instances, and serialize the
+    # heavy third-party import against openWakeWord's SciPy/sklearn import.
+    # The replacement module is visible only to this thread, never through
+    # sys.modules.
+    with _IMPORT_LOCK, HEAVY_IMPORT_LOCK, _guard_missing_stdio():
         try:
             import kokoro
         except ImportError as exc:
@@ -302,6 +346,24 @@ class KokoroTTSBackend(TTSBackend):
             metadata={"backend": "kokoro", "lang_code": lang_code},
         )
 
+    def warm(self, voice_id: str = "") -> bool:
+        """Build the model and language pipeline ahead of the first utterance.
+
+        Kokoro's cost is split: ``health()`` loads the shared KModel, but the
+        first ``synthesize`` still constructs the language pipeline (G2P,
+        spaCy) and runs one inference. Measured on this host that is ~8 s of
+        dead air *after* the wake word. Warming during the idle listen period
+        moves that work off the user's critical path.
+        """
+        lang_code = self._lang_for_voice(voice_id or _DEFAULT_VOICE_ID)
+        with self._pipeline_lock:
+            pipeline = self._ensure_pipeline(lang_code)
+            voice = voice_id or _DEFAULT_VOICE_ID
+            # A single short token forces the lazy G2P/decoder paths to build.
+            for _ in pipeline(".", voice=voice, speed=1.0):
+                pass
+        return True
+
     def available_voices(self) -> List[str]:
         # Curated subset of Kokoro v1.x voices. The full catalog is larger;
         # the list here covers the languages OpenJarvis users most commonly
@@ -335,6 +397,21 @@ class KokoroTTSBackend(TTSBackend):
             "jf_gongitsune",
             "jm_kumo",
         ]
+
+    def available(self) -> bool:
+        """Cheap discovery probe: package presence without importing ML code.
+
+        Backend selection only needs to know whether Kokoro can be used; the
+        expensive torch/spaCy import and model load belong to the one-time
+        background warm-up. Calling :meth:`health` here used to load the model
+        synchronously during startup discovery (measured ~80 s on a cold run).
+        """
+        try:
+            if "kokoro" in sys.modules and sys.modules["kokoro"] is None:
+                return False
+            return importlib.util.find_spec("kokoro") is not None
+        except (ImportError, ValueError):
+            return False
 
     def health(self) -> bool:
         # Check the shared model, not the English pipeline: language-specific

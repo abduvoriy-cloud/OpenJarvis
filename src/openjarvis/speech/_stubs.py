@@ -33,6 +33,10 @@ class SpeechBackend(ABC):
 
     backend_id: str = ""
     supports_hotwords: bool = False
+    #: True when the backend runs entirely on this machine. Defaults to False
+    #: on purpose: a backend that forgets to declare itself local must never be
+    #: selected by a caller that asked to keep the audio on-device.
+    is_local: bool = False
 
     @abstractmethod
     def transcribe(

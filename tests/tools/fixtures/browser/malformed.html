@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Jarvis Fixture: Malformed</title>
+<script>var broken = "unclosed script tag</script>
+<body>
+  <div id="main">
+    <p>Unclosed paragraph
+    <div class="note">Nested block without closing the paragraph</div>
+    <span>Unclosed span
+  </div>
+  </section>
+  <p>Text after the stray closing tag &amp; an entity.</p>
+</body>

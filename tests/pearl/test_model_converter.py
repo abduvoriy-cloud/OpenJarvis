@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,23 @@ def _load_converter():
     spec = importlib.util.spec_from_file_location("pearl_model_converter", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # The script uses ``from __future__ import annotations``, so ``@dataclass``
+    # sees *string* annotations and resolves them through
+    # ``sys.modules[cls.__module__].__dict__``. ``module_from_spec`` does not
+    # register the module, so that lookup returned ``None`` and every
+    # ``@dataclass`` in the script raised
+    # ``AttributeError: 'NoneType' object has no attribute '__dict__'``.
+    # Registering it for the duration of the exec (as ``import`` would) fixes
+    # that; the previous entry is restored so this loader is re-entrant.
+    previous = sys.modules.get(spec.name)
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        if previous is None:
+            sys.modules.pop(spec.name, None)
+        else:
+            sys.modules[spec.name] = previous
     return module
 
 

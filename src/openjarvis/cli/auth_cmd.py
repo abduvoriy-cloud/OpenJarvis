@@ -12,6 +12,7 @@ from openjarvis.core.config import (
     DEFAULT_CONFIG_DIR,
     DEFAULT_CONFIG_PATH,
 )
+from openjarvis.security.file_utils import restrict_to_current_user
 from openjarvis.server.auth_middleware import generate_api_key
 
 
@@ -47,10 +48,17 @@ def create_key() -> None:
 
     config_path.write_text(content, encoding="utf-8")
     os.chmod(config_path, stat.S_IRUSR | stat.S_IWUSR)  # 0600
+    # The config now stores an API key. On Windows os.chmod does not restrict
+    # access, so apply the owner-only DACL as well, and do not claim 0600 when
+    # that is not what the host actually enforces.
+    restrict_to_current_user(config_path)
 
     click.echo(f"API key generated: {key}")
     click.echo(f"Stored in: {config_path}")
-    click.echo("File permissions set to 0600 (user-only read/write).")
+    if os.name == "nt":
+        click.echo("File access restricted to the current user.")
+    else:
+        click.echo("File permissions set to 0600 (user-only read/write).")
 
 
 @auth.command("revoke-key")

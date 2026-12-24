@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict
 
+from openjarvis.core.paths import get_config_dir
 from openjarvis.workflow.graph import WorkflowGraph
 from openjarvis.workflow.types import NodeType, WorkflowEdge, WorkflowNode
 
@@ -66,6 +67,29 @@ def load_workflow(path: str | Path) -> WorkflowGraph:
     return graph
 
 
+def discover_workflows(directory: str | Path | None = None) -> Dict[str, WorkflowGraph]:
+    """Load workflow TOML files from *directory*.
+
+    The default is ``<OpenJarvis config dir>/workflows``. Discovery is shallow
+    and deterministic: nested folders are not searched, and duplicate names or
+    malformed definitions fail visibly instead of silently selecting a graph.
+    A missing directory is an empty workflow library.
+    """
+    root = Path(directory) if directory is not None else get_config_dir() / "workflows"
+    if not root.exists():
+        return {}
+    if not root.is_dir():
+        raise ValueError(f"Workflow path is not a directory: {root}")
+
+    workflows: Dict[str, WorkflowGraph] = {}
+    for path in sorted(root.glob("*.toml")):
+        graph = load_workflow(path)
+        if graph.name in workflows:
+            raise ValueError(f"Duplicate workflow name {graph.name!r} in {path.name}")
+        workflows[graph.name] = graph
+    return workflows
+
+
 def _parse_node(data: Dict[str, Any]) -> WorkflowNode:
     """Parse a single node from TOML data."""
     node_type = NodeType(data.get("type", "agent"))
@@ -81,4 +105,4 @@ def _parse_node(data: Dict[str, Any]) -> WorkflowNode:
     )
 
 
-__all__ = ["load_workflow"]
+__all__ = ["discover_workflows", "load_workflow"]

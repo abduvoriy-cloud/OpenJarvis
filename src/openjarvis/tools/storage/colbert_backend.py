@@ -14,27 +14,38 @@ from __future__ import annotations
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-try:
-    import torch  # noqa: F401
-except ImportError as exc:
-    raise ImportError(
-        "PyTorch is required for the ColBERT memory backend. "
-        "Install it with:\n\n"
-        "    pip install torch\n"
-    ) from exc
-
-try:
-    from colbert.modeling.checkpoint import Checkpoint  # noqa: F401
-except ImportError as exc:
-    raise ImportError(
-        "The 'colbert-ai' package is required for the ColBERT "
-        "memory backend. Install it with:\n\n"
-        "    pip install colbert-ai\n"
-    ) from exc
-
 from openjarvis.core.events import EventType, get_event_bus
 from openjarvis.core.registry import MemoryRegistry
 from openjarvis.tools.storage._stubs import MemoryBackend, RetrievalResult
+
+
+def _require_backend_dependencies() -> None:
+    """Raise a helpful ImportError if ColBERT's dependencies are missing.
+
+    These imports are deliberately *not* module-level. ``openjarvis.tools``
+    imports every built-in tool module and every optional storage backend at
+    package-import time, and ``torch`` pulls in numpy. A module-level import
+    here therefore made ``import openjarvis.cli`` (and so every ``jarvis``
+    command, including ``serve``) crash on a machine with a broken or absent
+    torch — for a backend the CLI never uses.
+    """
+    try:
+        import torch  # noqa: F401
+    except ImportError as exc:
+        raise ImportError(
+            "PyTorch is required for the ColBERT memory backend. "
+            "Install it with:\n\n"
+            "    pip install torch\n"
+        ) from exc
+
+    try:
+        from colbert.modeling.checkpoint import Checkpoint  # noqa: F401
+    except ImportError as exc:
+        raise ImportError(
+            "The 'colbert-ai' package is required for the ColBERT "
+            "memory backend. Install it with:\n\n"
+            "    pip install colbert-ai\n"
+        ) from exc
 
 
 @MemoryRegistry.register("colbert")
@@ -76,6 +87,7 @@ class ColBERTMemory(MemoryBackend):
         if self._checkpoint_loaded:
             return
 
+        _require_backend_dependencies()
         from colbert.infra import ColBERTConfig
         from colbert.modeling.checkpoint import (
             Checkpoint as _Checkpoint,

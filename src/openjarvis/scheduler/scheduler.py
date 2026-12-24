@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 from openjarvis.scheduler.store import SchedulerStore
@@ -87,6 +88,12 @@ class TaskScheduler:
         Seconds between poll cycles (default 60).
     bus:
         Optional event bus for publishing scheduler events.
+    on_reminder:
+        Optional callback invoked with ``(task_id, text)`` when a reminder
+        fires. Firing writes a durable run log, but a log nobody reads is not a
+        reminder: the caller that owns a user-facing surface (the CLI's
+        ``scheduler start``) passes a callback so the text reaches the person
+        waiting for it. Kept optional so tests and library callers stay silent.
     """
 
     def __init__(
@@ -96,16 +103,27 @@ class TaskScheduler:
         *,
         poll_interval: int = 60,
         bus: Any = None,
+        on_reminder: Optional[Callable[[str, str], None]] = None,
     ) -> None:
         self._store = store
         self._system = system
         self._poll_interval = poll_interval
         self._bus = bus
+        self._on_reminder = on_reminder
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
 
     # -- Public API ----------------------------------------------------------
+
+    def set_system(self, system: Any) -> None:
+        """Attach the ``JarvisSystem`` used to execute due prompts.
+
+        Every production caller builds the scheduler *before* the system
+        exists, so they must attach it afterwards. Without this the poll loop
+        has nothing to run prompts on and must not pretend it succeeded.
+        """
+        self._system = system
 
     def start(self) -> None:
         """Start the background polling daemon thread."""
@@ -205,6 +223,8 @@ class TaskScheduler:
     def _execute_task(self, task: ScheduledTask) -> None:
         """Execute a single due task and log the result."""
         started_at = _now_iso()
+        started_monotonic = time.monotonic()
+        executed_operator_id: Optional[str] = None
 
         # Publish start event
         if self._bus is not None:
@@ -216,9 +236,30 @@ class TaskScheduler:
         success = False
         result_text = ""
         error_text = ""
+        # Reminders are scheduled as one-shot tasks with metadata.kind ==
+        # "reminder". Firing one means "make it durably visible as due", which
+        # is exactly what the run log does; there is nothing for a language
+        # model to answer, and calling one would add seconds of latency plus a
+        # chance to paraphrase the user's own note.
+        is_reminder = str((task.metadata or {}).get("kind") or "") == "reminder"
+        # Mission 13 ops briefings are deterministic and local: they must never
+        # call a language model.  The handler lives in openjarvis.ops and reuses
+        # the Mission 11/12 stores; importing lazily keeps the scheduler
+        # decoupled and avoids import cycles.
+        is_ops_briefing = (
+            str((task.metadata or {}).get("kind") or "") == "ops_daily_briefing"
+        )
 
         try:
-            if self._system is not None:
+            if is_reminder:
+                result_text = task.prompt
+                success = True
+            elif is_ops_briefing:
+                from openjarvis.ops.schedule import execute_scheduled_briefing
+
+                result_text = execute_scheduled_briefing(task.metadata or {})
+                success = True
+            elif self._system is not None:
                 raw_tools = (
                     task.tools
                     if isinstance(task.tools, list)
@@ -233,15 +274,41 @@ class TaskScheduler:
                 }
                 meta = task.metadata or {}
                 if meta.get("operator_id"):
+                    operator_id = str(meta["operator_id"])
+                    executed_operator_id = operator_id
+                    from openjarvis.operators.manager import OperatorManager
+
+                    operator_manager = getattr(
+                        self._system, "operator_manager", None
+                    )
+                    if isinstance(operator_manager, OperatorManager):
+                        # Fail closed: capability policy and per-operator
+                        # throttling gate every scheduled tick.
+                        tools_list = operator_manager.authorize_tick(
+                            operator_id, tools_list
+                        )
+                        operator_manager.check_rate_limit(operator_id)
+                        ask_kwargs["tools"] = tools_list if tools_list else None
                     ask_kwargs["system_prompt"] = meta.get("system_prompt", "")
-                    ask_kwargs["operator_id"] = meta["operator_id"]
-                result_text = self._system.ask(
+                    ask_kwargs["operator_id"] = operator_id
+                raw_result = self._system.ask(
                     task.prompt,
                     **ask_kwargs,
                 )
+                if isinstance(raw_result, dict):
+                    # JarvisSystem.ask returns a result dict; the run log
+                    # column only accepts text.
+                    result_text = str(raw_result.get("content", raw_result))
+                else:
+                    result_text = str(raw_result)
+                success = True
             else:
                 result_text = f"[dry-run] Would execute: {task.prompt}"
-            success = True
+                error_text = (
+                    "no execution system attached; task was not run "
+                    "(attach one with TaskScheduler.set_system)"
+                )
+                success = False
         except Exception as exc:
             error_text = str(exc)
             logger.error("Task %s failed: %s", task.id, exc)
@@ -269,6 +336,18 @@ class TaskScheduler:
                     d["status"] = "completed"
                 self._store.update_task(d)
 
+        if executed_operator_id:
+            from openjarvis.operators.manager import OperatorManager
+
+            operator_manager = getattr(self._system, "operator_manager", None)
+            if isinstance(operator_manager, OperatorManager):
+                operator_manager.record_tick(
+                    executed_operator_id,
+                    success,
+                    error=error_text,
+                    duration_seconds=time.monotonic() - started_monotonic,
+                )
+
         # Publish end event
         if self._bus is not None:
             self._bus.publish(
@@ -280,6 +359,15 @@ class TaskScheduler:
                     "error": error_text,
                 },
             )
+
+        # Surface the reminder only after the run log and the status update are
+        # committed, so a callback that prints (or crashes) can never make the
+        # store disagree with what the user was told.
+        if is_reminder and success and self._on_reminder is not None:
+            try:
+                self._on_reminder(task.id, result_text)
+            except Exception:  # noqa: BLE001 - a notifier must not kill polling
+                logger.exception("Reminder callback failed for task %s", task.id)
 
     def _compute_next_run(self, task: ScheduledTask) -> Optional[str]:
         """Compute the next run time for a task.

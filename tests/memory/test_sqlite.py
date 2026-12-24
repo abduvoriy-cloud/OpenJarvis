@@ -176,3 +176,48 @@ def test_event_bus_integration_retrieve(tmp_path: Path):
     finally:
         mod.get_event_bus = original
     backend.close()
+
+
+# -- function words must not retrieve ---------------------------------------
+#
+# Measured on the shipped extension with one tea note indexed: the bare query
+# "the" and "Find the latest Python release" both returned that note, because
+# FTS5 was given "the" as an OR term and the note contains the word. Both were
+# then injected into the prompt as "memory that was used".
+
+
+def test_a_function_word_alone_retrieves_nothing(tmp_path: Path):
+    backend = _make_backend(tmp_path)
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    assert backend.retrieve("the") == []
+    assert backend.retrieve("is it in the") == []
+    backend.close()
+
+
+def test_a_question_that_only_shares_a_function_word_retrieves_nothing(tmp_path: Path):
+    backend = _make_backend(tmp_path)
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    assert backend.retrieve("Find the latest Python release") == []
+    backend.close()
+
+
+def test_a_real_topic_still_retrieves(tmp_path: Path):
+    backend = _make_backend(tmp_path)
+    backend.store(
+        "My preferred drink is jasmine tea. I dislike coffee and never drink it "
+        "in the morning."
+    )
+
+    for query in ("which drink do I prefer", "tea", "coffee"):
+        results = backend.retrieve(query)
+        assert results, query
+        assert "jasmine tea" in results[0].content, query
+    backend.close()

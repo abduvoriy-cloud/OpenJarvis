@@ -6,9 +6,72 @@ import time
 from typing import Any, Dict, List, Optional
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, BaseAgent
-from openjarvis.core.events import EventBus, EventType
+from openjarvis.core.events import (
+    EventBus,
+    EventType,
+)
 from openjarvis.core.types import StepType, Trace, TraceStep
-from openjarvis.traces.store import TraceStore
+from openjarvis.core.verification import issue_verification_evidence_snapshot
+from openjarvis.orchestration.summary import summarise_orchestration
+from openjarvis.traces.store import (
+    TraceStore,
+    _public_verification_metadata,
+    _safe_skill_metadata,
+    _sanitize_trace_for_tool_privacy,
+    _validated_verification_metadata,
+)
+
+
+def _count(value: Any) -> int:
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return 0
+
+
+def _evidence_metadata(metadata: Any) -> Optional[Dict[str, Any]]:
+    """Return a bounded evidence block for a trace, or None without a run summary.
+
+    Reads the same shared orchestration summary the server and CLI surfaces
+    use, so a trace cannot describe a run's evidence differently. Only counts
+    and short labels cross into the trace; raw tool payloads and answers stay
+    out.
+    """
+    if not isinstance(metadata, dict):
+        return None
+    summary = summarise_orchestration(metadata)
+    if not isinstance(summary, dict):
+        return None
+    evidence: Dict[str, Any] = {
+        "tool_evidence": str(summary.get("tool_evidence", "none"))[:40],
+        "verified_tools": _count(summary.get("verified_tools")),
+        "failed_tools": _count(summary.get("failed_tools")),
+        "unverified_tools": _count(summary.get("unverified_tools")),
+    }
+    synthesis = summary.get("synthesis")
+    if isinstance(synthesis, dict):
+        evidence["synthesis"] = {
+            "consistent": bool(synthesis.get("consistent", True)),
+            "withheld": bool(synthesis.get("withheld", False)),
+            "conflicts": [
+                str(item)[:40] for item in synthesis.get("conflicts") or []
+            ][:5],
+        }
+    research = summary.get("research")
+    if isinstance(research, dict):
+        evidence["research"] = {
+            "retrieved": len(research.get("retrieved") or []),
+            "unretrieved_citations": len(
+                research.get("unretrieved_citations") or []
+            ),
+            "unknown_citations": len(research.get("unknown_citations") or []),
+        }
+    claims = summary.get("verification_claims")
+    if isinstance(claims, dict):
+        evidence["verification_claims"] = {
+            "consistent": bool(claims.get("consistent", True)),
+            "count": len(claims.get("claims") or []),
+        }
+    return evidence
 
 
 class TraceCollector:
@@ -19,15 +82,15 @@ class TraceCollector:
     ``TraceStep`` objects.  When the agent finishes, the complete ``Trace``
     is persisted to the ``TraceStore`` and published on the bus.
 
-    Enhanced to capture full model response content, tool call arguments and
-    results, and the complete conversation message history.
+    Raw tool arguments and results are removed before a trace is persisted,
+    exposed as ``last_trace``, or published on the event bus.
 
     Usage::
 
         agent = OrchestratorAgent(engine, model, tools=tools, bus=bus)
         collector = TraceCollector(agent, store=trace_store, bus=bus)
         result = collector.run("What is 2+2?")
-        trace = collector.last_trace  # Rich trace with steps + messages
+        trace = collector.last_trace  # Sanitized trace with safe tool metadata
     """
 
     def __init__(
@@ -41,6 +104,7 @@ class TraceCollector:
         self._store = store
         self._bus = bus
         self._current_steps: list[TraceStep] = []
+        self._current_tool_arguments: list[Any] = []
         self._current_model: str = ""
         self._current_engine: str = ""
         self._last_trace: Optional[Trace] = None
@@ -53,6 +117,7 @@ class TraceCollector:
     ) -> AgentResult:
         """Execute the wrapped agent and record a trace."""
         self._current_steps = []
+        self._current_tool_arguments = []
         self._current_model = ""
         self._current_engine = ""
 
@@ -60,10 +125,13 @@ class TraceCollector:
         unsubs = self._subscribe()
 
         started_at = time.time()
+        tool_arguments: list[Any] = []
         try:
             result = self._agent.run(input, context=context, **kwargs)
         finally:
             self._unsubscribe(unsubs)
+            tool_arguments = self._current_tool_arguments
+            self._current_tool_arguments = []
 
         ended_at = time.time()
 
@@ -79,6 +147,7 @@ class TraceCollector:
 
         # Extract messages from agent result metadata
         messages: List[Dict[str, Any]] = result.metadata.get("messages", [])
+        evidence = _evidence_metadata(result.metadata)
 
         # Build and persist the trace
         trace = Trace(
@@ -89,18 +158,32 @@ class TraceCollector:
             steps=list(self._current_steps),
             result=result.content,
             messages=messages,
+            metadata={"evidence": evidence} if evidence is not None else {},
             started_at=started_at,
             ended_at=ended_at,
+        )
+        _sanitize_trace_for_tool_privacy(
+            trace,
+            tool_arguments=tool_arguments,
+            tool_results=result.tool_results,
         )
         # Recompute totals from steps
         for step in trace.steps:
             trace.total_latency_seconds += step.duration_seconds
             trace.total_tokens += step.output.get("tokens", 0)
 
-        self._last_trace = trace
-
-        if self._store is not None:
-            self._store.save(trace)
+        try:
+            if self._store is not None:
+                self._store.save(trace)
+        finally:
+            for step in trace.steps:
+                if step.step_type == StepType.TOOL_CALL:
+                    step.metadata["verification"] = _public_verification_metadata(
+                        step.metadata.get("verification"),
+                        step.output.get("success"),
+                        expected_tool_name=step.input.get("tool", ""),
+                    )
+            self._last_trace = trace
 
         if self._bus is not None:
             self._bus.publish(EventType.TRACE_COMPLETE, {"trace": trace})
@@ -182,32 +265,57 @@ class TraceCollector:
 
     def _on_tool_start(self, event: Any) -> None:
         self._tool_start_time = event.timestamp
-        self._tool_start_data = event.data
+        data = event.data if isinstance(event.data, dict) else {}
+        self._current_tool_arguments.append(data.get("arguments"))
 
     def _on_tool_end(self, event: Any) -> None:
         start = getattr(self, "_tool_start_time", event.timestamp)
-        start_data = getattr(self, "_tool_start_data", {})
-        # Pull through any metadata the tool attached to its ToolResult
-        # (e.g. SkillTool's skill/skill_source/skill_kind tags) so the
-        # SkillOptimizer can bucket traces by skill name.
-        result_metadata = event.data.get("metadata") or {}
+        data = event.data if isinstance(event.data, dict) else {}
+        snapshot = (
+            self._bus._tool_executor_event_snapshot(event)
+            if isinstance(self._bus, EventBus)
+            else None
+        )
+        if snapshot is None:
+            verification = None
+            execution_success = data.get("success")
+            tool_name = data.get("tool", "")
+        else:
+            verification, execution_success, tool_name = snapshot
+        if snapshot is None:
+            trusted_evidence = None
+        else:
+            receipt = (
+                self._bus._tool_executor_attested_receipt(event)
+                if isinstance(self._bus, EventBus)
+                else None
+            )
+            trusted_evidence = issue_verification_evidence_snapshot(receipt)
+        metadata = {
+            "verification": _validated_verification_metadata(
+                trusted_evidence,
+                execution_success,
+                expected_tool_name=tool_name,
+            ),
+            **_safe_skill_metadata(data.get("metadata")),
+        }
         self._current_steps.append(
             TraceStep(
                 step_type=StepType.TOOL_CALL,
                 timestamp=start,
-                duration_seconds=event.data.get(
+                duration_seconds=data.get(
                     "latency",
                     event.timestamp - start,
                 ),
-                input={
-                    "tool": event.data.get("tool", ""),
-                    "arguments": start_data.get("arguments", {}),
-                },
+                input={"tool": tool_name},
                 output={
-                    "success": event.data.get("success", False),
-                    "result": event.data.get("result", ""),
+                    "success": (
+                        execution_success is True
+                        if snapshot is not None
+                        else data.get("success") is True
+                    ),
                 },
-                metadata=dict(result_metadata),
+                metadata=metadata,
             )
         )
 

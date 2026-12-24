@@ -11,7 +11,7 @@ import openjarvis
 from openjarvis.core.config import JarvisConfig, load_config
 from openjarvis.core.events import EventBus
 from openjarvis.core.types import Message, Role
-from openjarvis.engine._discovery import get_engine
+from openjarvis.engine._discovery import EngineResolution, resolve_engine
 from openjarvis.system import JarvisSystem, SystemBuilder
 from openjarvis.telemetry.instrumented_engine import InstrumentedEngine
 from openjarvis.telemetry.store import TelemetryStore
@@ -207,12 +207,17 @@ class Jarvis:
 
         pref = self._config.intelligence.preferred_engine
         engine_key = self._engine_key or pref or None
-        resolved = get_engine(self._config, engine_key)
-        if resolved is None:
+        resolution = EngineResolution.coerce(
+            resolve_engine(self._config, engine_key)
+        )
+        if resolution.engine is None:
             raise RuntimeError(
                 "No inference engine available. "
+                f"{resolution.reason} "
                 "Make sure an engine is running (e.g. ollama serve)."
             )
+        resolved = resolution.as_tuple()
+        assert resolved is not None
         self._resolved_engine_key, engine = resolved
 
         # Apply security guardrails

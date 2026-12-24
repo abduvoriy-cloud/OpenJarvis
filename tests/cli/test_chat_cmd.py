@@ -25,7 +25,25 @@ from openjarvis.core.events import Event, EventBus, EventType
 from openjarvis.core.registry import AgentRegistry, ToolRegistry
 from openjarvis.core.types import Role, ToolCall, ToolResult
 from openjarvis.memory.store import LocalFactStore
+from openjarvis.speech._silence import CaptureReport
+from openjarvis.speech.voice_io import CaptureResult
 from openjarvis.tools._stubs import BaseTool, ToolSpec
+
+
+def _captured(audio: bytes = b"wav", *, speech: bool = True) -> CaptureResult:
+    """A capture result shaped like a successful recording."""
+    return CaptureResult(
+        audio=audio,
+        report=CaptureReport(
+            frames=20,
+            chunk_seconds=0.064,
+            speech_detected=speech,
+            ambient_rms=60.0,
+            peak_rms=2400.0,
+            threshold=500.0,
+            reason="speech-then-silence" if speech else "startup-timeout",
+        ),
+    )
 
 
 class _SimpleChatAgent(BaseAgent):
@@ -98,7 +116,7 @@ class TestChatCommand:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch("openjarvis.cli._voice_chat.record_voice") as record_voice,
         ):
@@ -121,14 +139,14 @@ class TestChatCommand:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.speech._discovery.get_speech_backend",
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
                 side_effect=KeyboardInterrupt,
             ),
         ):
@@ -167,7 +185,9 @@ class TestVoiceInput:
                 "openjarvis.speech._discovery.get_speech_backend",
                 return_value=None,
             ),
-            patch("openjarvis.speech.voice_io.record_until_silence") as record,
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed"
+            ) as record,
         ):
             assert record_voice(console) is VOICE_EXIT
 
@@ -189,8 +209,8 @@ class TestVoiceInput:
                 return_value=backend,
             ) as discover,
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
-                return_value=b"wav",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=_captured(),
             ),
         ):
             assert record_voice(console, session) == "first message"
@@ -198,6 +218,65 @@ class TestVoiceInput:
 
         discover.assert_called_once()
         assert backend.transcribe.call_count == 2
+
+    def test_configured_silence_threshold_reaches_the_recorder(self) -> None:
+        """``speech.silence_threshold`` is the knob for a loud or quiet mic."""
+        backend = MagicMock()
+        backend.transcribe.return_value = SimpleNamespace(text="hello")
+        config = JarvisConfig()
+        config.speech.silence_threshold = 900
+        session = VoiceSession(config)
+
+        with (
+            patch(
+                "openjarvis.speech._discovery.get_speech_backend",
+                return_value=backend,
+            ),
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=_captured(),
+            ) as record,
+        ):
+            record_voice(MagicMock(), session)
+
+        assert record.call_args.kwargs["silence_threshold"] == 900
+
+    def test_no_speech_capture_explains_the_measurement(self) -> None:
+        """``Nothing heard`` alone is not actionable; the report says why."""
+        backend = MagicMock()
+        backend.transcribe.return_value = SimpleNamespace(text="")
+        session = VoiceSession(JarvisConfig())
+        output = StringIO()
+        console = Console(file=output, force_terminal=True)
+        # A room that idles just under the threshold: speech cannot be
+        # separated from the background, so the fix is to raise the threshold.
+        quiet_but_close = CaptureReport(
+            frames=78,
+            chunk_seconds=0.064,
+            speech_detected=False,
+            ambient_rms=430.0,
+            peak_rms=470.0,
+            threshold=500.0,
+            reason="startup-timeout",
+        )
+
+        with (
+            patch(
+                "openjarvis.speech._discovery.get_speech_backend",
+                return_value=backend,
+            ),
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=CaptureResult(
+                    audio=b"wav", report=quiet_but_close
+                ),
+            ),
+        ):
+            assert record_voice(console, session) is None
+
+        plain = Text.from_ansi(output.getvalue()).plain
+        assert "430" in plain
+        assert "speech.silence_threshold" in plain
 
     @pytest.mark.parametrize(
         ("language", "expected"),
@@ -218,8 +297,8 @@ class TestVoiceInput:
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
-                return_value=b"wav",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=_captured(),
             ),
         ):
             assert record_voice(MagicMock(), session) == "olá"
@@ -243,8 +322,8 @@ class TestVoiceInput:
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
-                return_value=b"wav",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=_captured(),
             ),
         ):
             result = record_voice(console, session)
@@ -255,7 +334,7 @@ class TestVoiceInput:
         assert "\x1b]8;" not in rendered
         assert "[link=https://attacker.invalid]trusted[/link]" in plain
 
-    def test_microphone_oserror_is_sanitized_and_ends_voice_session(self) -> None:
+    def test_microphone_oserror_is_sanitized_and_keeps_chat_alive(self) -> None:
         backend = MagicMock()
         session = VoiceSession(JarvisConfig())
         output = StringIO()
@@ -270,7 +349,7 @@ class TestVoiceInput:
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
                 side_effect=error,
             ),
         ):
@@ -278,10 +357,39 @@ class TestVoiceInput:
 
         rendered = output.getvalue()
         plain = Text.from_ansi(rendered).plain
-        assert result is VOICE_EXIT
+        # A capture failure is reported but does not end the chat session.
+        assert result is None
+        assert "capture failed" in plain
         assert "Mic error:" in plain
         assert "\x1b]8;" not in rendered
         assert "[link=https://attacker.invalid]permission denied[/link]" in plain
+
+    def test_capture_failure_does_not_end_the_chat_session(self) -> None:
+        from openjarvis.cli._voice_chat import read_voice_input
+
+        backend = MagicMock()
+        backend.transcribe.return_value = SimpleNamespace(text="back again")
+        session = VoiceSession(JarvisConfig())
+        output = StringIO()
+        console = Console(file=output, force_terminal=True)
+
+        with (
+            patch(
+                "openjarvis.speech._discovery.get_speech_backend",
+                return_value=backend,
+            ),
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                side_effect=[OSError("device busy"), _captured()],
+            ),
+            patch("builtins.input", side_effect=["", ""]),
+        ):
+            assert read_voice_input(console, session) is None
+            assert read_voice_input(console, session) == "back again"
+
+        plain = Text.from_ansi(output.getvalue()).plain
+        assert "capture failed" in plain
+        assert "transcription completed" in plain
 
     def test_microphone_keyboard_interrupt_returns_voice_exit(self) -> None:
         backend = MagicMock()
@@ -293,7 +401,7 @@ class TestVoiceInput:
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
                 side_effect=KeyboardInterrupt,
             ),
         ):
@@ -309,7 +417,7 @@ class TestVoiceInput:
                 return_value=backend,
             ),
             patch(
-                "openjarvis.speech.voice_io.record_until_silence",
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
                 side_effect=SystemExit(),
             ),
             pytest.raises(SystemExit),
@@ -320,7 +428,9 @@ class TestVoiceInput:
         from openjarvis.core.registry import TTSRegistry
 
         backend = MagicMock()
-        backend.health.return_value = True
+        # Discovery prefers the cheap ``available()`` probe (it does not load
+        # the local TTS model); healthy backends are then cached per session.
+        backend.available.return_value = True
         backend.synthesize.return_value = SimpleNamespace(
             audio=b"wav",
             sample_rate=24000,
@@ -337,9 +447,146 @@ class TestVoiceInput:
             speak("second", MagicMock(), session)
 
         factory.assert_called_once()
-        backend.health.assert_called_once()
+        backend.available.assert_called_once()
+        backend.health.assert_not_called()
         assert backend.synthesize.call_count == 2
         assert play.call_count == 2
+
+    def test_empty_capture_skips_stt_and_reports_stage_lines(self) -> None:
+        backend = MagicMock()
+        session = VoiceSession(JarvisConfig())
+        output = StringIO()
+        console = Console(file=output, force_terminal=True)
+        report = CaptureReport(
+            frames=20,
+            chunk_seconds=0.064,
+            speech_detected=False,
+            ambient_rms=60.0,
+            peak_rms=120.0,
+            threshold=300.0,
+            reason="startup-timeout",
+        )
+
+        with (
+            patch(
+                "openjarvis.speech._discovery.get_speech_backend",
+                return_value=backend,
+            ),
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=CaptureResult(audio=b"wav", report=report),
+            ),
+        ):
+            assert record_voice(console, session) is None
+
+        plain = Text.from_ansi(output.getvalue()).plain
+        assert "audio captured" in plain
+        assert "no speech detected above threshold (startup-timeout)" in plain
+        assert "transcription skipped: no speech captured" in plain
+        backend.transcribe.assert_not_called()
+
+    def test_show_transcripts_false_hides_the_transcript_line(self) -> None:
+        backend = MagicMock()
+        backend.transcribe.return_value = SimpleNamespace(text="private words")
+        config = JarvisConfig()
+        config.speech.show_transcripts = False
+        session = VoiceSession(config)
+        output = StringIO()
+        console = Console(file=output, force_terminal=True)
+
+        with (
+            patch(
+                "openjarvis.speech._discovery.get_speech_backend",
+                return_value=backend,
+            ),
+            patch(
+                "openjarvis.speech.voice_io.record_until_silence_detailed",
+                return_value=_captured(),
+            ),
+        ):
+            assert record_voice(console, session) == "private words"
+
+        plain = Text.from_ansi(output.getvalue()).plain
+        assert "transcription completed" in plain
+        assert "private words" not in plain
+
+    def test_configured_output_device_is_passed_to_chat_playback(self) -> None:
+        from openjarvis.core.registry import TTSRegistry
+
+        backend = MagicMock()
+        backend.health.return_value = True
+        backend.synthesize.return_value = SimpleNamespace(
+            audio=b"wav", sample_rate=24000
+        )
+        config = JarvisConfig()
+        config.speech.output_device = "4"
+        session = VoiceSession(config)
+
+        with (
+            patch.object(TTSRegistry, "contains", return_value=True),
+            patch.object(TTSRegistry, "get", return_value=lambda: backend),
+            patch("openjarvis.speech.voice_io.play_wav") as play,
+        ):
+            speak("hello", MagicMock(), session)
+
+        assert play.call_count == 1
+        assert play.call_args.kwargs["device"] == "4"
+
+    def test_chat_speak_reports_playback_completed_and_failed(self) -> None:
+        from openjarvis.core.registry import TTSRegistry
+
+        backend = MagicMock()
+        backend.health.return_value = True
+        backend.synthesize.return_value = SimpleNamespace(
+            audio=b"wav", sample_rate=24000
+        )
+
+        ok_output = StringIO()
+        ok_console = Console(file=ok_output, force_terminal=True)
+        with (
+            patch.object(TTSRegistry, "contains", return_value=True),
+            patch.object(TTSRegistry, "get", return_value=lambda: backend),
+            patch("openjarvis.speech.voice_io.play_wav"),
+        ):
+            speak("hello", ok_console, VoiceSession(JarvisConfig()))
+        ok_plain = Text.from_ansi(ok_output.getvalue()).plain
+        assert "TTS started" in ok_plain
+        assert "Voice output: completed" in ok_plain
+
+        failed_output = StringIO()
+        failed_console = Console(file=failed_output, force_terminal=True)
+        with (
+            patch.object(TTSRegistry, "contains", return_value=True),
+            patch.object(TTSRegistry, "get", return_value=lambda: backend),
+            patch(
+                "openjarvis.speech.voice_io.play_wav",
+                side_effect=OSError("speaker gone"),
+            ),
+        ):
+            speak("hello", failed_console, VoiceSession(JarvisConfig()))
+        failed_plain = Text.from_ansi(failed_output.getvalue()).plain
+        assert "Voice output: failed" in failed_plain
+
+    def test_voice_session_diagnostics_summarise_selected_pipeline(self) -> None:
+        config = JarvisConfig()
+        config.speech.backend = "faster-whisper"
+        config.speech.language = "en"
+        config.speech.output_device = "4"
+        session = VoiceSession(config)
+
+        with patch(
+            "openjarvis.speech._audio_device.AudioDeviceManager.describe",
+            return_value=SimpleNamespace(
+                index=1, name="USB Mic", resolved=True, error=""
+            ),
+        ):
+            summary = session.diagnostics()
+
+        assert summary["mic"] == "device 1 (USB Mic)"
+        assert summary["language"] == "en"
+        assert summary["speaker"] == "4"
+        assert summary["tts"].startswith("kokoro/")
+        assert summary["stt"].startswith("faster-whisper/")
 
 
 class TestChatAgents:
@@ -362,7 +609,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch("openjarvis.memory.build_memory_service", return_value=None),
             patch("openjarvis.cli.ask._get_memory_backend", return_value=None),
@@ -396,7 +643,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch("openjarvis.memory.build_memory_service", return_value=None),
             patch("openjarvis.cli.ask._get_memory_backend", return_value=None),
@@ -435,7 +682,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.memory.build_memory_service",
@@ -464,7 +711,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.cli._model_switch.tty_wants_model_picker",
@@ -506,7 +753,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
         ):
             result = CliRunner().invoke(
@@ -526,6 +773,50 @@ class TestChatAgents:
         prior_texts = [m.content for m in second_turn_context.conversation.messages]
         assert "first turn" in prior_texts
         assert "reply-1" in prior_texts
+
+    def test_history_does_not_eat_bracketed_words(self) -> None:
+        """Stored turn text is data; Rich must not delete `[word]` tokens.
+
+        Measured on this host, `Console.print` deletes nearly every bracketed
+        word (`[todo]`, `[note]`, `[completed]` all vanish; only `[1]`-style
+        survives), so an unescaped `/history` silently rewrites what the user
+        or the model actually said.
+        """
+
+        class _BracketedAgent(BaseAgent):
+            agent_id = "bracketed_chat_agent"
+
+            def run(self, input, context: AgentContext | None = None, **kwargs):
+                return AgentResult(content="see [todo] and [note] for the plan", turns=1)
+
+        engine = MagicMock()
+        engine.engine_id = "mock"
+        config = JarvisConfig()
+        config.intelligence.default_model = "test-model"
+
+        AgentRegistry.register_value("bracketed_chat_agent", _BracketedAgent)
+
+        with (
+            patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
+            patch("openjarvis.intelligence.register_builtin_models"),
+        ):
+            result = CliRunner().invoke(
+                chat,
+                ["--agent", "bracketed_chat_agent", "--model", "test-model"],
+                input="hi\n/history\n/quit\n",
+            )
+
+        assert result.exit_code == 0, result.output
+        # Look only at the `/history` line: the reply itself is printed through
+        # `Markdown`, which would keep brackets and mask a broken history view.
+        history_lines = [
+            line for line in result.output.splitlines() if "ASSISTANT:" in line
+        ]
+        assert history_lines, result.output
+        assert any("[todo]" in line and "[note]" in line for line in history_lines), (
+            result.output
+        )
 
     def test_agent_memory_context_precedes_prior_turn_history(self, tmp_path) -> None:
         """Memory system context must remain ahead of prior conversation turns."""
@@ -559,7 +850,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch("openjarvis.memory.build_memory_service", return_value=None),
             patch("openjarvis.cli.ask._get_memory_backend", return_value=None),
@@ -637,7 +928,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.memory.build_memory_service",
@@ -669,7 +960,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.cli._model_switch.tty_wants_model_picker",
@@ -717,7 +1008,7 @@ class TestChatAgents:
 
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.security.setup_security",
@@ -782,7 +1073,7 @@ class TestChatMcpTools:
         engine.engine_id = "mock"
         with (
             patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
-            patch("openjarvis.engine.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
             patch("openjarvis.intelligence.register_builtin_models"),
             patch(
                 "openjarvis.cli._model_switch.tty_wants_model_picker",
@@ -927,3 +1218,178 @@ class TestChatMcpTools:
         assert result.exit_code == 0, result.output
         first.close.assert_called_once()
         second.close.assert_called_once()
+
+
+class TestChatAgentSelection:
+    """Which agent ``jarvis chat`` runs, and whether ``-a ""`` is honoured."""
+
+    def _invoke(self, config, engine, *extra):
+        with (
+            patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
+            patch("openjarvis.intelligence.register_builtin_models"),
+            patch("openjarvis.cli.ask._get_memory_backend", return_value=None),
+            patch(
+                "openjarvis.cli._model_switch.tty_wants_model_picker",
+                return_value=False,
+            ),
+            patch(
+                "openjarvis.cli._runtime_panel.tty_wants_runtime_panel",
+                return_value=False,
+            ),
+        ):
+            return CliRunner().invoke(
+                chat,
+                [*extra, "--model", "test-model"],
+                input="hello\n/quit\n",
+            )
+
+    def test_omitted_agent_uses_the_configured_default(self):
+        engine = MagicMock()
+        engine.engine_id = "mock"
+        engine.generate.return_value = {"content": "engine fallback"}
+
+        class _DefaultChatAgent(BaseAgent):
+            agent_id = "default_chat_agent"
+
+            def run(self, input, context: AgentContext | None = None, **kwargs):
+                return AgentResult(content="default agent ok", turns=1)
+
+        AgentRegistry.register_value("default_chat_agent", _DefaultChatAgent)
+        config = JarvisConfig()
+        config.intelligence.default_model = "test-model"
+        config.agent.default_agent = "default_chat_agent"
+
+        result = self._invoke(config, engine)
+
+        assert result.exit_code == 0, result.output
+        assert "default agent ok" in result.output
+        engine.generate.assert_not_called()
+
+    def test_empty_agent_flag_forces_direct_engine(self):
+        # ``-a ""`` means "no agent", even when a default agent is configured.
+        engine = MagicMock()
+        engine.engine_id = "mock"
+        engine.generate.return_value = {"content": "engine fallback"}
+
+        class _DefaultChatAgent2(BaseAgent):
+            agent_id = "default_chat_agent_2"
+
+            def run(self, input, context: AgentContext | None = None, **kwargs):
+                return AgentResult(content="default agent ok", turns=1)
+
+        AgentRegistry.register_value("default_chat_agent_2", _DefaultChatAgent2)
+        config = JarvisConfig()
+        config.intelligence.default_model = "test-model"
+        config.agent.default_agent = "default_chat_agent_2"
+
+        result = self._invoke(config, engine, "--agent", "")
+
+        assert result.exit_code == 0, result.output
+        assert "engine fallback" in result.output
+        assert "default agent ok" not in result.output
+
+
+class TestChatModelHonesty:
+    def test_explicit_model_is_forwarded_and_effective_model_is_displayed(self):
+        captured = {}
+
+        class _HonestChatAgent:
+            accepts_tools = False
+
+            def __init__(
+                self, engine, model, *, explicit_model: bool = False, **kwargs
+            ):
+                captured["model"] = model
+                captured["explicit_model"] = explicit_model
+                self.effective_model = "qwen3.5:2b"
+
+            def run(self, input, context=None, **kwargs):
+                return AgentResult(content="ok", turns=1)
+
+        AgentRegistry.register_value("honest_chat_agent", _HonestChatAgent)
+        engine = MagicMock()
+        engine.engine_id = "mock"
+        engine.generate.return_value = {"content": "unused"}
+        config = JarvisConfig()
+        config.intelligence.default_model = "qwen3.5:2b"
+        config.agent.default_agent = "honest_chat_agent"
+
+        with (
+            patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
+            patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
+            patch("openjarvis.intelligence.register_builtin_models"),
+            patch("openjarvis.cli.ask._get_memory_backend", return_value=None),
+            patch(
+                "openjarvis.cli._model_switch.tty_wants_model_picker",
+                return_value=False,
+            ),
+            patch(
+                "openjarvis.cli._runtime_panel.tty_wants_runtime_panel",
+                return_value=False,
+            ),
+        ):
+            result = CliRunner().invoke(
+                chat,
+                ["--model", "qwen3.5:4b"],
+                input="hello\n/model\n/quit\n",
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["model"] == "qwen3.5:4b"
+        assert captured["explicit_model"] is True
+        output = result.output
+        assert "Requested: qwen3.5:4b" in output
+        assert "Configured: qwen3.5:2b" in output
+        assert "Effective: qwen3.5:2b" in output
+        assert "Effective model: qwen3.5:2b" in output
+
+
+def test_chat_voice_defaults_hf_hub_offline_for_cached_models(monkeypatch) -> None:
+    import os
+
+    seen: list[str | None] = []
+
+    class _FakeVoiceSession:
+        def __init__(self, config=None):
+            seen.append(os.environ.get("HF_HUB_OFFLINE"))
+
+        def warm_up(self):
+            pass
+
+        def diagnostics(self):
+            return {}
+
+    engine = MagicMock()
+    engine.engine_id = "mock"
+    config = JarvisConfig()
+    config.intelligence.default_model = "test-model"
+
+    monkeypatch.setattr("openjarvis.cli.chat_cmd.VoiceSession", _FakeVoiceSession)
+    with (
+        patch("openjarvis.cli.chat_cmd.load_config", return_value=config),
+        patch("openjarvis.engine.resolve_engine", return_value=("mock", engine)),
+        patch("openjarvis.intelligence.register_builtin_models"),
+        patch(
+            "openjarvis.cli._model_switch.tty_wants_model_picker",
+            return_value=False,
+        ),
+        patch(
+            "openjarvis.cli._runtime_panel.tty_wants_runtime_panel",
+            return_value=False,
+        ),
+    ):
+        monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+        first = CliRunner().invoke(
+            chat, ["--voice", "--model", "test-model"], input="/quit\n"
+        )
+        assert first.exit_code == 0, first.output
+        assert seen == ["1"]
+
+        # An explicit override (for a first-time download) is preserved.
+        monkeypatch.setenv("HF_HUB_OFFLINE", "0")
+        second = CliRunner().invoke(
+            chat, ["--voice", "--model", "test-model"], input="/quit\n"
+        )
+        assert second.exit_code == 0, second.output
+        assert seen == ["1", "0"]

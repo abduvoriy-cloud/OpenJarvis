@@ -14,6 +14,7 @@ from openjarvis.security.data_boundary_audit import (
     CHANNEL_SECRET_ENV_VARS,
     CLOUD_MEDIA_TOOLS,
     CONNECTOR_NETWORK_TOOLS,
+    DESKTOP_TOOLS,
     EXTERNAL_TOOL_SURFACES,
     GENERIC_CREDENTIAL_ENV_VARS,
     GENERIC_NETWORK_TOOLS,
@@ -34,6 +35,24 @@ EXPECTED_BROWSER_TOOLS = {
     "browser_type",
     "browser_screenshot",
     "browser_extract",
+    "browser_open",
+    "browser_read",
+    "browser_search",
+    "browser_fill",
+    "browser_status",
+}
+
+EXPECTED_DESKTOP_TOOLS = {
+    "desktop_activate",
+    "desktop_capture",
+    "desktop_click",
+    "desktop_context",
+    "desktop_move",
+    "desktop_screen",
+    "desktop_scroll",
+    "desktop_status",
+    "desktop_type",
+    "desktop_understand",
 }
 
 EXPECTED_GENERIC_NETWORK_TOOLS = {"http_request"}
@@ -82,6 +101,10 @@ EXPECTED_LOCAL_ACCESS_TOOLS = {
     "kg_add_relation",
     "kg_query",
     "kg_neighbors",
+    "workspace_list",
+    "workspace_search",
+    "workspace_read",
+    "workspace_analyze",
 }
 
 # Built-in tools with no independent data-boundary surface beyond existing
@@ -107,6 +130,7 @@ CLASSIFIED_TOOLS = (
     | CLOUD_MEDIA_TOOLS
     | KNOWLEDGE_ENGINE_TOOLS
     | LOCAL_ACCESS_TOOLS
+    | DESKTOP_TOOLS
 )
 
 
@@ -752,6 +776,7 @@ def test_default_channel_value_is_always_redacted(tmp_path):
 
 def test_required_registered_tool_names_are_classified():
     assert EXPECTED_BROWSER_TOOLS <= BROWSER_TOOLS
+    assert EXPECTED_DESKTOP_TOOLS <= DESKTOP_TOOLS
     assert EXPECTED_LOCAL_ACCESS_TOOLS <= LOCAL_ACCESS_TOOLS
     assert EXPECTED_GENERIC_NETWORK_TOOLS <= GENERIC_NETWORK_TOOLS
     assert EXPECTED_WEATHER_TOOLS <= WEATHER_TOOLS
@@ -769,6 +794,11 @@ def test_required_registered_tool_names_are_classified():
         | EXPECTED_KNOWLEDGE_ENGINE_TOOLS
     ) <= OUTBOUND_TOOL_SURFACES
     assert EXPECTED_KNOWLEDGE_ENGINE_TOOLS <= EXTERNAL_TOOL_SURFACES
+    # Desktop tools observe/control the local screen; they are not an egress
+    # surface and must not be double-counted as local file/shell access.
+    assert not (DESKTOP_TOOLS & EXTERNAL_TOOL_SURFACES)
+    assert not (EXPECTED_DESKTOP_TOOLS & OUTBOUND_TOOL_SURFACES)
+    assert not (DESKTOP_TOOLS & LOCAL_ACCESS_TOOLS)
 
 
 @pytest.mark.parametrize(
@@ -1050,6 +1080,39 @@ def test_registered_local_sensitive_tools_are_detected(tmp_path, tool_name):
     findings = {finding.id: finding for finding in report.findings}
     assert findings["local-access-tools-configured"].status == "info"
     assert tool_name in findings["local-access-tools-configured"].evidence
+
+
+@pytest.mark.parametrize("tool_name", sorted(EXPECTED_DESKTOP_TOOLS))
+def test_required_desktop_tools_are_detected(tmp_path, tool_name):
+    config = _low_noise_config()
+    config.tools.enabled = tool_name
+
+    report = build_data_boundary_report(config, tmp_path)
+
+    findings = {finding.id: finding for finding in report.findings}
+    finding = findings["desktop-tool-configured"]
+    assert finding.status == "info"
+    assert tool_name in finding.evidence
+    assert "local-access-tools-configured" not in findings
+    assert "browser-tool-configured" not in findings
+
+
+@pytest.mark.parametrize("tool_name", sorted(DESKTOP_TOOLS))
+def test_registered_desktop_tools_are_detected(tmp_path, tool_name):
+    config = _low_noise_config()
+    config.tools.enabled = tool_name
+
+    report = build_data_boundary_report(config, tmp_path)
+
+    findings = {finding.id: finding for finding in report.findings}
+    assert findings["desktop-tool-configured"].status == "info"
+    assert tool_name in findings["desktop-tool-configured"].evidence
+
+
+def test_desktop_resolver_tools_are_all_classified():
+    from openjarvis.agents.tool_resolver import DESKTOP_SUB_TOOLS
+
+    assert set(DESKTOP_SUB_TOOLS) <= DESKTOP_TOOLS
 
 
 @pytest.mark.parametrize("tool_name", sorted(GENERIC_NETWORK_TOOLS))

@@ -228,6 +228,89 @@ class CapabilityPolicy:
         path.write_text(json.dumps({"agents": agents}, indent=2))
 
 
+# Capabilities that only observe data. A tool whose entire declared reach stays
+# inside this set is a "read"; anything else - or any tool with an explicit
+# confirmation gate - is "consequential". Unknown capability strings are
+# treated as consequential so a typo cannot silently downgrade risk.
+READ_ONLY_CAPABILITIES: frozenset[str] = frozenset(
+    {
+        Capability.FILE_READ.value,
+        Capability.MEMORY_READ.value,
+        Capability.NETWORK_FETCH.value,
+    }
+)
+
+
+def capability_values(capabilities: Any) -> List[str]:
+    """Return sorted, unique string values for a capability collection."""
+    values: List[str] = []
+    for capability in capabilities or ():
+        value = getattr(capability, "value", capability)
+        if isinstance(value, str) and value:
+            values.append(value)
+    return sorted(set(values))
+
+
+def tool_risk_level(
+    capabilities: Any,
+    requires_confirmation: bool = False,
+) -> str:
+    """Classify a tool's risk from its declared reach and approval requirement.
+
+    ``read`` is reserved for tools that ask for no capability outside
+    :data:`READ_ONLY_CAPABILITIES` and do not demand confirmation. Everything
+    else is ``consequential``. The caller supplies the same capability floor
+    that the executor enforces, so this label cannot drift from the gate.
+    """
+    if requires_confirmation:
+        return "consequential"
+    values = capability_values(capabilities)
+    if any(value not in READ_ONLY_CAPABILITIES for value in values):
+        return "consequential"
+    return "read"
+
+
+# Capabilities for advertised picker surfaces that do not have a ToolSpec of
+# their own: the browser/desktop aggregate entries and channel adapters. The
+# 59 direct tool entries are covered by ``DEFAULT_TOOL_CAPABILITIES``. Channel
+# adapters are outbound messaging surfaces; browser aggregates fetch/automate
+# web pages; desktop aggregates control the local machine.
+ADVERTISED_SURFACE_CAPABILITIES: Dict[str, List[str]] = {
+    "bluebubbles": [Capability.CHANNEL_SEND],
+    "browser": [Capability.NETWORK_FETCH],
+    "desktop": [Capability.SYSTEM_ADMIN],
+    "discord": [Capability.CHANNEL_SEND],
+    "email": [Capability.CHANNEL_SEND],
+    "feishu": [Capability.CHANNEL_SEND],
+    "gmail": [Capability.CHANNEL_SEND],
+    "google_chat": [Capability.CHANNEL_SEND],
+    "irc": [Capability.CHANNEL_SEND],
+    "line": [Capability.CHANNEL_SEND],
+    "mastodon": [Capability.CHANNEL_SEND],
+    "matrix": [Capability.CHANNEL_SEND],
+    "mattermost": [Capability.CHANNEL_SEND],
+    "messenger": [Capability.CHANNEL_SEND],
+    "nostr": [Capability.CHANNEL_SEND],
+    "reddit": [Capability.CHANNEL_SEND],
+    "rocketchat": [Capability.CHANNEL_SEND],
+    "sendblue": [Capability.CHANNEL_SEND],
+    "signal": [Capability.CHANNEL_SEND],
+    "slack": [Capability.CHANNEL_SEND],
+    "teams": [Capability.CHANNEL_SEND],
+    "telegram": [Capability.CHANNEL_SEND],
+    "twilio": [Capability.CHANNEL_SEND],
+    "twitch": [Capability.CHANNEL_SEND],
+    "twitter": [Capability.CHANNEL_SEND],
+    "viber": [Capability.CHANNEL_SEND],
+    "webchat": [Capability.CHANNEL_SEND],
+    "webhook": [Capability.CHANNEL_SEND],
+    "whatsapp": [Capability.CHANNEL_SEND],
+    "whatsapp_baileys": [Capability.CHANNEL_SEND],
+    "xmpp": [Capability.CHANNEL_SEND],
+    "zulip": [Capability.CHANNEL_SEND],
+}
+
+
 # Canonical capability requirements for every in-tree tool.  This table is a
 # security floor: ToolSpec declarations may add requirements, but they may not
 # weaken these.  Keep explicitly-safe tools in the table with an empty list so
@@ -242,8 +325,13 @@ DEFAULT_TOOL_CAPABILITIES: Dict[str, List[str]] = {
     "browser_axtree": [Capability.NETWORK_FETCH],
     "browser_click": [Capability.NETWORK_FETCH],
     "browser_extract": [Capability.NETWORK_FETCH],
+    "browser_fill": [Capability.NETWORK_FETCH],
     "browser_navigate": [Capability.NETWORK_FETCH],
+    "browser_open": [Capability.NETWORK_FETCH],
+    "browser_read": [Capability.NETWORK_FETCH],
     "browser_screenshot": [Capability.NETWORK_FETCH],
+    "browser_search": [Capability.NETWORK_FETCH],
+    "browser_status": [Capability.NETWORK_FETCH],
     "browser_type": [Capability.NETWORK_FETCH],
     "calculator": [],
     "calendar_search": [Capability.FILE_READ],
@@ -256,6 +344,17 @@ DEFAULT_TOOL_CAPABILITIES: Dict[str, List[str]] = {
     "code_interpreter": [Capability.CODE_EXECUTE],
     "code_interpreter_docker": [Capability.CODE_EXECUTE],
     "db_query": [Capability.CODE_EXECUTE],
+    "desktop_activate": [Capability.SYSTEM_ADMIN],
+    "desktop_capture": [Capability.SYSTEM_ADMIN],
+    "desktop_click": [Capability.SYSTEM_ADMIN],
+    "desktop_context": [Capability.SYSTEM_ADMIN],
+    "desktop_move": [Capability.SYSTEM_ADMIN],
+    "desktop_open_app": [Capability.SYSTEM_ADMIN],
+    "desktop_screen": [Capability.SYSTEM_ADMIN],
+    "desktop_scroll": [Capability.SYSTEM_ADMIN],
+    "desktop_status": [Capability.SYSTEM_ADMIN],
+    "desktop_type": [Capability.SYSTEM_ADMIN],
+    "desktop_understand": [Capability.SYSTEM_ADMIN],
     "digest_collect": [Capability.MEMORY_READ, Capability.NETWORK_FETCH],
     "docker_shell_exec": [Capability.CODE_EXECUTE],
     "execute_pending_actions": [
@@ -292,6 +391,11 @@ DEFAULT_TOOL_CAPABILITIES: Dict[str, List[str]] = {
     "queue_action": [Capability.MEMORY_WRITE],
     "record_decision": [Capability.SYSTEM_ADMIN, Capability.MEMORY_WRITE],
     "repl": [Capability.CODE_EXECUTE],
+    # Reminders are one-shot scheduled tasks in the local scheduler DB.
+    "reminder_cancel": [Capability.SCHEDULE_CREATE],
+    "reminder_create": [Capability.SCHEDULE_CREATE],
+    "reminder_due": [Capability.SCHEDULE_CREATE],
+    "reminder_list": [Capability.SCHEDULE_CREATE],
     "resume_scheduled_task": [Capability.SCHEDULE_CREATE],
     "retrieval": [Capability.MEMORY_READ],
     "scan_chunks": [Capability.MEMORY_READ],
@@ -301,7 +405,12 @@ DEFAULT_TOOL_CAPABILITIES: Dict[str, List[str]] = {
     "text_to_speech": [Capability.NETWORK_FETCH, Capability.FILE_WRITE],
     "think": [],
     "user_profile_manage": [Capability.FILE_READ, Capability.FILE_WRITE],
+    "vision_screen": [Capability.SYSTEM_ADMIN],
     "web_search": [Capability.NETWORK_FETCH],
+    "workspace_analyze": [Capability.FILE_READ],
+    "workspace_list": [Capability.FILE_READ],
+    "workspace_read": [Capability.FILE_READ],
+    "workspace_search": [Capability.FILE_READ],
 }
 
 _SAFE_BUILTIN_PROVENANCE = {
@@ -361,10 +470,14 @@ def canonical_tool_capabilities(tool: Any) -> List[str]:
 
 
 __all__ = [
+    "ADVERTISED_SURFACE_CAPABILITIES",
     "AgentPolicy",
     "Capability",
     "CapabilityGrant",
     "CapabilityPolicy",
+    "READ_ONLY_CAPABILITIES",
     "canonical_tool_capabilities",
+    "capability_values",
     "DEFAULT_TOOL_CAPABILITIES",
+    "tool_risk_level",
 ]

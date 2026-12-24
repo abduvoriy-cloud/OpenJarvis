@@ -56,7 +56,7 @@ class TestJarvisInit:
 class TestJarvisAsk:
     def test_ask_returns_string(self):
         engine = _make_engine("The answer is 42.")
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             result = j.ask("What is the answer?")
             assert result == "The answer is 42."
@@ -64,7 +64,7 @@ class TestJarvisAsk:
 
     def test_ask_with_model_override(self):
         engine = _make_engine()
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig())
             j.ask("Hello", model="custom-model")
             # Verify engine.generate was called with the custom model
@@ -89,7 +89,7 @@ class TestJarvisAsk:
 
         AgentRegistry.register_value("mock-agent", MockAgent)
 
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             result = j.ask("Hello", agent="mock-agent")
             assert result == "Agent response"
@@ -103,7 +103,7 @@ class TestJarvisAsk:
         engine = _make_engine("simple secured response")
         AgentRegistry.register_value("simple", SimpleAgent)
         with (
-            patch("openjarvis.sdk.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)),
             patch(
                 "openjarvis.security.setup_security",
                 return_value=SecurityContext(
@@ -148,7 +148,7 @@ class TestJarvisAsk:
         AgentRegistry.register_value("direct-sdk", _DirectSDKAgent)
 
         with (
-            patch("openjarvis.sdk.get_engine", return_value=("mock", engine)),
+            patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)),
             patch(
                 "openjarvis.security.setup_security",
                 return_value=SecurityContext(
@@ -182,7 +182,7 @@ class TestJarvisAsk:
             AgentRegistry.register_value("simple", SimpleAgent)
 
         engine = _make_engine()
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=cfg, model="test-model")
             j.ask("Hello", agent="simple")
             messages = engine.generate.call_args.args[0]
@@ -190,7 +190,7 @@ class TestJarvisAsk:
             j.close()
 
     def test_ask_no_engine_raises(self):
-        with patch("openjarvis.sdk.get_engine", return_value=None):
+        with patch("openjarvis.sdk.resolve_engine", return_value=None):
             j = Jarvis(config=JarvisConfig())
             with pytest.raises(RuntimeError, match="No inference engine"):
                 j.ask("Hello")
@@ -198,7 +198,7 @@ class TestJarvisAsk:
 
     def test_ask_full_returns_dict(self):
         engine = _make_engine("Full response")
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             result = j.ask_full("Hello")
             assert isinstance(result, dict)
@@ -211,7 +211,7 @@ class TestJarvisAsk:
 class TestJarvisModels:
     def test_list_models(self):
         engine = _make_engine()
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig())
             models = j.list_models()
             assert models == ["test-model"]
@@ -320,7 +320,7 @@ class TestJarvisStreaming:
 
         engine.stream = mock_stream
 
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             tokens = []
             async for token in j.ask_stream("Hi"):
@@ -338,7 +338,7 @@ class TestJarvisStreaming:
 
         engine.stream = mock_stream
 
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig(), model="test-model")
             chunks = []
             async for chunk in j.ask_full_stream("Hi"):
@@ -369,7 +369,7 @@ class TestJarvisStreaming:
 
         engine.stream = mock_stream
 
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig())
             tokens = []
             async for token in j.ask_stream("Hi", model="custom-model"):
@@ -387,7 +387,7 @@ class TestJarvisLifecycle:
         cfg = JarvisConfig()
         cfg.security.enabled = security_enabled
         engine = _make_engine()
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=cfg)
             try:
                 assert j.list_models() == ["test-model"]
@@ -403,7 +403,7 @@ class TestJarvisLifecycle:
 
     def test_context_manager_closes_initialized_engine(self) -> None:
         engine = _make_engine()
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             with Jarvis(config=JarvisConfig()) as j:
                 j.list_models()
             engine.close.assert_called_once()
@@ -411,7 +411,7 @@ class TestJarvisLifecycle:
     def test_engine_close_failure_clears_reference(self) -> None:
         engine = _make_engine()
         engine.close.side_effect = RuntimeError("cleanup failed")
-        with patch("openjarvis.sdk.get_engine", return_value=("mock", engine)):
+        with patch("openjarvis.sdk.resolve_engine", return_value=("mock", engine)):
             j = Jarvis(config=JarvisConfig())
             try:
                 j.list_models()

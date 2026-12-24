@@ -20,6 +20,11 @@ EXPECTED_TOOLS = {
     "llm",
     # file_read.py
     "file_read",
+    # workspace_*.py
+    "workspace_list",
+    "workspace_search",
+    "workspace_read",
+    "workspace_analyze",
     # file_write.py
     "file_write",
     # web_search.py
@@ -96,6 +101,23 @@ EXPECTED_TOOLS = {
     "browser_extract",
     # browser_axtree.py
     "browser_axtree",
+    # browser_intelligence.py
+    "browser_open",
+    "browser_read",
+    "browser_search",
+    "browser_fill",
+    "browser_status",
+    # desktop.py
+    "desktop_capture",
+    "desktop_screen",
+    "desktop_understand",
+    "desktop_context",
+    "desktop_click",
+    "desktop_type",
+    "desktop_scroll",
+    "desktop_move",
+    "desktop_activate",
+    "desktop_status",
     # proactive_tools.py
     "check_permission",
     "queue_action",
@@ -106,26 +128,20 @@ EXPECTED_TOOLS = {
 
 
 def _reload_tool_modules() -> None:
-    """Reload all openjarvis.tools.* submodules to re-trigger @register decorators.
+    """Re-trigger @ToolRegistry.register decorators without changing class identity.
 
     The autouse ``_clean_registries`` fixture clears all registries before each
-    test.  A plain ``import openjarvis.tools`` won't re-register because the
-    submodules are already cached in ``sys.modules``.  We ensure the package is
-    imported, then reload the individual submodules so their class-level
-    ``@ToolRegistry.register`` decorators execute again.
+    test. A plain ``import openjarvis.tools`` won't re-register because the
+    submodules are already cached in ``sys.modules``. Reloading only the modules
+    that define registrations repopulates the registry while the shared helper
+    keeps the existing class objects, so modules that imported them earlier keep
+    their ``isinstance`` / exception identity.
     """
     import openjarvis.tools  # noqa: F401
 
-    for mod_name in list(sys.modules):
-        if (
-            mod_name.startswith("openjarvis.tools.")
-            and not mod_name.endswith("_stubs")
-            and not mod_name.endswith("agent_tools")
-        ):
-            try:
-                importlib.reload(sys.modules[mod_name])
-            except Exception:
-                pass
+    from tests.cli._registry_reload import reload_registers
+
+    reload_registers("openjarvis.tools.")
 
 
 def test_all_builtin_tools_registered():

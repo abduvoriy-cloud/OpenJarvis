@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import subprocess
@@ -84,6 +85,70 @@ class TestDaemonCommands:
         assert result.exit_code == 0
         assert "running" in result.output
         assert "9999" in result.output
+
+    def _status_reads(self, *, supervisor_status: str = "unknown"):
+        from openjarvis.observability.runtime_status import RuntimeStatusRead
+
+        def _read(component: str, status: str, reason: str = ""):
+            return RuntimeStatusRead(
+                component=component,
+                available=status != "unknown",
+                status=status,
+                detail=f"{component} {status}",
+                source="runtime_status",
+                details={},
+                reason=reason,
+            )
+
+        return {
+            "supervisor": _read("supervisor", supervisor_status),
+            "recovery": _read("recovery", "unknown", "no_publisher"),
+            "model_runtime": _read("model_runtime", supervisor_status),
+        }
+
+    def test_status_json_reports_daemon_and_component_truth(self) -> None:
+        """``status --json`` exposes components read-only without inventing health."""
+        with (
+            patch("openjarvis.cli.daemon_cmd._read_pid", return_value=None),
+            patch(
+                "openjarvis.observability.runtime_status.read_all_runtime_status",
+                return_value=self._status_reads(),
+            ),
+        ):
+            result = CliRunner().invoke(cli, ["status", "--json"])
+        assert result.exit_code == 0, result.output
+        payload = json.loads(result.stdout)
+        assert payload["kind"] == "jarvis_status"
+        assert payload["readonly"] is True
+        assert payload["daemon"]["state"] == "not_running"
+        components = {item["component_id"]: item for item in payload["components"]}
+        assert set(components) == {"supervisor", "recovery", "model_runtime"}
+        assert components["recovery"]["reason"] == "no_publisher"
+        assert payload["overall_status"] == "unverified"
+
+    def test_status_json_starting_daemon_never_fabricates_healthy(self) -> None:
+        """Published operational components still cannot hide recovery being unknown."""
+        with (
+            patch("openjarvis.cli.daemon_cmd._read_pid", return_value=9999),
+            patch(
+                "openjarvis.cli.daemon_cmd._read_state",
+                return_value={"pid": 9999, "ready": False},
+            ),
+            patch(
+                "openjarvis.observability.runtime_status.read_all_runtime_status",
+                return_value=self._status_reads(supervisor_status="operational"),
+            ),
+        ):
+            result = CliRunner().invoke(cli, ["status", "--json"])
+        assert result.exit_code == 0, result.output
+        payload = json.loads(result.stdout)
+        assert payload["daemon"]["state"] == "starting"
+        assert payload["daemon"]["ready"] is False
+        components = {item["component_id"]: item for item in payload["components"]}
+        assert components["supervisor"]["status"] == "operational"
+        assert components["model_runtime"]["status"] == "operational"
+        assert components["recovery"]["status"] == "unknown"
+        assert payload["overall_status"] == "unverified"
 
     def test_start_already_running(self) -> None:
         """``jarvis start`` exits with error when a server is already running."""
@@ -383,15 +448,25 @@ finally:
     actual_pid = None
     try:
         daemon_cmd._write_pid(proc.pid, "127.0.0.1", 0, ready=False, launch_token=token)
-        deadline = time.monotonic() + 15.0
+        # 15 s was too tight under ``-n auto``: the child has to start a fresh
+        # interpreter and import the CLI, which on a saturated host can take
+        # longer. The loop exits as soon as the child is ready, so a larger
+        # ceiling costs nothing in the normal case.
+        deadline = time.monotonic() + 120.0
         while time.monotonic() < deadline:
             if child_pid_file.exists():
                 actual_pid = int(child_pid_file.read_text())
             if ready_file.exists():
                 break
+            if proc.poll() is not None:
+                # Failing fast keeps a crashed child from burning the whole
+                # deadline before its traceback is shown.
+                break
             time.sleep(0.05)
 
-        assert ready_file.exists(), log_file.read_text()
+        assert ready_file.exists(), (
+            f"child never became ready (exit={proc.poll()}):\n{log_file.read_text()}"
+        )
         assert actual_pid is not None
         assert daemon_cmd._read_pid_file() == actual_pid
         assert daemon_cmd._read_state()["pid"] == actual_pid

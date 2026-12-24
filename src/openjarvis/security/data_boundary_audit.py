@@ -84,6 +84,26 @@ API_KEY_ENV_VARS = {
     "FIRECRAWL_API_KEY": ("Firecrawl web search", {"firecrawl", "web_search"}),
 }
 
+#: Credentials that make at least one cloud inference engine report healthy.
+#:
+#: ``CloudInferenceEngine.health()`` is true as soon as *any* provider client is
+#: constructed, which happens because the key exists in the environment. The
+#: engine selector treats such an engine as a valid fallback, so a local-only
+#: configuration with one of these variables set can still send a prompt to a
+#: paid provider when the local engine is not running.
+CLOUD_INFERENCE_CREDENTIAL_ENV = {
+    "ANTHROPIC_API_KEY": "Anthropic",
+    "ATLASCLOUD_API_KEY": "AtlasCloud",
+    "DEEPSEEK_API_KEY": "DeepSeek",
+    "GEMINI_API_KEY": "Google/Gemini",
+    "GOOGLE_API_KEY": "Google/Gemini",
+    "MINIMAX_API_KEY": "MiniMax",
+    "NIM_API_KEY": "NVIDIA NIM",
+    "OPENAI_API_KEY": "OpenAI",
+    "OPENAI_CODEX_API_KEY": "OpenAI Codex",
+    "OPENROUTER_API_KEY": "OpenRouter",
+}
+
 CHANNEL_SECRET_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("channel.telegram.bot_token", "Telegram bot token", "Telegram"),
     ("channel.discord.bot_token", "Discord bot token", "Discord"),
@@ -220,12 +240,31 @@ BROWSER_TOOLS = {
     "browser_axtree",
     "browser_click",
     "browser_extract",
+    "browser_fill",
     "browser_navigate",
     "browser_open",
+    "browser_read",
     "browser_screenshot",
     "browser_search",
+    "browser_status",
     "browser_type",
     "web_browser",
+}
+# Desktop screen access: local-only observation and pointer/keyboard control.
+# Kept out of EXTERNAL_TOOL_SURFACES (no network egress of its own) and out of
+# LOCAL_ACCESS_TOOLS (it reads the screen, not files or shell output).
+DESKTOP_TOOLS = {
+    "desktop_activate",
+    "desktop_capture",
+    "desktop_click",
+    "desktop_context",
+    "desktop_move",
+    "desktop_open_app",
+    "desktop_screen",
+    "desktop_scroll",
+    "desktop_status",
+    "desktop_type",
+    "desktop_understand",
 }
 GENERIC_NETWORK_TOOLS = {"http_request"}
 WEATHER_TOOLS = {"get_weather"}
@@ -290,6 +329,10 @@ LOCAL_ACCESS_TOOLS = {
     "shell_exec",
     "skill_manage",
     "user_profile_manage",
+    "workspace_analyze",
+    "workspace_list",
+    "workspace_read",
+    "workspace_search",
 }
 
 
@@ -1095,7 +1138,13 @@ def _audit_tool_surfaces(config: Any, builder: _FindingBuilder) -> None:
         if "image_generate" in cloud_media:
             path_parts.append("image prompt -> external media provider")
         if "audio_transcribe" in cloud_media:
-            path_parts.append("local audio file -> external media provider")
+            # The tool can use an on-device backend (`provider="local"`). Naming
+            # that here keeps the warning from reading as "audio always leaves
+            # the machine": it leaves only when the cloud provider is used.
+            path_parts.append(
+                "local audio file -> external media provider "
+                "(unless provider='local' is used for on-device transcription)"
+            )
         if "text_to_speech" in cloud_media:
             path_parts.append("text content -> external text-to-speech provider")
         builder.add(
@@ -1124,6 +1173,21 @@ def _audit_tool_surfaces(config: Any, builder: _FindingBuilder) -> None:
             recommendation=(
                 "Review tool permissions and prompts before giving the agent access "
                 "to sensitive local files or command output."
+            ),
+        )
+
+    desktop_tools = tools & DESKTOP_TOOLS
+    if desktop_tools:
+        builder.add(
+            finding_id="desktop-tool-configured",
+            status="info",
+            title="Desktop screen and interaction tools are configured",
+            potential_data_path="visible screen content -> agent context",
+            evidence=f"configured tool(s) = {_format_tools(desktop_tools)}",
+            recommendation=(
+                "Desktop tools are opt-in and act only on explicit request. "
+                "Review [tools.desktop] bounds and prompts; screenshots are "
+                "held in memory and audit previews are metadata-only."
             ),
         )
 

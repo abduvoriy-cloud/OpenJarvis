@@ -24,6 +24,8 @@ class TextToSpeechTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="text_to_speech",
+            required_capabilities=["file:write",
+"network:fetch"],
             description=(
                 "Convert text to spoken audio. Returns the file path to the "
                 "generated audio file."

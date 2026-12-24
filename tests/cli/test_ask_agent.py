@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 from dataclasses import dataclass
 from unittest.mock import MagicMock, patch
 
@@ -11,10 +12,54 @@ from click.testing import CliRunner
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, ToolUsingAgent
 from openjarvis.cli import cli
-from openjarvis.core.types import Role, StepType, ToolCall, ToolResult
+from openjarvis.core.types import (
+    Role,
+    StepType,
+    ToolCall,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 _ask_mod = importlib.import_module("openjarvis.cli.ask")
+
+_receipt_seq = 0
+# Unique per module: receipts bind to an executor instance, and a shared fixed
+# id would collide with other test modules' invocation counters, which the
+# replay guard then (correctly) rejects.
+_receipt_executor = "test-executor-cli-ask"
+
+
+def _issued_receipt(result, *, status, verifier, evidence):
+    """Mint a receipt as a trusted verifier would, for propagation tests.
+
+    ``--json`` output is what this module asserts about, and a receipt cannot
+    otherwise exist without a real filesystem write.
+    """
+    global _receipt_seq
+    from openjarvis.core.verification import (
+        _RECEIPT_ISSUER_CAPABILITY,
+        _issue_verification_receipt,
+    )
+
+    _receipt_seq += 1
+    receipt = _issue_verification_receipt(
+        _capability=_RECEIPT_ISSUER_CAPABILITY,
+        executor_instance=_receipt_executor,
+        invocation_id=f"{_receipt_seq:016x}",
+        tool_name=result.tool_name,
+        tool_call_id="test-call",
+        verification=VerificationResult(
+            status=status,
+            verifier=verifier,
+            evidence=evidence,
+        ),
+        trusted_verifier_id=verifier,
+        execution_success=result.success,
+    )
+    assert receipt is not None, "test setup failed to mint a receipt"
+    return receipt
 
 
 def _mock_engine(content="Hello from engine"):
@@ -34,11 +79,13 @@ def _mock_engine(content="Hello from engine"):
 
 def _register_agents():
     """Re-register agents after registry clear."""
+    from openjarvis.agents.jarvis import JarvisAgent
     from openjarvis.agents.orchestrator import OrchestratorAgent
     from openjarvis.agents.simple import SimpleAgent
     from openjarvis.core.registry import AgentRegistry
 
     for name, cls in [
+        ("jarvis", JarvisAgent),
         ("simple", SimpleAgent),
         ("orchestrator", OrchestratorAgent),
     ]:
@@ -121,7 +168,7 @@ def agent_setup():
 
     with (
         patch.object(_ask_mod, "load_config", return_value=config),
-        patch.object(_ask_mod, "get_engine", return_value=("mock", engine)),
+        patch.object(_ask_mod, "resolve_engine", return_value=("mock", engine)),
         patch.object(_ask_mod, "discover_engines", return_value=[("mock", engine)]),
         patch.object(
             _ask_mod,
@@ -147,7 +194,7 @@ def mock_setup():
     _register_tools()
     with (
         patch.object(_ask_mod, "load_config") as mock_cfg,
-        patch.object(_ask_mod, "get_engine") as mock_ge,
+        patch.object(_ask_mod, "resolve_engine") as mock_ge,
         patch.object(_ask_mod, "discover_engines") as mock_de,
         patch.object(_ask_mod, "discover_models") as mock_dm,
         patch.object(_ask_mod, "register_builtin_models"),
@@ -185,6 +232,29 @@ class TestAskAgentOption:
         )
         assert result.exit_code == 0
 
+    def test_explicit_m_is_forwarded_as_explicit_model(
+        self, runner, mock_setup, monkeypatch
+    ):
+        seen = {}
+
+        def fake_run_agent(*args, **kwargs):
+            seen.clear()
+            seen.update(kwargs)
+            return AgentResult(content="ok", turns=1)
+
+        monkeypatch.setattr(_ask_mod, "_run_agent", fake_run_agent)
+
+        explicit = runner.invoke(
+            cli,
+            ["ask", "--agent", "simple", "-m", "qwen3.5:4b", "Hi"],
+        )
+        assert explicit.exit_code == 0, explicit.output
+        assert seen["explicit_model"] is True
+
+        default = runner.invoke(cli, ["ask", "--agent", "simple", "Hi"])
+        assert default.exit_code == 0, default.output
+        assert seen["explicit_model"] is False
+
     def test_agent_orchestrator_with_tools(self, runner, mock_setup):
         result = runner.invoke(
             cli,
@@ -208,6 +278,147 @@ class TestAskAgentOption:
         assert '"content"' in result.output
         assert '"turns"' in result.output
 
+    def test_agent_json_reports_execution_and_verification_separately(
+        self, runner, mock_setup, monkeypatch
+    ):
+        verified = ToolResult(
+            tool_name="verified",
+            content="done",
+            success=True,
+            verification=VerificationResult(
+                status=VerificationStatus.VERIFIED,
+                verifier="test.read_back",
+                evidence={
+                    "content_read_back_matched": True,
+                    "access_token": 987654321,
+                },
+            ),
+        )
+        # ``--json`` now resolves against executor provenance, so the genuine
+        # case attaches the receipt a real executor would have minted.
+        verified.verification_receipt = _issued_receipt(
+            verified,
+            status=VerificationStatus.VERIFIED,
+            verifier="test.read_back",
+            evidence=verified.verification.evidence,
+        )
+        results = [
+            verified,
+            ToolResult(tool_name="unverified", content="sent", success=True),
+            ToolResult(
+                tool_name="verification_failed",
+                content="write returned",
+                success=True,
+                verification=VerificationResult(
+                    status=VerificationStatus.VERIFICATION_FAILED,
+                    verifier="test.read_back",
+                    evidence={
+                        "content_read_back_matched": False,
+                        "private_key": 123456789,
+                    },
+                ),
+            ),
+            ToolResult(
+                tool_name="execution_failed",
+                content="execution error",
+                success=False,
+                verification=VerificationResult(
+                    status=VerificationStatus.VERIFIED,
+                    verifier="forged.verifier",
+                    evidence={"matched": True},
+                ),
+            ),
+        ]
+        monkeypatch.setattr(
+            _ask_mod,
+            "_run_agent",
+            lambda *args, **kwargs: AgentResult(
+                content="The requested action is complete.",
+                turns=2,
+                tool_results=results,
+            ),
+        )
+
+        result = runner.invoke(
+            cli,
+            ["ask", "--agent", "simple", "--json", "Run it"],
+        )
+
+        assert result.exit_code == 0, result.output
+        payload = json.loads(result.output)
+        assert payload["content"] == "The requested action is complete."
+        assert payload["turns"] == 2
+        assert payload["tool_results"] == [
+            {
+                "tool_name": "verified",
+                "content": "done",
+                "success": True,
+                "verification": {
+                    "status": "verified",
+                    "verifier": "test.read_back",
+                    "evidence": {"content_read_back_matched": True},
+                },
+            },
+            {
+                "tool_name": "unverified",
+                "content": "sent",
+                "success": True,
+                "verification": {
+                    "status": "not_verified",
+                    "verifier": "",
+                    "evidence": {},
+                },
+            },
+            {
+                "tool_name": "verification_failed",
+                "content": "write returned",
+                "success": True,
+                "verification": {
+                    "status": "verification_failed",
+                    "verifier": "test.read_back",
+                    "evidence": {"content_read_back_matched": False},
+                },
+            },
+            {
+                "tool_name": "execution_failed",
+                "content": "execution error",
+                "success": False,
+                "verification": {
+                    "status": "not_verified",
+                    "verifier": "",
+                    "evidence": {},
+                },
+            },
+        ]
+
+    def test_agent_text_marks_tool_outcomes_separately_from_model_text(
+        self, runner, mock_setup, monkeypatch
+    ):
+        monkeypatch.setattr(
+            _ask_mod,
+            "_run_agent",
+            lambda *args, **kwargs: AgentResult(
+                content="I verified the action is complete.",
+                turns=1,
+                tool_results=[
+                    ToolResult(
+                        tool_name="file_write",
+                        content="written",
+                        success=True,
+                    )
+                ],
+            ),
+        )
+
+        result = runner.invoke(cli, ["ask", "--agent", "simple", "Run it"])
+
+        assert result.exit_code == 0, result.output
+        assert "I verified the action is complete." in result.output
+        assert "Tool outcomes (execution / independent verification):" in result.output
+        assert "file_write: execution succeeded; verification not_verified" in (
+            result.output
+        )
+
     def test_unknown_agent(self, runner, mock_setup):
         result = runner.invoke(
             cli,
@@ -218,15 +429,19 @@ class TestAskAgentOption:
     def test_no_agent_flag_falls_back_to_config_default_agent(self, runner, mock_setup):
         """When --agent is omitted, ``config.agent.default_agent`` is used.
 
-        The default ``JarvisConfig`` sets ``default_agent = "simple"``, so
-        ``jarvis ask "..."`` should route through SimpleAgent rather than
-        the direct-to-engine path. Without this fallback, persona settings
-        (``default_system_prompt`` and SOUL.md/MEMORY.md/USER.md) would be
-        silently bypassed.
+        The default ``JarvisConfig`` sets ``default_agent = "jarvis"``, so
+        ``jarvis ask "..."`` goes through the planning agent rather than the
+        direct-to-engine path. Without this fallback the coordinator, whose
+        whole job is planning and evidence, would be unreachable for the most
+        common command.
         """
         result = runner.invoke(cli, ["ask", "Hello"])
-        assert result.exit_code == 0
+        assert result.exit_code == 0, f"{result.output}\n{result.exception!r}"
         assert "Hello from engine" in result.output
+        # The coordinator's X-Ray is part of the default answer now: the user
+        # can see what ran and what was (not) proven.
+        assert "Execution plan" in result.output
+        assert "Evidence:" in result.output
 
     def test_explicit_empty_agent_opts_out_of_agent_mode(self, runner, mock_setup):
         """``--agent ""`` is the explicit opt-out: use direct-to-engine."""
@@ -284,11 +499,148 @@ class TestAskAgentOption:
         result = runner.invoke(
             cli,
             ["ask", "--agent", "confirming_agent", "Hello"],
+            input="y\n",
         )
 
         assert result.exit_code == 0
         assert "executed!" in result.output
         agent_setup.engine.generate.assert_not_called()
+
+    def test_confirmation_cancellation_denies_tool_execution(
+        self,
+        runner,
+        agent_setup,
+    ):
+        agent_setup.config.tools.enabled = ["dangerous"]
+
+        result = runner.invoke(
+            cli,
+            ["ask", "--agent", "confirming_agent", "Hello"],
+            input="n\n",
+        )
+
+        assert result.exit_code == 0
+        assert "denied by user" in result.output
+        assert "executed!" not in result.output
+        agent_setup.engine.generate.assert_not_called()
+
+    def test_missing_confirmation_input_denies_tool_execution(
+        self,
+        runner,
+        agent_setup,
+    ):
+        agent_setup.config.tools.enabled = ["dangerous"]
+
+        result = runner.invoke(
+            cli,
+            ["ask", "--agent", "confirming_agent", "Hello"],
+        )
+
+        assert result.exit_code == 0
+        assert "denied by user" in result.output
+        assert "executed!" not in result.output
+        agent_setup.engine.generate.assert_not_called()
+
+    def test_disabling_enforcement_reaches_agents_that_take_it_via_kwargs(
+        self,
+        runner,
+        agent_setup,
+    ):
+        """``security.enforce_tool_confirmation = false`` must actually land.
+
+        ``JarvisAgent`` takes the setting through ``**kwargs`` rather than
+        naming it, and forwards it to the coordinator's step agents. A check
+        that only looked for a named parameter silently dropped it, so the
+        agent fell back to global config and asked for approval in a run that
+        had turned the gate off - the executor in the same run did not. The
+        observable difference is a prompt that should not appear.
+        """
+        agent_setup.config.tools.enabled = ["dangerous"]
+        agent_setup.config.security.enforce_tool_confirmation = False
+
+        result = runner.invoke(
+            cli,
+            ["ask", "--agent", "confirming_agent", "Hello"],
+        )
+
+        assert result.exit_code == 0, result.output
+        # No question was asked, so nothing was denied and the tool really ran.
+        assert "Allow execution of tool" not in result.output
+        assert "denied by user" not in result.output
+        assert "executed!" in result.output
+
+
+class TestAskToolFallbackRouting:
+    """``--tools`` must not be accepted and then silently ignored.
+
+    ``simple`` is the config default agent and it does not accept tools. Measured
+    live before the fix: ``jarvis ask --tools calculator "compute 331 * 7"``
+    returned only prose with ``tool_results: []``, because ``--tools`` resolved a
+    toolkit that the agent then discarded.
+    """
+
+    def test_tools_with_the_default_agent_do_not_get_discarded(
+        self, runner, mock_setup
+    ):
+        used: dict = {}
+
+        class _RecordingOrchestrator:
+            agent_id = "orchestrator"
+            accepts_tools = True
+
+            def __init__(self, engine, model, **kwargs):
+                used.update(kwargs)
+
+            def run(self, input, context=None, **kwargs):
+                return AgentResult(content="used a tool", turns=1)
+
+        from openjarvis.agents.simple import SimpleAgent
+
+        with patch.object(
+            SimpleAgent,
+            "resolve_tool_execution_class",
+            return_value=(_RecordingOrchestrator, True),
+        ):
+            result = runner.invoke(
+                cli,
+                ["ask", "--agent", "simple", "--tools", "calculator", "2+2"],
+            )
+
+        assert result.exit_code == 0, result.output
+        # The toolkit survived the substitution; without it the model would have
+        # been handed an empty list and answered in prose.
+        assert [t.spec.name for t in used.get("tools", [])] == ["calculator"]
+
+    def test_the_substitution_is_explained_to_the_user(self, runner, mock_setup):
+        class _Exec:
+            accepts_tools = True
+
+            def __init__(self, engine, model, **kwargs):
+                pass
+
+            def run(self, input, context=None, **kwargs):
+                return AgentResult(content="ok", turns=1)
+
+        from openjarvis.agents.simple import SimpleAgent
+
+        with patch.object(
+            SimpleAgent,
+            "resolve_tool_execution_class",
+            return_value=(_Exec, True),
+        ):
+            result = runner.invoke(
+                cli,
+                ["ask", "--agent", "simple", "--tools", "calculator", "q"],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert "does not accept tools" in result.output
+
+    def test_no_tools_means_the_configured_agent_is_kept(self, runner, mock_setup):
+        result = runner.invoke(cli, ["ask", "--agent", "simple", "Hello"])
+
+        assert result.exit_code == 0
+        assert "does not accept tools" not in result.output
 
 
 class TestAskSkillsAndTraces:
@@ -349,7 +701,7 @@ class TestAskSkillsAndTraces:
 
         with (
             patch.object(_ask_mod, "load_config", return_value=config),
-            patch.object(_ask_mod, "get_engine", return_value=("mock", engine)),
+            patch.object(_ask_mod, "resolve_engine", return_value=("mock", engine)),
             patch.object(
                 _ask_mod,
                 "discover_engines",
@@ -481,7 +833,7 @@ class TestPersonaFilesReachModel:
         _register_tools()
         with (
             patch.object(_ask_mod, "load_config", return_value=cfg),
-            patch.object(_ask_mod, "get_engine", return_value=("mock", engine)),
+            patch.object(_ask_mod, "resolve_engine", return_value=("mock", engine)),
             patch.object(_ask_mod, "discover_engines", return_value=[("mock", engine)]),
             patch.object(
                 _ask_mod, "discover_models", return_value={"mock": ["test-model"]}
@@ -525,7 +877,7 @@ class TestPersonaFilesReachModel:
         _register_tools()
         with (
             patch.object(_ask_mod, "load_config", return_value=cfg),
-            patch.object(_ask_mod, "get_engine", return_value=("mock", engine)),
+            patch.object(_ask_mod, "resolve_engine", return_value=("mock", engine)),
             patch.object(_ask_mod, "discover_engines", return_value=[("mock", engine)]),
             patch.object(
                 _ask_mod, "discover_models", return_value={"mock": ["test-model"]}

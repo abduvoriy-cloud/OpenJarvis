@@ -2,11 +2,68 @@
 
 from __future__ import annotations
 
+import pytest
+
 from openjarvis.core.events import EventBus, EventType
-from openjarvis.core.types import ToolResult
-from openjarvis.skills.executor import SkillExecutor
+from openjarvis.core.types import (
+    SkillStepOutcome,
+    ToolCall,
+    ToolResult,
+    VerificationResult,
+    VerificationStatus,
+)
+from openjarvis.core.verification import normalize_verification_result
+from openjarvis.skills.executor import (
+    _MAX_SKILL_OUTCOME_DEPTH,
+    _safe_skill_step_outcome,
+    _skill_step_outcome,
+    _valid_skill_step_outcome,
+    SkillExecutor,
+    SkillResult,
+)
 from openjarvis.skills.types import SkillManifest, SkillStep
+from openjarvis.skills.tool_adapter import SkillTool
 from openjarvis.tools._stubs import BaseTool, ToolExecutor, ToolSpec
+
+
+class VerifiableTool(BaseTool):
+    tool_id = "verifiable"
+
+    @property
+    def spec(self):
+        return ToolSpec(name="verifiable", description="Test verification tool")
+
+    def execute(self, **params):
+        return ToolResult(
+            tool_name="verifiable",
+            content="private tool output",
+            success=params.get("execution_success", True),
+        )
+
+    def verify(self, params, result):
+        if params.get("verification_status") == "not_verified":
+            return None
+        status = VerificationStatus(
+            params.get("verification_status", VerificationStatus.VERIFIED.value)
+        )
+        if (
+            params.get("false_evidence")
+            or status == VerificationStatus.VERIFICATION_FAILED
+        ):
+            evidence = {"content_read_back_matched": False}
+        elif params.get("completed_only"):
+            evidence = {"completed": True}
+        else:
+            evidence = {"completed": True, "content_read_back_matched": True}
+        if params.get("no_evidence"):
+            evidence = {}
+        if params.get("unsafe_evidence"):
+            evidence.update({"secret_value": 987654, "unlisted_flag": True})
+        return VerificationResult(
+            status=status,
+            verifier=params.get("verifier", "test_verifier"),
+            evidence=evidence,
+        )
 
 
 class EchoTool(BaseTool):
@@ -319,6 +376,504 @@ class TestSkillExecutorSubSkills:
         result = executor.run(manifest)
         assert not result.success
         assert len(result.step_results) == 1
+
+
+class TestSkillVerificationOutcomes:
+    @pytest.mark.parametrize(
+        "status,verifier,evidence",
+        [
+            ("verified", "verifier", {"completed": True}),
+            (VerificationStatus.VERIFIED, 42, {"completed": True}),
+            (VerificationStatus.VERIFIED, "verifier", []),
+            (
+                VerificationStatus.VERIFIED,
+                "verifier",
+                {"completed": True, "unknown": False},
+            ),
+            (
+                VerificationStatus.VERIFIED,
+                "verifier",
+                {"completed": 1},
+            ),
+        ],
+    )
+    def test_invalid_verification_fields_fail_closed(
+        self,
+        status,
+        verifier,
+        evidence,
+    ):
+        outcome = SkillStepOutcome(
+            tool_name="verifiable",
+            success=True,
+            verification_status=status,
+            verifier=verifier,
+            evidence=evidence,
+        )
+
+        assert not _valid_skill_step_outcome(outcome)
+        safe = _safe_skill_step_outcome(outcome, 0)
+        assert safe.success is True
+        assert safe.verification_status == VerificationStatus.NOT_VERIFIED
+        assert safe.verifier == ""
+        assert safe.evidence == {}
+
+        result = ToolResult(
+            tool_name="verifiable",
+            content="private",
+            success=True,
+            verification=VerificationResult(
+                status=status,
+                verifier=verifier,
+                evidence=evidence,
+            ),
+        )
+        converted = _skill_step_outcome(result)
+        assert converted.success is True
+        assert converted.verification_status == VerificationStatus.NOT_VERIFIED
+        assert converted.verifier == ""
+        assert converted.evidence == {}
+
+    def test_malformed_nested_child_fails_closed_without_losing_parent_success(self):
+        child = SkillStepOutcome(
+            tool_name="child",
+            success=True,
+            verification_status="verified",
+            verifier="child_verifier",
+            evidence={"completed": True},
+        )
+        parent = SkillStepOutcome(
+            tool_name="parent",
+            success=True,
+            verification_status=VerificationStatus.NOT_VERIFIED,
+            children=[child],
+        )
+
+        assert not _valid_skill_step_outcome(parent)
+        safe = _safe_skill_step_outcome(parent, 0)
+
+        assert safe.success is True
+        assert len(safe.children) == 1
+        assert safe.children[0].success is True
+        assert safe.children[0].verification_status == VerificationStatus.NOT_VERIFIED
+
+    def test_valid_verification_failed_outcome_is_preserved(self):
+        outcome = SkillStepOutcome(
+            tool_name="verifiable",
+            success=True,
+            verification_status=VerificationStatus.VERIFICATION_FAILED,
+            verifier="test_verifier",
+            evidence={"completed": False},
+        )
+
+        assert _valid_skill_step_outcome(outcome)
+        safe = _safe_skill_step_outcome(outcome, 0)
+        assert safe.verification_status == VerificationStatus.VERIFICATION_FAILED
+        assert safe.verifier == "test_verifier"
+        assert safe.evidence == {"completed": False}
+
+    def test_missing_tool_verification_fails_closed(self):
+        result = ToolResult(
+            tool_name="verifiable",
+            content="private",
+            success=True,
+            verification=None,
+        )
+
+        converted = _skill_step_outcome(result)
+
+        assert converted.success is True
+        assert converted.verification_status == VerificationStatus.NOT_VERIFIED
+        assert converted.verifier == ""
+        assert converted.evidence == {}
+
+    def test_non_boolean_execution_success_fails_closed(self):
+        result = ToolResult(
+            tool_name="verifiable",
+            content="private",
+            success=1,
+            verification=VerificationResult(
+                status=VerificationStatus.VERIFIED,
+                verifier="test_verifier",
+                evidence={"content_read_back_matched": True},
+            ),
+        )
+
+        converted = _skill_step_outcome(result)
+
+        assert converted.success is False
+        assert converted.verification_status == VerificationStatus.NOT_VERIFIED
+        assert converted.verifier == ""
+        assert converted.evidence == {}
+
+    def test_depth_limit_marks_truncated_nested_outcome_failed(self):
+        nested = SkillStepOutcome(
+            tool_name="leaf",
+            success=True,
+            verification_status=VerificationStatus.NOT_VERIFIED,
+        )
+        for depth in range(_MAX_SKILL_OUTCOME_DEPTH + 1):
+            nested = SkillStepOutcome(
+                tool_name=f"parent_{depth}",
+                success=True,
+                verification_status=VerificationStatus.NOT_VERIFIED,
+                children=[nested],
+            )
+
+        assert not _valid_skill_step_outcome(nested)
+        safe = _safe_skill_step_outcome(nested, 0)
+        current = safe
+        while current.children:
+            current = current.children[0]
+        assert safe.success is True
+        assert current.tool_name == "unknown"
+        assert current.success is False
+
+    def test_skill_tool_preserves_safe_direct_step_outcomes(self):
+        # VerifiableTool is not a registered built-in verifier, so ToolExecutor
+        # never accepts its self-reported verification. Only the step's
+        # execution outcome survives; no verification status is inherited.
+        executor = SkillExecutor(ToolExecutor([VerifiableTool()]))
+        manifest = SkillManifest(
+            name="verification_pipeline",
+            steps=[
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "verified", '
+                        '"secret_argument": "private argument"}'
+                    ),
+                    output_key="verified",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template='{"verification_status": "not_verified"}',
+                    output_key="unverified",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "verification_failed"}'
+                    ),
+                    output_key="verification_failed",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "verified", "verifier": ""}'
+                    ),
+                    output_key="missing_verifier",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "verified", "no_evidence": true}'
+                    ),
+                    output_key="missing_evidence",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "verified", '
+                        '"unsafe_evidence": true}'
+                    ),
+                    output_key="unsafe_evidence",
+                ),
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "invalid_status"}'
+                    ),
+                    output_key="invalid_verification",
+                ),
+            ],
+        )
+
+        result = SkillTool(manifest, executor).execute()
+
+        assert result.success is True
+        # A skill never aggregates its steps into an affirmative claim.
+        assert result.verification.status == VerificationStatus.NOT_VERIFIED
+        assert [
+            outcome.verification_status for outcome in result.skill_outcomes
+        ] == [
+            VerificationStatus.NOT_VERIFIED,
+        ] * 7
+        assert all(outcome.success for outcome in result.skill_outcomes)
+        assert result.skill_outcomes[0].tool_name == "verifiable"
+        assert result.skill_outcomes[0].success is True
+        assert result.skill_outcomes[0].verifier == ""
+        assert result.skill_outcomes[0].evidence == {}
+        outcomes_repr = repr(result.skill_outcomes)
+        assert "private tool output" not in outcomes_repr
+        assert "private argument" not in outcomes_repr
+        assert "secret_value" not in outcomes_repr
+        assert "987654" not in outcomes_repr
+        assert "unlisted_flag" not in outcomes_repr
+
+    def test_completed_true_alone_does_not_verify_skill_step(self):
+        executor = SkillExecutor(ToolExecutor([VerifiableTool()]))
+        manifest = SkillManifest(
+            name="completed_only",
+            steps=[
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template='{"completed_only": true}',
+                )
+            ],
+        )
+
+        result = SkillTool(manifest, executor).execute()
+
+        assert result.success is True
+        assert result.skill_outcomes[0].success is True
+        assert (
+            result.skill_outcomes[0].verification_status
+            == VerificationStatus.NOT_VERIFIED
+        )
+        assert result.skill_outcomes[0].evidence == {}
+
+    def test_false_affirmative_evidence_remains_verification_failed(self):
+        """A registered verifier's negative read-back is reported as failed.
+
+        Trusted verification requires a registered built-in verifier, so the
+        negative outcome is asserted at the normalization boundary that every
+        serialized path uses.
+        """
+        normalized = normalize_verification_result(
+            {
+                "status": "verified",
+                "verifier": "file_write.read_back",
+                "evidence": {"content_read_back_matched": False},
+            },
+            execution_success=True,
+        )
+
+        assert normalized.status == VerificationStatus.VERIFICATION_FAILED
+        assert normalized.evidence == {"content_read_back_matched": False}
+
+    def test_execution_failure_is_distinct_from_verification_failure(self):
+        executor = SkillExecutor(ToolExecutor([VerifiableTool()]))
+        manifest = SkillManifest(
+            name="execution_failure",
+            steps=[
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"execution_success": false, '
+                        '"verification_status": "verified"}'
+                    ),
+                )
+            ],
+        )
+
+        result = SkillTool(manifest, executor).execute()
+
+        assert result.success is False
+        assert result.skill_outcomes[0].success is False
+        assert (
+            result.skill_outcomes[0].verification_status
+            == VerificationStatus.NOT_VERIFIED
+        )
+
+    def test_nested_sub_skill_outcomes_are_preserved_without_aggregate_verified(self):
+        tool_executor = ToolExecutor([VerifiableTool()])
+        child_executor = SkillExecutor(tool_executor)
+        child_manifest = SkillManifest(
+            name="child",
+            steps=[
+                SkillStep(
+                    tool_name="verifiable",
+                    arguments_template=(
+                        '{"verification_status": "{verification_status}"}'
+                    ),
+                    output_key="child_output",
+                )
+            ],
+        )
+        parent_executor = SkillExecutor(tool_executor)
+        parent_executor.set_skill_resolver(
+            lambda name, context: child_executor.run(
+                child_manifest,
+                initial_context=context,
+            )
+        )
+        parent_manifest = SkillManifest(
+            name="parent",
+            steps=[
+                SkillStep(
+                    skill_name="child",
+                    arguments_template='{"verification_status": "verified"}',
+                    output_key="parent_output",
+                )
+            ],
+        )
+        skill_tool = SkillTool(parent_manifest, parent_executor)
+
+        result = ToolExecutor([skill_tool]).execute(
+            ToolCall(
+                id="parent-call",
+                name=skill_tool.spec.name,
+                arguments="{}",
+            )
+        )
+
+        assert result.success is True
+        assert result.verification.status == VerificationStatus.NOT_VERIFIED
+        assert len(result.skill_outcomes) == 1
+        sub_skill = result.skill_outcomes[0]
+        assert sub_skill.tool_name == "child"
+        assert sub_skill.success is True
+        assert sub_skill.verification_status == VerificationStatus.NOT_VERIFIED
+        assert len(sub_skill.children) == 1
+        assert sub_skill.children[0].tool_name == "verifiable"
+        # The child step ran through ToolExecutor, which does not accept
+        # unregistered verifier claims, so no affirmative status survives.
+        assert (
+            sub_skill.children[0].verification_status
+            == VerificationStatus.NOT_VERIFIED
+        )
+        assert sub_skill.children[0].evidence == {}
+
+    def test_parent_skill_does_not_upgrade_unverified_child(self):
+        child_result = SkillResult(
+            skill_name="child",
+            success=True,
+            step_results=[
+                ToolResult(
+                    tool_name="verifiable",
+                    content="child output",
+                    success=True,
+                    verification=VerificationResult(
+                        status=VerificationStatus.VERIFIED,
+                        verifier="child_verifier",
+                        evidence={"completed": True},
+                    ),
+                )
+            ],
+        )
+        parent_executor = SkillExecutor(ToolExecutor([VerifiableTool()]))
+        parent_executor.set_skill_resolver(lambda _name, _context: child_result)
+        parent_tool = SkillTool(
+            SkillManifest(
+                name="parent",
+                steps=[SkillStep(skill_name="child", output_key="child_output")],
+            ),
+            parent_executor,
+        )
+
+        result = parent_tool.execute()
+
+        assert result.success is True
+        parent_outcome = result.skill_outcomes[0]
+        assert parent_outcome.success is True
+        assert parent_outcome.verification_status == VerificationStatus.NOT_VERIFIED
+        assert len(parent_outcome.children) == 1
+        child_outcome = parent_outcome.children[0]
+        assert child_outcome.success is True
+        assert child_outcome.verification_status == VerificationStatus.NOT_VERIFIED
+        assert child_outcome.verifier == ""
+        assert child_outcome.evidence == {}
+
+    def test_parent_skill_does_not_upgrade_failed_child_execution(self):
+        child_result = SkillResult(
+            skill_name="child",
+            success=False,
+            step_results=[
+                ToolResult(
+                    tool_name="verifiable",
+                    content="child output",
+                    success=False,
+                    verification=VerificationResult(
+                        status=VerificationStatus.VERIFIED,
+                        verifier="child_verifier",
+                        evidence={"content_read_back_matched": True},
+                    ),
+                )
+            ],
+        )
+        parent_executor = SkillExecutor(ToolExecutor([VerifiableTool()]))
+        parent_executor.set_skill_resolver(lambda _name, _context: child_result)
+        parent_tool = SkillTool(
+            SkillManifest(
+                name="parent",
+                steps=[SkillStep(skill_name="child", output_key="child_output")],
+            ),
+            parent_executor,
+        )
+
+        result = parent_tool.execute()
+
+        assert result.success is False
+        parent_outcome = result.skill_outcomes[0]
+        assert parent_outcome.success is False
+        assert parent_outcome.verification_status == VerificationStatus.NOT_VERIFIED
+        assert len(parent_outcome.children) == 1
+        assert parent_outcome.children[0].success is False
+        assert (
+            parent_outcome.children[0].verification_status
+            == VerificationStatus.NOT_VERIFIED
+        )
+
+    @pytest.mark.parametrize(
+        "resolver_result",
+        [
+            None,
+            {"success": True},
+            SkillResult(success="true"),
+            SkillResult(
+                success=True,
+                step_results=[ToolResult("failed", "failed", success=False)],
+            ),
+        ],
+    )
+    def test_malformed_sub_skill_resolver_results_fail_closed(self, resolver_result):
+        executor = SkillExecutor(ToolExecutor([EchoTool()]))
+        executor.set_skill_resolver(lambda name, context: resolver_result)
+        manifest = SkillManifest(
+            name="parent",
+            steps=[SkillStep(skill_name="child")],
+        )
+
+        result = executor.run(manifest)
+
+        assert result.success is False
+        assert len(result.step_results) == 1
+        assert result.step_results[0].success is False
+        assert result.step_results[0].verification.status == (
+            VerificationStatus.NOT_VERIFIED
+        )
+
+    def test_sub_skill_resolver_exception_fails_closed(self):
+        def resolver(name, context):
+            raise RuntimeError("private resolver error")
+
+        executor = SkillExecutor(ToolExecutor([EchoTool()]))
+        executor.set_skill_resolver(resolver)
+        result = executor.run(
+            SkillManifest(name="parent", steps=[SkillStep(skill_name="child")])
+        )
+
+        assert result.success is False
+        assert result.step_results[0].success is False
+        assert result.step_results[0].content == "Sub-skill 'child' failed."
+
+    def test_result_constructors_remain_positionally_compatible(self):
+        old_tool_result = ToolResult(
+            "legacy",
+            "content",
+            True,
+            {},
+            0.0,
+            0.0,
+            {},
+            VerificationResult(),
+        )
+        old_skill_result = SkillResult("legacy", True, [], {})
+
+        assert old_tool_result.skill_outcomes == []
+        assert old_skill_result.step_results == []
+        assert old_skill_result.context == {}
 
 
 class TestSkillTool:

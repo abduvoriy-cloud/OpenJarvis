@@ -32,13 +32,21 @@ class A2AServer:
         handler: Optional[Callable[[str], str]] = None,
         bus: Optional[EventBus] = None,
         auth_token: Optional[str] = None,
+        store_path: Optional[str] = None,
+        device_registry: Optional[Any] = None,
     ) -> None:
         self._card = agent_card
         self._handler = handler
         self._bus = bus
         self._auth_token = auth_token or None
+        self._device_registry = device_registry
         self._tasks: Dict[str, A2ATask] = {}
-        if self._auth_token:
+        self._store = None
+        if store_path:
+            from openjarvis.a2a.store import A2ATaskStore
+
+            self._store = A2ATaskStore(store_path)
+        if self._auth_token or self._device_registry is not None:
             # Advertise the required scheme on the discovery card.
             self._card.authentication = {"schemes": ["bearer"]}
 
@@ -47,13 +55,37 @@ class A2AServer:
         return self._card
 
     def authenticate(self, token: Optional[str]) -> bool:
-        """Constant-time check of a presented bearer *token*.
+        """Validate a presented bearer *token*.
 
-        Returns ``True`` when no ``auth_token`` is configured (auth disabled).
+        Accepts the node's master ``auth_token`` (constant-time compare) or a
+        paired-device token from the registry. Returns ``True`` when neither
+        mechanism is configured (auth disabled).
         """
-        if not self._auth_token:
+        if not self._auth_token and self._device_registry is None:
             return True
-        return bool(token) and secrets.compare_digest(token, self._auth_token)
+        if self._auth_token and token and secrets.compare_digest(
+            token, self._auth_token
+        ):
+            return True
+        if self._device_registry is not None:
+            return self._device_registry.authenticate(token)
+        return False
+
+    def _save_task(self, task: A2ATask) -> Optional[A2ATask]:
+        self._tasks[task.task_id] = task
+        if self._store is not None:
+            self._store.save(task)
+        return task
+
+    def _get_task(self, task_id: str) -> Optional[A2ATask]:
+        task = self._tasks.get(task_id)
+        if task is not None:
+            return task
+        if self._store is not None:
+            task = self._store.get(task_id)
+            if task is not None:
+                self._tasks[task_id] = task
+        return task
 
     def handle_request(
         self,
@@ -96,7 +128,7 @@ class A2AServer:
             input_text = params.get("input", "")
 
         task = A2ATask(input_text=input_text)
-        self._tasks[task.task_id] = task
+        self._save_task(task)
 
         if self._bus:
             self._bus.publish(
@@ -106,6 +138,7 @@ class A2AServer:
 
         # Execute
         task.state = TaskState.WORKING
+        self._save_task(task)
         try:
             if self._handler:
                 result = self._handler(input_text)
@@ -118,6 +151,7 @@ class A2AServer:
             task.output_text = str(exc)
             task.state = TaskState.FAILED
 
+        self._save_task(task)
         if self._bus:
             self._bus.publish(
                 EventType.A2A_TASK_COMPLETED,
@@ -129,7 +163,7 @@ class A2AServer:
     def _handle_task_get(self, params: Dict[str, Any], req_id: str) -> Dict[str, Any]:
         """Handle tasks/get — retrieve task status."""
         task_id = params.get("id", "")
-        task = self._tasks.get(task_id)
+        task = self._get_task(task_id)
         if not task:
             return A2AResponse(
                 error={"code": -32602, "message": f"Task not found: {task_id}"},
@@ -144,13 +178,14 @@ class A2AServer:
     ) -> Dict[str, Any]:
         """Handle tasks/cancel — cancel a running task."""
         task_id = params.get("id", "")
-        task = self._tasks.get(task_id)
+        task = self._get_task(task_id)
         if not task:
             return A2AResponse(
                 error={"code": -32602, "message": f"Task not found: {task_id}"},
                 request_id=req_id,
             ).to_dict()
         task.state = TaskState.CANCELED
+        self._save_task(task)
         return A2AResponse(result=task.to_dict(), request_id=req_id).to_dict()
 
     def get_routes(self) -> List[Dict[str, Any]]:

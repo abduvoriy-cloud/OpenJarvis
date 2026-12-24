@@ -24,6 +24,16 @@ class TestCodeInterpreterValidation:
             "().__class__.__base__.__subclasses__()",
             "open('/etc/passwd')",
             "__import__('os')",
+            # T-80 / S-2: attribute traversal inside str.format templates.
+            "print('{0.__class__}'.format(1))",
+            "print('{0.__class__.__base__.__subclasses__}'.format(1))",
+            "print('{x.__class__}'.format_map({'x': 1}))",
+            "print('{0[__class__]}'.format(1))",
+            "print('{0:{1.__class__}}'.format(1, 2))",
+            "t = '{0.__class__}'\nprint(t.format(1))",
+            "t = '{0.' + '__class__}'\nprint(t.format(1))",
+            "m = '{0.__class__}'.format\nprint(m(1))",
+            "print(str.format('{0.__class__}', 1))",
         ],
     )
     def test_dangerous_code_blocked(self, code):
@@ -40,6 +50,10 @@ class TestCodeInterpreterValidation:
             "import math\nprint(math.sqrt(2))",
             "import json\nprint(json.dumps({'a': 1}))",
             "xs = [i * 2 for i in range(5)]\nprint(xs)",
+            "print('hello {}'.format(5))",
+            "print('{0} and {1}'.format('a', 'b'))",
+            "print('{name}'.format(name='Ada'))",
+            "print(f'{1 + 1}')",
         ],
     )
     def test_safe_code_allowed(self, code):

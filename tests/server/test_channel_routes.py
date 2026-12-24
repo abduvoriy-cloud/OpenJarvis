@@ -38,6 +38,29 @@ def mock_bridge():
     bridge.status.return_value = ChannelStatus.CONNECTED
     bridge.list_channels.return_value = ["slack", "discord", "telegram"]
     bridge.send.return_value = True
+    # The routes read the aggregate plus per-adapter detail. An embedder's
+    # bridge may only implement status(); a bridge that does implement
+    # status_detail() is expected to return this shape.
+    bridge.status_detail.return_value = {
+        "status": "connected",
+        "adapters": [
+            {
+                "key": "slack",
+                "channel_id": "slack",
+                "status": "connected",
+                "reason": "",
+                "inbound": True,
+                "outbound": True,
+            }
+        ],
+    }
+    bridge.security_snapshot.return_value = {
+        "pairing_enabled": True,
+        "approvals_enabled": True,
+        "require_pairing_for_confirmation": True,
+        "paired_identities": 2,
+        "pending_approvals": 1,
+    }
     return bridge
 
 
@@ -141,6 +164,33 @@ class TestChannelStatus:
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "connected"
+        # Per-adapter detail makes a degraded bridge actionable.
+        assert data["adapters"][0]["key"] == "slack"
+        assert data["adapters"][0]["inbound"] is True
+        # Pairing/approval state is visible to status surfaces, without secrets.
+        assert data["security"]["paired_identities"] == 2
+        assert data["security"]["pending_approvals"] == 1
+
+    def test_status_falls_back_for_a_bridge_without_detail(self, mock_engine):
+        """An embedder bridge that only implements status() still works."""
+        from starlette.testclient import TestClient
+
+        from openjarvis.server.app import create_app
+
+        bridge = MagicMock()
+        bridge.status.return_value = ChannelStatus.SEND_ONLY
+        bridge.list_channels.return_value = ["email"]
+        del bridge.status_detail  # simulate an older/partial bridge object
+
+        client = TestClient(
+            create_app(mock_engine, "test-model", channel_bridge=bridge)
+        )
+        resp = client.get("/v1/channels/status")
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "send_only"
+        assert data["adapters"] == []
 
     def test_status_no_bridge(self, client_without_bridge):
         resp = client_without_bridge.get("/v1/channels/status")

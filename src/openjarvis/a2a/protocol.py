@@ -54,9 +54,11 @@ class A2ATask:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
+        state = self.state
+        state_value = state.value if isinstance(state, TaskState) else str(state)
         return {
             "id": self.task_id,
-            "state": self.state.value,
+            "state": state_value,
             "input": self.input_text,
             "output": self.output_text,
             "history": self.history,

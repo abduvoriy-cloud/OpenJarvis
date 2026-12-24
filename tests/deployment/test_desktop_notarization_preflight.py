@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,15 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+
+#: These tests execute the release workflow's real ``bash`` step, which shebang
+#: scripts and ``$RESPONSE`` quoting assume a POSIX shell. Windows has no
+#: ``bash`` (Git Bash is not on PATH), and the workflow itself only runs on
+#: ``macos-15``, so skipping elsewhere loses no coverage.
+requires_bash = pytest.mark.skipif(
+    shutil.which("bash") is None,
+    reason="needs a POSIX bash to execute the release workflow step",
+)
 
 
 @pytest.mark.parametrize(
@@ -26,6 +36,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ("temporary network failure", 1, "failed after 3 attempts"),
     ],
 )
+@requires_bash
 def test_preflight_handles_notarytool_exit_status(
     tmp_path: Path, response: str, exit_code: int, diagnostic: str
 ) -> None:

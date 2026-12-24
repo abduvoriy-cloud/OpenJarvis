@@ -113,6 +113,180 @@ class TestAskAgentRouting:
         assert "does_not_exist" in result["content"]
 
 
+class TestToolFallbackRouting:
+    """Tools must not be resolved and then silently discarded.
+
+    ``SimpleAgent`` declares ``accepts_tools = False`` and
+    ``supports_managed_tool_fallback = True``. Before this routing existed, the
+    SDK built a toolset, handed the model none of it, and the model answered
+    "I do not have access to your local file system" with ``file_read`` enabled.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _registered(self):
+        # ``tests/conftest.py`` clears AgentRegistry before every test, and a
+        # module-level registration decorator only runs on the first import, so
+        # a re-import is a no-op. Register explicitly, as test_ask_agent.py does.
+        from openjarvis.agents.orchestrator import OrchestratorAgent
+        from openjarvis.agents.simple import SimpleAgent
+        from openjarvis.core.registry import AgentRegistry
+
+        for name, cls in (
+            ("simple", SimpleAgent),
+            ("orchestrator", OrchestratorAgent),
+        ):
+            if not AgentRegistry.contains(name):
+                AgentRegistry.register_value(name, cls)
+
+    @staticmethod
+    def _tool(name: str = "calculator"):
+        from openjarvis.tools._stubs import BaseTool, ToolSpec
+
+        class _Tool(BaseTool):
+            tool_id = name
+
+            @property
+            def spec(self):
+                return ToolSpec(name=name, description="test tool")
+
+            def execute(self, **params):
+                from openjarvis.core.types import ToolResult
+
+                return ToolResult(tool_name=name, content="ok", success=True)
+
+        return _Tool()
+
+    def test_a_tool_blind_agent_is_swapped_and_gets_the_tools(self):
+        from openjarvis.agents.simple import SimpleAgent
+
+        built: Dict[str, Any] = {}
+
+        class _Exec:
+            agent_id = "exec"
+            accepts_tools = True
+
+            def __init__(self, engine, model, **kwargs):
+                built.update(kwargs)
+
+            def run(self, *_, **__):
+                return AgentResult(content="tool path", turns=1)
+
+        tool = self._tool()
+        system = _FakeSystem(engine=_FakeEngine({"content": ""}), tools=[tool])
+        orch = QueryOrchestrator(system)
+
+        with patch.object(
+            SimpleAgent,
+            "resolve_tool_execution_class",
+            return_value=(_Exec, True),
+        ):
+            result = orch._run_agent(
+                "compute it",
+                [Message(role=Role.USER, content="compute it")],
+                "simple",
+                None,
+                0.7,
+                128,
+            )
+
+        assert result["content"] == "tool path"
+        # The substitution is only worth anything if the toolkit survives it.
+        assert built.get("tools") == [tool]
+
+    def test_the_substitution_is_logged_not_silent(self, caplog):
+        import logging
+
+        from openjarvis.agents.simple import SimpleAgent
+
+        class _Exec:
+            accepts_tools = True
+
+            def __init__(self, engine, model, **kwargs):
+                pass
+
+            def run(self, *_, **__):
+                return AgentResult(content="", turns=1)
+
+        system = _FakeSystem(engine=_FakeEngine({"content": ""}), tools=[self._tool()])
+        orch = QueryOrchestrator(system)
+
+        with (
+            patch.object(
+                SimpleAgent,
+                "resolve_tool_execution_class",
+                return_value=(_Exec, True),
+            ),
+            caplog.at_level(logging.WARNING, logger="openjarvis.system.orchestrator"),
+        ):
+            orch._run_agent(
+                "q",
+                [Message(role=Role.USER, content="q")],
+                "simple",
+                None,
+                0.7,
+                128,
+            )
+
+        assert any("does not accept tools" in r.getMessage() for r in caplog.records)
+
+    def test_an_agent_with_no_fallback_warns_that_its_tools_are_unused(self, caplog):
+        import logging
+
+        from openjarvis.agents.simple import SimpleAgent
+
+        class _NoFallbackAgent(SimpleAgent):
+            accepts_tools = False
+            supports_managed_tool_fallback = False
+
+        system = _FakeSystem(engine=_FakeEngine({"content": ""}), tools=[self._tool()])
+        orch = QueryOrchestrator(system)
+
+        # The registry resolves "simple" to the real class; patch the resolver so
+        # this turn takes the no-fallback branch.
+        with (
+            patch.object(
+                SimpleAgent,
+                "resolve_tool_execution_class",
+                return_value=(_NoFallbackAgent, False),
+            ),
+            caplog.at_level(logging.WARNING, logger="openjarvis.system.orchestrator"),
+        ):
+            orch._run_agent(
+                "q",
+                [Message(role=Role.USER, content="q")],
+                "simple",
+                None,
+                0.7,
+                128,
+            )
+
+        assert any("will not be used" in r.getMessage() for r in caplog.records)
+
+    def test_no_tools_means_no_substitution(self):
+        from openjarvis.agents.simple import SimpleAgent
+
+        called = {"resolve": False}
+
+        def _resolve(cls):
+            called["resolve"] = True
+            return SimpleAgent, False
+
+        system = _FakeSystem(engine=_FakeEngine({"content": "hi"}), tools=[])
+        orch = QueryOrchestrator(system)
+
+        with patch.object(SimpleAgent, "resolve_tool_execution_class", _resolve):
+            orch._run_agent(
+                "q",
+                [Message(role=Role.USER, content="q")],
+                "simple",
+                None,
+                0.7,
+                128,
+            )
+
+        assert called["resolve"] is False
+
+
 class TestDetectAgentIntent:
     @pytest.mark.parametrize(
         "query",

@@ -85,6 +85,72 @@ def inspect(tool_name: str) -> None:
                 category = getattr(spec, "category", "N/A") or "none"
                 console.print(f"  [cyan]Category:[/cyan] {category}")
 
+                capabilities = [
+                    str(cap)
+                    for cap in (getattr(spec, "required_capabilities", None) or [])
+                    if str(cap).strip()
+                ]
+                console.print(
+                    "  [cyan]Required capabilities:[/cyan] "
+                    + (", ".join(sorted(set(capabilities))) or "none")
+                )
+                requires_confirmation = bool(
+                    getattr(spec, "requires_confirmation", False)
+                )
+                confirmation_text = (
+                    "required (explicit approval; default deny)"
+                    if requires_confirmation
+                    else "not required"
+                )
+                # Report the effective configuration gate for opt-in computer
+                # tools without executing the tool or creating any status file.
+                try:
+                    from openjarvis.core.config import load_config
+
+                    config = load_config()
+                    enforce = bool(
+                        getattr(
+                            getattr(config, "security", None),
+                            "enforce_tool_confirmation",
+                            True,
+                        )
+                    )
+                    if requires_confirmation and not enforce:
+                        confirmation_text += (
+                            " - globally disabled by"
+                            " security.enforce_tool_confirmation = false"
+                        )
+                    from rich.markup import escape
+
+                    tools_cfg = getattr(config, "tools", None)
+                    if category == "browser":
+                        enabled = bool(
+                            getattr(getattr(tools_cfg, "browser", None), "enabled", False)
+                        )
+                        console.print(
+                            "  [cyan]Configuration gate:[/cyan] "
+                            + escape("[tools.browser].enabled")
+                            + f" = {'true' if enabled else 'false'}"
+                            f" ({'allowed' if enabled else 'disabled'})"
+                        )
+                    elif category == "desktop":
+                        enabled = bool(
+                            getattr(getattr(tools_cfg, "desktop", None), "enabled", False)
+                        )
+                        console.print(
+                            "  [cyan]Configuration gate:[/cyan] "
+                            + escape("[tools.desktop].enabled")
+                            + f" = {'true' if enabled else 'false'}"
+                            f" ({'allowed' if enabled else 'disabled'})"
+                        )
+                except Exception:
+                    # Configuration is optional for UI inspection; omit the gate
+                    # rather than failing or guessing a permissive value.
+                    pass
+                console.print(
+                    f"  [cyan]Confirmation:[/cyan] {confirmation_text}"
+                )
+
                 params = getattr(spec, "parameters", {})
                 if params:
                     console.print("  [cyan]Parameters:[/cyan]")

@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import shutil
 import subprocess
-from typing import Any
+from typing import Any, Optional
 
 from openjarvis._rust_bridge import get_rust_module
 from openjarvis.core.registry import ToolRegistry
-from openjarvis.core.types import ToolResult
+from openjarvis.core.types import ToolResult, VerificationResult, VerificationStatus
+from openjarvis.core.verification import _register_builtin_verifier_safely
 from openjarvis.tools._stubs import BaseTool, ToolSpec
 
 logger = logging.getLogger(__name__)
@@ -323,9 +324,61 @@ class GitCommitTool(BaseTool):
                 )
 
         # Commit
-        return _run_git(
+        commit_result = _run_git(
             ["git", "commit", "-m", message],
             cwd=repo_path,
+        )
+        if not commit_result.success:
+            return commit_result
+
+        # Record what the commit actually became, so verification can re-read
+        # git's own state instead of repeating the tool's claim.
+        head = _run_git(["git", "rev-parse", "HEAD"], cwd=repo_path)
+        body = _run_git(["git", "log", "-1", "--pretty=%B"], cwd=repo_path)
+        commit_result.metadata = {
+            **dict(commit_result.metadata or {}),
+            "_verification_head": head.content.strip() if head.success else None,
+            "_verification_message": body.content.strip() if body.success else None,
+            "_verification_repo": repo_path,
+        }
+        return commit_result
+
+    def verify(
+        self,
+        params: dict[str, Any],
+        result: ToolResult,
+    ) -> Optional[VerificationResult]:
+        """Ask git again whether this commit is really at HEAD.
+
+        Runs read-only git commands: a commit that was rejected, amended away,
+        or created in another repository resolves to ``verification_failed``.
+        """
+        expected_head = result.metadata.get("_verification_head")
+        expected_message = result.metadata.get("_verification_message")
+        repo_path = result.metadata.get("_verification_repo", ".")
+        matched = False
+
+        if isinstance(expected_head, str) and expected_head:
+            head_now = _run_git(["git", "rev-parse", "HEAD"], cwd=repo_path)
+            body_now = _run_git(["git", "log", "-1", "--pretty=%B"], cwd=repo_path)
+            matched = bool(
+                head_now.success
+                and body_now.success
+                and head_now.content.strip() == expected_head
+                and (
+                    expected_message is None
+                    or body_now.content.strip() == expected_message
+                )
+            )
+
+        return VerificationResult(
+            status=(
+                VerificationStatus.VERIFIED
+                if matched
+                else VerificationStatus.VERIFICATION_FAILED
+            ),
+            verifier="git_commit.read_back",
+            evidence={"commit_read_back_matched": matched},
         )
 
 
@@ -394,6 +447,13 @@ class GitLogTool(BaseTool):
             cmd.append("--oneline")
 
         return _run_git(cmd, cwd=repo_path)
+
+
+_register_builtin_verifier_safely(
+    GitCommitTool,
+    "verify",
+    "git_commit.read_back",
+)
 
 
 __all__ = ["GitStatusTool", "GitDiffTool", "GitCommitTool", "GitLogTool"]

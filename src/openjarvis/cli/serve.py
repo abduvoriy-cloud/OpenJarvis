@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import logging
 import os
 import sys
@@ -15,9 +16,10 @@ from openjarvis.core.credentials import inject_credentials
 from openjarvis.core.events import EventBus
 from openjarvis.core.paths import get_config_dir
 from openjarvis.engine import (
+    EngineResolution,
     discover_engines,
     discover_models,
-    get_engine,
+    resolve_engine,
 )
 from openjarvis.intelligence import (
     merge_discovered_models,
@@ -45,9 +47,16 @@ def _resolve_allowed_tools(config: object) -> tuple[set[str], bool]:
     ``tools.enabled`` is the canonical setting used by ``SystemBuilder`` and
     the interactive CLI.  ``agent.tools`` remains as a backward-compatible
     fallback, followed by the server's default tool set when neither is set.
+
+    An explicit ``enabled = []`` is honoured as "no tools". Returning the
+    defaults there made the one way to turn tools off do the opposite, and a
+    server operator who wrote it got ``file_read``/``web_search`` exposed
+    anyway.
     """
     configured = config.tools.enabled or config.agent.tools
     if not configured:
+        if getattr(config, "_tools_explicitly_configured", False):
+            return set(), True
         return set(_DEFAULT_TOOLS), False
 
     if isinstance(configured, list):
@@ -59,6 +68,107 @@ def _resolve_allowed_tools(config: object) -> tuple[set[str], bool]:
     else:
         allowed = {tool.strip() for tool in configured.split(",") if tool.strip()}
     return allowed, True
+
+
+def _make_approval_confirm_callback(
+    *,
+    timeout_seconds: float = 120.0,
+    poll_interval: float = 0.5,
+):
+    """Return a confirmation callback backed by the GUI approval queue.
+
+    A consequential tool (desktop click/type, browser click, file write) asks
+    for confirmation synchronously. The request is persisted in the same
+    ``approvals.db`` the ApprovalBell polls, and this callback waits, bounded,
+    for the user to approve or deny it in the GUI. Anything other than an
+    explicit approval (timeout, denial, error) refuses the action.
+    """
+
+    def _confirm(prompt: str) -> bool:
+        import re
+        import time
+
+        from openjarvis.tools.approval_store import (
+            STATUS_APPROVED,
+            STATUS_DENIED,
+            STATUS_EXPIRED,
+            TIER_HIGH,
+            ApprovalStore,
+        )
+
+        text = str(prompt or "")
+        match = re.search(r"tool '([^']+)'", text)
+        tool_name = match.group(1) if match else "tool"
+        try:
+            store = ApprovalStore()
+        except Exception as exc:  # noqa: BLE001 - fail closed, never crash
+            logger.warning(
+                "Could not open the approval store for tool confirmation: %s", exc
+            )
+            return False
+        try:
+            action = store.queue_action(
+                action_type="tool_confirmation",
+                description=text[:1000]
+                or f"Allow execution of tool '{tool_name}'?",
+                payload={"tool": tool_name, "prompt": text},
+                permission_key=f"tool_confirmation:{tool_name}",
+                tier=TIER_HIGH,
+                ttl_hours=1,
+            )
+            logger.info(
+                "Tool confirmation %s queued for '%s'; waiting for GUI decision",
+                action.id,
+                tool_name,
+            )
+            deadline = time.monotonic() + max(1.0, float(timeout_seconds))
+            interval = max(0.05, float(poll_interval))
+            while time.monotonic() < deadline:
+                current = store.get_action(action.id)
+                status = getattr(current, "status", "")
+                if status == STATUS_APPROVED:
+                    claimed = store.claim_for_execution(
+                        action.id, actor="serve_confirm"
+                    )
+                    if claimed is None:
+                        logger.warning(
+                            "Tool confirmation %s could not be claimed for '%s'",
+                            action.id,
+                            tool_name,
+                        )
+                        return False
+                    store.mark_executed(action.id, actor="serve_confirm")
+                    logger.info(
+                        "Tool confirmation %s approved for '%s'",
+                        action.id,
+                        tool_name,
+                    )
+                    return True
+                if status in (STATUS_DENIED, STATUS_EXPIRED):
+                    logger.info(
+                        "Tool confirmation %s denied/expired for '%s'",
+                        action.id,
+                        tool_name,
+                    )
+                    return False
+                time.sleep(interval)
+            store.expire_action(action.id, actor="serve_confirm_timeout")
+            logger.info(
+                "Tool confirmation %s timed out for '%s'", action.id, tool_name
+            )
+            return False
+        except Exception as exc:  # noqa: BLE001 - a broken queue is a refusal
+            logger.warning(
+                "Tool confirmation through the approval queue failed: %s", exc
+            )
+            return False
+        finally:
+            try:
+                store.close()
+            except Exception:  # noqa: BLE001 - best effort cleanup
+                pass
+
+    return _confirm
 
 
 def _inject_serve_tool_deps(
@@ -98,16 +208,26 @@ def _build_serve_tools(
     from openjarvis.core.registry import ToolRegistry
     from openjarvis.tools._paths import file_tool_kwargs
     from openjarvis.tools._stubs import BaseTool
+    from openjarvis.tools.desktop_safety import (
+        desktop_tool_kwargs,
+        desktop_tools_enabled,
+        is_desktop_tool_name,
+    )
 
     allowed, tools_configured = _resolve_allowed_tools(config)
+    desktop_allowed = desktop_tools_enabled(config)
 
     tools = []
     for name in ToolRegistry.keys():
         if name not in allowed:
             continue
+        if is_desktop_tool_name(name) and not desktop_allowed:
+            continue
         tool_cls = ToolRegistry.get(name)
         if isinstance(tool_cls, type) and issubclass(tool_cls, BaseTool):
-            tools.append(tool_cls(**file_tool_kwargs(name, config)))
+            kwargs_for_tool = dict(file_tool_kwargs(name, config))
+            kwargs_for_tool.update(desktop_tool_kwargs(name, config))
+            tools.append(tool_cls(**kwargs_for_tool))
         elif isinstance(tool_cls, BaseTool):
             tools.append(tool_cls)
 
@@ -122,6 +242,12 @@ def _build_serve_tools(
     mcp_tools = managed_mcp_tools or []
     if tools_configured:
         mcp_tools = [tool for tool in mcp_tools if tool.spec.name in allowed]
+    if not desktop_allowed:
+        mcp_tools = [
+            tool
+            for tool in mcp_tools
+            if not is_desktop_tool_name(getattr(getattr(tool, "spec", None), "name", ""))
+        ]
     if mcp_tools:
         existing = {t.spec.name for t in tools}
         for t in mcp_tools:
@@ -202,7 +328,7 @@ def _resolve_server_model(
     "--agent",
     "agent_name",
     default=None,
-    help="Agent for chat requests (simple, orchestrator, react, openhands).",
+    help="Agent for chat requests (jarvis, simple, orchestrator, react, openhands).",
 )
 @click.pass_context
 def serve(
@@ -239,6 +365,12 @@ def serve(
     # Resolve host/port from CLI args or config
     bind_host = host or config.server.host
     bind_port = port if port is not None else config.server.port
+    if getattr(config.server, "workers", 1) != 1:
+        logger.warning(
+            "server.workers = %s is ignored: jarvis serve runs a single "
+            "process (sessions, locks and the event bus are process-local)",
+            config.server.workers,
+        )
 
     # Set up engine
     register_builtin_models()
@@ -265,15 +397,18 @@ def serve(
     selection_model = (
         model_name or config.server.model or config.intelligence.default_model or None
     )
-    resolved = get_engine(config, engine_key, model=selection_model)
-    if resolved is None:
+    resolution = EngineResolution.coerce(
+        resolve_engine(config, engine_key, model=selection_model)
+    )
+    if resolution.engine is None:
         console.print(
             "[red bold]No inference engine available.[/red bold]\n\n"
+            f"{resolution.reason}\n\n"
             "Make sure an engine is running."
         )
         sys.exit(1)
 
-    engine_name, engine = resolved
+    engine_name, engine = resolution.as_tuple()
 
     # Apply security guardrails
     from openjarvis.security import setup_security
@@ -395,9 +530,14 @@ def serve(
     except Exception as exc:
         logger.debug("Memory backend init failed: %s", exc)
 
-    # Resolve agent
+    # Resolve agent. ``-a ""`` is the explicit opt-out (direct-to-engine over
+    # HTTP), matching ``jarvis ask``/``jarvis chat``; only an omitted flag
+    # falls back to ``config.server.agent``.
     agent = None
-    agent_key = agent_name or config.server.agent
+    if agent_name is None:
+        agent_key = config.server.agent
+    else:
+        agent_key = agent_name
     # Tool instances resolved for the primary agent are reused below to build
     # the scheduler's ToolExecutor — avoiding a second full SystemBuilder.build()
     # (which would re-discover the engine, re-resolve tools, re-open the channel,
@@ -446,6 +586,17 @@ def serve(
                 if getattr(agent_cls, "accepts_tools", False):
                     agent_kwargs["max_turns"] = config.agent.max_turns
 
+                # Shared memory for the orchestrator: without these the agent can
+                # only reuse whatever the request already retrieved, so delegated
+                # steps get no memory of their own.
+                _agent_params = set(
+                    inspect.signature(agent_cls.__init__).parameters
+                )
+                if "config" in _agent_params:
+                    agent_kwargs["config"] = config
+                if "memory_backend" in _agent_params:
+                    agent_kwargs["memory_backend"] = memory_backend
+
                 from openjarvis.security.runtime import agent_security_kwargs
 
                 agent_kwargs.update(
@@ -477,6 +628,26 @@ def serve(
                         memory_files_config=config.memory_files,
                         system_prompt_config=config.system_prompt,
                     )
+
+                # Consequential tools (desktop click/type, browser interaction,
+                # file writes) require confirmation. On the serve path the user
+                # is in the GUI, so route the confirmation through the approval
+                # queue the ApprovalBell already polls instead of blocking every
+                # such call with "no confirmation callback is available".
+                if getattr(agent_cls, "accepts_tools", False):
+                    _ctor_params = _inspect.signature(
+                        agent_cls.__init__
+                    ).parameters
+                    _accepts_var_kw = any(
+                        p.kind is _inspect.Parameter.VAR_KEYWORD
+                        for p in _ctor_params.values()
+                    )
+                    if "confirm_callback" in _ctor_params or _accepts_var_kw:
+                        agent_kwargs["confirm_callback"] = (
+                            _make_approval_confirm_callback()
+                        )
+                        if "interactive" in _ctor_params or _accepts_var_kw:
+                            agent_kwargs["interactive"] = True
 
                 agent = agent_cls(engine, model_name, **agent_kwargs)
                 from openjarvis.security.runtime import wire_agent_security
@@ -518,6 +689,7 @@ def serve(
             channel_bridge = None
 
     # Wire channel messages → agent / engine (per-chat session isolation)
+    _channel_wire_system = None
     if channel_bridge is not None:
         _inject_serve_tool_deps(
             resolved_tools,
@@ -566,6 +738,7 @@ def serve(
             audit_logger=sec.audit_logger,
             rate_limiter=sec.rate_limiter,
         )
+        _channel_wire_system = _wire_system
         _wire_system.wire_channel(channel_bridge)
 
     # Set up speech backend
@@ -599,6 +772,18 @@ def serve(
     except Exception as exc:
         logger.debug("Memory service init failed: %s", exc)
         memory_service = None
+
+    # Document-memory ageing is independent of the fact service: it applies to
+    # indexed chunks in memory.db and is off unless
+    # [tools.storage] document_ttl_days is positive.
+    try:
+        from openjarvis.tools.storage.lifecycle import sweep_document_memory
+
+        expired_docs = sweep_document_memory(config, purpose="jarvis serve")
+        if expired_docs:
+            console.print(f"  Memory docs: expired {expired_docs} chunk(s)")
+    except Exception as exc:  # noqa: BLE001 - ageing must never block boot
+        logger.debug("Document-memory sweep failed: %s", exc)
 
     # Set up agent manager
     agent_manager = None
@@ -669,6 +854,16 @@ def serve(
                     capability_policy=sec.capability_policy,
                     agent_id=agent_key or "scheduler",
                     rate_limiter=sec.rate_limiter,
+                    # Same setting the agents and the system executor honour;
+                    # this path used to always enforce, making the config knob
+                    # apply to some tools and not others.
+                    enforce_confirmation=bool(
+                        getattr(
+                            config.security,
+                            "enforce_tool_confirmation",
+                            True,
+                        )
+                    ),
                 )
                 if resolved_tools
                 else None
@@ -757,20 +952,31 @@ def serve(
     # Wrap existing channel in ChannelBridge orchestrator
     if channel_bridge is not None:
         try:
-            from openjarvis.server.channel_bridge import (
-                ChannelBridge,
+            from openjarvis.server.bridge_factory import (
+                build_channel_bridge,
             )
             from openjarvis.server.session_store import (
                 SessionStore,
             )
 
-            session_store = SessionStore()
+            session_store = SessionStore(
+                history_max_age_hours=config.sessions.max_age_hours,
+            )
             channels = {channel_bridge.channel_id: channel_bridge}
-            channel_bridge = ChannelBridge(
+            # ``_channel_wire_system`` is the JarvisSystem built above for the
+            # channel path (it already owns the channel agent + tools). Passing
+            # ``system=None`` here made ``ChannelBridge._handle_chat`` fall
+            # through to its canned "Sorry, I couldn't process that right now."
+            # for every inbound webhook message, because that method consults
+            # only ``deep_research_agent`` and ``system`` — never
+            # ``agent_manager``. Every entry point now goes through this one
+            # factory so they cannot drift apart again.
+            channel_bridge = build_channel_bridge(
                 channels=channels,
                 session_store=session_store,
                 bus=bus,
-                system=None,
+                config=config,
+                system=_channel_wire_system,
                 agent_manager=agent_manager,
             )
         except Exception as exc:
@@ -786,6 +992,7 @@ def serve(
         agent_name=agent_key or "",
         channel_bridge=channel_bridge,
         config=config,
+        system=_channel_wire_system,
         memory_backend=memory_backend,
         own_memory_backend=memory_backend is not None,
         memory_service=memory_service,
@@ -800,6 +1007,7 @@ def serve(
         api_key=api_key,
         webhook_config=webhook_config,
         cors_origins=cors_origins,
+        host=bind_host,
     )
 
     console.print(

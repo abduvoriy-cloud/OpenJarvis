@@ -88,8 +88,16 @@ def load_mcp_tools_from_config(
     # cheaply from CLI startup paths without dragging in the heavy MCP
     # client stack until something actually wants to discover tools.
     from openjarvis.mcp.client import MCPClient
+    from openjarvis.mcp.manifest import ManifestError, load_manifest
     from openjarvis.mcp.transport import StdioTransport, StreamableHTTPTransport
     from openjarvis.tools.mcp_adapter import MCPToolProvider
+
+    if config_dir is not None:
+        manifest_base = Path(config_dir)
+    else:
+        from openjarvis.core.paths import get_config_dir
+
+        manifest_base = get_config_dir()
 
     tools: list["BaseTool"] = []
     clients: list["MCPClient"] = []
@@ -103,10 +111,39 @@ def load_mcp_tools_from_config(
             command = cfg.get("command", "")
             args = cfg.get("args", [])
 
+            # A configured manifest is an untrusted-plugin allowlist contract:
+            # an invalid manifest skips this server without affecting others.
+            manifest = None
+            if cfg.get("manifest") is not None:
+                try:
+                    manifest = load_manifest(
+                        cfg.get("manifest"), base_dir=manifest_base
+                    )
+                except ManifestError as exc:
+                    logger.warning(
+                        "MCP server '%s' has an invalid manifest (%s) — skipping",
+                        name,
+                        exc,
+                    )
+                    continue
+
             if url:
-                transport = StreamableHTTPTransport(url=url, token=token)
+                if manifest is not None:
+                    transport = StreamableHTTPTransport(
+                        url=url,
+                        token=token,
+                        request_timeout=manifest.timeout_seconds,
+                    )
+                else:
+                    transport = StreamableHTTPTransport(url=url, token=token)
             elif command:
-                transport = StdioTransport(command=[command] + args)
+                if manifest is not None:
+                    transport = StdioTransport(
+                        command=[command] + args,
+                        response_timeout=manifest.timeout_seconds,
+                    )
+                else:
+                    transport = StdioTransport(command=[command] + args)
             else:
                 logger.warning(
                     "MCP server '%s' has neither 'url' nor 'command' — skipping",
@@ -137,7 +174,12 @@ def load_mcp_tools_from_config(
                 raise
             clients.append(client)
 
-            provider = MCPToolProvider(client)
+            if manifest is not None:
+                provider = MCPToolProvider(
+                    client, manifest=manifest, server_name=name
+                )
+            else:
+                provider = MCPToolProvider(client)
             discovered = provider.discover()
 
             include_tools = set(cfg.get("include_tools", []))

@@ -587,6 +587,9 @@ class TestOrchestratorParallelTools:
     def test_parallel_tool_execution(self):
         """Multiple tool calls execute in parallel and return in correct order."""
 
+        _lock = threading.Lock()
+        _windows: list[tuple[float, float | None]] = []
+
         class _SlowTool(BaseTool):
             tool_id = "slow"
 
@@ -602,7 +605,13 @@ class TestOrchestratorParallelTools:
                 )
 
             def execute(self, **params) -> ToolResult:
+                with _lock:
+                    _windows.append((time.monotonic(), None))
+                    _index = len(_windows) - 1
                 time.sleep(0.1)  # Simulate slow operation
+                with _lock:
+                    _start, _ = _windows[_index]
+                    _windows[_index] = (_start, time.monotonic())
                 return ToolResult(
                     tool_name="slow",
                     content=f"result_{params.get('id', '')}",
@@ -655,8 +664,18 @@ class TestOrchestratorParallelTools:
         assert result.tool_results[0].content == "result_1"
         assert result.tool_results[1].content == "result_2"
         assert result.tool_results[2].content == "result_3"
-        # Should be parallel — 3 tools at 0.1s each should take < 0.25s, not 0.3s+
-        assert elapsed < 0.25
+        # Concurrency, measured on the tools themselves rather than on a wall
+        # clock bound: under a loaded host (the full suite runs 8 workers) three
+        # 0.1s sleeps can overshoot any small fixed deadline even though they
+        # overlapped. Overlapping execution windows are the property this test is
+        # about, and they are immune to scheduler delay.
+        assert len(_windows) == 3
+        assert all(end is not None for _, end in _windows), "every tool finished"
+        latest_start = max(start for start, _ in _windows)
+        earliest_end = min(end for _, end in _windows if end is not None)
+        assert latest_start < earliest_end, "execution windows overlap"
+        # Still bounded away from purely sequential execution (3 * 0.1s = 0.3s).
+        assert elapsed < 0.3
 
     def test_sequential_tool_execution(self):
         """parallel_tools=False runs tools sequentially."""

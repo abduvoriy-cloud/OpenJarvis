@@ -243,7 +243,10 @@ class TestReaderLoop:
         ch = WhatsAppBaileysChannel()
         ch._status = ChannelStatus.CONNECTED
         ch._handle_bridge_event({"type": "status", "status": "disconnected"})
-        assert ch.status() == ChannelStatus.DISCONNECTED
+        # The Node process is still running and reconnecting, so this is
+        # DEGRADED, not DISCONNECTED: the bridge may recover on its own.
+        assert ch.status() == ChannelStatus.DEGRADED
+        assert "reconnect" in ch.status_reason().lower()
 
     def test_parses_qr_event(self):
         ch = WhatsAppBaileysChannel()
@@ -275,6 +278,8 @@ class TestReaderLoop:
     def test_reader_loop_processes_lines(self):
         ch = WhatsAppBaileysChannel()
         ch._stop_event = threading.Event()
+        handler = MagicMock()
+        ch.on_message(handler)
 
         lines = [
             json.dumps({"type": "status", "status": "connected"}) + "\n",
@@ -296,7 +301,13 @@ class TestReaderLoop:
 
         ch._reader_loop()
 
-        assert ch.status() == ChannelStatus.CONNECTED
+        # The message reached the handler.
+        handler.assert_called_once()
+        # stdout then closed, which means the Node process is gone; leaving
+        # the adapter at CONNECTED would claim a live path that no longer
+        # exists. That is the honest final state for this fixture.
+        assert ch.status() == ChannelStatus.DISCONNECTED
+        assert "exited unexpectedly" in ch.status_reason()
 
     def test_reader_loop_skips_non_json(self):
         ch = WhatsAppBaileysChannel()
@@ -313,7 +324,10 @@ class TestReaderLoop:
 
         ch._reader_loop()
 
-        assert ch.status() == ChannelStatus.CONNECTED
+        # A malformed line is skipped, not fatal: the following status event
+        # still parsed, and EOF ends the session honestly.
+        assert ch.status() == ChannelStatus.DISCONNECTED
+        assert "exited unexpectedly" in ch.status_reason()
 
     def test_handler_exception_does_not_crash(self):
         ch = WhatsAppBaileysChannel()

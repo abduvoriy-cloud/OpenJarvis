@@ -188,7 +188,10 @@ class StageSkillHandbook:
 
     @classmethod
     def load(cls, path: str) -> "StageSkillHandbook":
-        with open(path) as f:
+        # Explicit encoding: the path comes from configuration, and a bare
+        # ``open()`` uses the locale codec on Windows (cp1252/cp1251), which
+        # raises UnicodeDecodeError for any non-ASCII model or skill name.
+        with open(path, encoding="utf-8") as f:
             data = json.load(f)
         handbook = cls(load_defaults=False)
         handbook.version = data.get("version", "1.0.0")

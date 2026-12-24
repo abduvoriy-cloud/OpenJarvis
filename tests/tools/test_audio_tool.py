@@ -16,7 +16,13 @@ class TestAudioTranscribeTool:
         assert tool.spec.category == "media"
         assert "file_path" in tool.spec.parameters["properties"]
         assert "file_path" in tool.spec.parameters["required"]
-        assert tool.spec.required_capabilities == ["file:read"]
+        # Declared reach must match what the executor enforces, or a reader of
+        # the interface cannot see that transcription calls out to a backend.
+        from openjarvis.security.capabilities import canonical_tool_capabilities
+
+        floor = sorted(cap.value for cap in canonical_tool_capabilities(tool))
+        assert sorted(tool.spec.required_capabilities) == floor
+        assert "file:read" in floor
 
     def test_tool_id(self):
         tool = AudioTranscribeTool()
@@ -66,13 +72,125 @@ class TestAudioTranscribeTool:
         assert result.success is False
         assert "File too large" in result.content
 
-    def test_local_provider_not_implemented(self, tmp_path):
+    def test_local_provider_uses_the_speech_backend(self, tmp_path):
+        """``provider='local'`` must transcribe, not claim 'not implemented'."""
+
+        class _Backend:
+            backend_id = "fake-local"
+
+            def supported_formats(self):
+                return ["wav", "mp3"]
+
+            def transcribe(self, audio, *, format="wav", language=None, hotwords=None):
+                from openjarvis.speech._stubs import TranscriptionResult
+
+                assert audio == b"\x00" * 100
+                assert format == "wav"
+                assert language == "en"
+                return TranscriptionResult(
+                    text="  turn on the lights  ",
+                    language="en",
+                    duration_seconds=2.5,
+                )
+
         f = tmp_path / "audio.wav"
         f.write_bytes(b"\x00" * 100)
-        tool = AudioTranscribeTool()
-        result = tool.execute(file_path=str(f), provider="local")
+
+        tool = AudioTranscribeTool(speech_backend=_Backend())
+        result = tool.execute(file_path=str(f), provider="local", language="en")
+
+        assert result.success is True
+        assert result.content == "turn on the lights"
+        assert result.metadata["provider"] == "local"
+        assert result.metadata["backend"] == "fake-local"
+        assert result.metadata["duration_ms"] == 2500
+        assert result.metadata["language"] == "en"
+
+    def test_local_provider_without_a_backend_explains_itself(self, tmp_path):
+        class _NoBackend:
+            def supported_formats(self):
+                return []
+
+        f = tmp_path / "audio.wav"
+        f.write_bytes(b"\x00" * 100)
+
+        tool = AudioTranscribeTool(speech_backend=None)
+        # ``None`` means "resolve from config"; make that resolution fail the
+        # way a machine without faster-whisper would.
+        import openjarvis.tools.audio_tool as audio_mod
+
+        original = audio_mod.AudioTranscribeTool._local_backend
+        try:
+            audio_mod.AudioTranscribeTool._local_backend = lambda self: None
+            result = tool.execute(file_path=str(f), provider="local")
+        finally:
+            audio_mod.AudioTranscribeTool._local_backend = original
+
         assert result.success is False
-        assert "not yet implemented" in result.content
+        assert "No local speech-to-text backend" in result.content
+        # The message must say the audio stayed on the machine, because that is
+        # the reason a user picked 'local' in the first place.
+        assert "not sent anywhere" in result.content
+
+    def test_local_provider_rejects_a_format_the_backend_cannot_read(self, tmp_path):
+        class _WavOnly:
+            backend_id = "fake-local"
+
+            def supported_formats(self):
+                return ["wav"]
+
+            def transcribe(self, audio, **kwargs):  # pragma: no cover - not reached
+                raise AssertionError("must not be called")
+
+        f = tmp_path / "audio.mp3"
+        f.write_bytes(b"\x00" * 100)
+
+        tool = AudioTranscribeTool(speech_backend=_WavOnly())
+        result = tool.execute(file_path=str(f), provider="local")
+
+        assert result.success is False
+        assert "does not accept 'mp3'" in result.content
+
+    def test_local_provider_reports_silence_as_failure(self, tmp_path):
+        class _Silent:
+            backend_id = "fake-local"
+
+            def supported_formats(self):
+                return ["wav"]
+
+            def transcribe(self, audio, **kwargs):
+                from openjarvis.speech._stubs import TranscriptionResult
+
+                return TranscriptionResult(text="   ")
+
+        f = tmp_path / "audio.wav"
+        f.write_bytes(b"\x00" * 100)
+
+        tool = AudioTranscribeTool(speech_backend=_Silent())
+        result = tool.execute(file_path=str(f), provider="local")
+
+        assert result.success is False
+        assert "No speech detected" in result.content
+
+    def test_local_provider_surfaces_backend_errors(self, tmp_path):
+        class _Broken:
+            backend_id = "fake-local"
+
+            def supported_formats(self):
+                return ["wav"]
+
+            def transcribe(self, audio, **kwargs):
+                raise RuntimeError("model file is corrupt")
+
+        f = tmp_path / "audio.wav"
+        f.write_bytes(b"\x00" * 100)
+
+        tool = AudioTranscribeTool(speech_backend=_Broken())
+        result = tool.execute(file_path=str(f), provider="local")
+
+        assert result.success is False
+        assert "Local transcription error" in result.content
+        assert "model file is corrupt" in result.content
 
     def test_unsupported_provider(self, tmp_path):
         f = tmp_path / "audio.mp3"

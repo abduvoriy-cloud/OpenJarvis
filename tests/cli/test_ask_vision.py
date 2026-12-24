@@ -1,12 +1,4 @@
-"""CLI-level regression tests for ``jarvis ask`` vision input.
-
-The unit tests in ``tests/test_vision.py`` cover the ``Message.images`` ->
-``messages_to_dicts`` serialization contract in isolation. These tests lock
-the *end-to-end CLI wiring*: that ``--image`` reads a file, base64-encodes it,
-attaches it to the final user ``Message``, and that the bytes actually reach
-``engine.generate()`` -- and that the local-first privacy guard fires only for
-non-local engines.
-"""
+"""CLI-level regression tests for validated, local-only vision requests."""
 
 from __future__ import annotations
 
@@ -20,6 +12,8 @@ from click.testing import CliRunner
 from openjarvis.cli import cli
 from openjarvis.core.config import JarvisConfig
 from openjarvis.core.types import Role
+from openjarvis.orchestration.capabilities import ModelCapabilities
+from openjarvis.vision import provider as vision_provider_module
 
 # Import the module (not the Click command attribute) so we can monkeypatch
 # the names it looks up at call time.
@@ -37,7 +31,8 @@ class _RecordingEngine:
     """A fake engine that records the messages handed to ``generate()``."""
 
     def __init__(self) -> None:
-        self.engine_id = "mock"
+        self.engine_id = "ollama"
+        self._host = "http://127.0.0.1:11434"
         self.received: list[Any] = []
 
     def health(self) -> bool:
@@ -58,21 +53,45 @@ class _RecordingEngine:
         }
 
 
-def _patch_ask(monkeypatch, tmp_path: Path, *, engine_name: str) -> _RecordingEngine:
+def _patch_ask(
+    monkeypatch,
+    tmp_path: Path,
+    *,
+    engine_name: str,
+    default_agent: str | None = None,
+) -> _RecordingEngine:
     """Wire ``jarvis ask`` to a recording engine reported under ``engine_name``."""
     cfg = JarvisConfig()
     cfg.telemetry.db_path = str(tmp_path / "telemetry.db")
     # Keep memory context out of the picture so the user message we inspect is
     # the one the CLI built directly from the query + image.
     cfg.agent.context_from_memory = False
+    if default_agent is not None:
+        cfg.agent.default_agent = default_agent
     monkeypatch.setattr(_ask_mod, "load_config", lambda: cfg)
 
     engine = _RecordingEngine()
-    monkeypatch.setattr(_ask_mod, "get_engine", lambda *a, **kw: (engine_name, engine))
+    monkeypatch.setattr(
+        _ask_mod, "resolve_engine", lambda *a, **kw: (engine_name, engine)
+    )
     monkeypatch.setattr(_ask_mod, "discover_engines", lambda c: [(engine_name, engine)])
     monkeypatch.setattr(
         _ask_mod, "discover_models", lambda e: {engine_name: ["test-model"]}
     )
+    if engine_name == "ollama":
+        monkeypatch.setattr(
+            vision_provider_module,
+            "available_models",
+            lambda _engine, _engine_key: [
+                ModelCapabilities(
+                    model_id="test-model",
+                    engine_key="ollama",
+                    local=True,
+                    supports_vision=True,
+                    source="test",
+                )
+            ],
+        )
     return engine
 
 
@@ -82,40 +101,165 @@ def _write_png(tmp_path: Path) -> tuple[Path, str]:
     return img, base64.b64encode(_PNG_BYTES).decode("ascii")
 
 
-def test_image_reaches_engine_payload(monkeypatch, tmp_path: Path) -> None:
+def test_image_reaches_local_vision_provider(monkeypatch, tmp_path: Path) -> None:
     engine = _patch_ask(monkeypatch, tmp_path, engine_name="ollama")
     img, expected_b64 = _write_png(tmp_path)
 
     result = CliRunner().invoke(
         cli,
-        ["ask", "-i", str(img), "--no-context", "--agent", "", "describe this"],
+        [
+            "ask",
+            "-i",
+            str(img),
+            "--no-context",
+            "--agent",
+            "",
+            "--json",
+            "describe this",
+        ],
     )
 
     assert result.exit_code == 0, result.output
-    # The CLI must have routed to direct mode and called the engine.
+    # The CLI must call the existing instrumented engine through the local
+    # capability-routed provider, preserving Ollama's Message.images payload.
     assert engine.received, "engine.generate() was never called"
     user_msgs = [m for m in engine.received if m.role == Role.USER]
     assert user_msgs, "no USER message reached the engine"
     assert user_msgs[-1].images == [expected_b64]
+    assert '"actual_model": "test-model"' in result.output
 
 
-def test_privacy_warning_for_non_local_engine(monkeypatch, tmp_path: Path) -> None:
+def test_non_local_engine_is_rejected_before_image_inference(
+    monkeypatch, tmp_path: Path
+) -> None:
     engine = _patch_ask(monkeypatch, tmp_path, engine_name="openai")
-    img, expected_b64 = _write_png(tmp_path)
+    img, _expected_b64 = _write_png(tmp_path)
 
     result = CliRunner().invoke(
         cli,
         ["ask", "-i", str(img), "--no-context", "--agent", "", "describe this"],
     )
 
+    assert result.exit_code != 0
+    assert "requires a local inference engine" in result.output
+    assert engine.received == []
+
+
+def test_invalid_image_is_rejected_before_inference(
+    monkeypatch, tmp_path: Path
+) -> None:
+    engine = _patch_ask(monkeypatch, tmp_path, engine_name="ollama")
+    img = tmp_path / "not-an-image.png"
+    img.write_bytes(b"not an image")
+
+    result = CliRunner().invoke(
+        cli,
+        ["ask", "-i", str(img), "--no-context", "--agent", "", "describe this"],
+    )
+
+    assert result.exit_code != 0
+    assert "unsupported image data" in result.output
+    assert engine.received == []
+
+
+def test_unavailable_vision_capability_is_reported_before_inference(
+    monkeypatch, tmp_path: Path
+) -> None:
+    engine = _patch_ask(monkeypatch, tmp_path, engine_name="ollama")
+    monkeypatch.setattr(
+        vision_provider_module,
+        "available_models",
+        lambda _engine, _engine_key: [
+            ModelCapabilities(
+                model_id="text-only",
+                engine_key="ollama",
+                local=True,
+                supports_vision=False,
+                source="test",
+            )
+        ],
+    )
+    img, _expected_b64 = _write_png(tmp_path)
+
+    result = CliRunner().invoke(
+        cli,
+        ["ask", "-i", str(img), "--no-context", "--agent", "", "describe this"],
+    )
+
+    assert result.exit_code != 0
+    assert "no available local model has confirmed vision capability" in result.output
+    assert engine.received == []
+
+
+def test_explicit_agent_receives_validated_image(monkeypatch, tmp_path: Path) -> None:
+    engine = _patch_ask(monkeypatch, tmp_path, engine_name="ollama")
+    from openjarvis.agents.simple import SimpleAgent
+    from openjarvis.core.registry import AgentRegistry
+
+    # The shared test fixture clears registries between cases; restore the
+    # already-implemented agent just as a fresh CLI process does at startup.
+    AgentRegistry.register_value("simple", SimpleAgent)
+    img, _expected_b64 = _write_png(tmp_path)
+
+    result = CliRunner().invoke(
+        cli,
+        ["ask", "-i", str(img), "--no-context", "--agent", "simple", "describe this"],
+    )
+
     assert result.exit_code == 0, result.output
-    assert "Privacy warning" in result.output
-    # The warning is informational; the image must still be delivered.
     user_msgs = [m for m in engine.received if m.role == Role.USER]
-    assert user_msgs and user_msgs[-1].images == [expected_b64]
+    assert user_msgs[-1].images
+    assert user_msgs[-1].images == engine.received[-1].images
+    assert all("[Image attached to this request.]" not in m.text for m in user_msgs)
+    assert "a 1x1 pixel" in result.output
 
 
-def test_no_privacy_warning_for_local_engine(monkeypatch, tmp_path: Path) -> None:
+def test_default_agent_receives_validated_image(
+    monkeypatch, tmp_path: Path
+) -> None:
+    engine = _patch_ask(
+        monkeypatch, tmp_path, engine_name="ollama", default_agent="simple"
+    )
+    from openjarvis.agents.simple import SimpleAgent
+    from openjarvis.core.registry import AgentRegistry
+
+    AgentRegistry.register_value("simple", SimpleAgent)
+    img, expected_b64 = _write_png(tmp_path)
+
+    result = CliRunner().invoke(
+        cli,
+        ["ask", "-i", str(img), "--no-context", "describe this"],
+    )
+
+    assert result.exit_code == 0, result.output
+    user_msgs = [m for m in engine.received if m.role == Role.USER]
+    assert user_msgs[-1].images == [expected_b64]
+    assert "a 1x1 pixel" in result.output
+
+
+def test_text_only_default_agent_has_no_image_payload(
+    monkeypatch, tmp_path: Path
+) -> None:
+    engine = _patch_ask(
+        monkeypatch, tmp_path, engine_name="ollama", default_agent="simple"
+    )
+    from openjarvis.agents.simple import SimpleAgent
+    from openjarvis.core.registry import AgentRegistry
+
+    AgentRegistry.register_value("simple", SimpleAgent)
+
+    result = CliRunner().invoke(
+        cli,
+        ["ask", "--no-context", "say hello"],
+    )
+
+    assert result.exit_code == 0, result.output
+    user_msgs = [m for m in engine.received if m.role == Role.USER]
+    assert user_msgs[-1].images is None
+    assert "a 1x1 pixel" in result.output
+
+
+def test_local_engine_has_no_privacy_warning(monkeypatch, tmp_path: Path) -> None:
     _patch_ask(monkeypatch, tmp_path, engine_name="ollama")
     img, _ = _write_png(tmp_path)
 

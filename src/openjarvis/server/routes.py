@@ -8,13 +8,23 @@ import threading
 import uuid
 import weakref
 from dataclasses import replace
-from typing import Any
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from openjarvis.core.paths import get_config_dir
-from openjarvis.core.types import Message, Role, ToolCall
+from openjarvis.core.types import (
+    Message,
+    Role,
+    ToolCall,
+    ToolResult,
+    VerificationStatus,
+)
+from openjarvis.orchestration.summary import (
+    memory_provenance,
+    summarise_orchestration,
+)
 from openjarvis.server.model_capabilities import is_embed_only_model
 from openjarvis.server.models import (
     ChatCompletionChunk,
@@ -24,11 +34,16 @@ from openjarvis.server.models import (
     ChoiceMessage,
     ComplexityInfo,
     DeltaMessage,
+    ExecutedToolResult,
     ModelListResponse,
     ModelObject,
+    SkillStepOutcomeInfo,
     StreamChoice,
+    ToolVerificationInfo,
     UsageInfo,
 )
+from openjarvis.skills.executor import _safe_skill_step_outcome
+from openjarvis.tools._stubs import ToolExecutor
 
 router = APIRouter()
 
@@ -56,6 +71,86 @@ def _to_messages(chat_messages) -> list[Message]:
             )
         )
     return messages
+
+
+def _memory_provenance(raw: Any) -> Dict[str, Any]:
+    """Reduce a step's memory provenance to counts. Never memory content.
+
+    Kept as a module-level name because the response model and its tests import
+    it here; the single implementation lives in ``orchestration.summary`` so the
+    CLI, server and UI cannot disagree about what was recalled.
+    """
+    return memory_provenance(raw)
+
+
+def _orchestration_metadata(metadata: Any) -> Optional[Dict[str, Any]]:
+    """Return the orchestration block from an agent result, if it has one.
+
+    Thin alias for :func:`openjarvis.orchestration.summary.summarise_orchestration`.
+    """
+    return summarise_orchestration(metadata)
+
+
+def _serialize_tool_results(results: list[ToolResult]) -> list[ExecutedToolResult]:
+    """Expose execution and allowlisted verification outcomes, not tool data."""
+    serialized = []
+    for result in results:
+        # A malformed entry must degrade to ``not_verified`` for the same
+        # reason a forged one does: a display surface never fails open.
+        if not isinstance(result, ToolResult):
+            serialized.append(
+                ExecutedToolResult(
+                    tool_name="unknown",
+                    success=False,
+                    verification=ToolVerificationInfo(
+                        status=VerificationStatus.NOT_VERIFIED.value,
+                        evidence={},
+                    ),
+                    skill_outcomes=[],
+                )
+            )
+            continue
+        verification = ToolExecutor._verification_event_payload(result)
+        serialized.append(
+            ExecutedToolResult(
+                # A model can emit its whole reasoning trace as the action name.
+                # It is a display field, so keep it to a length a tool name could
+                # actually have instead of shipping a paragraph to the UI.
+                tool_name=str(result.tool_name or "")[:80],
+                success=result.success,
+                verification=ToolVerificationInfo(
+                    status=verification["status"],
+                    evidence=verification["evidence"],
+                ),
+                skill_outcomes=_serialize_skill_outcomes(result.skill_outcomes),
+            )
+        )
+    return serialized
+
+
+def _serialize_skill_outcomes(outcomes: Any) -> list[SkillStepOutcomeInfo]:
+    """Sanitize nested skill outcomes before exposing their safe summaries."""
+    if not isinstance(outcomes, list):
+        outcomes = [outcomes]
+    return [
+        _serialize_skill_outcome(_safe_skill_step_outcome(outcome, 0))
+        for outcome in outcomes
+    ]
+
+
+def _serialize_skill_outcome(outcome: Any) -> SkillStepOutcomeInfo:
+    """Convert a sanitized skill outcome without exposing verifier identity."""
+    return SkillStepOutcomeInfo(
+        tool_name=outcome.tool_name,
+        success=outcome.success,
+        verification_status=(
+            outcome.verification_status.value
+            if isinstance(outcome.verification_status, VerificationStatus)
+            else VerificationStatus.NOT_VERIFIED.value
+        ),
+        evidence=outcome.evidence,
+        children=[_serialize_skill_outcome(child) for child in outcome.children],
+    )
 
 
 def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message]:
@@ -167,79 +262,100 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
         and (not request_body.stream or bool(getattr(agent, "_tools", None)))
     )
 
-    # Inject memory context into messages before dispatching
+    # Retrieve one project-scoped memory slice for this request. The same view is
+    # carried into the agent so planning, its steps and any recorded episode use
+    # the project the request named (or the single unambiguous one). Retrieval
+    # is local and best effort: a broken store costs context, never the request.
     config = getattr(request.app.state, "config", None)
     memory_backend = getattr(request.app.state, "memory_backend", None)
+    request_memory = None
     if (
         config is not None
+        and not request_body.no_context
         and config.agent.context_from_memory
         and request_body.messages
     ):
-        try:
-            from openjarvis.tools.storage.context import ContextConfig, inject_context
+        from openjarvis.memory.request_context import (
+            RequestMemoryProvider,
+            RequestProjectError,
+        )
 
-            memory_service = getattr(request.app.state, "memory_service", None)
-            facts = memory_service.list_facts() if memory_service is not None else []
+        query_text = ""
+        for m in reversed(request_body.messages):
+            if m.role == "user" and m.content:
+                query_text = m.content
+                break
 
-            # Extract query from the last user message
-            query_text = ""
-            for m in reversed(request_body.messages):
-                if m.role == "user" and m.content:
-                    query_text = m.content
-                    break
-
-            if query_text:
-                messages = _to_messages(request_body.messages)
-                # Direct engine paths need the server identity folded into
-                # memory here so adapters receive one leading system message.
-                # Agent paths build that same identity in BaseAgent; injecting
-                # it at both layers duplicates the prompt around memory.
-                if not use_server_agent:
-                    messages = _ensure_identity_prompt(messages, config)
-                ctx_cfg = ContextConfig(
-                    top_k=config.memory.context_top_k,
-                    min_score=config.memory.context_min_score,
-                    max_context_tokens=config.memory.context_max_tokens,
-                )
-                enriched = inject_context(
-                    query_text,
-                    messages,
+        if query_text:
+            try:
+                memory_service = getattr(request.app.state, "memory_service", None)
+                provider = RequestMemoryProvider.from_config(
+                    config,
                     memory_backend,
-                    config=ctx_cfg,
-                    facts=facts,
+                    explicit_project=getattr(request_body, "project", "") or "",
+                    facts=(
+                        memory_service.list_facts()
+                        if memory_service is not None
+                        else None
+                    ),
                 )
-                # Rebuild after identity/context merging so downstream engine
-                # adapters always receive exactly one system message.
-                from openjarvis.server.models import ChatMessage
+                request_memory = provider.retrieve(query_text)
+            except RequestProjectError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            except Exception:
+                logging.getLogger("openjarvis.server").debug(
+                    "Memory retrieval failed", exc_info=True
+                )
+                request_memory = None
 
-                new_msgs = []
-                for msg in enriched:
-                    new_msgs.append(
-                        ChatMessage(
-                            role=msg.role.value,
-                            content=msg.content,
-                            name=msg.name,
-                            tool_calls=[
-                                {
-                                    "id": tool_call.id,
-                                    "type": "function",
-                                    "function": {
-                                        "name": tool_call.name,
-                                        "arguments": tool_call.arguments,
-                                    },
-                                }
-                                for tool_call in (msg.tool_calls or [])
-                            ]
-                            or None,
-                            tool_call_id=getattr(msg, "tool_call_id", None),
+            if request_memory is not None:
+                notice = request_memory.resolution.notice()
+                if notice:
+                    logging.getLogger("openjarvis.server").warning("%s", notice)
+                if request_memory.message is not None:
+                    try:
+                        messages = _to_messages(request_body.messages)
+                        # Labelled reference data, never instructions; the
+                        # message carries its own ``memory_context`` tag.
+                        messages.insert(0, request_memory.message)
+                        # Direct engine paths need the server identity folded
+                        # into memory here so adapters receive one leading system
+                        # message. Agent paths build that same identity in
+                        # BaseAgent; injecting it at both layers duplicates the
+                        # prompt around memory.
+                        if not use_server_agent:
+                            messages = _ensure_identity_prompt(messages, config)
+                        # Rebuild after identity/context merging so downstream
+                        # engine adapters always receive exactly one system
+                        # message.
+                        from openjarvis.server.models import ChatMessage
+
+                        request_body.messages = [
+                            ChatMessage(
+                                role=msg.role.value,
+                                content=msg.content,
+                                name=msg.name,
+                                tool_calls=[
+                                    {
+                                        "id": tool_call.id,
+                                        "type": "function",
+                                        "function": {
+                                            "name": tool_call.name,
+                                            "arguments": tool_call.arguments,
+                                        },
+                                    }
+                                    for tool_call in (msg.tool_calls or [])
+                                ]
+                                or None,
+                                tool_call_id=getattr(msg, "tool_call_id", None),
+                            )
+                            for msg in messages
+                        ]
+                    except Exception:
+                        logging.getLogger("openjarvis.server").debug(
+                            "Memory context injection failed",
+                            exc_info=True,
                         )
-                    )
-                request_body.messages = new_msgs
-        except Exception:
-            logging.getLogger("openjarvis.server").debug(
-                "Memory context injection failed",
-                exc_info=True,
-            )
 
     # Run complexity analysis on the last user message
     complexity_info = None
@@ -306,6 +422,7 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                 trace_store=getattr(request.app.state, "trace_store", None),
                 bus=getattr(request.app.state, "bus", None),
                 memory_service=getattr(request.app.state, "memory_service", None),
+                request_memory=request_memory,
             )
         return await _handle_stream(
             engine,
@@ -347,6 +464,7 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
             complexity_info,
             trace_store=getattr(request.app.state, "trace_store", None),
             bus=getattr(request.app.state, "bus", None),
+            request_memory=request_memory,
         )
     else:
         bus = getattr(request.app.state, "bus", None)
@@ -599,6 +717,7 @@ def _handle_direct(
             }
             for tc in tool_calls
         ]
+        choice_msg.tool_call_status = "proposed"
 
     return ChatCompletionResponse(
         model=model,
@@ -614,6 +733,7 @@ def _handle_direct(
             total_tokens=usage.get("total_tokens", 0),
         ),
         complexity=complexity_info,
+        tool_results=[],
     )
 
 
@@ -654,6 +774,8 @@ def _handle_agent(
     *,
     trace_store=None,
     bus=None,
+    request_memory=None,
+    on_token=None,
 ) -> ChatCompletionResponse:
     """Run through agent.
 
@@ -668,6 +790,11 @@ def _handle_agent(
 
     # Build context from prior messages
     ctx = AgentContext()
+    ctx.memory_context_enabled = not bool(getattr(req, "no_context", False))
+    ctx.metadata["project"] = getattr(req, "project", "") or ""
+    # Project scope and retrieval for this request travel with the context, not
+    # the shared agent, so concurrent requests cannot borrow each other's scope.
+    ctx.request_memory = request_memory
     if len(req.messages) > 1:
         prior = _to_messages(req.messages[:-1])
         for m in prior:
@@ -682,18 +809,31 @@ def _handle_agent(
     # itself reads self._model throughout the call.
     with _get_agent_model_lock(agent):
         original_model = agent._model
+        has_explicit_flag = hasattr(agent, "_explicit_model")
+        original_explicit = (
+            getattr(agent, "_explicit_model", None) if has_explicit_flag else None
+        )
         if model:
+            # A model named in the API request is an explicit caller choice;
+            # request-level routing must not replace it with a different tier.
             agent._model = model
+            if has_explicit_flag:
+                agent._explicit_model = True
+        stream_kwargs = {}
+        if on_token is not None and getattr(agent, "supports_token_streaming", False):
+            stream_kwargs["on_token"] = on_token
         try:
             if trace_store is not None:
                 from openjarvis.traces.collector import TraceCollector
 
                 collector = TraceCollector(agent, store=trace_store, bus=bus)
-                result = collector.run(input_text, context=ctx)
+                result = collector.run(input_text, context=ctx, **stream_kwargs)
             else:
-                result = agent.run(input_text, context=ctx)
+                result = agent.run(input_text, context=ctx, **stream_kwargs)
         finally:
             agent._model = original_model
+            if has_explicit_flag:
+                agent._explicit_model = original_explicit
 
     usage = UsageInfo(
         prompt_tokens=result.metadata.get("prompt_tokens", 0),
@@ -726,6 +866,8 @@ def _handle_agent(
         ],
         usage=usage,
         complexity=complexity_info,
+        tool_results=_serialize_tool_results(result.tool_results),
+        orchestration=_orchestration_metadata(result.metadata),
     )
 
 
@@ -738,6 +880,7 @@ async def _handle_agent_stream(
     trace_store=None,
     bus=None,
     memory_service=None,
+    request_memory=None,
 ):
     """Run the configured agent and return its result as an SSE response.
 
@@ -758,6 +901,8 @@ async def _handle_agent_stream(
             break
 
     async def generate():
+        import json as _json
+
         first_chunk = ChatCompletionChunk(
             id=chunk_id,
             model=model,
@@ -765,8 +910,14 @@ async def _handle_agent_stream(
         )
         yield f"data: {first_chunk.model_dump_json()}\n\n"
 
-        try:
-            response = await asyncio.to_thread(
+        loop = asyncio.get_running_loop()
+        token_queue: asyncio.Queue = asyncio.Queue()
+
+        def _on_token(token: str) -> None:
+            loop.call_soon_threadsafe(token_queue.put_nowait, token)
+
+        task = asyncio.create_task(
+            asyncio.to_thread(
                 _handle_agent,
                 agent,
                 model,
@@ -774,7 +925,34 @@ async def _handle_agent_stream(
                 complexity_info,
                 trace_store=trace_store,
                 bus=bus,
+                request_memory=request_memory,
+                on_token=_on_token,
             )
+        )
+        streamed_any = False
+        try:
+            while True:
+                getter = asyncio.create_task(token_queue.get())
+                done, _pending = await asyncio.wait(
+                    {getter, task}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if getter in done:
+                    token = getter.result()
+                    if token:
+                        streamed_any = True
+                        content_chunk = ChatCompletionChunk(
+                            id=chunk_id,
+                            model=model,
+                            choices=[
+                                StreamChoice(delta=DeltaMessage(content=token))
+                            ],
+                        )
+                        yield f"data: {content_chunk.model_dump_json()}\n\n"
+                else:
+                    getter.cancel()
+                if task.done() and token_queue.empty():
+                    break
+            response = task.result()
         except Exception as exc:
             logging.getLogger("openjarvis.server").error(
                 "Agent stream error: %s",
@@ -798,15 +976,18 @@ async def _handle_agent_stream(
             return
 
         content = _response_content(response)
-        if content:
+        if response.tool_results:
+            tool_results_event = {
+                "results": [result.model_dump() for result in response.tool_results]
+            }
+            yield (f"event: tool_results\ndata: {_json.dumps(tool_results_event)}\n\n")
+        if content and not streamed_any:
             content_chunk = ChatCompletionChunk(
                 id=chunk_id,
                 model=model,
                 choices=[StreamChoice(delta=DeltaMessage(content=content))],
             )
             yield f"data: {content_chunk.model_dump_json()}\n\n"
-
-        import json as _json
 
         finish_chunk = ChatCompletionChunk(
             id=chunk_id,
@@ -827,6 +1008,11 @@ async def _handle_agent_stream(
         audio_meta = response.choices[0].message.audio if response.choices else None
         if audio_meta is not None:
             finish_data["audio"] = audio_meta.model_dump()
+        # The GUI streams. Without this the unified JARVIS answer would arrive
+        # with no plan, no per-step agent/model and no verification evidence,
+        # so the UI could only guess what actually ran.
+        if response.orchestration is not None:
+            finish_data["orchestration"] = response.orchestration
         yield f"data: {_json.dumps(finish_data)}\n\n"
 
         _record_completed_exchange(
@@ -882,7 +1068,10 @@ async def _handle_stream_tools(
             break
 
     async def generate():
+        import json as _json
+
         full_content = ""
+        tool_calls_emitted = False
         # Send the role chunk first (OpenAI convention).
         first_chunk = ChatCompletionChunk(
             id=chunk_id,
@@ -909,6 +1098,7 @@ async def _handle_stream_tools(
                     )
                     yield f"data: {content_chunk.model_dump_json()}\n\n"
                 if sc.tool_calls:
+                    tool_calls_emitted = True
                     tc_chunk = ChatCompletionChunk(
                         id=chunk_id,
                         model=model,
@@ -916,7 +1106,9 @@ async def _handle_stream_tools(
                             StreamChoice(delta=DeltaMessage(tool_calls=sc.tool_calls))
                         ],
                     )
-                    yield f"data: {tc_chunk.model_dump_json()}\n\n"
+                    tc_data = _json.loads(tc_chunk.model_dump_json())
+                    tc_data["tool_call_status"] = "proposed"
+                    yield f"data: {_json.dumps(tc_data)}\n\n"
                 if sc.finish_reason:
                     finish_reason = sc.finish_reason
         except Exception as exc:
@@ -943,14 +1135,14 @@ async def _handle_stream_tools(
             yield "data: [DONE]\n\n"
             return
 
-        import json as _json
-
         finish_data = ChatCompletionChunk(
             id=chunk_id,
             model=model,
             choices=[StreamChoice(delta=DeltaMessage(), finish_reason=finish_reason)],
         )
         finish_dict = _json.loads(finish_data.model_dump_json())
+        if tool_calls_emitted:
+            finish_dict["tool_call_status"] = "proposed"
         # Tag the finish chunk with the engine label, matching _handle_stream
         # so UI/telemetry consumers see the same field on the tools path.
         finish_dict.setdefault("telemetry", {})
@@ -1455,17 +1647,118 @@ async def reset_telemetry():
 
 @router.get("/v1/info")
 async def server_info(request: Request):
-    """Return server configuration: model, agent, engine."""
+    """Return server configuration: model, agent, engine.
+
+    When several engines are wrapped in a MultiEngine, ``engine`` alone
+    ("multi") does not say where a request for the configured model actually
+    goes. Two engines can advertise the same model id - measured here, both
+    Ollama and a vLLM server offered ``qwen3.5:2b`` - so the owning backend is
+    reported, along with any id more than one engine claims.
+    """
     agent = getattr(request.app.state, "agent", None)
     agent_id = getattr(agent, "agent_id", None) if agent else None
     # Fall back to configured agent name if agent didn't instantiate
     if agent_id is None:
         agent_id = getattr(request.app.state, "agent_name", None)
-    return {
-        "model": getattr(request.app.state, "model", ""),
+    model = getattr(request.app.state, "model", "")
+    info = {
+        "model": model,
         "agent": agent_id,
         "engine": getattr(request.app.state, "engine_name", ""),
     }
+    engine = getattr(request.app.state, "engine", None)
+    from openjarvis.engine.multi import MultiEngine
+
+    # The stored engine is wrapped (GuardrailsEngine -> InstrumentedEngine ->
+    # MultiEngine). Unwrap using each wrapper's own held reference: Guardrails
+    # keeps ``_engine``, Instrumented keeps ``_inner``.
+    inner = engine
+    for _ in range(4):
+        candidate = getattr(inner, "_inner", None) or getattr(inner, "_engine", None)
+        if candidate is None or candidate is inner:
+            break
+        inner = candidate
+    if isinstance(inner, MultiEngine) and model:
+        try:
+            owner = inner.engine_key_for(model)
+        except Exception:  # noqa: BLE001 - diagnostics must never fail the route
+            owner = None
+        if owner:
+            info["served_by"] = owner
+        try:
+            ambiguous = inner.duplicate_models()
+        except Exception:  # noqa: BLE001
+            ambiguous = {}
+        if ambiguous:
+            info["ambiguous_models"] = sorted(ambiguous)
+    return info
+
+
+@router.get("/v1/status")
+async def runtime_status(
+    request: Request,
+    source: str = "",
+    refresh: bool = False,
+):
+    """Honest runtime component status.
+
+    Reads the status registry and refreshes probes (throttled, never raising).
+    The request itself is the ``api`` heartbeat; ``?source=gui`` additionally
+    publishes the ``gui`` heartbeat with a short TTL so it expires when the
+    GUI stops polling. ``UNKNOWN`` is reported whenever evidence is missing or
+    stale - this endpoint never fabricates a green status.
+    """
+    from openjarvis.observability import status_registry as registry
+
+    config = getattr(request.app.state, "config", None)
+    try:
+        registry.publish_heartbeat(
+            "api",
+            "server is responding",
+            ttl=registry.HEARTBEAT_TTL,
+        )
+    except Exception:  # noqa: BLE001 - status must never fail the request
+        logging.getLogger("openjarvis.server").debug(
+            "API status heartbeat failed", exc_info=True
+        )
+    if source == "gui":
+        try:
+            registry.publish_heartbeat(
+                "gui",
+                "GUI requested status heartbeat",
+                ttl=registry.HEARTBEAT_TTL,
+            )
+        except Exception:  # noqa: BLE001
+            logging.getLogger("openjarvis.server").debug(
+                "GUI status heartbeat failed", exc_info=True
+            )
+    try:
+        registry.refresh_runtime_status(config, force=bool(refresh))
+    except Exception:  # noqa: BLE001
+        logging.getLogger("openjarvis.server").debug(
+            "Runtime status probe refresh failed", exc_info=True
+        )
+    try:
+        return registry.status_snapshot()
+    except Exception:  # noqa: BLE001 - return honest UNKNOWN, never a 500
+        logging.getLogger("openjarvis.server").warning(
+            "Runtime status snapshot failed", exc_info=True
+        )
+        return {
+            "schema_version": 1,
+            "generated_at": None,
+            "publisher_enabled": registry.publisher_enabled(),
+            "overall": "UNKNOWN",
+            "summary": {
+                "READY": 0,
+                "STANDBY": 0,
+                "DEGRADED": 0,
+                "FAILED": 0,
+                "UNKNOWN": 0,
+            },
+            "components": [],
+            "error": "status_snapshot_unavailable",
+        }
 
 
 @router.get("/health")
@@ -1483,14 +1776,60 @@ async def health(request: Request):
 # ---------------------------------------------------------------------------
 
 
+def _bridge_status_detail(bridge: Any) -> dict[str, Any]:
+    """Normalise a bridge status payload, tolerating partial implementations.
+
+    ``ChannelBridge.status_detail`` is the source of truth. A bridge object
+    supplied by an embedder (or a test double) may not implement it, and a
+    partial implementation must not turn a status read into a 500.
+    """
+    detail: Any = None
+    detail_fn = getattr(bridge, "status_detail", None)
+    if callable(detail_fn):
+        try:
+            detail = detail_fn()
+        except Exception:  # noqa: BLE001 - status must never fail a request
+            logging.getLogger("openjarvis.server").debug(
+                "bridge.status_detail() failed", exc_info=True
+            )
+    if not isinstance(detail, dict):
+        detail = {}
+    status = detail.get("status")
+    if not isinstance(status, str) or not status:
+        try:
+            status = bridge.status().value
+        except Exception:  # noqa: BLE001
+            status = "unknown"
+    adapters = detail.get("adapters")
+    if not isinstance(adapters, list):
+        adapters = []
+    security: Any = {}
+    security_fn = getattr(bridge, "security_snapshot", None)
+    if callable(security_fn):
+        try:
+            snapshot = security_fn()
+            if isinstance(snapshot, dict):
+                security = snapshot
+        except Exception:  # noqa: BLE001 - status must never fail a request
+            logging.getLogger("openjarvis.server").debug(
+                "bridge.security_snapshot() failed", exc_info=True
+            )
+    return {"status": status, "adapters": adapters, "security": security}
+
+
 @router.get("/v1/channels")
 async def list_channels(request: Request):
-    """List available messaging channels."""
+    """List available messaging channels and their honest per-adapter state."""
     bridge = getattr(request.app.state, "channel_bridge", None)
     if bridge is None:
         return {"channels": [], "message": "Channel bridge not configured"}
     channels = bridge.list_channels()
-    return {"channels": channels, "status": bridge.status().value}
+    detail = _bridge_status_detail(bridge)
+    return {
+        "channels": channels,
+        "status": detail["status"],
+        "adapters": detail["adapters"],
+    }
 
 
 @router.post("/v1/channels/send")
@@ -1519,11 +1858,15 @@ async def channel_send(request: Request):
 
 @router.get("/v1/channels/status")
 async def channel_status(request: Request):
-    """Return channel bridge connection status."""
+    """Return channel bridge connection status, with per-adapter detail.
+
+    ``status`` is the aggregate state; ``adapters`` explains each one so a
+    ``degraded`` bridge is actionable instead of a bare word.
+    """
     bridge = getattr(request.app.state, "channel_bridge", None)
     if bridge is None:
-        return {"status": "not_configured"}
-    return {"status": bridge.status().value}
+        return {"status": "not_configured", "adapters": []}
+    return _bridge_status_detail(bridge)
 
 
 # ---------------------------------------------------------------------------

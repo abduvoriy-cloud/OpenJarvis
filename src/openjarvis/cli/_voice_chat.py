@@ -136,6 +136,77 @@ class VoiceSession:
         config = self._config if self._config is not None else load_config()
         return (getattr(config.speech, "language", "") or "").strip() or None
 
+    def get_silence_threshold(self) -> int:
+        """Return ``speech.silence_threshold`` in raw 16-bit RMS units."""
+        from openjarvis.core.config import load_config
+        from openjarvis.speech._silence import DEFAULT_SILENCE_THRESHOLD
+
+        config = self._config if self._config is not None else load_config()
+        value = getattr(config.speech, "silence_threshold", None)
+        if value is None:
+            return int(DEFAULT_SILENCE_THRESHOLD)
+        try:
+            return max(0, int(value))
+        except (TypeError, ValueError):
+            # A malformed value must not break voice input; the default is the
+            # documented behaviour, and the config loader reports bad types
+            # elsewhere.
+            return int(DEFAULT_SILENCE_THRESHOLD)
+
+    def get_show_transcripts(self) -> bool:
+        """Whether recognised speech and replies may be echoed locally.
+
+        Local terminal only: no transcript is written to disk, logs or traces.
+        """
+        from openjarvis.core.config import load_config
+
+        config = self._config if self._config is not None else load_config()
+        return bool(getattr(config.speech, "show_transcripts", True))
+
+    def get_output_device(self) -> Optional[str]:
+        """Optional PortAudio output selector from ``speech.output_device``."""
+        from openjarvis.core.config import load_config
+
+        config = self._config if self._config is not None else load_config()
+        value = str(getattr(config.speech, "output_device", "") or "").strip()
+        return value or None
+
+    def diagnostics(self) -> dict[str, str]:
+        """Read-only summary of the selected voice pipeline settings."""
+        from openjarvis.core.config import load_config
+
+        config = self._config if self._config is not None else load_config()
+        speech = getattr(config, "speech", None)
+        try:
+            from openjarvis.speech._audio_device import AudioDeviceManager
+
+            info = AudioDeviceManager().describe()
+            index = info.index if info.index is not None else "default"
+            mic = f"device {index}"
+            if info.name:
+                mic += f" ({info.name})"
+            if not info.resolved and info.error:
+                mic += f" [unavailable: {info.error}]"
+        except Exception:  # noqa: BLE001 - diagnostics must never block chat
+            mic = "default input"
+        stt = getattr(speech, "backend", "") or "auto"
+        model = getattr(speech, "model", "") or ""
+        language = (getattr(speech, "language", "") or "").strip() or "auto"
+        tts = getattr(speech, "tts_backend", "") or "auto"
+        voice = getattr(speech, "voice_id", "") or "default"
+        summary = {
+            "mic": mic,
+            "stt": f"{stt}/{model}" if model else str(stt),
+            "language": str(language),
+            "tts": f"{tts}/{voice}",
+        }
+        output_device = str(
+            getattr(speech, "output_device", "") or ""
+        ).strip()
+        if output_device:
+            summary["speaker"] = output_device
+        return summary
+
     def get_tts_backend(self) -> Any:
         """Return a cached healthy TTS backend, falling through once per key."""
         with self._tts_lock:
@@ -197,6 +268,17 @@ class VoiceSession:
         """Forget a backend that failed synthesis and allow the next fallback."""
         self._tts_backend = None
 
+    def reset_tts_backend(self) -> None:
+        """Forget a backend after a playback/device failure so it is re-resolved.
+
+        Unlike :meth:`discard_tts_backend`, the failed backend is eligible
+        again: the speaker may simply have been transiently unavailable, and
+        permanently skipping the configured local backend would silently select
+        a fallback (possibly a cloud provider).
+        """
+        self._tts_backend = None
+        self._tts_attempted.clear()
+
 
 def read_voice_input(console: Any, session: VoiceSession) -> Optional[str] | object:
     """Accept a typed command/message, or record after an empty submission."""
@@ -213,7 +295,7 @@ def record_voice(
     session: VoiceSession | None = None,
 ) -> Optional[str] | object:
     """Record from mic, transcribe, and return text or a loop sentinel."""
-    from openjarvis.speech.voice_io import record_until_silence
+    from openjarvis.speech.voice_io import record_until_silence_detailed
 
     active_session = session or VoiceSession()
     backend = active_session.get_stt_backend()
@@ -228,7 +310,10 @@ def record_voice(
 
     console.print("[dim cyan]Listening… (speak now, stops on silence)[/dim cyan]")
     try:
-        audio_bytes = record_until_silence()
+        capture = record_until_silence_detailed(
+            silence_threshold=active_session.get_silence_threshold(),
+        )
+        audio_bytes = capture.audio
     except KeyboardInterrupt:
         return VOICE_EXIT
     except Exception as exc:
@@ -236,8 +321,39 @@ def record_voice(
         # OSError), so report them without letting terminal control sequences
         # through. SystemExit deliberately continues to propagate, while
         # Ctrl-C maps to the chat loop's graceful-exit sentinel above.
+        #
+        # A capture failure is not the end of the chat session: the device may
+        # have been briefly busy or unplugged. Report it honestly and return to
+        # the prompt so the user can retry or leave deliberately.
+        console.print("[dim]capture failed[/dim]")
         console.print(f"[red]Mic error: {_terminal_safe_text(exc)}[/red]")
-        return VOICE_EXIT
+        return None
+
+    console.print("[dim]audio captured[/dim]")
+    report = getattr(capture, "report", None)
+    heard = getattr(report, "speech_detected", None) if report is not None else None
+    reason = str(getattr(report, "reason", "") or "") if report is not None else ""
+    if heard is True:
+        console.print("[dim]speech detected[/dim]")
+    elif heard is False:
+        console.print(
+            "[dim]no speech detected above threshold "
+            f"({_terminal_safe_text(reason or 'gate')})[/dim]"
+        )
+
+    # "Nothing heard" alone is not actionable. When the energy gate could not
+    # separate speech from the input, say what it measured and which setting to
+    # change, before the transcript comes back empty.
+    hint = report.diagnosis() if report is not None else ""
+    if hint:
+        console.print(f"[yellow]{_terminal_safe_text(hint)}[/yellow]")
+
+    # An empty capture is not a recognition failure: do not spend an STT call
+    # on a silent/ambient buffer (which can also hallucinate text).
+    if heard is False and reason in ("startup-timeout", "max-duration"):
+        console.print("[dim]transcription skipped: no speech captured[/dim]")
+        console.print("[dim]Nothing heard — try again.[/dim]")
+        return None
 
     console.print("[dim]Transcribing…[/dim]")
     try:
@@ -246,11 +362,17 @@ def record_voice(
         )
         text = result.text.strip()
         if text:
-            console.print(f"[bold]You (voice):[/bold] {_terminal_safe_text(text)}")
+            console.print("[dim]transcription completed[/dim]")
+            if active_session.get_show_transcripts():
+                console.print(
+                    f"[bold]You (voice):[/bold] {_terminal_safe_text(text)}"
+                )
             return text
+        console.print("[dim]transcription empty[/dim]")
         console.print("[dim]Nothing heard — try again.[/dim]")
         return None
     except Exception as exc:
+        console.print("[dim]transcription failed[/dim]")
         console.print(f"[red]Transcription error: {_terminal_safe_text(exc)}[/red]")
         return None
 
@@ -267,8 +389,11 @@ def speak(text: str, console: Any, session: VoiceSession | None = None) -> None:
         active_session.get_voice_preferences()
     except Exception as exc:
         console.print(f"[red]Invalid speech config: {_terminal_safe_text(exc)}[/red]")
+        console.print("[dim yellow]Voice output: failed[/dim yellow]")
         return
 
+    console.print("[dim]TTS started[/dim]")
+    play_device = active_session.get_output_device()
     chunks = _split_for_speech(text)
     while (backend := active_session.get_tts_backend()) is not None:
         try:
@@ -285,10 +410,18 @@ def speak(text: str, console: Any, session: VoiceSession | None = None) -> None:
             active_session.discard_tts_backend()
             continue
         _play_pipelined(
-            backend, first, chunks[1:], synth_kwargs, console, play_wav, active_session
+            backend,
+            first,
+            chunks[1:],
+            synth_kwargs,
+            console,
+            play_wav,
+            active_session,
+            play_device,
         )
         return
 
+    console.print("[dim yellow]Voice output: failed[/dim yellow]")
     console.print(
         "[dim yellow]No TTS backend available — install kokoro: "
         "pip install kokoro[/dim yellow]"
@@ -317,6 +450,7 @@ def _play_pipelined(
     console: Any,
     play_wav: Any,
     session: VoiceSession,
+    play_device: Optional[str] = None,
 ) -> None:
     """Play ``first`` while prefetching at most one subsequent chunk.
 
@@ -368,9 +502,16 @@ def _play_pipelined(
                     f"[dim yellow]Voice playback stopped: "
                     f"{_terminal_safe_text(result)}[/dim yellow]"
                 )
+                console.print("[dim yellow]Voice output: failed[/dim yellow]")
+                # A failed synthesis must not leave the session's TTS cache on
+                # a broken backend; the next reply tries a fresh backend.
+                session.discard_tts_backend()
                 return
             if result.audio:
-                play_wav(result.audio, sample_rate=result.sample_rate)
+                play_kwargs: dict[str, Any] = {"sample_rate": result.sample_rate}
+                if play_device:
+                    play_kwargs["device"] = play_device
+                play_wav(result.audio, **play_kwargs)
             if remaining:
                 while True:
                     try:
@@ -383,11 +524,17 @@ def _play_pipelined(
                     else:
                         slots.release()
                         break
+        console.print("[dim]Voice output: completed[/dim]")
     except Exception as exc:
         console.print(
             "[dim yellow]Voice playback failed: "
             f"{_terminal_safe_text(exc)}[/dim yellow]"
         )
+        console.print("[dim yellow]Voice output: failed[/dim yellow]")
+        # Device loss or a bad speaker selection is usually transient; drop
+        # the cached backend so the next reply re-resolves instead of reusing
+        # a path that just failed.
+        session.reset_tts_backend()
     finally:
         stop.set()
         slots.release()

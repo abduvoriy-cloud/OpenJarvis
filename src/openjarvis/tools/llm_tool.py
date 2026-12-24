@@ -29,6 +29,7 @@ class LLMTool(BaseTool):
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="llm",
+            required_capabilities=["network:fetch"],
             description=(
                 "Send a prompt to a language model."
                 " Useful for sub-queries or summarization."
