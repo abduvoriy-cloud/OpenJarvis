@@ -1,0 +1,71 @@
+{
+  "mission": "OJ-P22-M01",
+  "title": "Installer signing pipeline (self-signed test certificate)",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-211743",
+  "decision_label": "SELF_SIGNED_INSTALLER_SIGNING_PIPELINE_VERIFIED",
+  "generated_at_utc": "2026-12-24T16:19:55+00:00",
+  "file_count": 12,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 7167,
+      "sha256": "ce519a94326617c0d1ca44ea847ee8e35131a3dc4c18acf0dbb54265be5cce74"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "8291508a09ac4ef5a8dcdd09df3efc626f1b769b68a41ef2d21e73d9e7c725f2"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1328,
+      "sha256": "3769eaf85dcb6a8bd9e6758b60e5a8754e0190f3c743c498b4e9ca95e75006d7"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 3683,
+      "sha256": "2c58ded5dddc49fddecefc9bcd91d563b5e4dda2dccb00e889555bdd8d84da79"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "2989f6072debc9644940b0e98918d5892653b5793c171a783e0299cd5b4055e9"
+    },
+    {
+      "name": "msi_database_after_sign.out",
+      "bytes": 128,
+      "sha256": "64335d617b1bb74880983d3c56eef7acb7fd036eb2c0fb1eb34bda21db62e2ea"
+    },
+    {
+      "name": "signing_baseline.json",
+      "bytes": 2619,
+      "sha256": "929f4bb736e3ebae6af65ba37b17717facc44732d7bb3c0836d1aca828fe0d22"
+    },
+    {
+      "name": "signing_commands.out",
+      "bytes": 750,
+      "sha256": "6b862c673d4f1cb4fffebe23c48549bcd32d023e4bfa3830bb8ddbf459e0100c"
+    },
+    {
+      "name": "signing_pipeline.md",
+      "bytes": 3778,
+      "sha256": "686ac2e4744279036c50e342a3dd553a0a27c50de5d100c1a95b955b2d886f8d"
+    },
+    {
+      "name": "signing_post.json",
+      "bytes": 2823,
+      "sha256": "c41e2cc48887dc37f087fee396d6d8eab114e6f0ffe8e75d6f9889af9cc2a214"
+    },
+    {
+      "name": "signing_verify.out",
+      "bytes": 6671,
+      "sha256": "10e22f23619d57b50faf3c661b2edee57b8753d4a9c68e08ab9cc19ed2c58754"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P22-M01",
+  "phase": "post",
+  "generated_at_utc": "2026-12-24T16:18:34+00:00",
+  "signtool_path": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe",
+  "signtool_exists": true,
+  "is_admin": false,
+  "code_signing_certs_current_user": [
+    {
+      "subject": "CN=\"OpenJarvis Test Signing (self-signed, not trusted)\"",
+      "thumbprint": "2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1",
+      "not_before": "2026-12-24T21:08:13.0000000+05:00",
+      "not_after": "2027-12-24T21:18:12.0000000+05:00",
+      "has_private_key": true
+    }
+  ],
+  "artifacts": {
+    "built_exe": {
+      "exists": true,
+      "bytes": 22400736,
+      "sha256": "bb48eb2fce41d99d2b499cbdba33c94bff9b8dbc4c4d6a9eb790fd32888e724f",
+      "signature": {
+        "status": "UnknownError",
+        "status_message": "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider",
+        "subject": "CN=\"OpenJarvis Test Signing (self-signed, not trusted)\"",
+        "thumbprint": "2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1",
+        "not_after": "2027-12-24T21:18:12.0000000+05:00",
+        "timestamp": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US"
+      }
+    },
+    "msi": {
+      "exists": true,
+      "bytes": 9535488,
+      "sha256": "612a9bcf45e664cbc99e098e411bd17d0bdf4a30ad0e63d78a12478a93718f5a",
+      "signature": {
+        "status": "UnknownError",
+        "status_message": "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider",
+        "subject": "CN=\"OpenJarvis Test Signing (self-signed, not trusted)\"",
+        "thumbprint": "2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1",
+        "not_after": "2027-12-24T21:18:12.0000000+05:00",
+        "timestamp": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US"
+      }
+    },
+    "nsis": {
+      "exists": true,
+      "bytes": 7079008,
+      "sha256": "6b5f0d84d43b4c70477c01460770f611c6985c994a594bb14d469a80e259f650",
+      "signature": {
+        "status": "UnknownError",
+        "status_message": "A certificate chain processed, but terminated in a root certificate which is not trusted by the trust provider",
+        "subject": "CN=\"OpenJarvis Test Signing (self-signed, not trusted)\"",
+        "thumbprint": "2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1",
+        "not_after": "2027-12-24T21:18:12.0000000+05:00",
+        "timestamp": "CN=DigiCert SHA256 RSA4096 Timestamp Responder 2026 1, O=\"DigiCert, Inc.\", C=US"
+      }
+    }
+  },
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_unchanged": true,
+  "microphone_opened_by_agent": false
+}

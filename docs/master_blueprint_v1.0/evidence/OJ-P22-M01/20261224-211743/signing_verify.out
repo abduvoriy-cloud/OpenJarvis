@@ -1,0 +1,214 @@
+﻿### VERIFY frontend\src-tauri\target\release\openjarvis-desktop.exe
+rc=1
+Verifying: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\openjarvis-desktop.exe
+
+
+Signature Index: 0 (Primary Signature)
+Hash of file (sha256): F55176ED591CF33BD3112DCAB84FE89E98503A08B7D309D385FE48D02A8EDFC5
+signtool.exe : SignTool Error: A certificate chain processed, but terminated in a root
+At line:1 char:486
++ ... out += "### VERIFY $f"; $res = & $st verify /v /pa $full 2>&1 | Out-S ...
++                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SignTool Error:...nated in a root:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Signing Certificate Chain:
+    Issued to: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Issued by: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Expires:   Fri Dec 24 21:18:12 2027
+
+    SHA1 hash: 2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1
+
+
+The signature is timestamped: Thu Dec 24 21:18:23 2026
+
+Timestamp Verified by:
+    Issued to: DigiCert Assured ID Root CA
+
+    Issued by: DigiCert Assured ID Root CA
+
+    Expires:   Mon Nov 10 05:00:00 2031
+
+    SHA1 hash: 0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43
+
+
+        Issued to: DigiCert Trusted Root G4
+
+        Issued by: DigiCert Assured ID Root CA
+
+        Expires:   Mon Nov 10 04:59:59 2031
+
+        SHA1 hash: A99D5B79E9F1CDA59CDAB6373169D5353F5874C6
+
+
+            Issued to: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+            Issued by: DigiCert Trusted Root G4
+
+            Expires:   Fri Jan 15 04:59:59 2038
+
+            SHA1 hash: 07894D00FC194A17DB273AEB5CF8FACEF14423A4
+
+
+                Issued to: DigiCert SHA256 RSA4096 Timestamp Responder 2026 1
+
+                Issued by: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+                Expires:   Thu Nov 05 04:59:59 2037
+
+                SHA1 hash: 51D9ABDA034973D84F4266ACA48248E6B369C439
+
+
+
+Number of files successfully Verified: 0
+
+Number of warnings: 0
+
+Number of errors: 1
+
+	certificate which is not trusted by the trust provider.
+### VERIFY frontend\src-tauri\target\release\bundle\msi\OpenJarvis_1.0.1_x64_en-US.msi
+rc=1
+Verifying: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\bundle\msi\OpenJarvis_1.0.1_x64_en-US.msi
+
+
+Signature Index: 0 (Primary Signature)
+Hash of file (sha256): 144AA350EEC90054E4D5C1B2443B4EDAC457008265D6797C5C94A2AEF8232AFB
+
+Signing Certificate Chain:
+    Issued to: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Issued by: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Expires:   Fri Dec 24 21:18:12 2027
+
+    SHA1 hash: 2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1
+
+
+The signature is timestamped: Thu Dec 24 21:18:24 2026
+
+Timestamp Verified by:
+    Issued to: DigiCert Assured ID Root CA
+
+    Issued by: DigiCert Assured ID Root CA
+
+    Expires:   Mon Nov 10 05:00:00 2031
+
+    SHA1 hash: 0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43
+
+
+        Issued to: DigiCert Trusted Root G4
+
+        Issued by: DigiCert Assured ID Root CA
+
+        Expires:   Mon Nov 10 04:59:59 2031
+
+        SHA1 hash: A99D5B79E9F1CDA59CDAB6373169D5353F5874C6
+
+
+            Issued to: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+            Issued by: DigiCert Trusted Root G4
+
+            Expires:   Fri Jan 15 04:59:59 2038
+
+            SHA1 hash: 07894D00FC194A17DB273AEB5CF8FACEF14423A4
+
+
+                Issued to: DigiCert SHA256 RSA4096 Timestamp Responder 2026 1
+
+signtool.exe : SignTool Error: A certificate chain processed, but terminated in a root
+At line:1 char:486
++ ... out += "### VERIFY $f"; $res = & $st verify /v /pa $full 2>&1 | Out-S ...
++                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SignTool Error:...nated in a root:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+	certificate which is not trusted by the trust provider.
+                Issued by: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+                Expires:   Thu Nov 05 04:59:59 2037
+
+                SHA1 hash: 51D9ABDA034973D84F4266ACA48248E6B369C439
+
+
+
+Number of files successfully Verified: 0
+
+Number of warnings: 0
+
+Number of errors: 1
+### VERIFY frontend\src-tauri\target\release\bundle\nsis\OpenJarvis_1.0.1_x64-setup.exe
+rc=1
+Verifying: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\bundle\nsis\OpenJarvis_1.0.1_x64-setup.exe
+
+
+Signature Index: 0 (Primary Signature)
+Hash of file (sha256): ADCDCC14C1B1AAF237DE530448F00A22567727AC8DE43910611BEDFA106FC576
+signtool.exe : SignTool Error: A certificate chain processed, but terminated in a root
+At line:1 char:486
++ ... out += "### VERIFY $f"; $res = & $st verify /v /pa $full 2>&1 | Out-S ...
++                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (SignTool Error:...nated in a root:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+	certificate which is not trusted by the trust provider.
+
+Signing Certificate Chain:
+    Issued to: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Issued by: OpenJarvis Test Signing (self-signed, not trusted)
+
+    Expires:   Fri Dec 24 21:18:12 2027
+
+    SHA1 hash: 2E484C5B73B68673D9B4AEAE49BDFA0FF52698C1
+
+
+The signature is timestamped: Thu Dec 24 21:18:25 2026
+
+Timestamp Verified by:
+    Issued to: DigiCert Assured ID Root CA
+
+    Issued by: DigiCert Assured ID Root CA
+
+    Expires:   Mon Nov 10 05:00:00 2031
+
+    SHA1 hash: 0563B8630D62D75ABBC8AB1E4BDFB5A899B24D43
+
+
+        Issued to: DigiCert Trusted Root G4
+
+        Issued by: DigiCert Assured ID Root CA
+
+        Expires:   Mon Nov 10 04:59:59 2031
+
+        SHA1 hash: A99D5B79E9F1CDA59CDAB6373169D5353F5874C6
+
+
+            Issued to: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+            Issued by: DigiCert Trusted Root G4
+
+            Expires:   Fri Jan 15 04:59:59 2038
+
+            SHA1 hash: 07894D00FC194A17DB273AEB5CF8FACEF14423A4
+
+
+                Issued to: DigiCert SHA256 RSA4096 Timestamp Responder 2026 1
+
+                Issued by: DigiCert Trusted G4 TimeStamping RSA4096 SHA256 2025 CA1
+
+                Expires:   Thu Nov 05 04:59:59 2037
+
+                SHA1 hash: 51D9ABDA034973D84F4266ACA48248E6B369C439
+
+
+
+Number of files successfully Verified: 0
+
+Number of warnings: 0
+
+Number of errors: 1

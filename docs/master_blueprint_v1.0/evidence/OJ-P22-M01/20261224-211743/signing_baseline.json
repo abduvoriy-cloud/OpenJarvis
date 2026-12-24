@@ -1,0 +1,53 @@
+{
+  "mission": "OJ-P22-M01",
+  "phase": "baseline",
+  "generated_at_utc": "2026-12-24T16:17:56+00:00",
+  "signtool_path": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe",
+  "signtool_exists": true,
+  "is_admin": false,
+  "code_signing_certs_current_user": [],
+  "artifacts": {
+    "built_exe": {
+      "exists": true,
+      "bytes": 22392832,
+      "sha256": "f256ccfc62cbca18a3a41d6e802785adc8e500c462c31cda7d25ed1507e24e44",
+      "signature": {
+        "status": "NotSigned",
+        "status_message": "The file C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\src-tauri\\target\\release\\openjarvis-desktop.exe is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170",
+        "subject": "",
+        "thumbprint": "",
+        "not_after": "",
+        "timestamp": ""
+      }
+    },
+    "msi": {
+      "exists": true,
+      "bytes": 9527296,
+      "sha256": "1bc0a50459970cd7e743c4aefea66a1e90f5d195022e2898ce18f19f9c28e0ea",
+      "signature": {
+        "status": "NotSigned",
+        "status_message": "The file C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\src-tauri\\target\\release\\bundle\\msi\\OpenJarvis_1.0.1_x64_en-US.msi is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170",
+        "subject": "",
+        "thumbprint": "",
+        "not_after": "",
+        "timestamp": ""
+      }
+    },
+    "nsis": {
+      "exists": true,
+      "bytes": 7071098,
+      "sha256": "c7604b00f98b675508ffadbdef0f249cf4d4df2b67ef3f8deb77400159347f60",
+      "signature": {
+        "status": "NotSigned",
+        "status_message": "The file C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\src-tauri\\target\\release\\bundle\\nsis\\OpenJarvis_1.0.1_x64-setup.exe is not digitally signed. You cannot run this script on the current system. For more information about running scripts and setting execution policy, see about_Execution_Policies at https:/go.microsoft.com/fwlink/?LinkID=135170",
+        "subject": "",
+        "thumbprint": "",
+        "not_after": "",
+        "timestamp": ""
+      }
+    }
+  },
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_unchanged": true,
+  "microphone_opened_by_agent": false
+}

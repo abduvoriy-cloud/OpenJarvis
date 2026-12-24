@@ -1,0 +1,12 @@
+﻿### SIGN frontend\src-tauri\target\release\openjarvis-desktop.exe
+rc=0
+Done Adding Additional Store
+Successfully signed: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\openjarvis-desktop.exe
+### SIGN frontend\src-tauri\target\release\bundle\msi\OpenJarvis_1.0.1_x64_en-US.msi
+rc=0
+Done Adding Additional Store
+Successfully signed: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\bundle\msi\OpenJarvis_1.0.1_x64_en-US.msi
+### SIGN frontend\src-tauri\target\release\bundle\nsis\OpenJarvis_1.0.1_x64-setup.exe
+rc=0
+Done Adding Additional Store
+Successfully signed: C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri\target\release\bundle\nsis\OpenJarvis_1.0.1_x64-setup.exe
