@@ -1,0 +1,206 @@
+{
+  "mission": "OJ-P19-M01",
+  "phase": "baseline",
+  "generated_at_utc": "2026-12-24T13:32:30+00:00",
+  "diagnostics_records": 724,
+  "malformed": 0,
+  "summary": {
+    "records_total": 724,
+    "sessions": 8,
+    "events": {
+      "barge_in": 575,
+      "session_end": 6,
+      "session_stop": 6,
+      "turn": 65,
+      "wake": 25,
+      "wake_confirm": 25,
+      "wake_miss": 1,
+      "warmup": 21
+    },
+    "wake_trials": 25,
+    "wake_scores": {
+      "count": 25,
+      "min": 0.302,
+      "median": 0.472,
+      "mean": 0.519,
+      "max": 0.967,
+      "default_threshold": 0.4,
+      "below_default_threshold": 2
+    },
+    "wake_confirm": {
+      "count": 25,
+      "wake_to_confirm_ms": {
+        "count": 25,
+        "min": 1750.0,
+        "median": 2297.0,
+        "mean": 8519.52,
+        "max": 64297.0
+      },
+      "wake_to_capture_ms": {
+        "count": 25,
+        "min": 1750.0,
+        "median": 2297.0,
+        "mean": 8519.52,
+        "max": 64297.0
+      }
+    },
+    "turns": {
+      "total": 65,
+      "speech_detected_true": 57,
+      "speech_detected_false": 8,
+      "speech_detected_unknown": 0,
+      "error_turns": 0,
+      "interrupted_turns": 8,
+      "stop_classification": {
+        "exit": 7,
+        "none": 48,
+        "stop": 9,
+        "wake_phrase": 1
+      },
+      "empty_reason": {
+        "": 51,
+        "capture": 8,
+        "stt": 6
+      },
+      "capture_reason": {
+        "speech-then-silence": 57,
+        "startup-timeout": 8
+      },
+      "transcript_category": {
+        "empty": 14,
+        "successful": 51
+      },
+      "error_stage": {
+        "": 65
+      },
+      "playback_status": {
+        "completed": 34,
+        "interrupted": 8,
+        "skipped": 23
+      },
+      "stt_status": {
+        "completed": 51,
+        "empty": 6,
+        "skipped": 8
+      },
+      "llm_status": {
+        "completed": 42,
+        "skipped": 23
+      },
+      "tts_status": {
+        "completed": 34,
+        "interrupted": 8,
+        "skipped": 23
+      }
+    },
+    "stop_commands": 9,
+    "exit_commands": 7,
+    "wake_turns": 48,
+    "false_wake_proxy": {
+      "definition": "turn record with speech_detected is False and empty_reason == 'capture' (wake fired, capture opened, no speech crossed the gate; proxy only)",
+      "count": 8,
+      "rate_of_wake_trials": 0.32,
+      "pct_of_wake_trials": 32.0,
+      "rate_of_turns": 0.1231,
+      "pct_of_turns": 12.31
+    },
+    "threshold_sensitivity": [
+      {
+        "threshold": 0.35,
+        "observed_wakes": 25,
+        "would_miss": 2,
+        "would_miss_pct": 8.0
+      },
+      {
+        "threshold": 0.4,
+        "observed_wakes": 25,
+        "would_miss": 2,
+        "would_miss_pct": 8.0
+      },
+      {
+        "threshold": 0.45,
+        "observed_wakes": 25,
+        "would_miss": 10,
+        "would_miss_pct": 40.0
+      },
+      {
+        "threshold": 0.5,
+        "observed_wakes": 25,
+        "would_miss": 16,
+        "would_miss_pct": 64.0
+      },
+      {
+        "threshold": 0.55,
+        "observed_wakes": 25,
+        "would_miss": 17,
+        "would_miss_pct": 68.0
+      },
+      {
+        "threshold": 0.6,
+        "observed_wakes": 25,
+        "would_miss": 18,
+        "would_miss_pct": 72.0
+      },
+      {
+        "threshold": 0.65,
+        "observed_wakes": 25,
+        "would_miss": 21,
+        "would_miss_pct": 84.0
+      },
+      {
+        "threshold": 0.7,
+        "observed_wakes": 25,
+        "would_miss": 21,
+        "would_miss_pct": 84.0
+      }
+    ],
+    "session_end": {
+      "records": 6,
+      "with_failures": 0,
+      "failures_total": 0
+    }
+  },
+  "wake_status": {
+    "armed": false,
+    "degraded": false,
+    "degraded_reason": "",
+    "enabled": false,
+    "keep_awake": false,
+    "microphone_owned": false,
+    "microphone_owner": null,
+    "paused": false,
+    "runtime_state": "DISABLED",
+    "state": "disabled",
+    "tts_active": false,
+    "detector_available": true,
+    "detector_id": "openwakeword-hey-jarvis",
+    "rc": 0
+  },
+  "session": {
+    "wakes": 0,
+    "turns_completed": 0,
+    "empty_captures": 0,
+    "empty_transcriptions": 0,
+    "failures": 0,
+    "stop_commands": 0,
+    "exit_commands": 0,
+    "input_gaps": 0,
+    "response_count": 0,
+    "keep_awake": false,
+    "keep_awake_note": "disabled",
+    "runtime_state": "SHUTTING_DOWN",
+    "state": "stopped",
+    "degraded": false,
+    "last_event": "stopped",
+    "end_reason": "user stop",
+    "microphone": "closed",
+    "microphone_owner": "",
+    "last_error": "",
+    "init_ms": 5750.0,
+    "usable_wake_ms": 6406.0,
+    "first_response_ms": null,
+    "subsequent_response_ms": null
+  },
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "microphone_opened_by_agent": false
+}

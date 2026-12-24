@@ -1,0 +1,66 @@
+{
+  "mission": "OJ-P19-M01",
+  "title": "Real microphone unavailable/degraded acceptance",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-183228",
+  "decision_label": "REAL_MIC_UNAVAILABLE_DEGRADED_ACCEPTANCE",
+  "generated_at_utc": "2026-12-24T15:21:44+00:00",
+  "file_count": 11,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 5849,
+      "sha256": "bcf51918f8fa8ab0efae67b6f810846feabfbfe1218cafd7a16e8a2b30a7bbe7"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "b2601f47b107cdda769e3e8be7faaf1aa094987722ccbc55e366bb1642dbdb43"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1328,
+      "sha256": "02865fcfc7e492ba524c2a4f021709cc50f6fc121ed40f6168d6a4714c4c77ab"
+    },
+    {
+      "name": "mic_baseline.json",
+      "bytes": 4974,
+      "sha256": "102562021103a451ca56abf344eaf58df277581ca2f568fb0ac2d627aab66c68"
+    },
+    {
+      "name": "mic_recovery.json",
+      "bytes": 4286,
+      "sha256": "61b139c78ca1f2fb6e7b3d090f5288394a49a56a549a6b5cccbe7a6868d44450"
+    },
+    {
+      "name": "mic_unavailable.json",
+      "bytes": 4312,
+      "sha256": "957528fabe9d7ede6b5d09870188722e011abfba844b6fa1f8337de4ba16bef2"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 3379,
+      "sha256": "6618b81bc736eee7295e031c786b33d5b5574d527e193f57ffd200c649fa5cee"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "cfae904629851328d61bffdf6f75f7245da84c26ad7219c230490a70811a3922"
+    },
+    {
+      "name": "owner_runbook_mic.md",
+      "bytes": 3844,
+      "sha256": "ba083ca29ddd5169e89d06a3723706f26ccc63ac160d1990e3a40f890809ec9f"
+    },
+    {
+      "name": "pytest_mic_busy.out",
+      "bytes": 2648,
+      "sha256": "5dc00237be496c5e163428360f9aef21da240f1cc981579486b69d6aaf9d7f12"
+    }
+  ]
+}

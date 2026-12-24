@@ -1,0 +1,172 @@
+{
+  "mission": "OJ-P19-M01",
+  "phase": "collect",
+  "generated_at_utc": "2026-12-24T15:19:39+00:00",
+  "baseline_records": 724,
+  "diagnostics_records": 736,
+  "delta_records": 12,
+  "malformed": 0,
+  "delta_summary": {
+    "records_total": 12,
+    "sessions": 3,
+    "events": {
+      "session_end": 3,
+      "session_stop": 3,
+      "warmup": 6
+    },
+    "wake_trials": 0,
+    "wake_scores": {
+      "count": 0,
+      "min": null,
+      "median": null,
+      "mean": null,
+      "max": null,
+      "default_threshold": 0.4,
+      "below_default_threshold": 0
+    },
+    "wake_confirm": {
+      "count": 0,
+      "wake_to_confirm_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "mean": null,
+        "max": null
+      },
+      "wake_to_capture_ms": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "mean": null,
+        "max": null
+      }
+    },
+    "turns": {
+      "total": 0,
+      "speech_detected_true": 0,
+      "speech_detected_false": 0,
+      "speech_detected_unknown": 0,
+      "error_turns": 0,
+      "interrupted_turns": 0,
+      "stop_classification": {},
+      "empty_reason": {},
+      "capture_reason": {},
+      "transcript_category": {},
+      "error_stage": {},
+      "playback_status": {},
+      "stt_status": {},
+      "llm_status": {},
+      "tts_status": {}
+    },
+    "stop_commands": 0,
+    "exit_commands": 0,
+    "wake_turns": 0,
+    "false_wake_proxy": {
+      "definition": "turn record with speech_detected is False and empty_reason == 'capture' (wake fired, capture opened, no speech crossed the gate; proxy only)",
+      "count": 0,
+      "rate_of_wake_trials": null,
+      "pct_of_wake_trials": null,
+      "rate_of_turns": null,
+      "pct_of_turns": null
+    },
+    "threshold_sensitivity": [
+      {
+        "threshold": 0.35,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.4,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.45,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.5,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.55,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.6,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.65,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      },
+      {
+        "threshold": 0.7,
+        "observed_wakes": 0,
+        "would_miss": 0,
+        "would_miss_pct": null
+      }
+    ],
+    "session_end": {
+      "records": 3,
+      "with_failures": 0,
+      "failures_total": 0
+    }
+  },
+  "wake_status": {
+    "armed": false,
+    "degraded": false,
+    "degraded_reason": "",
+    "enabled": false,
+    "keep_awake": false,
+    "microphone_owned": false,
+    "microphone_owner": null,
+    "paused": false,
+    "runtime_state": "DISABLED",
+    "state": "disabled",
+    "tts_active": false,
+    "detector_available": true,
+    "detector_id": "openwakeword-hey-jarvis",
+    "rc": 0
+  },
+  "session": {
+    "wakes": 0,
+    "turns_completed": 0,
+    "empty_captures": 0,
+    "empty_transcriptions": 0,
+    "failures": 0,
+    "stop_commands": 0,
+    "exit_commands": 0,
+    "input_gaps": 0,
+    "response_count": 0,
+    "keep_awake": false,
+    "keep_awake_note": "disabled",
+    "runtime_state": "SHUTTING_DOWN",
+    "state": "stopped",
+    "degraded": false,
+    "last_event": "stopped",
+    "end_reason": "user stop",
+    "microphone": "closed",
+    "microphone_owner": "",
+    "last_error": "",
+    "init_ms": 5016.0,
+    "usable_wake_ms": 5860.0,
+    "first_response_ms": null,
+    "subsequent_response_ms": null
+  },
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_unchanged": true,
+  "microphone_opened_by_agent": false
+}
