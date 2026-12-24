@@ -131,3 +131,21 @@ learning.db
 minion_logs/
 *.oj-debug.json
 oj-debug.*.json
+
+# ---------------------------------------------------------------------------
+# Local artefacts that are never versioned source (P3-5)
+# ---------------------------------------------------------------------------
+# Root-level archive snapshots of this tree and of the audit documents
+# (`src.zip`, `JARVIS_*.zip`). Anchored to the repository root on purpose: a
+# real zip fixture under tests/ must never be hidden by this rule.
+/*.zip
+
+# Backup copies written next to a file by `apply_patch` (backups on by default)
+# and by `jarvis evals --overwrite`. They are transient by design; the only
+# .bak in this tree (`src/openjarvis/memory/extractor.py.bak`) is a stale copy
+# of a real module and is tracked by defect P3-4, not by git.
+*.bak
+
+# Stray empty file from an early config experiment. The versioned
+# configuration examples live in configs/openjarvis/.
+/configs/default.toml
