@@ -190,6 +190,9 @@ speech = [
     "soundfile>=0.12",
 ]
 speech-deepgram = ["deepgram-sdk>=3.0"]
+# Local wake-word recognition (openWakeWord ONNX on CPU). Model assets are not
+# bundled; `jarvis wake probe` reports which files are missing.
+wakeword = ["openwakeword==0.6.0"]
 eval-wandb = ["wandb>=0.17"]
 eval-sheets = ["gspread>=6.0", "google-auth>=2.0"]
 mining-pearl-cpu = [
@@ -278,6 +281,23 @@ exclude = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Keep the default local lane identical to CI's. CI runs
+# ``pytest tests/ -m "not live and not cloud and not hub"``; without this,
+# a bare ``pytest`` here collected those tests too -- credential-guarded ones
+# failed, and ``hub``-marked evals downloaded datasets from HuggingFace, which
+# hung the whole run. Opt in explicitly with ``-m live``, ``-m cloud``, or
+# ``-m hub``. (``-m`` on the command line replaces this expression entirely.)
+addopts = "-m 'not live and not cloud and not hub'"
+# pytest-asyncio defaults this to "fixture scope" today and will switch to
+# "function" in a future release; it warns on every run until it is set. The
+# suite has no async fixtures at all, so the two values are equivalent here —
+# declaring the future default only removes the warning.
+asyncio_default_fixture_loop_scope = "function"
+# Declared rather than inherited (P3-6). "strict" is what the suite wants: an
+# unmarked `async def test_*` must fail loudly instead of silently not running,
+# and a future pytest-asyncio release must not be able to change that default
+# under us without a diff here.
+asyncio_mode = "strict"
 markers = [
     "amd: requires AMD GPU",
     "apple: requires Apple Silicon",
@@ -313,8 +333,24 @@ select = ["E", "F", "I", "W"]
 "src/openjarvis/agents/research_loop.py" = ["E501"]
 
 [dependency-groups]
+# `uv sync` installs this group by default, while `uv sync --extra dev`
+# installs the extra above. The two lists were different -- the group had only
+# maturin and pytest -- so a contributor who ran a plain `uv sync` got no
+# pytest-asyncio, pytest-xdist, pytest-cov, respx or ruff. The suite then
+# produced ~9 collection errors and dozens of phantom failures that look like
+# product defects (the async suites cannot import, respx-backed HTTP tests
+# error at import, `-n auto` is unavailable). Both entry points must yield a
+# working test environment; `tests/deployment/test_packaging.py` fails if the
+# two lists drift apart again.
 dev = [
     "maturin>=1.12.6",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=5",
+    "pytest-xdist>=3",
+    "respx>=0.22",
+    "ruff>=0.4",
+    "pre-commit>=3.0",
 ]
 # openjarvis_rust is the native PyO3 extension, built from the local Rust
 # workspace. It lives in a uv dependency group (PEP 735) — not the published

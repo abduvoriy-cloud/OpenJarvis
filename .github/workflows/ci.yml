@@ -48,6 +48,36 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check src/ tests/
 
+  # The WhatsApp bridge is TypeScript whose compiled output (`dist/`) is
+  # gitignored, so a broken bundle used to reach users as a runtime
+  # "Ensure the bridge TypeScript has been compiled" error. Compile it here:
+  # a type error in bridge.ts, a missing dependency, or a broken tsconfig
+  # fails the pull request instead of the channel setup.
+  whatsapp-bridge:
+    name: Compile the WhatsApp bridge
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/openjarvis/channels/whatsapp_baileys_bridge
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/openjarvis/channels/whatsapp_baileys_bridge/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile
+        run: npm run build
+
+      - name: Verify the entry point exists
+        run: test -f dist/bridge.js
+
   test:
     name: ${{ matrix.python == '3.12' && 'test' || 'test (Python 3.11)' }}
     runs-on: ubuntu-latest
@@ -189,6 +219,38 @@ jobs:
         shell: bash
         run: |
           uv run jarvis --version
+
+      # npm on Windows is the `npm.cmd` shim. CreateProcess cannot resolve
+      # `.cmd` from a bare name, so a naive subprocess call fails on a machine
+      # that has Node installed. This exercises the real resolver on the real
+      # platform, which the Ubuntu jobs cannot do.
+      - name: Verify Windows npm resolution
+        shell: bash
+        run: |
+          uv run python - <<'PY'
+          import subprocess
+
+          from openjarvis.core.npm import find_npm, npm_argv
+
+          npm = find_npm()
+          assert npm, "find_npm() returned None on a Windows runner with Node"
+          print(f"npm resolved to {npm}")
+          result = subprocess.run(
+              npm_argv("--version"),
+              capture_output=True,
+              text=True,
+              timeout=120,
+          )
+          assert result.returncode == 0, result.stderr
+          print(f"npm --version -> {result.stdout.strip()}")
+          PY
+
+      - name: Verify channel status contract on Windows
+        shell: bash
+        run: |
+          uv run pytest tests/channels/test_channel_contract.py \
+            tests/channels/test_whatsapp_baileys_bridge.py \
+            tests/server/test_channel_bridge.py -q
 
       - name: Verify time zones and managed-worker context
         shell: bash

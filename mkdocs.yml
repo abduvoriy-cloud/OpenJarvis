@@ -171,6 +171,8 @@ nav:
       - Engine: architecture/engine.md
       - Agents: architecture/agents.md
       - Tools & Memory: architecture/memory.md
+      - Speech: architecture/speech.md
+      - Connectors: architecture/connectors.md
       - Learning: architecture/learning.md
       - Query Flow: architecture/query-flow.md
       - Security: architecture/security.md
@@ -205,3 +207,4 @@ nav:
   - Development:
       - Mining: development/mining.md
       - Pearl Model Enablement: development/pearl-model-enablement.md
+      - Browser Integration Boundary: design/2026-12-11-browser-integration-boundary.md

@@ -300,7 +300,23 @@ if (Test-Path (Join-Path $srcDir '.git')) {
     # Preserve history without partial-clone lazy fetches from local sources,
     # which may themselves be shallow. Remote sources can omit old blobs.
     if ($repoUrl -like 'file://*' -or (Test-Path -LiteralPath $repoUrl -ErrorAction SilentlyContinue)) {
-        & $gitExe clone $repoUrl $srcDir
+        # Clone local sources by *path*. Git for Windows resolves a file://
+        # URL through its POSIX layer and fails on paths containing '[' or ']'
+        # ("does not appear to be a git repository"), even though the same
+        # directory clones fine by path. Local clones also cannot be shallow,
+        # so no filtering is lost.
+        $cloneSource = $repoUrl
+        if ($repoUrl -like 'file://*') {
+            try {
+                $cloneSource = ([System.Uri]$repoUrl).LocalPath
+                if ($cloneSource -match '^[/\\]([A-Za-z]:)') {
+                    $cloneSource = $cloneSource.Substring(1)
+                }
+            } catch {
+                $cloneSource = $repoUrl
+            }
+        }
+        & $gitExe clone $cloneSource $srcDir
     } else {
         & $gitExe clone --filter=blob:none $repoUrl $srcDir
     }
