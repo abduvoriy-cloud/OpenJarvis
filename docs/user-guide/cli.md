@@ -446,6 +446,41 @@ Show connection status for configured channels.
 jarvis channel status
 ```
 
+`status` is a read: a freshly constructed adapter has never connected, so it
+reports `disconnected` rather than implying the bot is offline. It also prints
+the durable pairing state (`N paired`, `M pending challenge(s)`).
+
+```bash
+jarvis channel status --probe     # connect, observe, then close
+```
+
+### `jarvis channel pair`
+
+Pair a messaging identity with an out-of-band, single-use code. The code is
+printed locally and is never sent through the channel.
+
+```bash
+jarvis channel pair --channel-type telegram --sender 15551234567
+jarvis channel pair --channel-type slack --sender U0123 --conversation C0456
+jarvis channel pair --list
+jarvis channel pair --pending
+jarvis channel pair --revoke --channel-type telegram --sender 15551234567
+```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `--channel-type` | string | `default_channel` | Channel the sender will use |
+| `--sender` | string | — | Sender id exactly as the channel reports it |
+| `--conversation` | string | `""` | Optional; restricts the code to one conversation |
+| `--label` | string | `""` | Local note stored with the identity |
+| `--ttl` | float | `channel.pairing.ttl_seconds` | Code lifetime in seconds |
+| `--list` | flag | — | List paired identities |
+| `--pending` | flag | — | List unanswered challenges |
+| `--revoke` | flag | — | Remove the paired identity |
+
+The person in the channel then sends `/pair <code>`. Only a salted hash is
+stored. See [Channels → Pair a Sender](channels.md#pair-a-sender).
+
 !!! note "Channel Dependencies"
     Each channel requires its platform-specific credentials (bot tokens, API keys) configured in the `[channel.<platform>]` section of your config. See [Configuration](../getting-started/configuration.md) for details.
 
@@ -494,6 +529,10 @@ The server exposes the following OpenAI-compatible endpoints:
 | GET    | `/v1/channels/status`    | Channel bridge connection status     |
 
 **Example with curl:**
+
+Set `"no_context": true` in a chat completion request to skip fact and
+document memory retrieval for that request, including when the server's
+`context_from_memory` setting is enabled.
 
 ```bash
 curl http://localhost:8000/v1/chat/completions \

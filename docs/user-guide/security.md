@@ -20,9 +20,17 @@ See [Data Boundary Scan](data-boundary-scan.md) for the application config diagn
 
 ## Overview
 
-The security module has four independently usable components:
+The security module has five independently usable components:
 
 <div class="grid cards" markdown>
+
+- :material-check-decagram: **Tool Confirmation**
+
+    ---
+
+    Consequential tools wait for a human decision bound to the exact call, single-use and expiring. Channels reuse the same gate.
+
+    [:octicons-arrow-right-24: Jump to Tool confirmation](#tool-confirmation)
 
 - :material-shield-search: **GuardrailsEngine**
 
@@ -456,6 +464,7 @@ secret_scanner = true
 pii_scanner = true
 audit_log_path = "~/.openjarvis/audit.db"
 enforce_tool_confirmation = true
+ssrf_protection = true
 ```
 
 ### Configuration Reference
@@ -469,7 +478,8 @@ enforce_tool_confirmation = true
 | `secret_scanner` | `bool` | `true` | Run `SecretScanner` on all text |
 | `pii_scanner` | `bool` | `true` | Run `PIIScanner` on all text |
 | `audit_log_path` | `str` | `~/.openjarvis/audit.db` | Path to the SQLite audit log |
-| `enforce_tool_confirmation` | `bool` | `true` | Accepted by the loader but **not currently enforced**. See [System Access](system-access.md#confirmation-behaviour) for when prompts actually happen |
+| `enforce_tool_confirmation` | `bool` | `true` | Whether a tool that declares `requires_confirmation` must be approved. Turning it off runs the tool and logs one warning per tool; channel turns always force enforcement on. See [System Access](system-access.md#confirmation-behaviour) for when prompts happen |
+| `ssrf_protection` | `bool` | `true` | When on, `http_request` refuses private, loopback and cloud-metadata targets and re-checks every redirect hop. Turning it off skips those checks (for a local API endpoint, for example) and logs one warning; the flag is read by the CLI, `SystemBuilder` and orchestrator tool builders |
 
 !!! tip "Start with warn, tighten later"
     `mode = "warn"` is a good starting point. It lets you observe what patterns are being triggered without disrupting normal usage. Switch to `"redact"` once you are satisfied that the scanner isn't producing too many false positives for your workload.
@@ -520,6 +530,97 @@ guarded = GuardrailsEngine(
     mode=RedactionMode.REDACT,
 )
 ```
+
+---
+
+## Tool confirmation
+
+A tool that declares `requires_confirmation` (or whose capability policy marks
+it consequential) does not run until a human approves **that exact call**. The
+gate lives in `ToolExecutor` and is backed by one process-local
+`ConfirmationBroker`:
+
+- each blocked call opens one `ConfirmationRecord`, bound to a digest of the
+  tool name and its full arguments — so an approval for `browser_click
+  {"selector": "#buy"}` cannot be replayed for `#delete`;
+- the record is single-use, expires on a TTL, and is redeemed through
+  `broker.consume()`;
+- a callback that raises, a missing callback, or a deferred answer is **not**
+  approval;
+- a refused call is recorded as a *blocked* receipt with the refusal reason,
+  never as a failure and never as success.
+
+`security.enforce_tool_confirmation` (default on) decides whether the gate asks.
+Turning it off records a `skipped` confirmation for the audit trail rather than
+running invisibly. A channel turn forces enforcement on for the duration of the
+turn: a local-only "don't ask" preference must not travel through external text.
+
+### Channel approvals
+
+Channels use the same gate. A blocked call becomes a one-time `/approve` code
+sent to a **paired** sender, and that code is bound to the channel, sender,
+conversation, exact tool and arguments, and the operation's task and project:
+
+- the code is single-use and expires (default 120s);
+- a wrong or stolen code counts against the guesser and does not cancel the
+  legitimate request;
+- approval executes the captured call through a fresh `ToolExecutor` with
+  `enforce_confirmation=True`, redeeming the record — a second gate check, not a
+  bypass;
+- the sender receives what actually happened, including the operation receipt id;
+- approvals are process-local: after a restart a code is refused (`unknown`),
+  and the sender is told to ask again. Pairing identities are the only durable
+  part, stored hashed.
+
+See [Channels → Approve a Consequential Operation](channels.md#approve-a-consequential-operation)
+for the operator workflow.
+
+---
+
+## Credentials at rest
+
+Tool and channel credentials saved by the app (Settings UI, `jarvis config`, or
+the Python API) live in `~/.openjarvis/credentials.toml` with owner-only
+permissions: a real DACL on Windows, `0o600` elsewhere.
+
+When the optional `cryptography` package is installed, the file is written as a
+Fernet token rather than plaintext TOML, and the key sits beside it at
+`~/.openjarvis/credentials.toml.key` — also owner-only. The store keeps the same
+path, so enabling encryption replaces the plaintext instead of leaving a second
+copy of your secrets on disk.
+
+Reading is format-agnostic:
+
+- a Fernet token is decrypted with the key file;
+- anything else is parsed as plaintext TOML, so a hand-edited or legacy store
+  keeps working and is encrypted on the next save.
+
+Two failure modes are deliberately silent-free:
+
+- **No `cryptography`.** The store stays plaintext. `jarvis doctor` reports
+  *Credential storage: Stored in plaintext*, and `credential_store_status()`
+  returns `encrypted: False` — nothing claims a protection that is not real.
+  Install it with `uv sync --extra security-signing`.
+- **A store that cannot be decrypted** (wrong or missing key, or the crypto
+  package was uninstalled while an encrypted store exists). Loading returns an
+  empty mapping and logs the reason, but the file is **not** renamed as
+  "corrupt" and saving refuses with an error. Either would destroy the only copy
+  of your credentials. `jarvis doctor` reports *Credential storage: Unreadable*.
+
+```python
+from openjarvis.core.credentials import credential_store_status
+
+status = credential_store_status()
+# {"path": ".../credentials.toml", "encrypted": True,
+#  "crypto_available": True, "reason": None}
+if not status["encrypted"]:
+    print("credentials are stored in plaintext:", status["reason"] or "")
+```
+
+!!! note "This is not the vault"
+    `jarvis vault` (`vault.enc` / `.vault_key`) is a separate encrypted store for
+    ad-hoc secrets. The tool-credential store described here is what the Settings
+    UI and `inject_credentials()` read at startup, so it has its own key file.
 
 ---
 

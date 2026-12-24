@@ -4,6 +4,18 @@ The security module is a cross-cutting concern that wraps the inference pipeline
 
 ---
 
+## Code Interpreter Limits (T-80 / T-84)
+
+The `code_interpreter` tool is a **filter plus a hardened subprocess, not a sandbox**. Its AST validator rejects disallowed imports, private/dunder attribute access, blocked builtins (`eval`, `exec`, `open`, `getattr`, …) and — since T-80 — attribute traversal hidden inside `str.format` / `str.format_map` templates. Because the AST cannot see `{0.__class__}` inside a string, templates are parsed with `string.Formatter` and the same private-attribute rule is applied to each field; `.format` / `.format_map` access on a non-literal (computed) template is refused because it cannot be inspected. Safe literal formatting such as `'{} + {}'.format(1, 2)` still works.
+
+What this does **not** provide:
+
+- **No OS resource limits on Windows.** `RLIMIT_CPU`, `RLIMIT_AS` and `RLIMIT_FSIZE` are POSIX-only; on Windows the AST filter, isolated interpreter (`-I -B -S`), sanitized environment, output cap and wall-clock timeout still apply, but a runaway snippet can consume memory/CPU until the timeout.
+- **No process/network containment.** A future gap in the AST filter would be a real escape. Treat `code_interpreter` as suitable only for model-authored code in a single-user local setup; use `code_interpreter_docker` (real memory/CPU/PID/network limits) for untrusted code.
+- **The validator is not a security boundary.** The Docker interpreter is the boundary.
+
+---
+
 ## Design Principles
 
 - **Composable, not mandatory.** Security scanning is opt-in and composable. You wrap an engine with `GuardrailsEngine`; you do not configure a global interceptor.

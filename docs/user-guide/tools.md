@@ -210,6 +210,34 @@ All built-in tools are registered via `@ToolRegistry.register()` and are availab
 
 ---
 
+## Capability, Risk & Contract Matrix
+
+The live tool and channel registries drive a checked contract matrix covering every
+advertised picker surface (`/v1/tools`): 59 direct tools, the `browser` and `desktop`
+aggregate surfaces (whose sub-tools are listed in the JSON matrix), and 30 channel
+adapters — 81 registered tools in total.
+
+- **Risk:** `read` means no confirmation gate and only `file:read`, `memory:read`, or
+  `network:fetch` (or no capability for `calculator`/`think`). Any write, execute,
+  admin, schedule, channel, or confirmation requirement is `consequential`.
+- **Approval:** `requires_confirmation` is reported as `approval_required`; aggregate
+  surfaces inherit approval when any sub-tool requires it. Channel adapters are picker
+  entries with no ToolSpec schema; outbound messaging uses `channel:send` reach.
+- **Contract:** every registered tool has a valid object JSON Schema, and unknown
+  tools or malformed arguments return a failed result with an operation receipt and a
+  stable failure category.
+
+See [Tool Capability & Permission Matrix](../master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md)
+for the full table. Regenerate or verify it with:
+
+```bash
+python -X utf8 scripts/tool_contract_matrix.py --check
+python -X utf8 scripts/tool_contract_matrix.py --markdown \
+  --output docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md
+```
+
+---
+
 ## Built-in Tool Details
 
 ### Calculator
@@ -353,11 +381,11 @@ Reads file contents with safety validations. Supports optional directory restric
 
 | Parameter      | Type         | Default | Description                                   |
 |----------------|--------------|---------|-----------------------------------------------|
-| `allowed_dirs` | `list[str]`  | `None`  | Restrict file access to these directories     |
+| `allowed_dirs` | `list[str]`  | `None`  | Directories this tool may read; empty denies  |
 
 **Safety features:**
 
-- Path validation against allowed directories (when configured)
+- Path validation against allowed directories; an empty list denies every path
 - Maximum file size: 1 MB
 - UTF-8 encoding required (rejects binary files)
 - Existence and file-type checks
@@ -373,6 +401,101 @@ print(result.content)
 print(result.metadata)  # {"path": "/home/user/projects/README.md", "size_bytes": 1234}
 ```
 
+### FileWrite
+
+**Registry key:** `file_write` | **Category:** `filesystem`
+
+Writes text to a file inside `allowed_dirs`. The write lifecycle is
+resolve → permission check → optional preview → optional backup → write →
+read back → verify. A successful write is only reported as `verified` after
+the tool re-reads the file and compares it with what it was asked to write.
+
+**Parameters:**
+
+| Parameter     | Type    | Required | Description                                                        |
+|---------------|---------|----------|--------------------------------------------------------------------|
+| `path`        | string  | Yes      | Target path, inside an allowed directory                           |
+| `content`     | string  | Yes      | Text to write                                                      |
+| `mode`        | string  | No       | `write` (default) or `append`                                      |
+| `create_dirs` | boolean | No       | Create missing parent directories (default: `false`)                |
+| `backup`      | boolean | No       | Copy an existing target to `<path>.bak` before overwriting          |
+| `dry_run`     | boolean | No       | Return a unified diff and write nothing (default: `false`)          |
+
+**Preview and backup:**
+
+```python
+writer = FileWriteTool(allowed_dirs=["/home/user/projects"])
+
+# What would change? Nothing is written.
+preview = writer.execute(
+    path="/home/user/projects/app.py",
+    content=next_version,
+    dry_run=True,
+)
+print(preview.metadata["diff"])        # unified diff
+print(preview.metadata["would_change"])
+
+# Apply it, keeping the previous bytes.
+writer.execute(
+    path="/home/user/projects/app.py",
+    content=next_version,
+    backup=True,
+)
+```
+
+A preview is reported as `succeeded` with verification `not_verified`: it
+writes nothing, so there is no effect to read back. Listing the target as an
+output artifact would claim a change that never happened, so a preview
+carries no output reference in its receipt.
+
+### ApplyPatch
+
+**Registry key:** `apply_patch` | **Category:** `filesystem`
+
+Applies a unified diff inside `allowed_dirs`. It accepts the same `backup`
+(default `true`) and `dry_run` parameters as `file_write`, and its verifier
+re-stats and re-hashes the file after the write so a truncated or redirected
+write resolves to `verification_failed` rather than trusting the tool's own
+success flag.
+
+```python
+patcher = ApplyPatchTool(allowed_dirs=["/home/user/projects"])
+preview = patcher.execute(patch=patch_text, path=target, dry_run=True)
+patcher.execute(patch=patch_text, path=target, backup=True)
+```
+
+### Operation receipts
+
+Every tool call made through `ToolExecutor` records an operation receipt. It
+answers four separate questions — did the call run, was the effect
+independently observed, what was asked for, and where did any external
+evidence come from — and it is joined to the verification receipt by
+`verification_receipt_id`.
+
+??? example "Receipt fields"
+
+    | Field | Meaning |
+    |-------|---------|
+    | `operation_id` | Identity of this one call |
+    | `parent_task_id` | The request or orchestrated run it belongs to |
+    | `project` | Project scope resolved for the request, when one was |
+    | `type` | Operation family (`filesystem_write`, `research`, `browser`, …) |
+    | `requested_action` | Short human-readable description of the ask |
+    | `execution_status` | `succeeded`, `failed`, or `blocked` |
+    | `verification_status` | `verified`, `verification_failed`, or `not_verified` |
+    | `input_refs` / `output_refs` | The path, URL, or expression touched |
+    | `evidence` | The verifier's own booleans, e.g. `content_read_back_matched` |
+    | `error`, `retry_history` | Why it failed, and every earlier attempt |
+    | `source_provenance` | Per-URL `retrieved` / `search_result_only` / `retrieval_failed` |
+
+`execution_status` and `verification_status` are derived by the executor, never
+supplied by the tool or the model. A tool that returns `success=True` without
+a registered verifier is recorded as `succeeded` + `not_verified`; a caller
+that hand-builds a `ToolResult` with a `verified` claim cannot mint a verified
+receipt. `jarvis ask --json` exposes the receipts for a run under
+`orchestration.receipts` with counts in `orchestration.receipts_summary`, and
+the HTTP server returns the same block.
+
 ### WebSearch
 
 **Registry key:** `web_search` | **Category:** `search`
@@ -384,6 +507,17 @@ Searches the web and returns a result summary. Useful for queries that need curr
 | Parameter | Type   | Required | Description                              |
 |-----------|--------|----------|------------------------------------------|
 | `query`   | string | Yes      | Search query string                      |
+
+A search response lists URLs and snippets; it does not read the pages. The
+receipt therefore records those URLs as `search_result_only`, and only a
+direct fetch is `retrieved` with a content digest. If an answer cites a URL
+that was never fetched, the run appends a source notice saying so rather than
+letting a snippet stand in for the source.
+
+!!! note "Timeout"
+    `web_search` has a 60 s bound. The keyless You.com tier measured 35–45 s
+    on a cold call, so the generic 30 s tool timeout turned working searches
+    into false failures. Other tools keep the default bound.
 
 ### Weather
 

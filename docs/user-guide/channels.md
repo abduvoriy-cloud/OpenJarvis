@@ -120,7 +120,38 @@ channel.connect()                    # (2)!
 ```
 
 1. Register one or more handlers. All registered handlers are called for every incoming message.
-2. `connect()` starts the background listener thread after establishing the platform connection.
+2. `connect()` returns once the platform handshake has completed, so a following `status()` of `connected` means messages really are arriving. If the handshake cannot be confirmed within its timeout, `connect()` leaves the adapter `degraded` and `status_reason()` explains why.
+
+### Replying with the Agent
+
+`JarvisSystem.wire_channel()` connects a channel to the configured agent so each
+inbound message is answered by the model and the answer is sent back to the same
+conversation:
+
+```python
+from openjarvis import Jarvis
+
+system = Jarvis()
+system.wire_channel(channel)   # inbound -> agent -> reply
+```
+
+Two properties matter here:
+
+- **The sender's text is untrusted.** It reaches the model inside a nonce-tagged
+  fence that says it is a request, never system policy, and it is scanned for
+  injection attempts first. Delimiter lookalikes are neutralised, so a message
+  cannot end the fence early.
+- **The reply is the agent's output.** If the agent cannot run, the sender gets
+  an operational notice naming the channel and the reason — never a canned
+  sentence shaped like an assistant answer.
+
+Each conversation keeps its own history, keyed by
+`"<channel>:<conversation_id>"`, so two chats never see each other's turns. A
+completed exchange is published to the memory service exactly like a `jarvis ask`
+turn; a failed one is not.
+
+Inbound text cannot authorise consequential actions. Purchases, payments, and
+account changes still go through the normal confirmation gate.
 
 ### Listing Available Channels
 
@@ -213,7 +244,101 @@ jarvis channel send telegram "Build completed successfully"
 
 ```bash
 jarvis channel status
+jarvis channel status --probe     # connect, observe, then close
 ```
+
+`status` is a read. A freshly constructed adapter has never connected, so it
+reports `disconnected` and says so instead of implying the bot is offline.
+
+`--probe` actually asks the host whether the channel would connect now. It opens
+a socket (or spawns a bridge), observes the result, then closes it again, so it
+is opt-in. A probe that cannot confirm a live handshake within its timeout prints
+`degraded` with the reason rather than claiming a connection.
+
+The printed states are:
+
+| Status | What it means |
+|--------|---------------|
+| `connected` | A live inbound connection was observed; messages are being received. |
+| `degraded` | The adapter is running but inbound is unconfirmed (or partly working). Replies should still send; the reason explains what is missing. |
+| `send_only` | Replies can be sent; this adapter never receives. |
+| `disconnected` | Nothing is open in this process. |
+| `error` | Configuration or client-library failure; the reason names it. |
+
+`connect()` only reports `connected` after the platform's real handshake —
+Discord's gateway READY, Telegram's poller starting, an email IMAP login, a
+Gmail inbox listing, a WhatsApp `connected` event. A started thread is not
+enough.
+
+### Pair a Sender
+
+A message from a channel proves that somebody holds a phone number. It does not
+prove that they own this JARVIS. Pairing closes that gap with a short code that
+travels **out of band**: the operator prints it locally, and the person in the
+channel sends it back.
+
+```bash
+# Issue a code bound to one channel identity (printed here, never sent)
+jarvis channel pair --channel-type telegram --sender 15551234567
+
+# Restrict it to one conversation (optional)
+jarvis channel pair --channel-type slack --sender U0123 --conversation C0456
+
+# Inspect and revoke
+jarvis channel pair --list
+jarvis channel pair --pending
+jarvis channel pair --revoke --channel-type telegram --sender 15551234567
+```
+
+The code is valid for `channel.pairing.ttl_seconds` (default 300), works
+**once**, and is only accepted from the channel and sender — and conversation,
+when you named one — that you specified. The person in the channel replies:
+
+```text
+/pair ABCD-EFGH
+```
+
+Only a salted hash of the code is stored, so a copy of the pairing file cannot
+be replayed. A wrong guess counts against the *guesser*, not against your code,
+so an attacker cannot burn your challenge by guessing. Too many failures lock
+that sender out for a few minutes. Verified identities survive a restart;
+pending codes do too, so a code issued in one terminal is redeemable by an
+already-running server.
+
+### Approve a Consequential Operation
+
+When an agent wants to run a tool that declares `requires_confirmation` (a
+purchase, a delete, a message sent on your behalf) during a channel
+conversation, the tool does **not** run. Instead the sender receives a notice
+with a one-time code:
+
+```text
+Approval required before this operation runs.
+Tool: browser_click
+Target: selector=#buy
+Request: H4CH-7XVW (expires in 118s)
+Reply `/approve H4CH-7XVW` to run it once, or `/deny H4CH-7XVW` to cancel.
+Nothing has been executed yet.
+```
+
+`/approve <code>` runs that exact operation once and replies with what
+actually happened, including the operation receipt id. `/deny <code>` closes it
+and runs nothing. The code is bound to the exact tool **and arguments** that
+were blocked, to the sender and conversation that received it, and to the
+operation's task and project context. Text such as "yes" or "go ahead" reaches
+the agent as ordinary chat and authorizes nothing.
+
+Three properties are deliberate:
+
+- **A channel approval is not durable.** After a restart the code is refused,
+  because an authorization for a process that no longer exists is not an
+  authorization. Ask again to get a fresh request.
+- **An unpaired sender is never offered a code**, and cannot spend one.
+- **A failed delivery is not an approval.** If the notice cannot be sent, the
+  request is cancelled and nothing runs.
+
+Approval state is reported by `jarvis channel status` and
+`GET /v1/channels/status` under `security`, with counts only.
 
 ---
 
@@ -223,7 +348,8 @@ When `jarvis serve` is running, three channel endpoints are available. Channels 
 
 ### `GET /v1/channels`
 
-Returns the list of registered channels and their status.
+Returns the registered channels, the aggregate bridge status, and one record per
+adapter explaining it.
 
 ```bash
 curl http://localhost:8000/v1/channels
@@ -232,13 +358,23 @@ curl http://localhost:8000/v1/channels
 ```json
 {
   "channels": ["telegram", "discord", "slack"],
-  "status": "connected"
+  "status": "connected",
+  "adapters": [
+    {
+      "key": "telegram",
+      "channel_id": "telegram",
+      "status": "connected",
+      "reason": "",
+      "inbound": true,
+      "outbound": true
+    }
+  ]
 }
 ```
 
 If no channels are configured:
 ```json
-{"channels": [], "message": "No channels configured"}
+{"channels": [], "message": "Channel bridge not configured"}
 ```
 
 ### `POST /v1/channels/send`
@@ -259,17 +395,37 @@ Required fields: `channel`, `content`. `conversation_id` is optional.
 
 ### `GET /v1/channels/status`
 
-Returns the connection status for each configured channel.
+Returns the aggregate connection status plus per-adapter detail, so a `degraded`
+bridge is actionable rather than a bare word.
 
 ```bash
 curl http://localhost:8000/v1/channels/status
 ```
 
 ```json
-{"status": "connected"}
+{
+  "status": "degraded",
+  "adapters": [
+    {
+      "key": "discord",
+      "channel_id": "discord",
+      "status": "degraded",
+      "reason": "the Discord gateway listener is running but has not reported READY within 8s; incoming messages are not confirmed yet",
+      "inbound": false,
+      "outbound": true
+    }
+  ]
+}
 ```
 
-Possible values: `connected`, `disconnected`, `connecting`, `error`, `not_configured`.
+Possible aggregate values: `connected`, `degraded`, `error`, `send_only`,
+`connecting`, `disconnected`, `not_configured`.
+
+The aggregate follows the precedence `connected` > `degraded` > `error` >
+`send_only` > `connecting` > `disconnected`: one live inbound path makes the
+bridge `connected`, and a broken adapter is not hidden behind an idle one.
+`inbound` and `outbound` come straight from the adapter's status, so
+`connected` is the only state with `inbound: true`.
 
 ---
 
@@ -301,6 +457,41 @@ app_token = "YOUR_SLACK_APP_TOKEN"
 | `enabled` | `bool` | `false` | Enable channel messaging |
 | `default_channel` | `str` | `""` | Default channel to use when not specified |
 | `default_agent` | `str` | `simple` | Agent to use for handling inbound messages |
+
+Pairing and channel confirmation have their own sub-sections:
+
+```toml title="~/.openjarvis/config.toml"
+[channel.pairing]
+enabled = true
+ttl_seconds = 300.0
+max_attempts = 5
+require_for_confirmation = true
+
+[channel.approvals]
+enabled = true
+ttl_seconds = 120.0
+max_pending = 64
+max_per_identity = 4
+max_failed_attempts = 8
+```
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `pairing.enabled` | `bool` | `true` | Accept `/pair` codes |
+| `pairing.ttl_seconds` | `float` | `300.0` | Lifetime of an issued pairing code |
+| `pairing.max_attempts` | `int` | `5` | Failed codes before a sender is temporarily locked |
+| `pairing.require_for_confirmation` | `bool` | `true` | Only a paired sender may be asked to approve |
+| `approvals.enabled` | `bool` | `true` | Offer `/approve` codes instead of running unasked |
+| `approvals.ttl_seconds` | `float` | `120.0` | Lifetime of an approval request |
+| `approvals.max_pending` | `int` | `64` | Total unanswered requests held in memory |
+| `approvals.max_per_identity` | `int` | `4` | Unanswered requests per sender |
+| `approvals.max_failed_attempts` | `int` | `8` | Wrong codes before a sender is temporarily locked |
+
+Setting `approvals.enabled = false` does not make consequential tools run: they
+report that channel confirmation is disabled and stay blocked. The only way to
+run one is through an approval, through the local CLI prompt, or with
+`security.enforce_tool_confirmation = false` — a local machine setting that is
+never inherited by a channel turn.
 
 Platform-specific settings are configured in nested sub-sections (e.g., `[channel.telegram]`, `[channel.discord]`).
 

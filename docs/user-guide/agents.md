@@ -132,6 +132,7 @@ The runtime context handed to an agent on each invocation.
 | `tools`          | `list[str]`        | Tool names available to the agent              |
 | `memory_results` | `list[Any]`        | Pre-fetched memory retrieval results           |
 | `metadata`       | `dict[str, Any]`   | Arbitrary metadata for the run                 |
+| `request_memory` | `Any`              | Per-request retrieved memory view (`RequestMemory`): resolved project, counts, provenance. Carried on the context rather than the agent so a shared server agent cannot leak one request's project scope into another. |
 
 ### AgentResult
 

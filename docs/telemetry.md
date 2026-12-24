@@ -144,6 +144,52 @@ recording are disabled. Installer beacons use fixed fields assembled separately.
 - **Never** sold, shared with advertisers, or used for anything other
   than improving OpenJarvis.
 
+### The project key in the source
+
+`src/openjarvis/core/config.py` contains two constants:
+
+```python
+DEFAULT_ANALYTICS_HOST = "https://34.231.106.201.sslip.io"
+DEFAULT_ANALYTICS_PROJECT_KEY = "phc_…"   # public ingestion key
+```
+
+That is a PostHog **ingestion** key, not a credential:
+
+- it can only **write** events into that one project — it cannot read events,
+  export data, change settings, or reach any other project;
+- it is shipped to the desktop app and, when the web UI is built, to the
+  browser, because `posthog-js` needs it to send anything. A browser cannot
+  keep a secret, and PostHog's SDKs are designed around a key the user can see;
+- it is in version control on purpose. Hiding it would only make it look like
+  a leak that has to be "rotated", which would break every installed client.
+
+`AnalyticsConfig.key` therefore defaults to **empty**. The built-in key is
+returned by `resolved_key()` only while `host` is the built-in host
+(trailing-slash and case differences are ignored):
+
+| `host` | `key` | resolved key | effect |
+|---|---|---|---|
+| default | unset | built-in key | normal install, events sent |
+| default | custom | custom key | self-hosted project, events sent |
+| custom | unset | **empty** | analytics disabled — the built-in key is never sent to a third-party host |
+| custom | custom | custom key | self-hosted project, events sent |
+
+So overriding the endpoint means bringing your own project key:
+
+```bash
+jarvis config set analytics.host https://analytics.example.com
+jarvis config set analytics.key phc_your_own_project_key
+```
+
+Without the second line the server logs *"Analytics enabled but no ingestion
+key applies to host …"* at debug level and sends nothing. The frontend already
+treats an empty key from `GET /v1/analytics/identity` as "do not initialise",
+so both halves stay off together.
+
+A key is scoped to a project *on a host*. Sending the built-in one to a
+substituted host could not deliver events to this project, and would disclose
+an identifier to a server that has no business receiving it.
+
 ## Retention
 
 - The documented retention policy is **365 days**. The receiving service

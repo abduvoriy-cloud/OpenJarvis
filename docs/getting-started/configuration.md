@@ -381,6 +381,7 @@ context_min_score = 0.1
 context_max_tokens = 2048
 chunk_size = 512
 chunk_overlap = 64
+document_ttl_days = 0.0
 ```
 
 | Field | Type | Default | Description |
@@ -392,6 +393,22 @@ chunk_overlap = 64
 | `context_max_tokens` | int | `2048` | Maximum number of tokens to use for injected context. |
 | `chunk_size` | int | `512` | Size of document chunks (in tokens) when indexing documents. |
 | `chunk_overlap` | int | `64` | Overlap between adjacent chunks (in tokens) when indexing. |
+| `document_ttl_days` | float | `0.0` | Expire `auto` document chunks older than this many days. `0` disables ageing. `trusted`, `untrusted`, legacy and unknown-timestamp chunks are never expired. |
+
+Document chunks can also be inspected and removed by hand:
+
+```bash
+jarvis memory documents                 # number, age, trust, source, preview
+jarvis memory retag-docs --dry-run      # backfill a tier on legacy chunks
+jarvis memory expire-docs --dry-run     # what document_ttl_days would remove
+jarvis memory forget-docs "old project" --dry-run
+```
+
+`forget-docs` and `expire-docs` are human-only: neither is exposed as an agent
+tool. See [the memory architecture page](../architecture/memory.md#document-lifecycle-ageing-and-erasure)
+for the rules and the schema migration.
+
+
 
 **Memory backends:**
 
@@ -405,6 +422,37 @@ chunk_overlap = 64
 
 !!! note "Backward compatibility"
     The `[memory]` TOML section is still supported and maps to `[tools.storage]`. New configurations should use `[tools.storage]`. The `context_injection` field under `[memory]` or `[tools.storage]` is automatically migrated to `agent.context_from_memory` at load time.
+
+#### Automatic fact memory (`[memory]`)
+
+The same config object also holds the automatic long-term memory service, which
+extracts short facts about you from conversations. It is a separate subsystem
+from document memory — see [the memory architecture page](../architecture/memory.md).
+
+```toml
+[memory]
+enabled = false                    # off by default
+backend = "local"                  # local = on-disk JSONL
+extraction_model = ""              # "" = the active chat model
+max_facts = 1000                   # oldest facts are evicted past this cap
+facts_path = "~/.openjarvis/memory_facts.jsonl"
+ttl_days = 0.0                     # expire `auto` facts older than this; 0 = never
+```
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `enabled` | bool | `false` | Start the memory service with `serve`/`chat`, and recall facts. Gates extraction *and* fact recall. |
+| `backend` | string | `"local"` | Fact-store backend. `local` is the on-disk JSONL store. |
+| `extraction_model` | string | `""` | Model used for extraction. Empty means the active chat model. |
+| `max_facts` | int | `1000` | Cap on stored facts; the oldest are evicted past it. |
+| `facts_path` | string | `~/.openjarvis/memory_facts.jsonl` | Where facts are stored. |
+| `ttl_days` | float | `0.0` | Expire `auto` facts older than this many days. `0` disables ageing. `trusted`, `untrusted`, and timestamp-less facts are never expired. |
+
+!!! tip "Removing facts"
+    `jarvis memory list` shows each fact with its age, `jarvis memory forget QUERY`
+    removes matches (with a preview via `--dry-run`), and `jarvis memory expire`
+    applies the TTL. Neither `forget` nor `expire` is an agent tool — only you can
+    delete your memory.
 
 ---
 
@@ -660,6 +708,9 @@ scan_output = true
 secret_scanner = true
 pii_scanner = true
 enforce_tool_confirmation = true
+ssrf_protection = true
+# allowed_dirs = ["~/.openjarvis/workspace"]
+# allow_read_anywhere = false
 ```
 
 | Field | Type | Default | Description |
@@ -670,7 +721,10 @@ enforce_tool_confirmation = true
 | `scan_output` | bool | `true` | Whether to scan model output. |
 | `secret_scanner` | bool | `true` | Enable secret detection (API keys, tokens, passwords). |
 | `pii_scanner` | bool | `true` | Enable PII detection (emails, SSNs, credit cards). |
-| `enforce_tool_confirmation` | bool | `true` | Accepted but **not currently enforced**. Whether you get prompts depends on the entry point. See [System Access](../user-guide/system-access.md#confirmation-behaviour). |
+| `enforce_tool_confirmation` | bool | `true` | Require confirmation for tools that request it. Honoured on every `ToolExecutor` construction path; individual tools opt in via `requires_confirmation`. See [System Access](../user-guide/system-access.md#confirmation-behaviour). |
+| `ssrf_protection` | bool | `true` | Refuse `http_request` calls to private, loopback and cloud-metadata targets, including on every redirect hop. Set to `false` only when you intentionally need to reach a local endpoint; the bypass logs one warning per tool. |
+| `allowed_dirs` | list | `[]` | Directories the filesystem tools may touch. **Empty denies every path.** See [System Access](../user-guide/system-access.md#what-the-tools-reach). |
+| `allow_read_anywhere` | bool | `false` | Explicit opt-out that lets `file_read` read any path. Never applies to `file_write`, `apply_patch`, or `browser_screenshot`, and sensitive filenames stay blocked. Leave this off unless you intentionally want unrestricted reads. |
 
 !!! tip "Choosing a security mode"
     Use `"warn"` during development to see what would be flagged without disrupting output.
@@ -1175,6 +1229,8 @@ OpenJarvis respects the following environment variables:
 | `FIRECRAWL_API_KEY` | API key for the Firecrawl web search engine. Optional. When set and no other search key is, `auto` engine selection prefers Firecrawl over the keyless tier, and URL queries return the page or PDF as markdown. Keys: [firecrawl.dev](https://www.firecrawl.dev/app/api-keys?utm_source=openjarvis&utm_medium=integration). |
 | `FIRECRAWL_API_URL` | Base URL of the Firecrawl API, for example a [self-hosted Firecrawl](https://docs.firecrawl.dev/contributing/self-host). Optional. Defaults to `https://api.firecrawl.dev`. Any other URL enables the Firecrawl engine without a key, for instances that run without auth. |
 | `OPENJARVIS_WEB_SEARCH_ENGINE` | Web search engine for the `web_search` tool: `auto` (default), `youcom`, `tavily`, `serply`, `firecrawl`, or `duckduckgo`. |
+| `JARVIS_ROUTING_PIN_CONFIGURED_MODEL` | Set to `0`, `false`, `no`, or `off` to route by capability and pay the model reload instead of staying on the configured model whenever it satisfies the step (the default is to pin). See [Model residency and the configured model](../architecture/intelligence.md#model-residency-and-the-configured-model). |
+| `JARVIS_DURABLE_ORCHESTRATION` | Set to `1`, `true`, `yes`, or `on` so `JarvisAgent` checkpoints orchestrated runs in the workflow state store; runs can then be inspected, cancelled, and resumed with `jarvis workflow`. Off by default. |
 
 In the desktop app, you can save `ATLASCLOUD_API_KEY` in **Cloud Models** or
 **Settings → API Keys** instead of setting an environment variable.

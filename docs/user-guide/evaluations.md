@@ -194,6 +194,8 @@ Every evaluation run routes model calls through one of four backends:
 
 Use `jarvis-direct` for most evaluations. Use `jarvis-agent` when the benchmark requires tool use — for example, GAIA tasks that reference files that must be read with `file_read`, or arithmetic tasks that benefit from `calculator`.
 
+For privacy, agent-mode `JarvisSystem.ask()` results omit raw tool content and arguments from `tool_results` by default. The `jarvis-agent` evaluation backend explicitly requests detailed results for its trusted scorers; those details may contain sensitive data.
+
 The `hermes` and `openclaw` backends shell out to external agent frameworks and need an OpenAI-compatible endpoint for their model calls: pass `--base-url`/`--api-key`, set the `JARVIS_BACKEND_BASE_URL`/`JARVIS_BACKEND_API_KEY` environment variables, or add a `[backend.external]` section to your config (see [Config Reference](#backendexternal)).
 
 !!! note "TerminalBench Native"

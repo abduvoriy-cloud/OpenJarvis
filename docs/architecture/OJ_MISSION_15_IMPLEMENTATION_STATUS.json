@@ -1,0 +1,120 @@
+{
+  "mission": "OJ-MISSION-15",
+  "name": "Project Sight",
+  "status": "implemented_verified_with_live_interactive_environment_block",
+  "date": "2026-12-21",
+  "working_tree_uncommitted": true,
+  "package": "openjarvis.computer",
+  "modules": [
+    "models.py",
+    "safety.py",
+    "observer.py",
+    "planner.py",
+    "engine.py",
+    "store.py",
+    "integrations.py"
+  ],
+  "plan_statuses": [
+    "PLANNED",
+    "AWAITING_APPROVAL",
+    "APPROVED",
+    "EXECUTING",
+    "VERIFIED",
+    "UNVERIFIED",
+    "FAILED",
+    "CANCELLED",
+    "BLOCKED"
+  ],
+  "safety_levels": {
+    "0": "observation",
+    "1": "low_risk",
+    "2": "explicit_plan_approval",
+    "3": "blocked"
+  },
+  "cli_commands": [
+    "observe",
+    "windows",
+    "inspect",
+    "plan",
+    "approve",
+    "cancel",
+    "run",
+    "history",
+    "receipt"
+  ],
+  "preserved_cli_commands": [
+    "status",
+    "task",
+    "receipts",
+    "run --plan-only",
+    "run --non-interactive",
+    "run --json"
+  ],
+  "auto_approve_flags": false,
+  "desktop_access": "deny_by_default ([tools.desktop].enabled)",
+  "integrations": {
+    "mission11": "approved task-plan adapter with binding verification and explicit approval inheritance only when covered",
+    "mission12": "idempotent verified_system progress record with redacted text",
+    "mission13": "audit-safe receipt_evidence_ref",
+    "mission16": "no confirmation bypass; no persisted typed/OCR text or screenshots"
+  },
+  "tests": {
+    "mission15_default": {"passed": 204, "skipped": 2, "failed": 0},
+    "mission15_integration_cli": {"passed": 50},
+    "mission9_compat": {"passed": 8},
+    "final_focused_rerun": {"passed": 72},
+    "live_opt_in": {
+      "passed": 1,
+      "skipped": 1,
+      "skip_reason": "interactive input desktop unavailable (GetForegroundWindow=0, activate_window activated=false)"
+    },
+    "desktop_tools_vision": {"passed": 1914, "skipped": 30, "failed": 0},
+    "batch1_cli_tasks_context_ops_goals_computer": {
+      "passed": 1915,
+      "skipped": 7,
+      "failed": 1,
+      "pre_existing_failures": [
+        "tests/cli/test_chat_cmd.py::TestVoiceInput::test_tts_backend_is_cached_for_the_chat_session"
+      ]
+    },
+    "batch2_security_observability_runtime_integration": {
+      "passed": 4028,
+      "skipped": 73,
+      "deselected": 7,
+      "failed": 1,
+      "pre_existing_failures": [
+        "tests/observability/test_runtime_status.py::test_untrusted_fields_are_not_executed_or_followed"
+      ]
+    }
+  },
+  "e2e": {
+    "transcript_checks_passed": 50,
+    "fixture_cli_e2e": "passed (simulated=true fixture backend, isolated home)",
+    "live_readonly_cli_e2e": "passed (VERIFIED observe/windows/inspect receipt rcpt_0d68f50350094e3fa029518eb2e1e37a)",
+    "live_interactive_e2e": "skipped_blocked_environment",
+    "transcript_artifacts": [
+      "C:/Users/i7/AppData/Local/Temp/opencode/m15_e2e_transcript.txt",
+      "C:/Users/i7/AppData/Local/Temp/opencode/m15_e2e_transcript.json"
+    ]
+  },
+  "performance": {
+    "artifact": "C:/Users/i7/AppData/Local/Temp/opencode/perf_result.json",
+    "harness": "C:/Users/i7/AppData/Local/Temp/opencode/oj_m15_perf.py",
+    "fixture_iterations": 30,
+    "live_iterations": 3,
+    "fixture_observe_uia_median_ms": 0.85,
+    "fixture_plan_nl_median_ms": 4.018,
+    "live_observe_uia_median_ms": 1583.482,
+    "live_observe_ocr_median_ms": 2645.362,
+    "live_readonly_plan_run_ms": 10720.621,
+    "model_latency_included": false
+  },
+  "limitations": [
+    "interactive live desktop input E2E requires an unlocked interactive session",
+    "fixture results are simulated and not real-hardware acceptance",
+    "OCR/UIA accuracy depends on host UI Automation exposure and local OCR",
+    "early live probe briefly opened Notepad with restored user tabs but delivered no input and modified no user data; Notepad no longer running"
+  ],
+  "rollback": "remove/disable openjarvis.computer + Mission 15 CLI branches and desktop.py extensions, or keep [tools.desktop].enabled=false (default); no git history mutation",
+  "preserved_prior_missions": "all working-tree modifications/untracked files preserved; real user profile untouched"
+}
