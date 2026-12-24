@@ -1,0 +1,71 @@
+{
+  "mission": "OJ-P21-M01",
+  "title": "MSI system-wide install acceptance",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-205736",
+  "decision_label": "MSI_SYSTEM_INSTALL_ACCEPTED",
+  "generated_at_utc": "2026-12-24T16:14:41+00:00",
+  "file_count": 12,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 6442,
+      "sha256": "b1665280e79b0c3570b913069244c0ceef2fef89304ec69e61749d03c2a76250"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "8d06aeba3568239a44f3d80770072d8229fb1777d52db5412c1328735b2c9181"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1328,
+      "sha256": "8432041019ab15fda271089a36fd9b795cadb445e7f5343b13e52fe58d4fdb9d"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 3752,
+      "sha256": "92cfce040e5300e3ac16461fa5d7678311d7dede97c6cf9395d3587268e1a373"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "022586e088d9fe009c04bbfbaf3d46009c3de9e1478145d85aa69032d3dddc49"
+    },
+    {
+      "name": "msi_after_uninstall.json",
+      "bytes": 1864,
+      "sha256": "107bf22f18aa12ca310d2320ffd7b3273ce5ecac4ef6f04eda8e89c895f19140"
+    },
+    {
+      "name": "msi_attempt1_failure.json",
+      "bytes": 1237,
+      "sha256": "791e0bd5c3f1f28a92bba864e6a29241f5856e03e78b6b15ff36f2e9cb90dd36"
+    },
+    {
+      "name": "msi_attempt2_unexpected_target.json",
+      "bytes": 2355,
+      "sha256": "e566fd0cee9199f9e40139b96c2e69491062b474ff5a7c8b43125cbec1c913c8"
+    },
+    {
+      "name": "msi_baseline.json",
+      "bytes": 1180,
+      "sha256": "1707c5ab711646e64e7920e57c3330daada7d489bbb2ae531884de2d7ba4e70c"
+    },
+    {
+      "name": "msi_installed_observed.json",
+      "bytes": 1688,
+      "sha256": "129f8d1d807d556535292fef7a4596905aeb7a7086c1bf063ef953608c6b67ab"
+    },
+    {
+      "name": "owner_runbook_msi.md",
+      "bytes": 8472,
+      "sha256": "b879f836aa6e846a986e444fb28ef8be24e34aeae77b61364813c93595c9aeac"
+    }
+  ]
+}

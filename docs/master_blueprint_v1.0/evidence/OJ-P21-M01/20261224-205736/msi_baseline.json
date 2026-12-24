@@ -1,0 +1,31 @@
+{
+  "mission": "OJ-P21-M01",
+  "phase": "baseline",
+  "generated_at_utc": "2026-12-24T15:58:03+00:00",
+  "is_admin": false,
+  "artifacts": [
+    {
+      "name": "OpenJarvis_1.0.1_x64_en-US.msi",
+      "path_kind": "repo build bundle",
+      "exists": true,
+      "bytes": 9527296,
+      "sha256": "1bc0a50459970cd7e743c4aefea66a1e90f5d195022e2898ce18f19f9c28e0ea",
+      "signature": "NotSigned"
+    },
+    {
+      "name": "OpenJarvis_1.0.1_x64-setup.exe",
+      "path_kind": "repo build bundle",
+      "exists": true,
+      "bytes": 7071098,
+      "sha256": "c7604b00f98b675508ffadbdef0f249cf4d4df2b67ef3f8deb77400159347f60",
+      "signature": "NotSigned"
+    }
+  ],
+  "program_files_dir_exists": false,
+  "local_appdata_dir_exists": false,
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_expected": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "planned": "elevated msiexec /i <msi> /qn -> verify Program Files install + uninstall registry -> elevated msiexec /x <msi> /qn -> verify clean removal",
+  "microphone_opened_by_agent": false,
+  "config_sha_unchanged": true
+}

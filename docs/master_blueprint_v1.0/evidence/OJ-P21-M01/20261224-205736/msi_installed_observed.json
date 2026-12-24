@@ -1,0 +1,35 @@
+{
+  "mission": "OJ-P21-M01",
+  "phase": "installed_verified",
+  "generated_at_utc": "2026-12-24T16:15:00Z",
+  "source": "owner-pasted normal PowerShell verification output after clean retry install + MSI log key lines (read by agent)",
+  "install_log_key_lines": [
+    "PROPERTY CHANGE: Adding INSTALLDIR property. Its value is 'C:\\Program Files\\OpenJarvis\\'.",
+    "Property(S): ALLUSERS = 1",
+    "Property(S): ProductCode = {2DB5C794-86FD-4C80-91A4-F1711597218E}",
+    "Product: OpenJarvis -- Installation completed successfully.",
+    "Windows Installer installed the product. Product Name: OpenJarvis. Product Version: 1.0.1. Product Language: 1033. Manufacturer: openjarvis. Installation success or error status: 0.",
+    "MainEngineThread is returning 0"
+  ],
+  "owner_verification": {
+    "program_files_listing": [
+      {"name": "openjarvis-desktop.exe", "length": 22392832},
+      {"name": "Uninstall OpenJarvis.lnk", "length": 953}
+    ],
+    "exe": {"name": "openjarvis-desktop.exe", "length": 22392832, "FileVersion": "1.0.1"},
+    "uninstall_entry": {
+      "DisplayName": "OpenJarvis",
+      "DisplayVersion": "1.0.1",
+      "InstallLocation": "C:\\Program Files\\OpenJarvis\\",
+      "UninstallString": "MsiExec.exe /X{2DB5C794-86FD-4C80-91A4-F1711597218E}"
+    },
+    "local_appdata_programs_openjarvis_exists": false
+  },
+  "uninstall_log_key_lines": [
+    "Product: OpenJarvis -- Removal completed successfully.",
+    "Windows Installer removed the product. Product Name: OpenJarvis. Product Version: 1.0.1. Product Language: 1033. Manufacturer: openjarvis.",
+    "MainEngineThread is returning 0"
+  ],
+  "gui_app_launched": false,
+  "config_sha_unchanged": true
+}

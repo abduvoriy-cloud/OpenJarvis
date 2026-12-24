@@ -1,0 +1,30 @@
+{
+  "mission": "OJ-P21-M01",
+  "phase": "attempt2_unexpected_install_target",
+  "generated_at_utc": "2026-12-24T16:07:00Z",
+  "invocation": "elevated PowerShell: copy MSI to C:\\ProgramData then msiexec.exe /i \"C:\\ProgramData\\OpenJarvis_1.0.1_x64_en-US.msi\" /qn /norestart /l*v \"%TEMP%\\openjarvis-msi-install.log\"",
+  "observed": {
+    "powershell_last_exit_code": "empty (msiexec is a GUI-subsystem process; PowerShell prompt returned before the engine finished)",
+    "msi_log_result": "Installation completed successfully; Installation success or error status: 0; ProductCode {2DB5C794-86FD-4C80-91A4-F1711597218E}",
+    "resolved_INSTALLDIR": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj-installer-smoke-final\\nsis-install\\",
+    "program_files_dir_created": false,
+    "files_written": [
+      "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj-installer-smoke-final\\nsis-install\\openjarvis-desktop.exe (22,392,832 B)",
+      "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\OpenJarvis\\OpenJarvis.lnk",
+      "C:\\Users\\Public\\Desktop\\OpenJarvis.lnk"
+    ],
+    "registry": [
+      "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{2DB5C794-86FD-4C80-91A4-F1711597218E} (OpenJarvis 1.0.1)",
+      "HKCU\\Software\\openjarvis\\OpenJarvis\\InstallDir = C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj-installer-smoke-final\\nsis-install\\"
+    ]
+  },
+  "root_cause": "The MSI's directory/registry search reads HKCU\\Software\\openjarvis\\OpenJarvis\\InstallDir, which still held the temp path from the OJ-P15-M01 NSIS temp-install smoke test (NSIS uninstall removed files but left this HKCU key). With a stale InstallDir present, the MSI honoured it instead of defaulting to Program Files.",
+  "remediation": [
+    "Uninstall the MSI product {2DB5C794-86FD-4C80-91A4-F1711597218E} silently (elevated) and verify temp payload/shortcuts removed.",
+    "Remove the stale HKCU\\Software\\openjarvis\\OpenJarvis key (leftover of OJ-P15 NSIS smoke test; owner action).",
+    "Re-run msiexec /i from C:\\ProgramData copy; expect INSTALLDIR = C:\\Program Files\\OpenJarvis\\.",
+    "Verify Program Files payload + HKLM uninstall entry, then silent uninstall and verify clean removal."
+  ],
+  "agent_state_changes": "none (read-only checks of log, registry, filesystem)",
+  "microphone_opened_by_agent": false
+}

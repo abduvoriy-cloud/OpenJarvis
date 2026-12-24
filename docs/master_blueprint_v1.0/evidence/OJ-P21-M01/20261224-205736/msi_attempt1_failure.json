@@ -1,0 +1,17 @@
+{
+  "mission": "OJ-P21-M01",
+  "phase": "attempt1_failure",
+  "generated_at_utc": "2026-12-24T16:02:00Z",
+  "invocation": "elevated PowerShell: Start-Process msiexec.exe -ArgumentList '/i \"<user-profile bundle msi>\" /qn /norestart /l*v \"%TEMP%\\openjarvis-msi-install.log\"' -Wait -PassThru",
+  "observed": {
+    "powershell_error": "Exception getting \"ExitCode\": Process must exit before requested information can be determined.",
+    "msi_log_return_code": 2,
+    "msi_log_error": "Error: Failed to access database: C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\src-tauri\\target\\release\\bundle\\msi\\OpenJarvis_1.0.1_x64_en-US.msi",
+    "install_dir_created": false,
+    "uninstall_entry_created": false
+  },
+  "diagnosis": "MSI file and its directory ACL contain only DESKTOP-7FD5FBN\\i7 FullControl (inherited), with no SYSTEM/Administrators entry; the elevated msiexec server could not open the database from the user-profile build path.",
+  "remediation": "Copy the MSI to C:\\ProgramData (SYSTEM-readable) and run msiexec synchronously (& msiexec.exe ...; $LASTEXITCODE).",
+  "agent_state_changes": "none (read-only checks: log, ACL, install dir, registry, processes)",
+  "microphone_opened_by_agent": false
+}

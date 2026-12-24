@@ -1,0 +1,36 @@
+{
+  "mission": "OJ-P21-M01",
+  "phase": "installed",
+  "generated_at_utc": "2026-12-24T16:13:44+00:00",
+  "program_files_dir_exists": false,
+  "program_files_files": [],
+  "exe_bytes": 0,
+  "exe_sha256": "",
+  "local_appdata_dir_exists": false,
+  "start_menu_shortcut_exists": false,
+  "public_desktop_shortcut_exists": false,
+  "stale_nsis_temp_dir_exists": false,
+  "uninstall_entries": [],
+  "hkcu_openjarvis": null,
+  "hkcu_openjarvis_parent_subkeys": [],
+  "log_install2_tail": [
+    "MSI (s) (64:2C) [21:08:20:202]: Note: 1: 1402 2: HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows\\CurrentVersion\\Installer\\Rollback\\Scripts 3: 2",
+    "MSI (s) (64:2C) [21:08:20:202]: Decrementing counter to disable shutdown. If counter >= 0, shutdown will be denied.  Counter after decrement: -1",
+    "MSI (c) (28:CC) [21:08:20:203]: Decrementing counter to disable shutdown. If counter >= 0, shutdown will be denied.  Counter after decrement: -1",
+    "MSI (c) (28:CC) [21:08:20:204]: MainEngineThread is returning 0",
+    "=== Verbose logging stopped: 12/24/2026  21:08:20 ===",
+    ""
+  ],
+  "log_uninstall2_tail": [
+    "MSI (s) (64:88) [21:12:51:513]: Post-install cleanup: removing installer folder 'C:\\WINDOWS\\Installer\\{2DB5C794-86FD-4C80-91A4-F1711597218E}\\' (if empty)",
+    "MSI (s) (64:88) [21:12:51:513]: Note: 1: 2318 2:",
+    "MSI (c) (D0:5C) [21:12:51:514]: Decrementing counter to disable shutdown. If counter >= 0, shutdown will be denied.  Counter after decrement: -1",
+    "MSI (c) (D0:5C) [21:12:51:515]: MainEngineThread is returning 0",
+    "=== Verbose logging stopped: 12/24/2026  21:12:51 ===",
+    ""
+  ],
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_unchanged": true,
+  "gui_app_launched_by_agent": false,
+  "microphone_opened_by_agent": false
+}
