@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P20-M01",
+  "title": "Docker optional dependency acceptance",
+  "date_utc": "2026-12-24",
+  "stamp": "20261224-202629",
+  "decision_label": "DOCKER_OPTIONAL_DEPENDENCY_ACCEPTED",
+  "generated_at_utc": "2026-12-24T15:56:43+00:00",
+  "file_count": 10,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 5800,
+      "sha256": "3c86b950500e51741686a0c10c17e70c40a2311b0f5890e879b93fd74cc570e9"
+    },
+    {
+      "name": "docker_baseline.json",
+      "bytes": 663,
+      "sha256": "a60819f8c522b06b21618e02d5e32037fe1ab9f999648c1c12dedf2bf8123b90"
+    },
+    {
+      "name": "docker_installed.json",
+      "bytes": 1246,
+      "sha256": "e41fd159329abb68b9714c35a0396441f1b9f753fad666cfb10193134fd7d2c1"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "e4a2480e76e6787c3d5acafbff2caabc3dcb6505e416567e0d9ae33060d5ab2a"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1328,
+      "sha256": "d83d9b42ac0d3bc26ca2303b6cbaf9af534808472c71e68dbc07b5c95c3023bb"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 3155,
+      "sha256": "ebbdab47582f82bbd9f67e2bc1690d1b2340ed842c1a2844ada20673b1d6a303"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "8726e4cb91a2111061c498a9585ab3facb47829a403cadab9d846b393188148f"
+    },
+    {
+      "name": "owner_runbook_docker.md",
+      "bytes": 2182,
+      "sha256": "a35997aacab2f1bac0a1b8ec18b261665b435b04226023dd2f59e5849d93da7d"
+    },
+    {
+      "name": "pytest_docker_optional.out",
+      "bytes": 2814,
+      "sha256": "324a4b09e8e6cf76ea1e7f40af664c4a6b8e72adebed7e1814707dc4c5ac0960"
+    }
+  ]
+}

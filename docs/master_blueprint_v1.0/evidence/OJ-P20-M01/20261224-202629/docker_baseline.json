@@ -1,0 +1,16 @@
+{
+  "mission": "OJ-P20-M01",
+  "phase": "baseline",
+  "date_utc": "2026-12-24T15:26:54Z",
+  "is_admin": false,
+  "hypervisor_present": true,
+  "wsl_installed": false,
+  "docker_on_path": false,
+  "docker_path": "",
+  "doctor_docker_status": "warn",
+  "doctor_docker_message": "Not found on PATH (install Docker Desktop)",
+  "winget_docker_version": "4.103.0",
+  "planned": "wsl --install --no-distribution (admin) -> reboot -> winget install Docker.DockerDesktop (admin) -> start Docker Desktop -> docker info -> jarvis doctor",
+  "microphone_opened_by_agent": false,
+  "wsl_note": "wsl --status: The Windows Subsystem for Linux is not installed"
+}
