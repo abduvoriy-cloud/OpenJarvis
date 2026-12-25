@@ -205,6 +205,7 @@ nav:
   - Leaderboard: leaderboard.md
   - Roadmap: development/roadmap.md
   - Development:
+      - Code signing policy: code-signing.md
       - Mining: development/mining.md
       - Pearl Model Enablement: development/pearl-model-enablement.md
       - Browser Integration Boundary: design/2026-12-11-browser-integration-boundary.md

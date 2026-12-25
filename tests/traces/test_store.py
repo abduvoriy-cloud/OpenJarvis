@@ -916,3 +916,64 @@ class TestTraceStore:
             )
         store._conn.rollback()
         store.close()
+
+    def test_bytes_in_step_output_saved_as_base64(self, tmp_path: Path) -> None:
+        # Binary values in non-tool step output are stored as base64 text.
+        # Tool-call payloads are intentionally scrubbed by the privacy filter.
+        store = TraceStore(tmp_path / "test.db")
+        trace = _make_trace(num_steps=1)
+        trace.steps[0].output = {
+            "signature": b"\x01\x02sig",
+            "nested": {"blob": bytearray(b"\x03")},
+        }
+        store.save(trace)
+
+        retrieved = store.get(trace.trace_id)
+        assert retrieved is not None
+        output = retrieved.steps[0].output
+        assert output["signature"] == "AQJzaWc="
+        assert output["nested"]["blob"] == "Aw=="
+        store.close()
+
+    def test_bytes_in_metadata_and_messages(self, tmp_path: Path) -> None:
+        store = TraceStore(tmp_path / "test.db")
+        # Avoid a TOOL_CALL step: tool-bearing traces are privacy-scrubbed and
+        # their alternate message copies are intentionally dropped.
+        trace = _make_trace(num_steps=1)
+        trace.metadata = {"blob": bytearray(b"\xff")}
+        trace.messages = [{"role": "assistant", "signature": b"\x00"}]
+        store.save(trace)
+
+        retrieved = store.get(trace.trace_id)
+        assert retrieved is not None
+        assert retrieved.metadata["blob"] == "/w=="
+        assert retrieved.messages[0]["signature"] == "AA=="
+        store.close()
+
+    def test_other_unserializable_values_still_raise(self, tmp_path: Path) -> None:
+        store = TraceStore(tmp_path / "test.db")
+        trace = _make_trace()
+        trace.metadata = {"obj": object()}
+        with pytest.raises(TypeError, match="not JSON serializable"):
+            store.save(trace)
+        store.close()
+
+    def test_step_failure_does_not_commit_a_partial_trace(self, tmp_path: Path) -> None:
+        path = tmp_path / "test.db"
+        store = TraceStore(path)
+        # A non-tool output is preserved by the privacy filter, so the
+        # unserializable value actually reaches json.dumps and aborts the write.
+        trace = _make_trace(num_steps=1)
+        trace.steps[0].output = {"unsupported": object()}
+        with pytest.raises(TypeError, match="not JSON serializable"):
+            store.save(trace)
+
+        repaired = _make_trace(num_steps=1)
+        store.save(repaired)
+        store.close()
+
+        reopened = TraceStore(path)
+        assert reopened.get(trace.trace_id) is None
+        assert reopened.get(repaired.trace_id) is not None
+        assert reopened.count() == 1
+        reopened.close()

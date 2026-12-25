@@ -6,6 +6,7 @@ import os
 import shutil
 import struct
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -16,11 +17,28 @@ SCRIPTS = ROOT / "frontend/src-tauri/scripts"
 ARM_TARGET = "aarch64-pc-windows-msvc"
 
 #: The sidecar staging script is ``bash`` and the stubs (``curl``, ``uname``)
-#: are shebang scripts. There is no ``bash`` on a stock Windows PATH, so these
-#: are skipped there rather than failing. CI runs them on its Linux/Windows
+#: are shebang scripts. There is no usable ``bash`` on a stock Windows PATH
+#: (the WindowsApps entry is a WSL launcher without a distro), so these are
+#: skipped there rather than failing. CI runs them on its Linux/Windows
 #: Git-Bash runners, which is where the emulated-Git-Bash case is meaningful.
+def _has_usable_bash() -> bool:
+    executable = shutil.which("bash")
+    if executable is None:
+        return False
+    try:
+        result = subprocess.run(
+            [executable, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 requires_bash = pytest.mark.skipif(
-    shutil.which("bash") is None,
+    not _has_usable_bash(),
     reason="needs a POSIX bash to run the sidecar download script",
 )
 
@@ -107,6 +125,42 @@ def test_rejects_arm64_archive_without_inference_runtime(sidecar_download):
     assert result.returncode != 0
     assert "missing its lib/ollama" in result.stdout
     assert not (script.parent.parent / "binaries" / f"ollama-{ARM_TARGET}.exe").exists()
+
+
+@requires_bash
+def test_stages_arm64_runtime_without_unzip(sidecar_download, tmp_path):
+    script, _, env = sidecar_download
+    stubs = tmp_path / "stubs"
+    for tool in (
+        "bash",
+        "basename",
+        "chmod",
+        "cp",
+        "dirname",
+        "ls",
+        "mkdir",
+        "mktemp",
+        "rm",
+    ):
+        (stubs / tool).symlink_to(shutil.which(tool))
+    env["PATH"] = str(stubs)
+    env["SYSTEMROOT"] = str(tmp_path / "Windows root")
+    env["TEST_PYTHON"] = sys.executable
+    tar = Path(env["SYSTEMROOT"]) / "System32" / "tar.exe"
+    tar.parent.mkdir(parents=True)
+    tar.write_text(
+        "#!/bin/bash\n"
+        '[[ "$1" == -xf && "$3" == -C ]] || exit 1\n'
+        'exec "$TEST_PYTHON" -m zipfile -e "$2" "$4"\n'
+    )
+    tar.chmod(0o755)
+
+    result = download(script, env, ARM_TARGET)
+    assert result.returncode == 0, result.stderr
+    binaries = script.parent.parent / "binaries"
+    assert (binaries / f"ollama-{ARM_TARGET}.exe").read_bytes() == pe_executable(0xAA64)
+    runtime = binaries / f"ollama-runtime-{ARM_TARGET}"
+    assert (runtime / "lib/ollama/ggml-cpu.dll").read_bytes() == b"CPU runtime"
 
 
 @requires_bash

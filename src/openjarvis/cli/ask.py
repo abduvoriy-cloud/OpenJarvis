@@ -6,6 +6,8 @@ import json as json_mod
 import logging
 import sys
 import time
+from collections.abc import Callable
+from threading import Lock
 from typing import Any, Sequence
 
 import click
@@ -45,7 +47,7 @@ logger = logging.getLogger(__name__)
 def _confirm_tool_execution(prompt: str) -> bool:
     """Require an explicit affirmative answer; cancellation and EOF deny."""
     try:
-        return click.confirm(prompt, default=False)
+        return click.confirm(prompt, default=False, err=True)
     except (click.Abort, EOFError, OSError):
         return False
 
@@ -698,6 +700,23 @@ def _build_tools(
     return tools
 
 
+def _make_confirm_callback(yes: bool) -> Callable[[str], bool] | None:
+    """Return an approval callback only for explicit approval or a terminal."""
+    if yes:
+        return lambda prompt: True
+    if not (sys.stdin and sys.stdin.isatty() and sys.stderr and sys.stderr.isatty()):
+        return None
+
+    prompt_lock = Lock()
+
+    def confirm(prompt: str) -> bool:
+        # Parallel agent calls and nested skill steps share this terminal.
+        with prompt_lock:
+            return _confirm_tool_execution(prompt)
+
+    return confirm
+
+
 def _run_agent(
     agent_name: str,
     query_text: str,
@@ -717,6 +736,9 @@ def _run_agent(
     image_inputs: Sequence[Any] = (),
     explicit_model: bool = False,
     explicit_tools: bool = False,
+    no_context: bool = False,
+    *,
+    yes: bool = False,
 ):
     """Instantiate and run an agent, returning the AgentResult."""
     # Import agents to trigger registration
@@ -731,6 +753,7 @@ def _run_agent(
 
     agent_cls = AgentRegistry.get(agent_name)
     accepts_tools = getattr(agent_cls, "accepts_tools", False)
+    confirm_callback = _make_confirm_callback(yes)
 
     # Build tools — local registry tools + MCP server tools from config
     # (#461 — MCP tools were silently dropped because ask.py only used
@@ -827,8 +850,8 @@ def _run_agent(
                 bus,
                 capability_policy=capability_policy,
                 agent_id=getattr(agent_cls, "agent_id", agent_name),
-                interactive=True,
-                confirm_callback=_confirm_tool_execution,
+                interactive=confirm_callback is not None,
+                confirm_callback=confirm_callback,
                 enforce_confirmation=bool(
                     getattr(
                         config.security, "enforce_tool_confirmation", True
@@ -870,8 +893,8 @@ def _run_agent(
     if accepts_tools:
         agent_kwargs["tools"] = tools
         agent_kwargs["max_turns"] = config.agent.max_turns
-        agent_kwargs["interactive"] = True
-        agent_kwargs["confirm_callback"] = _confirm_tool_execution
+        agent_kwargs["interactive"] = confirm_callback is not None
+        agent_kwargs["confirm_callback"] = confirm_callback
         agent_kwargs["agent_id"] = agent_name
         if capability_policy is not None:
             agent_kwargs["capability_policy"] = capability_policy
@@ -969,7 +992,7 @@ def _run_agent(
     if skill_manager is not None:
         agent._skill_manager = skill_manager
     ctx = AgentContext()
-    ctx.memory_context_enabled = bool(use_memory_context)
+    ctx.memory_context_enabled = bool(use_memory_context and not no_context)
     ctx.metadata["project"] = project or ""
     if image_inputs:
         ctx.images = [image.data_base64 for image in image_inputs]
@@ -979,7 +1002,11 @@ def _run_agent(
     # replaces the old flat "every global fact" injection: it respects project
     # boundaries, ranks by relevance, and reports when the project is ambiguous
     # instead of guessing. Retrieval is best effort and never fails the request.
-    if use_memory_context and config.agent.context_from_memory:
+    if (
+        use_memory_context
+        and not no_context
+        and config.agent.context_from_memory
+    ):
         try:
             from openjarvis.memory.request_context import (
                 RequestMemoryProvider,
@@ -1246,7 +1273,14 @@ def _print_profile(
 @click.option(
     "--no-context",
     is_flag=True,
-    help="Disable memory context injection.",
+    help="Skip automatic recall of indexed documents and saved facts.",
+)
+@click.option(
+    "--yes",
+    "-y",
+    is_flag=True,
+    default=False,
+    help="Auto-approve tools that require confirmation in agent mode.",
 )
 @click.option(
     "--project",
@@ -1378,6 +1412,7 @@ def ask(
     output_json: bool,
     no_stream: bool,
     no_context: bool,
+    yes: bool,
     agent_name: str | None,
     tool_names: str | None,
     enable_profile: bool,
@@ -1920,6 +1955,8 @@ def ask(
                     image_inputs=image_inputs,
                     explicit_model=explicit_model_requested,
                     explicit_tools=bool(tool_names),
+                    no_context=no_context,
+                    yes=yes,
                 )
         except EngineContextLengthError as exc:
             # Not a reachability problem — pointing the user at server/host
