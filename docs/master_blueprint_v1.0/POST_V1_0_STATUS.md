@@ -89,8 +89,16 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - Live config SHA-256:
   `ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748`
   (1352 bytes).
+- Full test suite after post-v1.0 hardening and test alignment
+  (`3403c63e`, 2026-12-25): `15986 passed, 227 skipped, 40 deselected,
+  0 failed` (1365.35 s). The test alignment commit covered the OJ-P15-P18
+  changes: working-bash detection for bash-gated deployment/teardown tests,
+  MCP confirmation approval in the boundary-guard test, TTY-simulated refusal
+  in the browser confirmation test, privacy-consistent collector assertions,
+  and first-wins multi-engine routing in the model-delete test.
 - Post-v1.0 commit history on the branch: merge `6715fabb`, then
-  `bcbc66fa`, `24e03045`, `d4489d5e`, `365e7eae`, `e29b02bd`, `feee0626`.
-  Earlier post-v1.0 mission evidence commits (`0a264f03` through `38b75492`)
-  precede the merge. Push to the remote is done by the owner from GitHub
-  Desktop when credentials are not available in this shell.
+  `bcbc66fa`, `24e03045`, `d4489d5e`, `365e7eae`, `e29b02bd`, `feee0626`,
+  `b86d3e18` (post-v1.0 docs + OJ-P24-M01 evidence), `3403c63e` (test
+  alignment). Earlier post-v1.0 mission evidence commits (`0a264f03` through
+  `38b75492`) precede the merge. Push to the remote is done by the owner from
+  GitHub Desktop when credentials are not available in this shell.
