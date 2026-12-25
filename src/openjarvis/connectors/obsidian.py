@@ -160,10 +160,17 @@ class ObsidianConnector(BaseConnector):
         synced = 0
 
         for fpath in collected_paths:
-            # Apply since filter based on mtime
+            # Apply since filter based on mtime. Compare as instants so a
+            # naive ``since`` is treated as UTC instead of raising TypeError.
             mtime = datetime.fromtimestamp(fpath.stat().st_mtime, tz=timezone.utc)
-            if since is not None and mtime < since:
-                continue
+            if since is not None:
+                since_utc = (
+                    since
+                    if since.tzinfo is not None
+                    else since.replace(tzinfo=timezone.utc)
+                )
+                if mtime < since_utc:
+                    continue
 
             try:
                 text = fpath.read_text(encoding="utf-8", errors="replace")

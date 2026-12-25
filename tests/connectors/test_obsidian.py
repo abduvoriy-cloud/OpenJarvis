@@ -184,3 +184,18 @@ def test_registry() -> None:
     assert ConnectorRegistry.contains("obsidian")
     cls = ConnectorRegistry.get("obsidian")
     assert cls.connector_id == "obsidian"
+
+
+def test_sync_accepts_naive_and_aware_since(vault: Path) -> None:
+    """Both naive and timezone-aware ``since`` values compare cleanly."""
+    from datetime import datetime, timezone
+
+    from openjarvis.connectors.obsidian import ObsidianConnector
+
+    conn = ObsidianConnector(vault_path=str(vault))
+    # Far in the past: everything is included with either form.
+    assert len(list(conn.sync(since=datetime(2000, 1, 1)))) == 3
+    assert len(list(conn.sync(since=datetime(2000, 1, 1, tzinfo=timezone.utc)))) == 3
+    # Far in the future: nothing is included with either form.
+    assert list(conn.sync(since=datetime(2999, 1, 1))) == []
+    assert list(conn.sync(since=datetime(2999, 1, 1, tzinfo=timezone.utc))) == []
