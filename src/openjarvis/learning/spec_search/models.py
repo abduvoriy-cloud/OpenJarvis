@@ -44,9 +44,8 @@ class EditRiskTier(str, Enum):
 class EditOp(str, Enum):
     """The set of typed operations a teacher can propose.
 
-    Each op corresponds to one EditApplier in v1 (or a refusing stub for
-    deferred ops). The teacher cannot invent new ops — only choose from this
-    set.
+    Each op corresponds to one EditApplier. The teacher cannot invent new
+    ops — only choose from this set.
     """
 
     # Intelligence
@@ -65,7 +64,7 @@ class EditOp(str, Enum):
     REMOVE_TOOL_FROM_AGENT = "remove_tool_from_agent"
     EDIT_TOOL_DESCRIPTION = "edit_tool_description"
 
-    # v2 placeholder — planner can emit, executor refuses with NotImplementedError
+    # Weight update — manual tier, never auto-applied
     LORA_FINETUNE = "lora_finetune"
 
 

@@ -22,8 +22,8 @@ from openjarvis.learning.spec_search.execute.appliers.intelligence import (
     SetModelForQueryClassApplier,
     SetModelParamApplier,
 )
-from openjarvis.learning.spec_search.execute.appliers.lora_stub import (
-    LoraStubApplier,
+from openjarvis.learning.spec_search.execute.appliers.lora_finetune import (
+    LoraFinetuneApplier,
 )
 from openjarvis.learning.spec_search.execute.appliers.tools import (
     AddToolToAgentApplier,
@@ -57,7 +57,7 @@ def _build_registry() -> EditApplierRegistry:
     registry.register(AddToolToAgentApplier())
     registry.register(RemoveToolFromAgentApplier())
     registry.register(EditToolDescriptionApplier())
-    registry.register(LoraStubApplier())
+    registry.register(LoraFinetuneApplier())
     return registry
 
 

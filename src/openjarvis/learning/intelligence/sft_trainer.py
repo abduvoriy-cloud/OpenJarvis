@@ -83,21 +83,13 @@ class SFTTrainer:
         agent_filter = self.config.agent_filter or None
         return miner.extract_sft_pairs(agent=agent_filter)
 
-    def _train_lora(self, pairs: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Train using LoRA via the existing LoRATrainer."""
-        try:
-            from openjarvis.learning.training.lora import (
-                HAS_TORCH,
-                LoRATrainer,
-                LoRATrainingConfig,
-            )
-        except ImportError:
-            return {"status": "error", "reason": "training.lora not importable"}
+    def _build_training_config(self, config_cls: Any) -> Any:
+        """Build a :class:`LoRATrainingConfig` from ``self.config``.
 
-        if not HAS_TORCH:
-            return {"status": "error", "reason": "torch not available"}
-
-        lora_config = LoRATrainingConfig(
+        Called by both the LoRA and the full fine-tuning paths so they share
+        identical hyperparameters and output directory.
+        """
+        return config_cls(
             lora_rank=self.config.lora_rank,
             lora_alpha=self.config.lora_alpha,
             lora_dropout=self.config.lora_dropout,
@@ -114,19 +106,42 @@ class SFTTrainer:
             gradient_checkpointing=self.config.gradient_checkpointing,
         )
 
+    def _run_trainer(
+        self, pairs: List[Dict[str, Any]], *, use_lora: bool
+    ) -> Dict[str, Any]:
+        """Run :class:`LoRATrainer` in LoRA or full fine-tuning mode."""
         try:
-            trainer = LoRATrainer(lora_config, model_name=self.config.model_name)
+            from openjarvis.learning.training.lora import (
+                HAS_TORCH,
+                LoRATrainer,
+                LoRATrainingConfig,
+            )
+        except ImportError:
+            return {"status": "error", "reason": "training.lora not importable"}
+
+        if not HAS_TORCH:
+            return {"status": "error", "reason": "torch not available"}
+
+        training_config = self._build_training_config(LoRATrainingConfig)
+        try:
+            trainer = LoRATrainer(
+                training_config,
+                model_name=self.config.model_name,
+                use_lora=use_lora,
+            )
             return trainer.train(pairs)
         except Exception as exc:
-            logger.warning("SFT LoRA training failed: %s", exc)
+            label = "LoRA" if use_lora else "full"
+            logger.warning("SFT %s training failed: %s", label, exc)
             return {"status": "error", "reason": str(exc)}
 
+    def _train_lora(self, pairs: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Train using LoRA/QLoRA via :class:`LoRATrainer`."""
+        return self._run_trainer(pairs, use_lora=True)
+
     def _train_full(self, pairs: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Full fine-tuning (no LoRA). Placeholder for future implementation."""
-        return {
-            "status": "error",
-            "reason": "full fine-tuning not yet implemented; set use_lora=true",
-        }
+        """Full fine-tuning of all base-model weights (no LoRA adapters)."""
+        return self._run_trainer(pairs, use_lora=False)
 
 
 @LearningRegistry.register("sft")

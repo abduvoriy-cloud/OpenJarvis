@@ -199,3 +199,75 @@ class TestLoRATrainStepMasking:
         assert (labels[mask == 0] == -100).all()  # padded -> ignored by loss
         assert (labels[mask == 1] == ids[mask == 1]).all()  # real -> unchanged
         assert (ids[mask == 0] != -100).all()  # input_ids not mutated in place
+
+
+# ---------------------------------------------------------------------------
+# Fine-tuning mode tests (LoRA vs full base-model updates)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not HAS_TORCH, reason="torch not installed")
+class TestLoRATrainerModes:
+    def test_use_lora_defaults_true(self) -> None:
+        trainer = LoRATrainer(LoRATrainingConfig(), model_name="dummy")
+        assert trainer.use_lora is True
+
+    def test_use_lora_false_sets_flag(self) -> None:
+        trainer = LoRATrainer(
+            LoRATrainingConfig(), model_name="dummy", use_lora=False
+        )
+        assert trainer.use_lora is False
+
+    @staticmethod
+    def _make_trainer(tmp_path, *, use_lora: bool) -> LoRATrainer:
+        import torch
+
+        trainer = LoRATrainer(
+            LoRATrainingConfig(output_dir=str(tmp_path)),
+            model_name="dummy",
+            use_lora=use_lora,
+        )
+        # Bypass model download: __init__ leaves model None and _load_model()
+        # returns early once a model object exists.
+        trainer.model = torch.nn.Linear(2, 2)
+        trainer.device = "cpu"
+        return trainer
+
+    def test_full_mode_returns_checkpoint_path_without_lora(self, tmp_path) -> None:
+        from unittest.mock import MagicMock, patch
+
+        trainer = self._make_trainer(tmp_path, use_lora=False)
+        saved: list[str] = []
+        with (
+            patch.object(trainer, "prepare_dataset", return_value=[{"x": 1}]),
+            patch.object(trainer, "_apply_lora", new=MagicMock()) as apply_lora,
+            patch.object(trainer, "_train_epoch", return_value=0.25),
+            patch.object(trainer, "_save_adapter_to", side_effect=saved.append),
+        ):
+            result = trainer.train([{"input": "a", "output": "b"}])
+
+        apply_lora.assert_not_called()
+        assert result["status"] == "completed"
+        assert result["mode"] == "full"
+        assert result["checkpoint_path"] == str(tmp_path / "final")
+        assert "adapter_path" not in result
+        assert result["training_samples"] == 1
+        assert result["avg_loss"] == pytest.approx(0.25)
+        assert str(tmp_path / "final") in saved
+
+    def test_lora_mode_still_applies_adapters(self, tmp_path) -> None:
+        from unittest.mock import MagicMock, patch
+
+        trainer = self._make_trainer(tmp_path, use_lora=True)
+        with (
+            patch.object(trainer, "prepare_dataset", return_value=[{"x": 1}]),
+            patch.object(trainer, "_apply_lora", new=MagicMock()) as apply_lora,
+            patch.object(trainer, "_train_epoch", return_value=0.5),
+            patch.object(trainer, "_save_adapter_to"),
+        ):
+            result = trainer.train([{"input": "a", "output": "b"}])
+
+        apply_lora.assert_called_once()
+        assert result["mode"] == "lora"
+        assert result["adapter_path"] == str(tmp_path / "final")
+        assert "checkpoint_path" not in result

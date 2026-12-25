@@ -122,6 +122,11 @@ class LoRATrainer:
         HuggingFace model identifier or local path.
     device:
         PyTorch device string.  ``None`` auto-detects (cuda > mps > cpu).
+    use_lora:
+        When ``True`` (default) wrap the model with peft LoRA adapters.
+        When ``False`` fine-tune all base-model weights (no ``peft``
+        dependency); this is a heavier job that needs enough memory for
+        full-parameter gradients and optimizer states.
 
     Raises
     ------
@@ -135,6 +140,7 @@ class LoRATrainer:
         *,
         model_name: str = "Qwen/Qwen3-0.6B",
         device: Optional[str] = None,
+        use_lora: bool = True,
     ) -> None:
         if not HAS_TORCH:
             raise ImportError(
@@ -145,6 +151,7 @@ class LoRATrainer:
         self.config = config
         self.model_name = model_name
         self.device = _select_device(device)
+        self.use_lora = use_lora
         self.tokenizer: Any = None
         self.model: Any = None
 
@@ -185,7 +192,10 @@ class LoRATrainer:
         return dataset
 
     def train(self, pairs: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Run LoRA fine-tuning on the given SFT pairs.
+        """Run fine-tuning on the given SFT pairs.
+
+        With ``use_lora=True`` this is LoRA/QLoRA adapter training; with
+        ``use_lora=False`` it updates all base-model weights.
 
         Parameters
         ----------
@@ -195,16 +205,17 @@ class LoRATrainer:
         Returns
         -------
         dict
-            Training summary with keys: ``status``, ``epochs``,
-            ``total_steps``, ``avg_loss``, ``adapter_path``,
-            ``training_samples``.
+            Training summary with keys: ``status``, ``mode``, ``epochs``,
+            ``total_steps``, ``avg_loss``, ``training_samples``, plus
+            ``adapter_path`` (LoRA) or ``checkpoint_path`` (full).
         """
         if not pairs:
             return {"status": "skipped", "reason": "no training data"}
 
         dataset = self.prepare_dataset(pairs)
         self._load_model()
-        self._apply_lora()
+        if self.use_lora:
+            self._apply_lora()
 
         optimizer = torch.optim.AdamW(
             self.model.parameters(),
@@ -238,17 +249,22 @@ class LoRATrainer:
                 self._save_adapter(epoch + 1)
 
         avg_loss = cumulative_loss / num_loss_steps if num_loss_steps else 0.0
-        adapter_path = str(Path(self.config.output_dir) / "final")
-        self._save_adapter_to(adapter_path)
+        final_path = str(Path(self.config.output_dir) / "final")
+        self._save_adapter_to(final_path)
 
-        return {
+        result: Dict[str, Any] = {
             "status": "completed",
+            "mode": "lora" if self.use_lora else "full",
             "epochs": self.config.num_epochs,
             "total_steps": total_steps,
             "avg_loss": avg_loss,
-            "adapter_path": adapter_path,
             "training_samples": len(pairs),
         }
+        if self.use_lora:
+            result["adapter_path"] = final_path
+        else:
+            result["checkpoint_path"] = final_path
+        return result
 
     # -- Internal helpers ----------------------------------------------------
 
@@ -416,7 +432,7 @@ class LoRATrainer:
         self._save_adapter_to(path)
 
     def _save_adapter_to(self, path: str) -> None:
-        """Save the LoRA adapter (and tokenizer) to *path*."""
+        """Save the trained weights (LoRA adapter or full model) and tokenizer."""
         out = Path(path)
         out.mkdir(parents=True, exist_ok=True)
 

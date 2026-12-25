@@ -32,7 +32,7 @@ TIER_TABLE: dict[EditOp, EditRiskTier] = {
     EditOp.ADD_TOOL_TO_AGENT: EditRiskTier.AUTO,
     EditOp.REMOVE_TOOL_FROM_AGENT: EditRiskTier.AUTO,
     EditOp.EDIT_TOOL_DESCRIPTION: EditRiskTier.AUTO,
-    # v2 — always manual
+    # Weight updates — always manual
     EditOp.LORA_FINETUNE: EditRiskTier.MANUAL,
 }
 
