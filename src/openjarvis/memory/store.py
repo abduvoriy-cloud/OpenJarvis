@@ -198,11 +198,25 @@ def _cross_process_lock(lock_path: Path) -> Iterator[None]:
     try:
         if sys.platform == "win32":
             # msvcrt locks a byte range; the file needs at least one byte
-            # for the region at offset 0 to be lockable.
-            f.seek(0, os.SEEK_END)
-            if f.tell() == 0:
-                f.write(b"\0")
-                f.flush()
+            # for the region at offset 0 to be lockable. Several processes
+            # can race to seed a brand-new lock file: while one of them
+            # holds the byte-range lock, a peer's seed write fails with
+            # PermissionError. Close, reopen, and retry until byte 0 exists.
+            for _ in range(100):
+                try:
+                    f.seek(0, os.SEEK_END)
+                    if f.tell() == 0:
+                        f.write(b"\0")
+                        f.flush()
+                    break
+                except PermissionError:
+                    f.close()
+                    time.sleep(_WINDOWS_LOCK_RETRY_SECONDS)
+                    f = open(lock_path, "a+b")
+            else:
+                raise PermissionError(
+                    f"Could not initialise cross-process lock file: {lock_path}"
+                )
             _lock_windows_blocking(f)
         else:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)

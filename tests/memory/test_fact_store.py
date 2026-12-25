@@ -315,6 +315,67 @@ def test_windows_lock_does_not_hide_unexpected_errors(tmp_path):
             )
 
 
+def test_windows_lock_seed_race_is_retried(tmp_path, monkeypatch):
+    """A peer holding byte 0 while the lock file is created must not fail setup."""
+    import os
+    import sys
+
+    import openjarvis.memory.store as store_mod
+
+    if sys.platform != "win32":
+        pytest.skip("Windows-only lock-byte seeding")
+
+    lock_path = tmp_path / "race.lock"
+    real_open = open
+    state = {"first": True}
+
+    class RacingFile:
+        """Seed write hits a peer's byte-range lock on the first attempt."""
+
+        def __init__(self, real):
+            self._real = real
+            self._failed = False
+
+        def seek(self, *args):
+            return self._real.seek(*args)
+
+        def tell(self):
+            return self._real.tell()
+
+        def write(self, data):
+            if not self._failed:
+                self._failed = True
+                # Peer process seeded byte 0 and took the lock first.
+                with real_open(lock_path, "r+b") as peer:
+                    peer.seek(0, os.SEEK_END)
+                    if peer.tell() == 0:
+                        peer.write(b"\0")
+                        peer.flush()
+                raise PermissionError(13, "Permission denied")
+            return self._real.write(data)
+
+        def flush(self):
+            return self._real.flush()
+
+        def fileno(self):
+            return self._real.fileno()
+
+        def close(self):
+            return self._real.close()
+
+    def fake_open(path, mode="r", *args, **kwargs):
+        if str(path) == str(lock_path) and mode == "a+b" and state["first"]:
+            state["first"] = False
+            return RacingFile(real_open(path, mode, *args, **kwargs))
+        return real_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(store_mod, "open", fake_open, raising=False)
+
+    with store_mod._cross_process_lock(lock_path):
+        assert lock_path.exists()
+        assert lock_path.stat().st_size >= 1
+
+
 def test_load_skips_malformed_lines(tmp_path):
     path = tmp_path / "facts.jsonl"
     path.write_text(
@@ -654,7 +715,8 @@ def test_flush_survives_a_transient_replace_permission_error(tmp_path, monkeypat
     assert store.add("second fact") is True
     assert calls["n"] == 4, "the retry must keep trying past the transient errors"
     # The write really landed: a fresh store sees both facts.
-    assert [f.text for f in LocalFactStore(path).list()] == ["first fact", "second fact"]
+    texts = [f.text for f in LocalFactStore(path).list()]
+    assert texts == ["first fact", "second fact"]
 
 
 def test_load_survives_a_transient_read_permission_error(tmp_path, monkeypatch):
