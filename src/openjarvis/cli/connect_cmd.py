@@ -251,14 +251,11 @@ def _connect_source(registry: object, source: str, path: str = "") -> None:
 
             if callable(set_token):
                 token = click.prompt(
-                    f"Enter your {source} personal access token",
-                    hide_input=True,
+                    f"Paste your {source} personal access token"
                 )
                 set_token(token)
             elif callable(configure):
-                api_key = click.prompt(
-                    f"Enter your {source} API key", hide_input=True
-                )
+                api_key = click.prompt(f"Paste your {source} API key")
                 location = click.prompt(
                     "Enter your location (e.g. Tashkent,UZ)"
                 )
@@ -272,8 +269,7 @@ def _connect_source(registry: object, source: str, path: str = "") -> None:
                 from openjarvis.core.config import DEFAULT_CONFIG_DIR
 
                 token = click.prompt(
-                    f"Enter your {source} personal access token",
-                    hide_input=True,
+                    f"Paste your {source} personal access token"
                 )
                 token_file = (
                     Path(DEFAULT_CONFIG_DIR) / "connectors" / f"{source}.json"
