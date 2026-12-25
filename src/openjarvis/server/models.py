@@ -31,6 +31,10 @@ class ChatCompletionRequest(BaseModel):
     #: Project scope for remembered context and episode recording. Empty means
     #: "reuse the single known project, or stay global when several exist".
     project: str = ""
+    #: User / tenant scope for remembered facts. Empty uses only global facts;
+    #: a non-empty value reads global + this user's facts and scopes newly
+    #: extracted facts to the same user.
+    user_id: str = ""
     #: Opt out of fact and document context for this request.
     no_context: bool = False
 

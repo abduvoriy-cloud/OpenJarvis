@@ -131,7 +131,14 @@ class MemoryService:
 
     # -- submission ---------------------------------------------------------
 
-    def submit(self, user_text: str, assistant_text: str = "") -> bool:
+    def submit(
+        self,
+        user_text: str,
+        assistant_text: str = "",
+        *,
+        user_id: str = "",
+        project: str = "",
+    ) -> bool:
         """Queue an exchange for extraction. Non-blocking; never raises.
 
         Returns True if the job was enqueued, False if the service is not
@@ -144,7 +151,14 @@ class MemoryService:
             if not user_text or not user_text.strip():
                 return False
             try:
-                self._queue.put_nowait((user_text, assistant_text))
+                self._queue.put_nowait(
+                    (
+                        user_text,
+                        assistant_text,
+                        (user_id or "").strip(),
+                        (project or "").strip(),
+                    )
+                )
                 return True
             except queue.Full:
                 logger.debug("Memory service queue full; dropping exchange")
@@ -176,6 +190,8 @@ class MemoryService:
         self.submit(
             str(data.get("user_text", "") or ""),
             str(data.get("assistant_text", "") or ""),
+            user_id=str(data.get("user_id", "") or ""),
+            project=str(data.get("project", "") or ""),
         )
 
     # -- worker -------------------------------------------------------------
@@ -273,7 +289,21 @@ class MemoryService:
         return name in _BLOCKING_THREAT_LEVELS
 
     def _process(self, job: Any) -> None:
-        user_text, assistant_text = job
+        if isinstance(job, (tuple, list)):
+            if len(job) >= 4:
+                user_text, assistant_text, user_id, project = job[:4]
+            elif len(job) == 2:
+                user_text, assistant_text = job
+                user_id, project = "", ""
+            elif len(job) == 3:
+                user_text, assistant_text, user_id = job
+                project = ""
+            else:
+                return
+        else:
+            return
+        user_id = str(user_id or "").strip()
+        project = str(project or "").strip()
         # Run the TTL sweep before the early returns below: an exchange that is
         # dropped or yields no facts must not stop ageing.  Fresh facts added
         # later in this pass are stamped "now" and cannot be older than the TTL.
@@ -308,9 +338,19 @@ class MemoryService:
                 else clean
             )
             target.append(fact)
-        stored = self._store_many(clean, trust=TRUST_AUTO)
+        stored = self._store_many(
+            clean,
+            trust=TRUST_AUTO,
+            user_id=user_id,
+            project=project,
+        )
         if quarantined:
-            stored += self._store_many(quarantined, trust=TRUST_UNTRUSTED)
+            stored += self._store_many(
+                quarantined,
+                trust=TRUST_UNTRUSTED,
+                user_id=user_id,
+                project=project,
+            )
             logger.info(
                 "Memory: quarantined %d extracted fact(s) as untrusted",
                 len(quarantined),
@@ -318,7 +358,14 @@ class MemoryService:
         if stored:
             logger.debug("Memory service stored %d new fact(s)", stored)
 
-    def _store_many(self, facts: List[str], *, trust: str) -> int:
+    def _store_many(
+        self,
+        facts: List[str],
+        *,
+        trust: str,
+        user_id: str = "",
+        project: str = "",
+    ) -> int:
         """Persist extracted facts, routing them through conflict detection.
 
         The store's ``add`` path appends blindly, which is how two contradictory
@@ -347,6 +394,8 @@ class MemoryService:
                     text,
                     source=AUTO_SOURCE,
                     trust=trust,
+                    user_id=user_id,
+                    project=project,
                     # Pass trust explicitly: the text was already scanned per
                     # fact above, and re-scanning would give a second, possibly
                     # different verdict for the same string.
@@ -468,18 +517,22 @@ def publish_completed_exchange(
     assistant_text: str = "",
     *,
     source: str = "",
+    user_id: str = "",
+    project: str = "",
 ) -> bool:
     """Publish a completed chat exchange for lifecycle subscribers."""
     if bus is None or not user_text or not user_text.strip():
         return False
-    bus.publish(
-        EventType.CHAT_EXCHANGE_COMPLETED,
-        {
-            "user_text": user_text,
-            "assistant_text": assistant_text or "",
-            "source": source,
-        },
-    )
+    data: dict[str, str] = {
+        "user_text": user_text,
+        "assistant_text": assistant_text or "",
+        "source": source,
+    }
+    if (user_id or "").strip():
+        data["user_id"] = user_id.strip()
+    if (project or "").strip():
+        data["project"] = project.strip()
+    bus.publish(EventType.CHAT_EXCHANGE_COMPLETED, data)
     return True
 
 

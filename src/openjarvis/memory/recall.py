@@ -31,6 +31,7 @@ from openjarvis.memory.store import (
     STATUS_ACTIVE,
     STATUS_CONFLICTED,
     Fact,
+    user_in_scope,
 )
 from openjarvis.tools.storage._query import lexical_terms
 
@@ -72,6 +73,7 @@ class RecallResult:
 
     query: str
     project: str = ""
+    user_id: str = ""
     items: List[RecalledMemory] = field(default_factory=list)
     #: Records that contradict each other on this subject. Reported, never
     #: resolved here: the caller asks the user instead of guessing.
@@ -124,18 +126,23 @@ def recency(record: Fact, *, now: Optional[float] = None) -> float:
     return math.exp(-math.log(2.0) * age_days / RECENCY_HALF_LIFE_DAYS)
 
 
-def _in_scope(record: Fact, project: str) -> bool:
-    """Whether *record* is visible from *project*.
+def _in_scope(record: Fact, project: str, user_id: str = "") -> bool:
+    """Whether *record* is visible from *project* and *user_id*.
 
     With a project selected, its own records and global ones are visible;
     another project's records are not. With no project selected only global
     records are visible, so an unnamed context cannot accidentally read one
-    project's decisions while working on another.
+    project's decisions while working on another. The user/tenant rule is the
+    same and applies independently: global (blank user) records are visible to
+    everyone, while a scoped record is visible only to its own user.
     """
     record_project = (record.project or "").strip().lower()
     if not project:
-        return not record_project
-    return not record_project or record_project == project
+        if record_project:
+            return False
+    elif record_project and record_project != project:
+        return False
+    return user_in_scope(record, user_id)
 
 
 def rank(
@@ -143,6 +150,7 @@ def rank(
     query: str,
     *,
     project: str = "",
+    user_id: str = "",
     limit: int = 5,
     now: Optional[float] = None,
 ) -> RecallResult:
@@ -155,12 +163,12 @@ def rank(
     query (see ``tools/storage/_query.py``).
     """
     tokens = query_tokens(query)
-    result = RecallResult(query=query, project=project)
+    result = RecallResult(query=query, project=project, user_id=user_id)
     if not tokens:
         return result
     scored: List[RecalledMemory] = []
     for record in records:
-        if not _in_scope(record, project):
+        if not _in_scope(record, project, user_id):
             continue
         if record.status == STATUS_CONFLICTED:
             result.conflicts.append(record)

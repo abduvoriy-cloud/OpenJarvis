@@ -238,12 +238,14 @@ def find_conflicts(
     candidates: Iterable[object],
     *,
     project: str = "",
+    user_id: str = "",
 ) -> List[object]:
     """Return the active records that *text* contradicts.
 
     Only records in the same project scope (or global ones) are considered; a
     fact in another project is a different subject by construction, which is the
-    whole point of project scoping.
+    whole point of project scoping. User/tenant scope works the same way: a
+    user's write never compares against (or supersedes) another user's record.
     """
     new = parse_assertion(text)
     if new is None:
@@ -263,6 +265,12 @@ def find_conflicts(
         if not project and record_project:
             # A global write must not silently contradict a project's fact; the
             # caller has to name the project to compare against it.
+            continue
+        record_user = str(getattr(record, "user_id", "") or "").strip()
+        scope_user = (user_id or "").strip()
+        if record_user and record_user != scope_user:
+            # Same rule for tenants: never compare against or supersede another
+            # user's record, and a global write does not touch scoped records.
             continue
         old = parse_assertion(str(getattr(record, "text", "")))
         if old is None:

@@ -239,12 +239,22 @@ def _age_label(created_at: float) -> str:
 
 
 @memory.command(name="list")
-def list_facts() -> None:
+@click.option(
+    "--user",
+    "user_id",
+    default="",
+    help="Only show global facts plus facts scoped to this user.",
+)
+def list_facts(user_id: str) -> None:
     """List durable facts captured by the automatic memory service."""
     console = Console()
 
+    from openjarvis.memory.store import user_in_scope
+
     store = _get_fact_store()
     facts = store.list()
+    if (user_id or "").strip():
+        facts = [fact for fact in facts if user_in_scope(fact, user_id)]
     if not facts:
         console.print("[yellow]No memory facts stored yet.[/yellow]")
         return
@@ -270,10 +280,13 @@ def list_facts() -> None:
         # Every row states its scope and state, because "why is this fact not in
         # my prompt?" is answered by exactly those two columns: another project
         # owns it, or it is awaiting a decision / was replaced.
+        scope_label = fact.project or "global"
+        if getattr(fact, "user_id", ""):
+            scope_label = f"{scope_label} @ {fact.user_id}"
         table.add_row(
             str(i),
             escape(fact.text),
-            escape(fact.project or "global"),
+            escape(scope_label),
             escape(fact.kind or "fact"),
             fact.source or "-",
             trust_disp,
@@ -897,6 +910,8 @@ def _describe_record(record, *, show_status: bool = True) -> str:
     """One-line record description with provenance, safe for Rich."""
     parts = [escape(record.text)]
     meta = [record.project or "global", record.kind or "fact"]
+    if getattr(record, "user_id", ""):
+        meta.append(f"user={record.user_id}")
     if record.source:
         meta.append(record.source)
     if record.created_at:
@@ -984,6 +999,7 @@ def project_remove(slug: str, yes: bool) -> None:
 @memory.command(name="remember")
 @click.argument("text", nargs=-1, required=True)
 @click.option("--project", "-p", default="", help="Project scope for this memory.")
+@click.option("--user", "user_id", default="", help="User/tenant scope for this memory.")
 @click.option("--source", default="user", help="Where this statement came from.")
 @click.option(
     "--kind",
@@ -996,6 +1012,7 @@ def project_remove(slug: str, yes: bool) -> None:
 def remember(
     text: tuple[str, ...],
     project: str,
+    user_id: str,
     source: str,
     kind: str,
     importance: float,
@@ -1017,6 +1034,7 @@ def remember(
                 statement,
                 source=source,
                 project=project,
+                user_id=user_id,
                 importance=importance,
             )
         else:
@@ -1024,6 +1042,7 @@ def remember(
                 statement,
                 source=source,
                 project=project,
+                user_id=user_id,
                 kind=kind,
                 importance=importance,
                 trust=trust,
@@ -1094,9 +1113,16 @@ def remember(
 @memory.command(name="recall")
 @click.argument("query", nargs=-1, required=True)
 @click.option("--project", "-p", default="", help="Project scope to recall from.")
+@click.option("--user", "user_id", default="", help="User/tenant scope to recall from.")
 @click.option("--limit", "-k", type=click.IntRange(min=1), default=5)
 @click.option("--json", "as_json", is_flag=True, default=False)
-def recall(query: tuple[str, ...], project: str, limit: int, as_json: bool) -> None:
+def recall(
+    query: tuple[str, ...],
+    project: str,
+    user_id: str,
+    limit: int,
+    as_json: bool,
+) -> None:
     """Recall relevant memories for QUERY, with their sources."""
     import json as json_module
 
@@ -1106,7 +1132,12 @@ def recall(query: tuple[str, ...], project: str, limit: int, as_json: bool) -> N
     question = " ".join(query).strip()
     memory = _intelligence()
     try:
-        result = memory.recall(question, project=project, limit=limit)
+        result = memory.recall(
+            question,
+            project=project,
+            user_id=user_id,
+            limit=limit,
+        )
     except ProjectSlugError as exc:
         console.print(f"[red]{exc}[/red]")
         raise SystemExit(2)
@@ -1115,6 +1146,7 @@ def recall(query: tuple[str, ...], project: str, limit: int, as_json: bool) -> N
         payload = {
             "query": result.query,
             "project": result.project,
+            "user_id": result.user_id,
             "empty": result.empty,
             "withheld": result.withheld,
             "memories": [
@@ -1122,6 +1154,7 @@ def recall(query: tuple[str, ...], project: str, limit: int, as_json: bool) -> N
                     "text": item.record.text,
                     "source": item.record.source,
                     "project": item.record.project,
+                    "user_id": getattr(item.record, "user_id", ""),
                     "kind": item.record.kind,
                     "trust": item.record.trust,
                     "created_at": item.record.created_at,
@@ -1192,14 +1225,15 @@ def show(record_id: str) -> None:
 
 @memory.command(name="conflicts")
 @click.option("--project", "-p", default="", help="Only this project's conflicts.")
-def conflicts(project: str) -> None:
+@click.option("--user", "user_id", default="", help="Only this user's conflicts.")
+def conflicts(project: str, user_id: str) -> None:
     """List statements waiting for a decision."""
     console = Console()
     from openjarvis.memory.projects import ProjectSlugError
 
     memory = _intelligence()
     try:
-        pending = memory.pending_conflicts(project=project)
+        pending = memory.pending_conflicts(project=project, user_id=user_id)
     except ProjectSlugError as exc:
         console.print(f"[red]{exc}[/red]")
         raise SystemExit(2)

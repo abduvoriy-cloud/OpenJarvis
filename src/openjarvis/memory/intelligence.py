@@ -140,6 +140,7 @@ class MemoryIntelligence:
         *,
         source: str = SOURCE_USER,
         project: str = "",
+        user_id: str = "",
         kind: str = KIND_FACT,
         importance: float = DEFAULT_IMPORTANCE,
         trust: str = "",
@@ -168,6 +169,7 @@ class MemoryIntelligence:
         meta = dict(meta or {}) if isinstance(meta, dict) else {}
 
         scope = normalize_slug(project) if project else ""
+        scope_user = (user_id or "").strip()
         if scope and register_project:
             self._projects.add(scope)
         elif scope:
@@ -194,6 +196,7 @@ class MemoryIntelligence:
                     record
                     for record in existing
                     if (record.project or "") == scope
+                    and (record.user_id or "") == scope_user
                     and (record.kind or KIND_FACT) == kind
                     and record.text.strip().lower() == text.lower()
                     and record.status in ("", STATUS_ACTIVE, STATUS_CONFLICTED)
@@ -204,7 +207,9 @@ class MemoryIntelligence:
             pending = (
                 [
                     record
-                    for record in find_conflicts(text, existing, project=scope)
+                    for record in find_conflicts(
+                        text, existing, project=scope, user_id=scope_user
+                    )
                     if record.id != duplicate.id
                 ]
                 if duplicate.status == STATUS_CONFLICTED
@@ -226,7 +231,9 @@ class MemoryIntelligence:
             # compared for conflicts, so recording "Completed task: deploy X"
             # cannot be turned into a disputed current value.
             new_assertion = parse_assertion(text)
-            for candidate in find_conflicts(text, existing, project=scope):
+            for candidate in find_conflicts(
+                text, existing, project=scope, user_id=scope_user
+            ):
                 old_assertion = parse_assertion(candidate.text)
                 reworded = (
                     new_assertion is not None
@@ -257,6 +264,7 @@ class MemoryIntelligence:
                 text,
                 source=source,
                 project=scope,
+                user_id=scope_user,
                 kind=kind,
                 importance=importance,
                 trust=tier,
@@ -277,6 +285,7 @@ class MemoryIntelligence:
             text,
             source=source,
             project=scope,
+            user_id=scope_user,
             kind=kind,
             importance=importance,
             trust=tier,
@@ -305,6 +314,7 @@ class MemoryIntelligence:
         *,
         source: str = SOURCE_USER,
         project: str = "",
+        user_id: str = "",
         occurred_at: Optional[float] = None,
         importance: float = DEFAULT_IMPORTANCE,
         category: str = "",
@@ -323,6 +333,7 @@ class MemoryIntelligence:
             text,
             source=source,
             project=project,
+            user_id=user_id,
             kind=KIND_EVENT,
             importance=importance,
             occurred_at=occurred_at,
@@ -336,6 +347,7 @@ class MemoryIntelligence:
         *,
         source: str,
         project: str,
+        user_id: str = "",
         kind: str,
         importance: float,
         trust: str,
@@ -352,6 +364,7 @@ class MemoryIntelligence:
                 source=source,
                 trust=trust,
                 project=project,
+                user_id=user_id,
                 kind=kind,
                 importance=importance,
                 status=status,
@@ -388,6 +401,7 @@ class MemoryIntelligence:
         query: str,
         *,
         project: str = "",
+        user_id: str = "",
         limit: int = 5,
         now: Optional[float] = None,
     ) -> RecallResult:
@@ -396,6 +410,7 @@ class MemoryIntelligence:
             self._store.list(),
             query,
             project=scope,
+            user_id=(user_id or "").strip(),
             limit=limit,
             now=now,
         )
@@ -407,14 +422,21 @@ class MemoryIntelligence:
         record = self._store.get(record_id)
         return [record] if record is not None else []
 
-    def pending_conflicts(self, *, project: str = "") -> List[Fact]:
+    def pending_conflicts(
+        self,
+        *,
+        project: str = "",
+        user_id: str = "",
+    ) -> List[Fact]:
         """Conflicted records awaiting a human decision."""
         scope = normalize_slug(project) if project else ""
+        scope_user = (user_id or "").strip()
         return [
             record
             for record in self._store.list()
             if record.status == STATUS_CONFLICTED
             and (not scope or (record.project or "") in ("", scope))
+            and (not scope_user or (record.user_id or "") in ("", scope_user))
         ]
 
     # -- resolution ---------------------------------------------------------
@@ -467,10 +489,16 @@ class MemoryIntelligence:
             if candidate.id != record.id
             and candidate.status in ("", STATUS_ACTIVE)
             and (candidate.project or "") == (record.project or "")
+            and (candidate.user_id or "") == (record.user_id or "")
         ]
         if not self._store.update(record.id, status=STATUS_ACTIVE):
             return False
-        for rival in find_conflicts(record.text, rivals, project=record.project):
+        for rival in find_conflicts(
+            record.text,
+            rivals,
+            project=record.project,
+            user_id=(record.user_id or ""),
+        ):
             self._store.update(
                 rival.id, status=STATUS_SUPERSEDED, superseded_by=record.id
             )
@@ -510,7 +538,7 @@ class MemoryIntelligence:
             if assigned:
                 logger.info("Assigned ids to %d pre-identity record(s)", assigned)
         records = self._store.list()
-        groups: Dict[tuple[str, str, str, str], List[Fact]] = {}
+        groups: Dict[tuple[str, str, str, str, str], List[Fact]] = {}
         for record in records:
             if record.status not in ("", STATUS_ACTIVE):
                 continue
@@ -520,6 +548,7 @@ class MemoryIntelligence:
                 continue
             key = (
                 (record.project or ""),
+                (record.user_id or ""),
                 (record.kind or KIND_FACT),
                 (record.category or ""),
                 _merge_key(record.text),
@@ -541,10 +570,11 @@ class MemoryIntelligence:
             # none to print. Naming the record by its text keeps the report
             # actionable instead of starting a line with a bare colon.
             label = survivor.id or f"new:{survivor.text[:40]}"
-            category_label = f" [{key[2]}]" if key[2] else ""
+            category_label = f" [{key[3]}]" if key[3] else ""
+            user_label = f" user={key[1]}" if key[1] else ""
             report.notes.append(
                 f"{label}: merged {len(retired)} duplicate(s) in "
-                f"{key[0] or 'global'}{category_label} "
+                f"{key[0] or 'global'}{user_label}{category_label} "
                 f"({len(members)} copies, source: {sources})"
             )
             if dry_run:
@@ -576,6 +606,7 @@ class MemoryIntelligence:
         *,
         source: str,
         project: str = "",
+        user_id: str = "",
         document_id: str = "",
         importance: float = DEFAULT_IMPORTANCE,
         category: str = "",
@@ -597,6 +628,7 @@ class MemoryIntelligence:
             text,
             source=label,
             project=project,
+            user_id=user_id,
             kind=KIND_FACT,
             importance=importance,
             trust=classify_document_trust(text),

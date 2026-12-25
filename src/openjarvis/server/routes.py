@@ -294,6 +294,7 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                     config,
                     memory_backend,
                     explicit_project=getattr(request_body, "project", "") or "",
+                    user_id=getattr(request_body, "user_id", "") or "",
                     facts=(
                         memory_service.list_facts()
                         if memory_service is not None
@@ -486,6 +487,8 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
         response,
         bus=getattr(request.app.state, "bus", None),
         source="server.chat",
+        user_id=getattr(request_body, "user_id", "") or "",
+        project=getattr(request_body, "project", "") or "",
     )
     return response
 
@@ -506,10 +509,17 @@ def _record_completed_exchange(
     *,
     bus=None,
     source: str = "server.chat",
+    user_id: str = "",
+    project: str = "",
 ) -> None:
     """Publish or submit a completed exchange without blocking a reply."""
     if not user_text:
         return
+    scope_kwargs = {}
+    if (user_id or "").strip():
+        scope_kwargs["user_id"] = user_id.strip()
+    if (project or "").strip():
+        scope_kwargs["project"] = project.strip()
     try:
         if bus is not None:
             from openjarvis.memory import publish_completed_exchange
@@ -519,9 +529,10 @@ def _record_completed_exchange(
                 user_text,
                 assistant_text,
                 source=source,
+                **scope_kwargs,
             )
         elif memory_service is not None:
-            memory_service.submit(user_text, assistant_text)
+            memory_service.submit(user_text, assistant_text, **scope_kwargs)
     except Exception:  # noqa: BLE001 — memory is best-effort, never fail a reply
         logging.getLogger("openjarvis.server").debug(
             "Memory submit failed",
@@ -536,6 +547,8 @@ def _remember_exchange(
     *,
     bus=None,
     source: str = "server.chat",
+    user_id: str = "",
+    project: str = "",
 ) -> None:
     """Record a completed non-streaming exchange."""
     _record_completed_exchange(
@@ -544,6 +557,8 @@ def _remember_exchange(
         _response_content(response),
         bus=bus,
         source=source,
+        user_id=user_id,
+        project=project,
     )
 
 
@@ -1063,6 +1078,8 @@ async def _handle_agent_stream(
             content,
             bus=bus,
             source="server.chat.stream",
+            user_id=getattr(req, "user_id", "") or "",
+            project=getattr(req, "project", "") or "",
         )
         yield "data: [DONE]\n\n"
 
@@ -1199,6 +1216,8 @@ async def _handle_stream_tools(
                 full_content,
                 bus=bus,
                 source="server.chat.stream",
+                user_id=getattr(req, "user_id", "") or "",
+                project=getattr(req, "project", "") or "",
             )
         yield "data: [DONE]\n\n"
 
@@ -1368,6 +1387,8 @@ async def _handle_stream(
                 full_content,
                 bus=bus,
                 source="server.chat.stream",
+                user_id=getattr(req, "user_id", "") or "",
+                project=getattr(req, "project", "") or "",
             )
 
         # Send finish chunk with usage data if available

@@ -161,6 +161,7 @@ class RequestMemory:
     """What one request retrieved, with counts and measured latency."""
 
     resolution: ProjectResolution = field(default_factory=ProjectResolution)
+    user_id: str = ""
     message: Optional[Message] = None
     planning_hint: str = ""
     facts: int = 0
@@ -186,6 +187,7 @@ class RequestMemory:
         data: Dict[str, Any] = {
             "used": self.used,
             "project": self.project,
+            "user_id": self.user_id,
             "resolution": self.resolution.status,
             "facts": self.facts,
             "episodes": self.episodes,
@@ -233,6 +235,7 @@ class RequestMemoryProvider:
         self,
         *,
         resolution: ProjectResolution,
+        user_id: str = "",
         facts_store: Any = None,
         facts: Optional[Sequence[Any]] = None,
         backend: Any = None,
@@ -243,6 +246,7 @@ class RequestMemoryProvider:
         enabled: bool = True,
     ) -> None:
         self._resolution = resolution
+        self._user_id = (user_id or "").strip()
         self._facts_store = facts_store
         #: A live record list (e.g. a server ``MemoryService``), used instead of
         #: re-reading the store. ``None`` means "read the store on demand".
@@ -261,6 +265,7 @@ class RequestMemoryProvider:
         backend: Any = None,
         *,
         explicit_project: str = "",
+        user_id: str = "",
         registry: Optional[ProjectStore] = None,
         facts_store: Any = None,
         facts: Optional[Sequence[Any]] = None,
@@ -291,6 +296,7 @@ class RequestMemoryProvider:
         )
         return cls(
             resolution=resolution,
+            user_id=user_id,
             facts_store=store,
             facts=facts,
             backend=backend,
@@ -305,7 +311,10 @@ class RequestMemoryProvider:
     def retrieve(self, query: str) -> RequestMemory:
         """Return the memory that fits this request. Never raises."""
         started = time.perf_counter()
-        memory = RequestMemory(resolution=self._resolution)
+        memory = RequestMemory(
+            resolution=self._resolution,
+            user_id=self._user_id,
+        )
         if not self._enabled:
             memory.latency_ms = (time.perf_counter() - started) * 1000.0
             return memory
@@ -347,6 +356,7 @@ class RequestMemoryProvider:
                 metadata={
                     "memory_context": True,
                     "project": self._resolution.project,
+                    "user_id": self._user_id,
                     "resolution": self._resolution.status,
                 },
             )
@@ -373,6 +383,7 @@ class RequestMemoryProvider:
             records,
             query,
             project=self._resolution.project,
+            user_id=self._user_id,
             limit=_SCAN_LIMIT,
         )
         facts: List[Any] = []
@@ -476,6 +487,7 @@ class RequestMemoryProvider:
                     str(getattr(left, "text", "") or ""),
                     [right],
                     project=self._resolution.project,
+                    user_id=self._user_id,
                 ):
                     conflicting.add(str(getattr(left, "id", "") or id(left)))
                     conflicting.add(str(getattr(right, "id", "") or id(right)))

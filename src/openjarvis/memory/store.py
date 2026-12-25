@@ -233,6 +233,10 @@ class Fact:
     # Project scope; blank means the record is global (visible from every
     # project). Matching is exact: a slug is a key, not a fuzzy hint.
     project: str = ""
+    # Per-user / per-tenant scope; blank means the record is global (visible
+    # to every user). Matching is exact after whitespace trimming, so two
+    # users sharing one store never see each other's records.
+    user_id: str = ""
     # KIND_FACT (a current value) or KIND_EVENT (something that happened).
     kind: str = KIND_FACT
     # Bounded prior in [0, 1] used by ranking; 0.5 is "ordinary".
@@ -513,6 +517,7 @@ class LocalFactStore(FactStore):
                     trust=str(obj.get("trust", "")),
                     id=str(obj.get("id", "") or ""),
                     project=str(obj.get("project", "") or ""),
+                    user_id=str(obj.get("user_id", "") or ""),
                     kind=str(obj.get("kind", "") or KIND_FACT),
                     importance=_coerce_importance(obj.get("importance")),
                     status=str(obj.get("status", "") or STATUS_ACTIVE),
@@ -649,6 +654,7 @@ class LocalFactStore(FactStore):
         source: str = "",
         trust: str = "",
         project: str = "",
+        user_id: str = "",
         kind: str = KIND_FACT,
         importance: float = DEFAULT_IMPORTANCE,
         status: str = STATUS_ACTIVE,
@@ -679,6 +685,7 @@ class LocalFactStore(FactStore):
             return None
         trust = (trust or "").strip().lower()
         project = (project or "").strip().lower()
+        user_id = (user_id or "").strip()
         kind = (kind or KIND_FACT).strip().lower()
         if kind not in RECORD_KINDS:
             kind = KIND_FACT
@@ -699,6 +706,7 @@ class LocalFactStore(FactStore):
                         for fact in self._facts
                         if fact.text.lower() == lowered
                         and (fact.project or "") == project
+                        and (fact.user_id or "") == user_id
                         and (fact.kind or KIND_FACT) == kind
                         # Only a *current* copy dedupes. Re-stating a value that
                         # was superseded is a real new statement (values can be
@@ -721,6 +729,7 @@ class LocalFactStore(FactStore):
                 trust=trust,
                 id=record_id or self._new_record_id(),
                 project=project,
+                user_id=user_id,
                 kind=kind,
                 importance=importance,
                 status=status,
@@ -746,6 +755,7 @@ class LocalFactStore(FactStore):
             "source",
             "trust",
             "project",
+            "user_id",
             "kind",
             "importance",
             "status",
@@ -772,6 +782,8 @@ class LocalFactStore(FactStore):
                     value = str(value or "").strip().lower()
                 elif key == "meta":
                     value = _coerce_meta(value)
+                elif key == "user_id":
+                    value = str(value or "").strip()
                 setattr(target, key, value)
             target.updated_at = time.time()
             self._flush()
@@ -971,7 +983,28 @@ def create_fact_store(
     return FactStoreRegistry.create(key, path, max_facts=max_facts)
 
 
-def load_configured_facts(config: Any, *, project: str = "") -> List[Fact]:
+def user_in_scope(record: Any, user_id: str = "") -> bool:
+    """Whether *record* is visible from the given user/tenant scope.
+
+    A record with a blank ``user_id`` is global and visible to everyone. A
+    record with a non-blank ``user_id`` is visible only when the caller names
+    that same scope; a caller with no user scope (the default single-user CLI)
+    sees global records only. This mirrors project scoping: an unnamed context
+    must not accidentally read another tenant's records.
+    """
+    record_user = str(getattr(record, "user_id", "") or "").strip()
+    scope = (user_id or "").strip()
+    if not record_user:
+        return True
+    return bool(scope) and record_user == scope
+
+
+def load_configured_facts(
+    config: Any,
+    *,
+    project: str = "",
+    user_id: str = "",
+) -> List[Fact]:
     """Load automatic-memory facts from *config* when the service is enabled.
 
     Context injection is also used by short-lived commands such as
@@ -1016,6 +1049,8 @@ def load_configured_facts(config: Any, *, project: str = "") -> List[Fact]:
         fact_project = (getattr(fact, "project", "") or "").strip().lower()
         if fact_project and fact_project != scope:
             continue
+        if not user_in_scope(fact, user_id):
+            continue
         selected.append(fact)
     return selected
 
@@ -1030,4 +1065,5 @@ __all__ = [
     "LocalFactStore",
     "create_fact_store",
     "load_configured_facts",
+    "user_in_scope",
 ]
