@@ -201,6 +201,7 @@ nav:
       - System Access: user-guide/system-access.md
       - Security: user-guide/security.md
       - Data Boundary Scan: user-guide/data-boundary-scan.md
+      - A2A Remote Node: user-guide/a2a.md
       - LLM-guided spec search: user-guide/llm-guided-spec-search.md
   - Leaderboard: leaderboard.md
   - Roadmap: development/roadmap.md

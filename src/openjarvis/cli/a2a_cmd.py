@@ -160,6 +160,11 @@ def a2a() -> None:
     is_flag=True,
     help="Do not accept paired-device tokens (master token only).",
 )
+@click.option(
+    "--no-web",
+    is_flag=True,
+    help="Do not serve the installable mobile web client (PWA) at /.",
+)
 def serve(
     host: str,
     port: int,
@@ -174,6 +179,7 @@ def serve(
     tls_key: Optional[str],
     in_memory_tasks: bool,
     no_device_registry: bool,
+    no_web: bool,
 ) -> None:
     """Serve an OpenJarvis node over the A2A HTTP protocol."""
     token = (token or "").strip() or None
@@ -215,7 +221,7 @@ def serve(
         store_path=None if in_memory_tasks else _tasks_db_path(),
         device_registry=registry,
     )
-    app = create_a2a_app(server)
+    app = create_a2a_app(server, web_enabled=not no_web)
 
     auth_mode = "bearer"
     if token is None:
@@ -225,6 +231,8 @@ def serve(
     click.echo(
         f"A2A node '{name}' listening on {scheme}://{host}:{port} (auth={auth_mode})"
     )
+    if not no_web:
+        click.echo(f"Web client (PWA): {scheme}://{host}:{port}/")
     run_kwargs: dict[str, Any] = {"host": host, "port": port, "log_level": "warning"}
     if tls_cert:
         run_kwargs["ssl_certfile"] = tls_cert
