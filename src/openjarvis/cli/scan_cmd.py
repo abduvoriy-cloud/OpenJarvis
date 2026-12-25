@@ -22,10 +22,19 @@ from openjarvis.security.data_boundary_audit import (
 _ENGINE_PORTS = {11434, 8080, 8000, 30000, 1234, 52415, 18181}
 
 # Platforms the individual checks are written for. ``run_all``/``run_quick``
-# use this instead of assuming "not darwin == linux": on Windows every check
-# would otherwise run, fail to find ``lsblk``/``fdesetup``/``pgrep`` and report
-# itself as a Linux result, so the platform filter could never exclude it.
-_SUPPORTED_PLATFORMS = frozenset({"darwin", "linux"})
+# use this instead of assuming "not darwin == linux": an unsupported host would
+# otherwise run the wrong platform's commands and report their results as
+# though they applied locally.
+_SUPPORTED_PLATFORMS = frozenset({"darwin", "linux", "win32"})
+
+_DOH_INDICATORS = (
+    "dns-over-https",
+    "dns-over-tls",
+    "encrypted",
+    "doh",
+    "dot",
+)
+_PLAIN_DNS = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"}
 
 
 def _current_scan_platform() -> str | None:
@@ -34,6 +43,8 @@ def _current_scan_platform() -> str | None:
         return "darwin"
     if sys.platform.startswith("linux"):
         return "linux"
+    if sys.platform == "win32":
+        return "win32"
     return None
 
 # Processes associated with cloud-sync agents.
@@ -73,7 +84,7 @@ class ScanResult:
     name: str
     status: str  # "ok" | "warn" | "fail" | "skip"
     message: str
-    platform: str  # "darwin" | "linux" | "all"
+    platform: str  # "darwin" | "linux" | "win32" | "all"
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +203,81 @@ class PrivacyScanner:
                 platform="darwin",
             )
 
+    def check_bitlocker(self) -> ScanResult:
+        """Check whether the Windows system drive has BitLocker protection on."""
+        if sys.platform != "win32":
+            return ScanResult(
+                name="BitLocker",
+                status="skip",
+                message="BitLocker check is only available on Windows.",
+                platform="win32",
+            )
+        try:
+            proc = self._run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    "(Get-BitLockerVolume -MountPoint "
+                    "([System.Environment]::GetEnvironmentVariable('SystemDrive')))"
+                    ".ProtectionStatus",
+                ]
+            )
+        except Exception:
+            return ScanResult(
+                name="BitLocker",
+                status="skip",
+                message="PowerShell/Get-BitLockerVolume not available.",
+                platform="win32",
+            )
+
+        output = (proc.stdout or "").strip()
+        if proc.returncode != 0 or not output:
+            detail = (proc.stderr or "").strip()
+            return ScanResult(
+                name="BitLocker",
+                status="skip",
+                message=(
+                    "Could not read BitLocker status"
+                    + (f": {detail[:120]}" if detail else ".")
+                ),
+                platform="win32",
+            )
+
+        normalized = output.lower().replace(" ", "")
+        if (
+            normalized in {"on", "1", "true"}
+            or "fullyencrypted" in normalized
+            or "protectionon" in normalized
+        ):
+            return ScanResult(
+                name="BitLocker",
+                status="ok",
+                message="BitLocker protection is enabled on the system drive.",
+                platform="win32",
+            )
+        if (
+            normalized in {"off", "0", "false"}
+            or "fullydecrypted" in normalized
+            or "protectionoff" in normalized
+        ):
+            return ScanResult(
+                name="BitLocker",
+                status="fail",
+                message=(
+                    "BitLocker protection is NOT enabled on the system drive. "
+                    "Enable full-disk encryption."
+                ),
+                platform="win32",
+            )
+        return ScanResult(
+            name="BitLocker",
+            status="skip",
+            message=f"Could not parse BitLocker status: {output[:80]}",
+            platform="win32",
+        )
+
     def check_luks(self) -> ScanResult:
         """Check whether any block device uses LUKS encryption (Linux)."""
         try:
@@ -244,12 +330,30 @@ class PrivacyScanner:
         warn_msg: str,
         platform: str,
     ) -> ScanResult:
-        """Shared helper: pgrep for any of the given process names."""
+        """Shared helper: pgrep (Unix) or tasklist (Windows) for *names*."""
+        is_windows = sys.platform == "win32"
         try:
             for name in names:
                 try:
-                    proc = self._run(["pgrep", "-x", name])
-                    if proc.returncode == 0:
+                    if is_windows:
+                        # Strip spaces so "Google Drive" matches the real
+                        # GoogleDriveFS.exe-style image name; the wildcard also
+                        # covers suffixed variants such as ZeroTier One.
+                        image_filter = f"IMAGENAME eq {name.replace(' ', '')}*"
+                        proc = self._run(
+                            ["tasklist", "/FI", image_filter, "/FO", "CSV", "/NH"]
+                        )
+                        stdout = (proc.stdout or "").strip()
+                        matched = (
+                            proc.returncode == 0
+                            and bool(stdout)
+                            and "no tasks are running" not in stdout.lower()
+                            and not stdout.lower().startswith("info:")
+                        )
+                    else:
+                        proc = self._run(["pgrep", "-x", name])
+                        matched = proc.returncode == 0
+                    if matched:
                         return ScanResult(
                             name=check_name,
                             status="warn",
@@ -268,7 +372,11 @@ class PrivacyScanner:
             return ScanResult(
                 name=check_name,
                 status="skip",
-                message="pgrep not available.",
+                message=(
+                    "tasklist not available."
+                    if is_windows
+                    else "pgrep not available."
+                ),
                 platform=platform,
             )
 
@@ -286,14 +394,21 @@ class PrivacyScanner:
         try:
             if sys.platform == "darwin":
                 proc = self._run(["lsof", "-iTCP", "-sTCP:LISTEN", "-n", "-P"])
+            elif sys.platform == "win32":
+                proc = self._run(["netstat", "-ano", "-p", "TCP"])
             else:
                 proc = self._run(["ss", "-tlnp"])
-            output = proc.stdout
+            output = proc.stdout or ""
 
             exposed: list[int] = []
             for port in _ENGINE_PORTS:
-                # Look for patterns like *:PORT or 0.0.0.0:PORT
-                for token in (f"*:{port}", f"0.0.0.0:{port}", f":::{port}"):
+                # Look for patterns like *:PORT, 0.0.0.0:PORT or [::]:PORT
+                for token in (
+                    f"*:{port}",
+                    f"0.0.0.0:{port}",
+                    f":::{port}",
+                    f"[::]:{port}",
+                ):
                     if token.replace(" ", "") in output.replace(" ", ""):
                         exposed.append(port)
                         break
@@ -316,7 +431,10 @@ class PrivacyScanner:
             return ScanResult(
                 name="Network Exposure",
                 status="skip",
-                message="Could not determine network exposure (lsof/ss unavailable).",
+                message=(
+                    "Could not determine network exposure "
+                    "(lsof/ss/netstat unavailable)."
+                ),
                 platform="all",
             )
 
@@ -339,58 +457,91 @@ class PrivacyScanner:
         )
 
     def check_dns(self) -> ScanResult:
-        """Check DNS configuration for encrypted resolvers (macOS)."""
-        if sys.platform != "darwin":
+        """Check DNS configuration for encrypted or plain public resolvers."""
+        if sys.platform == "darwin":
+            platform = "darwin"
+            try:
+                proc = self._run(["scutil", "--dns"])
+                output = proc.stdout or ""
+            except Exception:
+                return ScanResult(
+                    name="DNS Configuration",
+                    status="skip",
+                    message="scutil command not available.",
+                    platform="darwin",
+                )
+            nameservers: list[str] = []
+            for line in output.splitlines():
+                stripped = line.strip()
+                if stripped.startswith("nameserver["):
+                    parts = stripped.split(":", 1)
+                    if len(parts) == 2 and parts[1].strip():
+                        nameservers.append(parts[1].strip())
+            parse_failure_message = (
+                "Could not parse DNS nameservers from scutil output."
+            )
+        elif sys.platform == "win32":
+            platform = "win32"
+            try:
+                proc = self._run(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "Get-DnsClientServerAddress -AddressFamily IPv4 "
+                        "| Where-Object { $_.ServerAddresses } "
+                        "| ForEach-Object { $_.ServerAddresses }",
+                    ]
+                )
+                output = proc.stdout or ""
+            except Exception:
+                return ScanResult(
+                    name="DNS Configuration",
+                    status="skip",
+                    message="PowerShell/Get-DnsClientServerAddress not available.",
+                    platform="win32",
+                )
+            if proc.returncode != 0:
+                return ScanResult(
+                    name="DNS Configuration",
+                    status="skip",
+                    message="Could not read Windows DNS server addresses.",
+                    platform="win32",
+                )
+            nameservers = [
+                token
+                for line in output.splitlines()
+                for token in line.replace(",", " ").split()
+                if token
+            ]
+            parse_failure_message = (
+                "Could not parse DNS nameservers from Windows DNS output."
+            )
+        else:
             return ScanResult(
                 name="DNS Configuration",
                 status="skip",
                 message="DNS check not yet implemented for this platform.",
                 platform="darwin",
             )
-        try:
-            proc = self._run(["scutil", "--dns"])
-            output = proc.stdout
-        except Exception:
-            return ScanResult(
-                name="DNS Configuration",
-                status="skip",
-                message="scutil command not available.",
-                platform="darwin",
-            )
 
-        _DOH_INDICATORS = [
-            "dns-over-https",
-            "dns-over-tls",
-            "encrypted",
-            "doh",
-            "dot",
-        ]
         if any(ind in output.lower() for ind in _DOH_INDICATORS):
             return ScanResult(
                 name="DNS Configuration",
                 status="ok",
                 message="Encrypted DNS (DoH/DoT) appears to be active.",
-                platform="darwin",
+                platform=platform,
             )
-
-        # Extract nameserver IPs
-        nameservers: list[str] = []
-        for line in output.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("nameserver["):
-                parts = stripped.split(":", 1)
-                if len(parts) == 2:
-                    nameservers.append(parts[1].strip())
 
         if not nameservers:
             return ScanResult(
                 name="DNS Configuration",
                 status="ok",
-                message="Could not parse DNS nameservers from scutil output.",
-                platform="darwin",
+                message=parse_failure_message,
+                platform=platform,
             )
 
-        _PLAIN_DNS = {"8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1", "9.9.9.9"}
         plain = [ns for ns in nameservers if ns in _PLAIN_DNS]
         if plain:
             return ScanResult(
@@ -400,13 +551,13 @@ class PrivacyScanner:
                     f"Plain DNS in use ({', '.join(plain)}). "
                     "Queries may be visible to your ISP or resolver."
                 ),
-                platform="darwin",
+                platform=platform,
             )
         return ScanResult(
             name="DNS Configuration",
             status="ok",
             message=f"DNS resolvers: {', '.join(nameservers[:3])}.",
-            platform="darwin",
+            platform=platform,
         )
 
     # -- Orchestration -------------------------------------------------------
@@ -418,6 +569,7 @@ class PrivacyScanner:
             self.check_icloud_sync,
             self.check_cloud_sync_agents,
             self.check_network_exposure,
+            self.check_bitlocker,
             self.check_luks,
             self.check_screen_recording,
             self.check_remote_access,
@@ -429,7 +581,7 @@ class PrivacyScanner:
         current_plat = _current_scan_platform()
         if current_plat is None:
             # No check is written for this host. Returning nothing is honest;
-            # labelling Windows results "linux" would present macOS/Linux-only
+            # labelling an unsupported host as Linux would present macOS/Linux
             # findings (and their absence) as though they applied here.
             return []
         results: list[ScanResult] = []
@@ -450,6 +602,8 @@ class PrivacyScanner:
         quick_checks: list[Callable[[], ScanResult]]
         if current_plat == "darwin":
             quick_checks = [self.check_filevault, self.check_cloud_sync_agents]
+        elif current_plat == "win32":
+            quick_checks = [self.check_bitlocker, self.check_cloud_sync_agents]
         else:
             quick_checks = [self.check_luks, self.check_cloud_sync_agents]
         results = []

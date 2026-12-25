@@ -43,7 +43,7 @@ class TestScanResultDataclass:
             assert r.status == status
 
     def test_platform_values(self) -> None:
-        for plat in ("darwin", "linux", "all"):
+        for plat in ("darwin", "linux", "win32", "all"):
             r = ScanResult(name="x", status="ok", message="", platform=plat)
             assert r.platform == plat
 
@@ -123,7 +123,7 @@ class TestCloudSync:
         scanner = PrivacyScanner()
 
         def _pgrep_side_effect(cmd, **kwargs):
-            if "Dropbox" in cmd:
+            if any("Dropbox" in str(part) for part in cmd):
                 return _make_proc(returncode=0, stdout="1234")
             return _make_proc(returncode=1, stdout="")
 
@@ -202,6 +202,152 @@ class TestLUKS:
 
 
 # ---------------------------------------------------------------------------
+# TestBitLocker
+# ---------------------------------------------------------------------------
+
+
+class TestBitLocker:
+    def test_protection_on(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(stdout="On\n")),
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "ok"
+        assert result.platform == "win32"
+
+    def test_protection_off(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(stdout="Off\n")),
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "fail"
+
+    def test_fully_encrypted_value(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(stdout="FullyEncrypted\n"),
+            ),
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "ok"
+
+    def test_command_failure_is_skip(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(
+                    returncode=1, stdout="", stderr="Access denied"
+                ),
+            ),
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "skip"
+
+    def test_command_not_found(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", side_effect=FileNotFoundError),
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "skip"
+
+    def test_non_windows_is_skip(self) -> None:
+        scanner = PrivacyScanner()
+        with patch("sys.platform", "linux"):
+            result = scanner.check_bitlocker()
+        assert result.status == "skip"
+        assert result.platform == "win32"
+
+
+# ---------------------------------------------------------------------------
+# TestWindowsChecks
+# ---------------------------------------------------------------------------
+
+
+class TestWindowsChecks:
+    def test_tasklist_detects_cloud_agent(self) -> None:
+        scanner = PrivacyScanner()
+
+        def side_effect(cmd, **kwargs):
+            if any("Dropbox" in str(part) for part in cmd):
+                return _make_proc(stdout='"Dropbox.exe","1234","Console","1","50,000 K"\n')
+            return _make_proc(stdout="INFO: No tasks are running which match the specified criteria.\n")
+
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", side_effect=side_effect),
+        ):
+            result = scanner.check_cloud_sync_agents()
+        assert result.status == "warn"
+        assert "Dropbox" in result.message
+
+    def test_tasklist_no_tasks_is_ok(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(
+                    stdout="INFO: No tasks are running which match the specified criteria.\n"
+                ),
+            ),
+        ):
+            result = scanner.check_cloud_sync_agents()
+        assert result.status == "ok"
+
+    def test_tasklist_detects_screen_recorder(self) -> None:
+        scanner = PrivacyScanner()
+
+        def side_effect(cmd, **kwargs):
+            if any("TeamViewer" in str(part) for part in cmd):
+                return _make_proc(stdout='"TeamViewer.exe","5678","Console","1","10,000 K"\n')
+            return _make_proc(stdout="INFO: No tasks are running which match the specified criteria.\n")
+
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", side_effect=side_effect),
+        ):
+            result = scanner.check_screen_recording()
+        assert result.status == "warn"
+
+    def test_netstat_exposed_ipv6_port(self) -> None:
+        scanner = PrivacyScanner()
+        netstat_out = (
+            "  Proto  Local Address          Foreign Address        State           PID\n"
+            "  TCP    [::]:11434             [::]:0                 LISTENING       1234\n"
+        )
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(stdout=netstat_out)),
+        ):
+            result = scanner.check_network_exposure()
+        assert result.status == "warn"
+        assert "11434" in result.message
+
+    def test_netstat_localhost_only_is_ok(self) -> None:
+        scanner = PrivacyScanner()
+        netstat_out = (
+            "  TCP    127.0.0.1:11434        0.0.0.0:0          LISTENING       1234\n"
+        )
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(stdout=netstat_out)),
+        ):
+            result = scanner.check_network_exposure()
+        assert result.status == "ok"
+
+
+# ---------------------------------------------------------------------------
 # TestScreenRecording
 # ---------------------------------------------------------------------------
 
@@ -222,7 +368,7 @@ class TestScreenRecording:
         scanner = PrivacyScanner()
 
         def _pgrep_side_effect(cmd, **kwargs):
-            if "TeamViewer" in cmd:
+            if any("TeamViewer" in str(part) for part in cmd):
                 return _make_proc(returncode=0, stdout="5678")
             return _make_proc(returncode=1, stdout="")
 
@@ -247,15 +393,15 @@ class TestPlatformFiltering:
         with patch.object(scanner, "_get_all_checks") as mock_get:
             darwin_ck = MagicMock(return_value=ScanResult("d", "ok", "msg", "darwin"))
             linux_ck = MagicMock(return_value=ScanResult("l", "ok", "msg", "linux"))
+            win_ck = MagicMock(return_value=ScanResult("w", "ok", "msg", "win32"))
             all_ck = MagicMock(return_value=ScanResult("a", "ok", "msg", "all"))
 
-            mock_get.return_value = [darwin_ck, linux_ck, all_ck]
+            mock_get.return_value = [darwin_ck, linux_ck, win_ck, all_ck]
             results = scanner.run_all()
 
         result_platforms = {r.platform for r in results}
         if current_plat is None:
-            # Unsupported host (e.g. Windows): nothing may be reported, because
-            # every check here is macOS- or Linux-specific.
+            # Unsupported host: nothing may be reported.
             assert results == []
             return
         other_plat = "linux" if current_plat == "darwin" else "darwin"
@@ -264,7 +410,7 @@ class TestPlatformFiltering:
         assert "all" in result_platforms
 
     def test_run_all_reports_nothing_on_unsupported_host(self) -> None:
-        """Windows must not be treated as Linux (the historical defect).
+        """An unsupported host must not be treated as Linux (the old defect).
 
         Before the fix, ``current_plat`` was ``"linux"`` for any non-darwin
         host, so Linux checks ran on Windows and their results passed the
@@ -272,7 +418,7 @@ class TestPlatformFiltering:
         """
         scanner = PrivacyScanner()
         with (
-            patch("sys.platform", "win32"),
+            patch("sys.platform", "freebsd"),
             patch.object(scanner, "_get_all_checks") as mock_get,
         ):
             mock_get.return_value = [
@@ -284,13 +430,49 @@ class TestPlatformFiltering:
     def test_run_quick_reports_nothing_on_unsupported_host(self) -> None:
         scanner = PrivacyScanner()
         with (
-            patch("sys.platform", "win32"),
+            patch("sys.platform", "freebsd"),
             patch.object(scanner, "check_luks") as luks,
             patch.object(scanner, "check_cloud_sync_agents") as cloud,
         ):
             assert scanner.run_quick() == []
         luks.assert_not_called()
         cloud.assert_not_called()
+
+    def test_windows_is_a_supported_platform(self) -> None:
+        from openjarvis.cli.scan_cmd import _current_scan_platform
+
+        with patch("sys.platform", "win32"):
+            assert _current_scan_platform() == "win32"
+
+    def test_run_all_keeps_windows_checks(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(scanner, "_get_all_checks") as mock_get,
+        ):
+            win_ck = MagicMock(return_value=ScanResult("w", "ok", "msg", "win32"))
+            linux_ck = MagicMock(return_value=ScanResult("l", "ok", "msg", "linux"))
+            all_ck = MagicMock(return_value=ScanResult("a", "ok", "msg", "all"))
+            mock_get.return_value = [win_ck, linux_ck, all_ck]
+            results = scanner.run_all()
+
+        assert {r.platform for r in results} == {"win32", "all"}
+
+    def test_run_quick_uses_bitlocker_on_windows(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(scanner, "check_bitlocker") as bitlocker,
+            patch.object(scanner, "check_luks") as luks,
+            patch.object(scanner, "check_cloud_sync_agents") as cloud,
+        ):
+            bitlocker.return_value = ScanResult("BitLocker", "ok", "on", "win32")
+            cloud.return_value = ScanResult("Cloud", "ok", "none", "all")
+            results = scanner.run_quick()
+        bitlocker.assert_called_once()
+        cloud.assert_called_once()
+        luks.assert_not_called()
+        assert {r.name for r in results} == {"BitLocker", "Cloud"}
 
 
 # ---------------------------------------------------------------------------
@@ -359,11 +541,13 @@ class TestRunQuick:
         plat = sys.platform
         with (
             patch.object(scanner, "check_filevault") as fv,
+            patch.object(scanner, "check_bitlocker") as bitlocker,
             patch.object(scanner, "check_luks") as luks,
             patch.object(scanner, "check_icloud_sync") as ic,
             patch.object(scanner, "check_cloud_sync_agents") as cs,
         ):
             fv.return_value = ScanResult("FV", "ok", "ok", "darwin")
+            bitlocker.return_value = ScanResult("BitLocker", "ok", "ok", "win32")
             luks.return_value = ScanResult("LUKS", "ok", "ok", "linux")
             ic.return_value = ScanResult("iCloud", "ok", "ok", "darwin")
             cs.return_value = ScanResult("Cloud", "ok", "ok", plat)
@@ -430,6 +614,48 @@ class TestDNS:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "darwin"),
+            patch("subprocess.run", side_effect=FileNotFoundError),
+        ):
+            result = scanner.check_dns()
+        assert result.status == "skip"
+
+    def test_windows_plain_dns_detected(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(stdout="8.8.8.8\n")),
+        ):
+            result = scanner.check_dns()
+        assert result.status == "warn"
+        assert "8.8.8.8" in result.message
+        assert result.platform == "win32"
+
+    def test_windows_private_dns(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(stdout="192.168.1.1\n192.168.1.2\n"),
+            ),
+        ):
+            result = scanner.check_dns()
+        assert result.status == "ok"
+        assert "192.168.1.1" in result.message
+
+    def test_windows_dns_command_failure_is_skip(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch("subprocess.run", return_value=_make_proc(returncode=1)),
+        ):
+            result = scanner.check_dns()
+        assert result.status == "skip"
+
+    def test_windows_dns_powershell_missing(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
             patch("subprocess.run", side_effect=FileNotFoundError),
         ):
             result = scanner.check_dns()
