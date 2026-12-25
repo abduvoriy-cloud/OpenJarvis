@@ -1,0 +1,96 @@
+# Post-v1.0 status (informational)
+
+- **Updated (UTC):** 2026-12-25
+- **Applies to:** the `abduvoriy-cloud/OpenJarvis` fork after the v1.0
+  release acceptance (`OJ-P13-M02`, decision `RELEASE ACCEPTED`, 100.00%).
+- **Relationship to active v1.0 docs:** this file is an informational summary
+  of work done *after* v1.0. The active v1.0 blueprint, mission tracker,
+  current-state, operating-protocol, changelog, and `OJ-P13-M02` fixed-point
+  evidence remain authoritative for v1.0 and were not edited by post-v1.0
+  work. The tracker still shows the 29/29 v1.0 missions `DONE`.
+
+## Post-v1.0 missions (evidence set)
+
+All missions below are recorded as separate post-v1.0 evidence directories
+under `docs/master_blueprint_v1.0/evidence/`.
+
+| Mission | Topic | Status / decision | Evidence directory |
+|---|---|---|---|
+| `OJ-P14-M01` | Multi-device expansion runtime acceptance (A2A HTTP remote node, bearer auth, client, `jarvis a2a` CLI/SDK) | DONE - `REMOTE_NODE_RUNTIME_ACCEPTED` | `evidence/OJ-P14-M01/20261224-132833/` |
+| `OJ-P15-M01` | Incomplete capability hardening (eight planned areas, including real SSE streaming) | DONE - `INCOMPLETE_CAPABILITY_HARDENING_ACCEPTED` | `evidence/OJ-P15-M01/20261224-161505/` |
+| `OJ-P16-M01` | Operator runtime hardening (RBAC capability enforcement, fail-closed activation/ticks) | DONE - `OPERATOR_RUNTIME_HARDENING_ACCEPTED` | `evidence/OJ-P16-M01/20261224-170605/` |
+| `OJ-P17-M01` | Deferred constraint closure (A2A TLS live, browser CDP boundary, optional binaries; remaining owner items recorded) | DONE - `DEFERRED_CONSTRAINT_CLOSURE_ACCEPTED` | `evidence/OJ-P17-M01/20261224-172417/` |
+| `OJ-P18-M01` | Persisted operator heartbeat (`operator_runtime` table survives restarts) | DONE - `OPERATOR_RUNTIME_PERSISTENCE_ACCEPTED` | `evidence/OJ-P18-M01/20261224-174737/` |
+| `OJ-P19-M01` | Real microphone unavailable/degraded acceptance (owner-run live) | DONE - `REAL_MIC_UNAVAILABLE_DEGRADED_ACCEPTANCE` | `evidence/OJ-P19-M01/20261224-183228/` |
+| `OJ-P20-M01` | Docker optional dependency (owner-installed Docker Desktop + WSL2, doctor `ok`) | DONE - `DOCKER_OPTIONAL_DEPENDENCY_ACCEPTED` | `evidence/OJ-P20-M01/20261224-202629/` |
+| `OJ-P21-M01` | MSI system-wide install (owner-elevated install + verify + clean uninstall) | DONE - `MSI_SYSTEM_INSTALL_ACCEPTED` | `evidence/OJ-P21-M01/20261224-205736/` |
+| `OJ-P22-M01` | Installer signing pipeline with a self-signed test certificate | DONE (pipeline) - `SELF_SIGNED_INSTALLER_SIGNING_PIPELINE_VERIFIED`; public trust is an owner follow-up | `evidence/OJ-P22-M01/20261224-211743/` |
+| `OJ-P23-M01` | Real second physical device (iPhone) over LAN TLS A2A (owner-operated) | DONE - `IPHONE_LAN_TLS_A2A_ACCEPTED` (test CA, LAN) | `evidence/OJ-P23-M01/20261224-212428/` |
+| `OJ-P24-M01` | Live local VLM image QA and latency on the production default model (`qwen3.5:4b`, Ollama, CPU-only) | DONE - `LOCAL_VLM_LIVE_QA_ACCEPTED` | `evidence/OJ-P24-M01/20261225-070107/` |
+
+## Post-v1.0 code commits on the fork branch
+
+| Commit | Change | Targeted verification recorded |
+|---|---|---|
+| `bcbc66fa` | Repo-local Windows code-signing helper and documentation | signing helper tests / docs consistency |
+| `24e03045` | Per-user tenant scoping for durable memory (`Fact.user_id`, scope-aware dedupe/list) | memory + CLI + core + channels: 660 passed / 11 skipped |
+| `d4489d5e` | `jarvis connect --sync` through the real `KnowledgeStore` + `IngestionPipeline` + `SyncEngine` with checkpoints and `--path` | connect/doc: 34 passed |
+| `365e7eae` | Windows support for `jarvis scan` (BitLocker, `tasklist`, `netstat`, DNS, quick checks) | scan: 50 passed |
+| `e29b02bd` | Installable mobile PWA client for the A2A node (`/`, manifest, service worker, icons, CLI `--no-web`; token stays in localStorage; `/a2a/` and `/.well-known/` not cached) | A2A: 56 passed |
+| `feee0626` | Real `LORA_FINETUNE` applier (`lora_finetune.py`; `lora_stub.py` kept as backward-compat alias) and real full fine-tuning mode (`LoRATrainer(use_lora=False)`); manual-tier loop still skips without explicit dispatch | learning: 846 passed / 1 skipped / 4 deselected |
+
+## Vision live QA (OJ-P24-M01)
+
+- Model `qwen3.5:4b` on Ollama at `127.0.0.1:11434`; temp `OPENJARVIS_HOME`
+  copied from live config; synthetic red-circle / blue-square PNGs.
+- Correct answers on all real model runs (`red`, `red` x3, `square`,
+  OCR-first fallback `red`); `provider="model"`, `actual_model="qwen3.5:4b"`,
+  `model_identity_source="provider"`.
+- Cold wall `29.25` s (provider load `13.99` s + prefill `3.75` s + decode
+  `0.11` s inside `model_ms=20.03` s); warm color wall `500/688/390` ms
+  (P50 `500` ms, observed max `688` ms); shape run `3938` ms.
+- OCR-first low-confidence (`0.00 < 0.99`) fallback to the VLM produced the
+  expected warning and a correct answer (`1187` ms total).
+- `/api/ps`: model loaded with `size_vram=0` (CPU-only, no GPU offload
+  observed); before the run `/api/ps` was empty.
+- Live config SHA-256 unchanged before/after:
+  `ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748`.
+- Limits: synthetic images, two simple questions, single host, n=3 warm runs,
+  CPU-only; not a broad VLM benchmark.
+- `docs/architecture/vision.md` was updated to replace the stale "no local
+  vision model or live inference was verified" boundary statement.
+
+## Owner-required / external follow-ups (not done by the agent)
+
+These items need the owner's hardware, identity, accounts, or a publicly
+trusted CA/issuer and are intentionally not claimed as completed:
+
+1. **Publicly trusted code-signing certificate** for the Windows installer /
+   binaries (OJ-P22 verified the pipeline with a self-signed test certificate
+   only; CSR / production certificate or SignPath thumbprint is owner-owned).
+2. **Publicly trusted production PKI / CA** for A2A/TLS and any production
+   server certificates (OJ-P17 and OJ-P23 used test CAs; P23 was LAN-only).
+3. **Real microphone wake-word / live interaction re-run** on owner hardware
+   beyond the OJ-P19 unavailable/degraded + recovery acceptance (the agent does
+   not open or operate the microphone).
+4. **Real third-party accounts and credentials** (cloud/LLM provider keys,
+   OJ pool v2 credentials, any account-bound integrations).
+5. **Native mobile app signing** (Apple Developer signing / Android keystore)
+   for a store-installable native client; the shipped mobile client is the
+   installable PWA in `e29b02bd`.
+6. **Optional host tuning:** enabling/validating GPU offload for local VLM
+   inference (OJ-P24 ran CPU-only with `size_vram=0`).
+
+## Verification baseline
+
+- Active v1.0 docs consistency: `41/41` checks, `all_consistent=true`.
+- Fixed-point check (`OJ-P13-M02/20261223-161200`): `FIXED_POINT: true`,
+  41 files, 0 hash/byte mismatches.
+- Live config SHA-256:
+  `ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748`
+  (1352 bytes).
+- Post-v1.0 commit history on the branch: merge `6715fabb`, then
+  `bcbc66fa`, `24e03045`, `d4489d5e`, `365e7eae`, `e29b02bd`, `feee0626`.
+  Earlier post-v1.0 mission evidence commits (`0a264f03` through `38b75492`)
+  precede the merge. Push to the remote is done by the owner from GitHub
+  Desktop when credentials are not available in this shell.

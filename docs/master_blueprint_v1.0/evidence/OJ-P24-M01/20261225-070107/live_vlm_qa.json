@@ -1,0 +1,455 @@
+{
+  "captured_at_utc": "2026-12-25T07:01:07.332797+00:00",
+  "environment": "3.12.10",
+  "config_sha256_before": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "temp_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj-vlm-qa\\home",
+  "model": "qwen3.5:4b",
+  "engine": "ollama",
+  "ps_before": {
+    "models": []
+  },
+  "ollama_models": [
+    {
+      "name": "qwen3.5:4b",
+      "parameter_size": "4.2B",
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    },
+    {
+      "name": "qwen3.5:9b",
+      "parameter_size": "9.0B",
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    },
+    {
+      "name": "qwen3.5:2b",
+      "parameter_size": "1.9B",
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    }
+  ],
+  "runs": {
+    "cold_color": {
+      "answer": "red",
+      "provider": "model",
+      "model": {
+        "model": "qwen3.5:4b",
+        "engine": "ollama",
+        "requested_model": "qwen3.5:4b",
+        "actual_model": "qwen3.5:4b",
+        "model_identity_source": "provider",
+        "routing": {
+          "model": "qwen3.5:4b",
+          "engine": "ollama",
+          "score": 0.3523,
+          "reasons": [
+            "vision: declared by engine",
+            "source: ollama:/api/show"
+          ],
+          "rejected": [],
+          "requirements": "vision, local only, speed",
+          "cost": null,
+          "quality_limited": false,
+          "limited_from": ""
+        },
+        "fallback_events": [],
+        "usage": {
+          "prompt_tokens": 218,
+          "prompt_tokens_evaluated": 218,
+          "completion_tokens": 2,
+          "total_tokens": 220,
+          "load_ms": 13993.163,
+          "prefill_ms": 3748.137,
+          "decode_ms": 107.217,
+          "decode_ms_per_token": 53.6085,
+          "total_ms": 17886.794
+        }
+      },
+      "warnings": [],
+      "timings": {
+        "ocr_ms": 0.0,
+        "model_ms": 20031.0,
+        "model_attempts": 1,
+        "total_ms": 29250.0
+      },
+      "wall_ms": 29250.0,
+      "images": [
+        {
+          "source": "image",
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "expected_contains": "red",
+      "correct": true
+    },
+    "warm_color": [
+      {
+        "answer": "red",
+        "provider": "model",
+        "model": {
+          "model": "qwen3.5:4b",
+          "engine": "ollama",
+          "requested_model": "qwen3.5:4b",
+          "actual_model": "qwen3.5:4b",
+          "model_identity_source": "provider",
+          "routing": {
+            "model": "qwen3.5:4b",
+            "engine": "ollama",
+            "score": 0.3523,
+            "reasons": [
+              "vision: declared by engine",
+              "source: ollama:/api/show"
+            ],
+            "rejected": [],
+            "requirements": "vision, local only, speed",
+            "cost": null,
+            "quality_limited": false,
+            "limited_from": ""
+          },
+          "fallback_events": [],
+          "usage": {
+            "prompt_tokens": 218,
+            "prompt_tokens_evaluated": 218,
+            "completion_tokens": 2,
+            "total_tokens": 220,
+            "load_ms": 15.085,
+            "prefill_ms": 174.358,
+            "decode_ms": 131.718,
+            "decode_ms_per_token": 65.859,
+            "total_ms": 332.521
+          }
+        },
+        "warnings": [],
+        "timings": {
+          "ocr_ms": 0.0,
+          "model_ms": 422.0,
+          "model_attempts": 1,
+          "total_ms": 500.0
+        },
+        "wall_ms": 500.0,
+        "images": [
+          {
+            "source": "image",
+            "width": 320,
+            "height": 240
+          }
+        ],
+        "expected_contains": "red",
+        "correct": true
+      },
+      {
+        "answer": "red",
+        "provider": "model",
+        "model": {
+          "model": "qwen3.5:4b",
+          "engine": "ollama",
+          "requested_model": "qwen3.5:4b",
+          "actual_model": "qwen3.5:4b",
+          "model_identity_source": "provider",
+          "routing": {
+            "model": "qwen3.5:4b",
+            "engine": "ollama",
+            "score": 0.3523,
+            "reasons": [
+              "vision: declared by engine",
+              "source: ollama:/api/show"
+            ],
+            "rejected": [],
+            "requirements": "vision, local only, speed",
+            "cost": null,
+            "quality_limited": false,
+            "limited_from": ""
+          },
+          "fallback_events": [],
+          "usage": {
+            "prompt_tokens": 218,
+            "prompt_tokens_evaluated": 218,
+            "completion_tokens": 2,
+            "total_tokens": 220,
+            "load_ms": 14.451,
+            "prefill_ms": 155.003,
+            "decode_ms": 107.471,
+            "decode_ms_per_token": 53.7355,
+            "total_ms": 290.027
+          }
+        },
+        "warnings": [],
+        "timings": {
+          "ocr_ms": 0.0,
+          "model_ms": 391.0,
+          "model_attempts": 1,
+          "total_ms": 688.0
+        },
+        "wall_ms": 688.0,
+        "images": [
+          {
+            "source": "image",
+            "width": 320,
+            "height": 240
+          }
+        ],
+        "expected_contains": "red",
+        "correct": true
+      },
+      {
+        "answer": "red",
+        "provider": "model",
+        "model": {
+          "model": "qwen3.5:4b",
+          "engine": "ollama",
+          "requested_model": "qwen3.5:4b",
+          "actual_model": "qwen3.5:4b",
+          "model_identity_source": "provider",
+          "routing": {
+            "model": "qwen3.5:4b",
+            "engine": "ollama",
+            "score": 0.3523,
+            "reasons": [
+              "vision: declared by engine",
+              "source: ollama:/api/show"
+            ],
+            "rejected": [],
+            "requirements": "vision, local only, speed",
+            "cost": null,
+            "quality_limited": false,
+            "limited_from": ""
+          },
+          "fallback_events": [],
+          "usage": {
+            "prompt_tokens": 218,
+            "prompt_tokens_evaluated": 218,
+            "completion_tokens": 2,
+            "total_tokens": 220,
+            "load_ms": 10.833,
+            "prefill_ms": 139.363,
+            "decode_ms": 91.817,
+            "decode_ms_per_token": 45.9085,
+            "total_ms": 250.889
+          }
+        },
+        "warnings": [],
+        "timings": {
+          "ocr_ms": 0.0,
+          "model_ms": 312.0,
+          "model_attempts": 1,
+          "total_ms": 390.0
+        },
+        "wall_ms": 390.0,
+        "images": [
+          {
+            "source": "image",
+            "width": 320,
+            "height": 240
+          }
+        ],
+        "expected_contains": "red",
+        "correct": true
+      }
+    ],
+    "shape_blue": {
+      "answer": "square",
+      "provider": "model",
+      "model": {
+        "model": "qwen3.5:4b",
+        "engine": "ollama",
+        "requested_model": "qwen3.5:4b",
+        "actual_model": "qwen3.5:4b",
+        "model_identity_source": "provider",
+        "routing": {
+          "model": "qwen3.5:4b",
+          "engine": "ollama",
+          "score": 0.3523,
+          "reasons": [
+            "vision: declared by engine",
+            "source: ollama:/api/show"
+          ],
+          "rejected": [],
+          "requirements": "vision, local only, speed",
+          "cost": null,
+          "quality_limited": false,
+          "limited_from": ""
+        },
+        "fallback_events": [],
+        "usage": {
+          "prompt_tokens": 219,
+          "prompt_tokens_evaluated": 219,
+          "completion_tokens": 2,
+          "total_tokens": 221,
+          "load_ms": 8.947,
+          "prefill_ms": 3659.907,
+          "decode_ms": 94.323,
+          "decode_ms_per_token": 47.1615,
+          "total_ms": 3800.139
+        }
+      },
+      "warnings": [],
+      "timings": {
+        "ocr_ms": 0.0,
+        "model_ms": 3860.0,
+        "model_attempts": 1,
+        "total_ms": 3938.0
+      },
+      "wall_ms": 3938.0,
+      "images": [
+        {
+          "source": "image",
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "expected_contains": "square",
+      "correct": true
+    }
+  },
+  "ocr_first_fallback": {
+    "answer": "red",
+    "provider": "model",
+    "model": {
+      "model": "qwen3.5:4b",
+      "engine": "ollama",
+      "requested_model": "qwen3.5:4b",
+      "actual_model": "qwen3.5:4b",
+      "model_identity_source": "provider",
+      "routing": {
+        "model": "qwen3.5:4b",
+        "engine": "ollama",
+        "score": 0.3523,
+        "reasons": [
+          "vision: declared by engine",
+          "source: ollama:/api/show"
+        ],
+        "rejected": [],
+        "requirements": "vision, local only, speed",
+        "cost": null,
+        "quality_limited": false,
+        "limited_from": ""
+      },
+      "fallback_events": [],
+      "usage": {
+        "prompt_tokens": 218,
+        "prompt_tokens_evaluated": 218,
+        "completion_tokens": 2,
+        "total_tokens": 220,
+        "load_ms": 11.334,
+        "prefill_ms": 144.634,
+        "decode_ms": 122.145,
+        "decode_ms_per_token": 61.0725,
+        "total_ms": 345.843
+      }
+    },
+    "warnings": [
+      "OCR-first fell back to the vision model: OCR confidence 0.00 below threshold 0.99"
+    ],
+    "timings": {
+      "ocr_ms": 688.0,
+      "ocr_first": 0,
+      "model_ms": 406.0,
+      "model_attempts": 1,
+      "total_ms": 1187.0
+    },
+    "wall_ms": 1187.0,
+    "images": [
+      {
+        "source": "image",
+        "width": 320,
+        "height": 240
+      }
+    ],
+    "ocr": {
+      "available": true,
+      "total_lines": 0,
+      "reason": "",
+      "confidence": 0.0
+    },
+    "expected_contains": "red",
+    "correct": true,
+    "ocr_first_flag": 0,
+    "warned": true
+  },
+  "ps_after_cold": {
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "model": "qwen3.5:4b",
+        "size": 3661616904,
+        "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "4.2B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-12-25T12:31:36.6798696+05:00",
+        "size_vram": 0,
+        "context_length": 16384,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "ps_after": {
+    "models": [
+      {
+        "name": "qwen3.5:4b",
+        "model": "qwen3.5:4b",
+        "size": 3661616904,
+        "digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "4.2B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-12-25T12:31:43.3848344+05:00",
+        "size_vram": 0,
+        "context_length": 16384,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "config_sha256_after": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "warm_stats_ms": {
+    "n": 3,
+    "values": [
+      500.0,
+      688.0,
+      390.0
+    ],
+    "p50": 500.0,
+    "p95_conservative_max": 688.0
+  },
+  "log": [
+    "[07:01:07] cold color question",
+    "[07:01:36] cold color -> 'red' wall_ms=29250.0",
+    "[07:01:36] warm color run 1",
+    "[07:01:37] warm color 1 -> 'red' wall_ms=500.0",
+    "[07:01:37] warm color run 2",
+    "[07:01:37] warm color 2 -> 'red' wall_ms=688.0",
+    "[07:01:37] warm color run 3",
+    "[07:01:38] warm color 3 -> 'red' wall_ms=390.0",
+    "[07:01:38] shape question",
+    "[07:01:42] shape blue -> 'square' wall_ms=3938.0",
+    "[07:01:42] ocr-first fallback question",
+    "[07:01:43] ocr-first -> 'red' warnings=['OCR-first fell back to the vision model: OCR confidence 0.00 below threshold 0.99']"
+  ]
+}

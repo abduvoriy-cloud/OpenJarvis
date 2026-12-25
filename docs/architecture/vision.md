@@ -49,7 +49,13 @@ it; otherwise `model_identity_source` is `unreported`.
   text-only memory context plus instrumented inference. Image requests with
   `--agent` are rejected until the coordinator can carry validated image
   content without dropping it.
-- The provider returns structured metadata around textual model output. OCR,
-  bounding boxes, UI element grounding, image preprocessing, and visual action
-  verification are not implemented.
-- No local vision model or live inference was verified during this milestone.
+- The provider returns structured metadata around textual model output. OCR
+  heuristics and the OCR-first fallback live in `vision/ocr.py` and
+  `vision/service.py`; bounding boxes, UI element grounding, image
+  preprocessing, and visual action verification are not implemented.
+- Live local vision inference was verified post-v1.0 (OJ-P24-M01) with the
+  production default model `qwen3.5:4b` on Ollama, CPU-only (`size_vram=0`):
+  synthetic color/shape QA answers were correct, warm P50 was 500 ms (max
+  688 ms over 3 runs), cold load+QA was 29.25 s, and the OCR-first
+  low-confidence fallback warning path was exercised. See
+  `docs/master_blueprint_v1.0/evidence/OJ-P24-M01/20261225-070107/`.
