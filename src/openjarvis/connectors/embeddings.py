@@ -56,7 +56,9 @@ class OllamaEmbedder:
         *,
         model: str = DEFAULT_EMBED_MODEL,
         host: Optional[str] = None,
-        timeout: float = 30.0,
+        # Generous enough for a cold Ollama model load (the first request can
+        # take ~1 minute on a small GPU); warm requests are instant.
+        timeout: float = 120.0,
     ) -> None:
         self._model = model
         self._host = normalize_ollama_host(host or "") or ollama_host_from_env()
