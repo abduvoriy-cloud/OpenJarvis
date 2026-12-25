@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import socket
 import stat
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -165,6 +165,21 @@ def test_sync_filters_by_since(connector):
     ):
         # Only items after April 1 12:00 should come through
         docs = list(connector.sync(since=datetime(2026, 4, 1, 11, 0, 0)))
+
+    assert len(docs) == 2
+    assert docs[0].title == "Article Two"
+    assert docs[1].title == "Article Three"
+
+
+def test_sync_filters_by_aware_since(connector):
+    """A timezone-aware checkpoint ``since`` must not crash the comparison."""
+    with patch(
+        "openjarvis.connectors.news_rss._fetch_feed",
+        return_value=_SAMPLE_RSS,
+    ):
+        docs = list(
+            connector.sync(since=datetime(2026, 4, 1, 11, 0, 0, tzinfo=timezone.utc))
+        )
 
     assert len(docs) == 2
     assert docs[0].title == "Article Two"

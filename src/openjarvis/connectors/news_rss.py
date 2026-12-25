@@ -13,7 +13,7 @@ import json
 import socket
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
@@ -354,9 +354,22 @@ class NewsRSSConnector(BaseConnector):
             for item in items:
                 pub_dt = _parse_pub_date(item["pubDate"])
 
-                # Filter by since if the date is parseable
-                if since and pub_dt and pub_dt.replace(tzinfo=None) < since:
-                    continue
+                # Filter by since if the date is parseable. Compare as
+                # instants so a naive ``since`` (tests / direct callers) and
+                # the timezone-aware checkpoint watermark both work.
+                if since and pub_dt:
+                    pub_utc = (
+                        pub_dt
+                        if pub_dt.tzinfo is not None
+                        else pub_dt.replace(tzinfo=timezone.utc)
+                    )
+                    since_utc = (
+                        since
+                        if since.tzinfo is not None
+                        else since.replace(tzinfo=timezone.utc)
+                    )
+                    if pub_utc < since_utc:
+                        continue
 
                 title = item["title"] or "Untitled"
                 doc_id = f"rss-{feed_name}-{title[:40]}"
