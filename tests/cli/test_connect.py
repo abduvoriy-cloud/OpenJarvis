@@ -86,6 +86,161 @@ def test_connect_specific_source(tmp_path: object) -> None:
     assert "obsidian" in result.output or "nonexistent" in result.output
 
 
+def _isolated_sync_paths(monkeypatch, tmp_path):
+    """Point KnowledgeStore and SyncEngine at a temp config directory."""
+    import openjarvis.connectors.sync_engine as sync_engine
+    import openjarvis.core.config as core_config
+
+    monkeypatch.setattr(core_config, "DEFAULT_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(sync_engine, "DEFAULT_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(
+        "openjarvis.connectors.embeddings.default_embedder",
+        lambda: None,
+    )
+
+
+def test_connect_sync_single_obsidian_indexes_vault(tmp_path, monkeypatch) -> None:
+    """connect --sync <source> runs the real pipeline and saves a checkpoint."""
+    import sqlite3
+
+    from openjarvis.connectors.obsidian import ObsidianConnector
+    from openjarvis.connectors.store import KnowledgeStore
+
+    _isolated_sync_paths(monkeypatch, tmp_path / "config")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "note.md").write_text("# Hello\n\nSync this note.", encoding="utf-8")
+
+    runner = CliRunner()
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=ObsidianConnector,
+        ),
+    ):
+        result = runner.invoke(
+            cli,
+            ["connect", "--sync", "--path", str(vault), "obsidian"],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "obsidian" in result.output
+    assert "chunks indexed" in result.output
+    with KnowledgeStore() as store:
+        assert store.count() >= 1
+    with sqlite3.connect(tmp_path / "config" / "sync_state.db") as conn:
+        row = conn.execute(
+            "SELECT items_synced, last_sync FROM sync_state WHERE connector_id = ?",
+            ("obsidian",),
+        ).fetchone()
+    assert row is not None
+    assert row[0] >= 1
+    assert row[1] is not None
+
+
+def test_connect_sync_all_skips_disconnected_sources(tmp_path, monkeypatch) -> None:
+    """connect --sync with no source syncs connected ones, skips the rest."""
+    from openjarvis.connectors._stubs import Document
+
+    _isolated_sync_paths(monkeypatch, tmp_path / "config")
+
+    class Connected:
+        connector_id = "fake_connected"
+        auth_type = "local"
+
+        def is_connected(self):
+            return True
+
+        def sync(self, *, since=None, cursor=None):
+            yield Document(
+                doc_id="fake_connected:1",
+                source="fake_connected",
+                doc_type="note",
+                content="A synced note from the connected source.",
+                title="Synced note",
+            )
+
+    class Disconnected:
+        connector_id = "fake_off"
+        auth_type = "oauth"
+
+        def is_connected(self):
+            return False
+
+    with mock.patch(
+        "openjarvis.core.registry.ConnectorRegistry.items",
+        return_value=(
+            ("fake_connected", Connected),
+            ("fake_off", Disconnected),
+        ),
+    ):
+        result = CliRunner().invoke(cli, ["connect", "--sync"])
+
+    assert result.exit_code == 0, result.output
+    assert "fake_connected" in result.output
+    assert "fake_off: not connected - skipped" in result.output
+    assert "1 source(s) synced" in result.output
+
+
+def test_connect_sync_errors_and_disconnected_single_source(
+    tmp_path, monkeypatch
+) -> None:
+    """A named disconnected source or a failing sync exits non-zero."""
+    _isolated_sync_paths(monkeypatch, tmp_path / "config")
+
+    class Disconnected:
+        connector_id = "fake_off"
+        auth_type = "oauth"
+
+        def is_connected(self):
+            return False
+
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=Disconnected,
+        ),
+    ):
+        disconnected = CliRunner().invoke(
+            cli, ["connect", "--sync", "fake_off"]
+        )
+    assert disconnected.exit_code == 1
+    assert "not connected - skipped" in disconnected.output
+
+    class Broken:
+        connector_id = "fake_broken"
+        auth_type = "local"
+
+        def is_connected(self):
+            return True
+
+        def sync(self, *, since=None, cursor=None):
+            raise RuntimeError("boom")
+
+    with mock.patch(
+        "openjarvis.core.registry.ConnectorRegistry.items",
+        return_value=(("fake_broken", Broken),),
+    ):
+        failed = CliRunner().invoke(cli, ["connect", "--sync"])
+    assert failed.exit_code == 1
+    assert "fake_broken: sync failed: boom" in failed.output
+    assert "1 failure(s)" in failed.output
+
+
+def test_connect_sync_unknown_source() -> None:
+    result = CliRunner().invoke(cli, ["connect", "--sync", "no_such_source"])
+    assert result.exit_code == 1
+    assert "Unknown source: no_such_source" in result.output
+
+
 def test_connect_disconnect() -> None:
     """--disconnect gmail exits 0."""
     runner = CliRunner()

@@ -54,6 +54,109 @@ def _disconnect_source(registry: object, source: str) -> None:
         console.print(f"[red]Failed to disconnect {source}: {exc}[/red]")
 
 
+def _instantiate_sync_connector(connector_cls: object, path: str = "") -> object:
+    """Build a connector instance for sync, applying a filesystem path if given."""
+    if path:
+        try:
+            return connector_cls(vault_path=path)  # type: ignore[operator]
+        except TypeError:
+            try:
+                return connector_cls(path)  # type: ignore[operator]
+            except TypeError:
+                pass
+    return connector_cls()  # type: ignore[operator]
+
+
+def _sync_sources(
+    registry: object,
+    source: str = "",
+    path: str = "",
+) -> None:
+    """Run an incremental sync through the same pipeline the server uses.
+
+    With *source* only that connector is synced; otherwise every registered
+    connector is considered and disconnected ones are skipped. Each source's
+    chunks are indexed into the configured ``KnowledgeStore`` and its
+    checkpoint is stored in ``sync_state.db`` so the next run resumes.
+    """
+    console = Console()
+
+    if source and not registry.contains(source):  # type: ignore[attr-defined]
+        console.print(f"[red]Unknown source: {source}[/red]")
+        console.print(
+            "[yellow]Available sources: "
+            + ", ".join(registry.keys())  # type: ignore[attr-defined]
+            + "[/yellow]"
+        )
+        raise SystemExit(1)
+
+    if source:
+        items = [(source, registry.get(source))]  # type: ignore[attr-defined]
+    else:
+        items = list(registry.items())  # type: ignore[attr-defined]
+
+    if not items:
+        console.print("[yellow]No connectors registered.[/yellow]")
+        return
+
+    from openjarvis.connectors.embeddings import default_embedder
+    from openjarvis.connectors.pipeline import IngestionPipeline
+    from openjarvis.connectors.store import KnowledgeStore
+    from openjarvis.connectors.sync_engine import SyncEngine
+
+    try:
+        embedder = default_embedder()
+    except Exception:  # noqa: BLE001 - a missing daemon must not block sync
+        embedder = None
+    if embedder is None:
+        console.print(
+            "[yellow]No embedding model reachable - indexing lexical-only "
+            "(BM25). Run `ollama pull nomic-embed-text` to enable hybrid "
+            "search.[/yellow]"
+        )
+
+    synced = 0
+    skipped = 0
+    failed = 0
+    total_chunks = 0
+
+    with KnowledgeStore() as store:
+        pipeline = IngestionPipeline(store, embedder=embedder)
+        with SyncEngine(pipeline=pipeline) as engine:
+            for key, connector_cls in items:
+                try:
+                    instance = _instantiate_sync_connector(
+                        connector_cls,
+                        path if key == source else "",
+                    )
+                    if not instance.is_connected():  # type: ignore[attr-defined]
+                        console.print(f"[dim]{key}: not connected - skipped[/dim]")
+                        skipped += 1
+                        continue
+                    chunks = engine.sync(instance)  # type: ignore[arg-type]
+                except Exception as exc:  # noqa: BLE001 - report and continue
+                    console.print(f"[red]{key}: sync failed: {exc}[/red]")
+                    failed += 1
+                    continue
+                console.print(f"[green]{key}: {chunks} chunks indexed[/green]")
+                synced += 1
+                total_chunks += chunks
+
+    if source and skipped and not synced and not failed:
+        raise SystemExit(1)
+    if failed:
+        console.print(
+            f"[red]Sync finished with {failed} failure(s): "
+            f"{synced} source(s) synced, {total_chunks} chunk(s) indexed.[/red]"
+        )
+        raise SystemExit(1)
+    console.print(
+        f"[green]Sync complete:[/green] {synced} source(s) synced, "
+        f"{total_chunks} chunk(s) indexed"
+        + (f", {skipped} skipped." if skipped else ".")
+    )
+
+
 def _connect_source(registry: object, source: str, path: str = "") -> None:
     """Route connector setup by auth_type."""
     console = Console()
@@ -180,7 +283,7 @@ def _connect_source(registry: object, source: str, path: str = "") -> None:
     "--sync",
     "trigger_sync",
     is_flag=True,
-    help="Trigger incremental sync for all sources.",
+    help="Trigger incremental sync: one named source, or all connected sources.",
 )
 @click.option(
     "--disconnect",
@@ -212,7 +315,7 @@ def connect(
         return
 
     if trigger_sync:
-        click.echo("Sync not yet implemented in CLI")
+        _sync_sources(ConnectorRegistry, source=source or "", path=path)
         return
 
     if disconnect_source:

@@ -266,13 +266,17 @@ class TestCliSurface:
             result = CliRunner().invoke(cli, [name, "--help"])
             assert result.exit_code == 0, (name, result.output[:300])
 
-    def test_the_sync_placeholder_claim_is_true(self, text: str) -> None:
-        """The page says `--sync` prints a placeholder. If that changes, fail."""
+    def test_the_sync_claim_is_true(self, text: str) -> None:
+        """The page says ``--sync`` runs the pipeline; the code must do that."""
         source = (REPO / "src" / "openjarvis" / "cli" / "connect_cmd.py").read_text(
             encoding="utf-8"
         )
-        assert "Sync not yet implemented in CLI" in source
-        assert "`--sync` is a placeholder" in text
+        assert "Sync not yet implemented in CLI" not in source
+        assert "SyncEngine" in source
+        assert "KnowledgeStore" in source
+        assert "`--sync` is a placeholder" not in text
+        assert "jarvis connect --sync" in text
+        assert "SyncEngine" in text
 
     def test_connect_dispatches_on_auth_type(self, text: str) -> None:
         source = (REPO / "src" / "openjarvis" / "cli" / "connect_cmd.py").read_text(

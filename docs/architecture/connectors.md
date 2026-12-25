@@ -385,15 +385,18 @@ jarvis connect --list                    # table of sources + status
 jarvis connect obsidian --path ~/vault   # filesystem connectors need a path
 jarvis connect gmail                     # OAuth flow
 jarvis connect --disconnect gmail        # remove tokens
-jarvis connect --sync                    # NOT implemented (see below)
+jarvis connect --sync                    # incremental sync of connected sources
+jarvis connect obsidian --path ~/vault --sync  # sync one source (with a path)
 jarvis deep-research-setup               # detect sources, ingest, open a chat
 ```
 
-!!! warning "`--sync` is a placeholder"
-    `jarvis connect --sync` prints `Sync not yet implemented in CLI` and
-    returns. Programmatic sync via `SyncEngine`/`SyncScheduler` is implemented
-    and tested; the CLI flag is not wired to it. `deep-research-setup` is the
-    command that actually ingests today.
+`jarvis connect --sync` runs the same `KnowledgeStore` + `IngestionPipeline` +
+`SyncEngine` path as the server's `/v1/connectors/{id}/sync` endpoint. With no
+source it syncs every connected connector and skips unconnected ones; with a
+source (and `--path` for filesystem connectors) it syncs just that connector.
+Checkpoints live in `sync_state.db`, so a second run resumes incrementally.
+When no embedding daemon is reachable it indexes lexical-only (BM25) and says
+so. Failures are reported per source and exit non-zero.
 
 `jarvis connect <source>` dispatches on the connector's `auth_type`:
 
