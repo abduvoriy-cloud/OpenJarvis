@@ -132,6 +132,7 @@ desktop = [
 voice = [
     "setuptools>=84.1.0",
     "kokoro>=0.9",
+    "piper-tts>=1.9",
     "soundfile>=0.12",
     "sounddevice>=0.5",  # play_wav / record_until_silence in speech/voice_io.py
     "numpy>=1.24",

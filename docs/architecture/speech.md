@@ -22,7 +22,7 @@ Everything here lives in `src/openjarvis/speech/`.
 | `_discovery.py` | resolve an STT backend from config; `get_local_speech_backend` |
 | `_tts_discovery.py` | resolve a TTS backend; preferred order and default voices |
 | `faster_whisper.py`, `openai_whisper.py`, `deepgram.py` | STT adapters |
-| `kokoro_tts.py`, `openai_tts.py`, `cartesia_tts.py`, `elevenlabs_tts.py` | TTS adapters |
+| `kokoro_tts.py`, `piper_tts.py`, `openai_tts.py`, `cartesia_tts.py`, `elevenlabs_tts.py` | TTS adapters |
 | `_wake_word.py` | detector protocol, `FrameSpec`, `DetectionResult` |
 | `_openwakeword.py` | the real ONNX detector and the availability probe |
 | `_wake_listener.py` | owns the microphone, feeds 80 ms frames to a detector |
@@ -119,9 +119,11 @@ DISCOVERY_ORDER = ["faster-whisper", "openai", "deepgram"]
 so `speech.backend = "auto"` prefers the on-device Whisper implementation and
 only falls through to a network backend when the local one is not healthy.
 
-For TTS the order is `TTS_BACKEND_ORDER = ('kokoro', 'openai_tts', 'cartesia',
+For TTS the order is `TTS_BACKEND_ORDER = ('kokoro', 'piper', 'openai_tts', 'cartesia',
 'elevenlabs')`, with per-backend default voices (`kokoro` → `bm_george`,
-`openai_tts` → `onyx`, `elevenlabs` → its default voice id, `cartesia` → none).
+`piper` → `uz_UZ-cv30fd02-medium`, `openai_tts` → `onyx`, `elevenlabs` → its
+default voice id, `cartesia` → none). Piper voice models live in
+`<config_dir>/models/piper/` (override with `OPENJARVIS_PIPER_DIR`).
 `get_tts_backend()` takes an optional `attempted` set that it mutates, so a
 long-running loop can avoid retrying a backend it already saw fail this session.
 
@@ -589,7 +591,7 @@ language = ""              # "" = auto-detect
 device = "auto"            # auto | cpu | cuda
 compute_type = "float16"
 beam_size = 1
-tts_backend = "kokoro"     # kokoro | openai_tts | cartesia | elevenlabs
+tts_backend = "kokoro"     # kokoro | piper | openai_tts | cartesia | elevenlabs
 voice_id = "bm_george"
 voice_speed = 1.0
 web_search = false         # allow the voice fast-path to look things up
