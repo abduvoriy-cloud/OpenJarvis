@@ -291,8 +291,19 @@ class TestTraceCollector:
         result = collector.run("What is 2+2?")
 
         assert result.content == "4"
-        steps = store.list_traces()[0].steps
-        assert steps[0].output["tool_calls"][0]["thought_signature"] == "AQI="
+        trace = store.list_traces()[0]
+        # The answer survives even though the tool payload carried binary
+        # data; tool payloads are intentionally scrubbed from the trace.
+        assert trace.result == "4"
+        generate_steps = [
+            s for s in trace.steps if s.step_type == StepType.GENERATE
+        ]
+        assert "tool_calls" not in generate_steps[0].output
+        respond_steps = [
+            s for s in trace.steps if s.step_type == StepType.RESPOND
+        ]
+        assert respond_steps[0].output["content"] == "4"
+        # The caller's dict is not mutated by serialisation.
         assert call["thought_signature"] == b"\x01\x02"
         store.close()
 

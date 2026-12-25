@@ -13,12 +13,29 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 #: These tests execute the release workflow's real ``bash`` step, which shebang
-#: scripts and ``$RESPONSE`` quoting assume a POSIX shell. Windows has no
-#: ``bash`` (Git Bash is not on PATH), and the workflow itself only runs on
+#: scripts and ``$RESPONSE`` quoting assume a POSIX shell. A ``bash`` entry on
+#: PATH can still be a launcher that fails to start a shell (the WindowsApps WSL
+#: relay without a distro), so probe it once. The workflow itself only runs on
 #: ``macos-15``, so skipping elsewhere loses no coverage.
+def _has_usable_bash() -> bool:
+    executable = shutil.which("bash")
+    if executable is None:
+        return False
+    try:
+        result = subprocess.run(
+            [executable, "-c", "exit 0"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 requires_bash = pytest.mark.skipif(
-    shutil.which("bash") is None,
-    reason="needs a POSIX bash to execute the release workflow step",
+    not _has_usable_bash(),
+    reason="needs a working POSIX bash to execute the release workflow step",
 )
 
 

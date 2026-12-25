@@ -405,15 +405,22 @@ def test_a_multi_step_workflow_drives_a_real_browser_end_to_end(tmp_path, _isola
     assert browser_session_state()["started"] is False
 
 
-def test_the_confirmation_gate_stops_a_click_without_approval(tmp_path, _isolated_config):
+def test_the_confirmation_gate_stops_a_click_without_approval(
+    tmp_path, _isolated_config, monkeypatch
+):
     """A click is consequential, so a refusal must leave no side effect."""
-    from openjarvis.core.types import ToolResult
-    from openjarvis.tools.browser import BrowserClickTool
-
     _register_agents()
     _register_tools()
     shot = tmp_path / "shot.png"
-    engine = _script(f"http://127.0.0.1:1", shot)
+    engine = _script("http://127.0.0.1:1", shot)
+
+    # The CLI only prompts on an interactive terminal; piped input fails
+    # closed without a prompt. Present a terminal here so the refusal path is
+    # what gets exercised.
+    monkeypatch.setattr(
+        "click.testing._NamedTextIOWrapper.isatty",
+        lambda stream: stream.name in {"<stdin>", "<stderr>"},
+    )
 
     with _site() as base:
         # Re-script against the real fixture URL.

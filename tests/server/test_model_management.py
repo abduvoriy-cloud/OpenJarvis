@@ -315,7 +315,9 @@ class TestModelDelete:
         model = "qwen3:0.6b"
         ollama = _make_ollama_engine(models=[model])
         vllm = _make_engine(engine_id="vllm", models=[model])
-        multi = MultiEngine([("ollama", ollama), ("vllm", vllm)])
+        # Duplicate model ids are resolved first-wins; list the owning engine
+        # first so the model belongs to vLLM here.
+        multi = MultiEngine([("vllm", vllm), ("ollama", ollama)])
         assert multi.engine_key_for(model) == "vllm"
         client = TestClient(_app(multi, engine_name="multi"))
 

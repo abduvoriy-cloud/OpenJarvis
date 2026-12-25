@@ -21,9 +21,27 @@ from openjarvis.evals.scorers.swebench_harness import _run_subprocess_hard_timeo
 from openjarvis.agents.hybrid.mini_swe_agent import _run_bash
 
 #: ``_run_bash`` launches ``bash``; that helper is meaningless without it.
+#: A ``bash`` entry on PATH can still be a launcher that fails to start a
+#: shell (the WindowsApps WSL relay without a distro), so probe it once.
+def _has_usable_bash() -> bool:
+    executable = shutil.which("bash")
+    if executable is None:
+        return False
+    try:
+        result = subprocess.run(
+            [executable, "-c", "exit 0"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 requires_bash = pytest.mark.skipif(
-    shutil.which("bash") is None,
-    reason="the hybrid agent's bash helper needs bash on PATH",
+    not _has_usable_bash(),
+    reason="the hybrid agent's bash helper needs a working bash",
 )
 
 

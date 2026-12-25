@@ -290,9 +290,14 @@ class TestToolExecutorBoundaryIntegration:
             client,
             ToolSpec(name="remote_mcp_tool", description="Remote MCP", parameters={}),
         )
+        # MCP tools default to requiring explicit confirmation (policy-less
+        # remote tools are consequential); approve the clean call so this test
+        # isolates the boundary guard.
         executor = ToolExecutor(
             tools=[adapter],
             boundary_guard=_make_guard(mode="block"),
+            interactive=True,
+            confirm_callback=lambda _prompt: True,
         )
 
         blocked = executor.execute(

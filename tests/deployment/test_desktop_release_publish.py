@@ -12,11 +12,28 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 
 #: This test runs the workflow's ``bash -e -o pipefail`` step verbatim, with a
-#: Python ``gh`` stub on PATH. Windows has no ``bash``, so skip there instead of
-#: failing; CI exercises it on a Linux runner.
+#: Python ``gh`` stub on PATH. A ``bash`` entry on PATH can still be a launcher
+#: that fails to start a shell (the WindowsApps WSL relay without a distro), so
+#: probe it once; CI exercises the step on a Linux runner.
+def _has_usable_bash() -> bool:
+    executable = shutil.which("bash")
+    if executable is None:
+        return False
+    try:
+        result = subprocess.run(
+            [executable, "-c", "exit 0"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
+
+
 requires_bash = pytest.mark.skipif(
-    shutil.which("bash") is None,
-    reason="needs a POSIX bash to execute the release workflow step",
+    not _has_usable_bash(),
+    reason="needs a working POSIX bash to execute the release workflow step",
 )
 
 
@@ -47,6 +64,7 @@ def release_plan(tmp_path, ref, thumbprint, token="true"):
     return {runner["platform"] for runner in runners}, plan["windows"]
 
 
+@requires_bash
 @pytest.mark.parametrize("ref", ["refs/tags/v1.0.5.dev1471", "refs/heads/main"])
 def test_edge_without_certificate_only_schedules_macos_and_linux(tmp_path, ref):
     runners, windows = release_plan(tmp_path, ref, "")
@@ -54,6 +72,7 @@ def test_edge_without_certificate_only_schedules_macos_and_linux(tmp_path, ref):
     assert windows == "false"
 
 
+@requires_bash
 @pytest.mark.parametrize(
     "ref", ["refs/tags/desktop-v1.0.6", "refs/tags/v1.0.5.dev1471"]
 )
@@ -65,6 +84,7 @@ def test_configured_releases_require_both_windows_targets(tmp_path, ref):
         release_plan(tmp_path / "missing-token", ref, "A" * 40, token="false")
 
 
+@requires_bash
 def test_stable_without_certificate_stops_before_cleanup(tmp_path):
     with pytest.raises(RuntimeError, match="SIGNPATH_CERTIFICATE_THUMBPRINT"):
         release_plan(tmp_path, "refs/tags/desktop-v1.0.6", "")
