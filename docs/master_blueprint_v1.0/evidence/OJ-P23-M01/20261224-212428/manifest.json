@@ -1,0 +1,56 @@
+{
+  "mission": "OJ-P23-M01",
+  "title": "Real second physical device (iPhone) LAN TLS A2A acceptance",
+  "date_utc": "2026-12-25",
+  "stamp": "20261224-212428",
+  "decision_label": "IPHONE_LAN_TLS_A2A_ACCEPTED",
+  "generated_at_utc": "2026-12-25T04:36:59+00:00",
+  "file_count": 9,
+  "files": [
+    {
+      "name": "acceptance.md",
+      "bytes": 7701,
+      "sha256": "d7d4d6c7c482d7e1a942400a924e85db37b413659f61433a4398cdaa323cf672"
+    },
+    {
+      "name": "docs_consistency.json",
+      "bytes": 2760,
+      "sha256": "bc75f4de190c46f0bd7249495e564b7c17a6e84e6239277b74bcab9063166e9a"
+    },
+    {
+      "name": "docs_consistency.out",
+      "bytes": 1528,
+      "sha256": "eefa355ec5462535f660a8149d0cbc7ba11a7c5ea3a954c86ab938da4bf793a1"
+    },
+    {
+      "name": "fixed_point.out",
+      "bytes": 1328,
+      "sha256": "40a61d7d8ee376e9d32e57516598fb3560b4735f34400208319c4c435df3276e"
+    },
+    {
+      "name": "lan_acceptance.json",
+      "bytes": 3320,
+      "sha256": "b9bb68ab0022c478f1e4ab246f2fdf272ff1ea0448bd9ec788c61f3eddbd3e02"
+    },
+    {
+      "name": "lan_setup.json",
+      "bytes": 842,
+      "sha256": "c773cc41032ec3e368d7c38b727a15f1cd40e05ceb2dbedb487d2c6d1fcd99a9"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 4450,
+      "sha256": "62ee4ec51ddd1394c1c9bb9d3bbcd105914bf15c650c81ab1210ce38191a0160"
+    },
+    {
+      "name": "mojibake_scan.out",
+      "bytes": 102,
+      "sha256": "6db8f2da038bfbca087b870d401cf8535dc4a172846cd21688a4b98cee7ca435"
+    },
+    {
+      "name": "owner_runbook_iphone.md",
+      "bytes": 5321,
+      "sha256": "3477b87422332c891f54e226c4203e5b6c40aa146bd0f3a862d58f00aa71e79a"
+    }
+  ]
+}

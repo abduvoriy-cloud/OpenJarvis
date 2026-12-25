@@ -1,0 +1,22 @@
+{
+  "mission": "OJ-P23-M01",
+  "phase": "setup",
+  "generated_at_utc": "2026-12-24T16:24:29+00:00",
+  "lan_ip": "192.168.1.165",
+  "a2a_port": 8765,
+  "ca_port": 8080,
+  "card_url": "https://192.168.1.165:8765/.well-known/agent.json",
+  "tasks_url": "https://192.168.1.165:8765/a2a/tasks",
+  "ca_url": "http://192.168.1.165:8080/ca.crt",
+  "card_name": "OJ-P23 iPhone Node",
+  "sanity_state": "completed",
+  "server_listening": "0.0.0.0:8765",
+  "ca_helper_listening": "0.0.0.0:8080",
+  "auth_mode": "bearer+device-registry",
+  "temp_openjarvis_home": true,
+  "tokens_in_evidence": false,
+  "cert_san": "DNS:localhost,IP:127.0.0.1,IP:192.168.1.165",
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "owner_device": "iPhone (same Wi-Fi LAN)",
+  "microphone_opened_by_agent": false
+}

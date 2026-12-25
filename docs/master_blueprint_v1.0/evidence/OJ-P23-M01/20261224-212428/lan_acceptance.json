@@ -1,0 +1,108 @@
+{
+  "mission": "OJ-P23-M01",
+  "phase": "acceptance",
+  "generated_at_utc": "2026-12-25T04:34:27+00:00",
+  "second_device": "owner iPhone (iOS), same Wi-Fi LAN",
+  "lan_ip": "192.168.1.165",
+  "endpoints": {
+    "a2a_tls": "https://192.168.1.165:8765",
+    "card": "https://192.168.1.165:8765/.well-known/agent.json",
+    "tasks": "https://192.168.1.165:8765/a2a/tasks",
+    "ca_helper": "http://192.168.1.165:8080/ca.crt",
+    "browser_form": "https://192.168.1.165:8443/"
+  },
+  "auth_mode": "bearer+device-registry",
+  "handler": "echo",
+  "temp_openjarvis_home": true,
+  "tokens_in_evidence": false,
+  "owner_reported": {
+    "iphone_ca_installed_full_trust": true,
+    "iphone_visited_card_without_warning": true,
+    "iphone_shortcut_difficulty": "owner could not open header Value field; used browser form fallback",
+    "iphone_form_send_result": "ishladi"
+  },
+  "form_helper_note": "HTTPS form on port 8443 (same LAN cert) attaches the paired iPhone token server-side and forwards tasks/send to 127.0.0.1:8765",
+  "iphone_task_found": true,
+  "iphone_task": {
+    "task_id": "1292d4d67f6542eb",
+    "state": "completed",
+    "input": "salom iphone",
+    "output": "echo:salom iphone",
+    "history": [
+      {
+        "role": "agent",
+        "content": "echo:salom iphone"
+      }
+    ],
+    "metadata": {},
+    "updated_at": "2026-12-25T04:32:39.392123+00:00"
+  },
+  "all_tasks": [
+    {
+      "task_id": "8a1dbc96ed3a40c6",
+      "state": "completed",
+      "input": "lan sanity",
+      "output": "echo:lan sanity",
+      "history": [
+        {
+          "role": "agent",
+          "content": "echo:lan sanity"
+        }
+      ],
+      "metadata": {},
+      "updated_at": "2026-12-24T16:23:46.960741+00:00"
+    },
+    {
+      "task_id": "8c401e4004a7474d",
+      "state": "completed",
+      "input": "form sanity",
+      "output": "echo:form sanity",
+      "history": [
+        {
+          "role": "agent",
+          "content": "echo:form sanity"
+        }
+      ],
+      "metadata": {},
+      "updated_at": "2026-12-25T04:27:44.449026+00:00"
+    },
+    {
+      "task_id": "1292d4d67f6542eb",
+      "state": "completed",
+      "input": "salom iphone",
+      "output": "echo:salom iphone",
+      "history": [
+        {
+          "role": "agent",
+          "content": "echo:salom iphone"
+        }
+      ],
+      "metadata": {},
+      "updated_at": "2026-12-25T04:32:39.392123+00:00"
+    }
+  ],
+  "devices": [
+    {
+      "device_id": "df889dfc8987",
+      "name": "iphone-owner",
+      "created_at": "2026-12-24T16:23:41.173431+00:00",
+      "last_seen_at": "2026-12-25T04:32:39.359633+00:00",
+      "revoked": false
+    }
+  ],
+  "logs": {
+    "form_helper": [
+      "form helper listening on 0.0.0.0:8443",
+      "form helper listening on 0.0.0.0:8443",
+      "POST /send input_len=11 upstream_status=200",
+      "POST /send input_len=12 upstream_status=200"
+    ],
+    "a2a_server": [
+      "A2A node 'OJ-P23 iPhone Node' listening on https://0.0.0.0:8765 (auth=bearer+device-registry)"
+    ]
+  },
+  "config_sha256": "ebb762735100fa0f33d59e4b3e4ad0c7ab42100654efd24196adb8ffbc847748",
+  "config_sha_unchanged": true,
+  "microphone_opened_by_agent": false,
+  "wake_listener_started_by_agent": false
+}
