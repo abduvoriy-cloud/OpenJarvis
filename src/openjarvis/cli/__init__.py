@@ -101,6 +101,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     from openjarvis.cli.a2a_cmd import a2a
     from openjarvis.cli.add_cmd import add
     from openjarvis.cli.agent_cmd import agent
+    from openjarvis.cli.alarm_cmd import alarm
     from openjarvis.cli.ask import ask
     from openjarvis.cli.bench_cmd import bench
     from openjarvis.cli.channel_cmd import channel
@@ -161,6 +162,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(channels, "channels")
     cli.add_command(scheduler, "scheduler")
     cli.add_command(reminder, "reminder")
+    cli.add_command(alarm, "alarm")
     cli.add_command(doctor, "doctor")
     cli.add_command(agent, "agents")
     cli.add_command(workflow, "workflow")

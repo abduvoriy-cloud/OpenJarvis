@@ -1723,6 +1723,9 @@ class SchedulerConfig:
     enabled: bool = False
     poll_interval: int = 60
     db_path: str = ""  # Defaults to ~/.openjarvis/scheduler.db
+    #: IANA zone used for daily alarms (e.g. "Asia/Tashkent"). Empty means the
+    #: machine's local offset at the time the alarm is created.
+    timezone: str = ""
 
 
 @dataclass(slots=True)
@@ -1947,6 +1950,9 @@ class DigestConfig:
     voice_id: str = ""
     voice_speed: float = 1.0
     tts_backend: str = "cartesia"
+    #: Language the briefing is written and spoken in ("uz", "en", ...).
+    #: Empty falls back to ``speech.language``.
+    language: str = ""
     messages: DigestSectionConfig = field(
         default_factory=lambda: DigestSectionConfig(
             sources=["gmail", "slack", "google_tasks"]

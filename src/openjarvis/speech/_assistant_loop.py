@@ -1762,33 +1762,63 @@ class LocalResponder:
         from openjarvis.tools.reminder_tools import resolve_when
 
         parsed = parse_reminder_request(text)
-        if parsed is None:
-            return None
-        what, when = parsed
+        if parsed is not None:
+            what, when = parsed
 
-        # Resolve once and store the absolute instant, so the spoken
-        # confirmation and the stored row can never disagree.
-        try:
-            instant, note = resolve_when(when)
-        except ValueError:
-            return None
+            # Resolve once and store the absolute instant, so the spoken
+            # confirmation and the stored row can never disagree.
+            try:
+                instant, note = resolve_when(when)
+            except ValueError:
+                instant = None
+            if instant is not None:
+                try:
+                    from openjarvis.tools.reminder_tools import ReminderCreateTool
 
-        try:
-            from openjarvis.tools.reminder_tools import ReminderCreateTool
+                    result = ReminderCreateTool().execute(
+                        text=what, when=instant.isoformat(timespec="seconds")
+                    )
+                except Exception as exc:  # noqa: BLE001 - never strand a voice turn
+                    logger.warning("reminder fast path failed: %s", type(exc).__name__)
+                    return None
+                if not result.success:
+                    # Never log the reminder text or tool detail: it is user speech.
+                    logger.info("reminder fast path declined")
+                    return None
 
-            result = ReminderCreateTool().execute(
-                text=what, when=instant.isoformat(timespec="seconds")
-            )
-        except Exception as exc:  # noqa: BLE001 - never strand a voice turn
-            logger.warning("reminder fast path failed: %s", type(exc).__name__)
-            return None
-        if not result.success:
-            # Never log the reminder text or tool detail: it is user speech.
-            logger.info("reminder fast path declined")
-            return None
+                logger.info("handled a spoken reminder locally")
+                return f"Okay. I'll remind you to {what} {_spoken_when(instant, note)}."
 
-        logger.info("handled a spoken reminder locally")
-        return f"Okay. I'll remind you to {what} {_spoken_when(instant, note)}."
+        from openjarvis.speech._reminder_intent import parse_alarm_request
+
+        alarm_request = parse_alarm_request(text)
+        if alarm_request is not None:
+            when_text, label, daily = alarm_request
+            try:
+                from openjarvis.tools.alarm_tools import AlarmCreateTool
+
+                alarm_result = AlarmCreateTool().execute(
+                    time=when_text, label=label, daily=daily
+                )
+            except Exception as exc:  # noqa: BLE001 - never strand a voice turn
+                logger.warning("alarm fast path failed: %s", type(exc).__name__)
+                return None
+            if not alarm_result.success:
+                logger.info("alarm fast path declined")
+                return None
+            logger.info("handled a spoken alarm locally")
+            if daily:
+                return f"Okay. Daily alarm set for {when_text}."
+            scheduled_at = (alarm_result.metadata or {}).get("scheduled_at")
+            try:
+                from datetime import datetime as _dt
+
+                alarm_instant = _dt.fromisoformat(str(scheduled_at))
+            except (TypeError, ValueError):
+                return f"Okay. Alarm set for {when_text}."
+            return f"Okay. Alarm set {_spoken_when(alarm_instant)}."
+
+        return None
 
     def _answer_screen_question(self, question: str) -> str:
         """Answer an explicit screen question through the local vision path."""

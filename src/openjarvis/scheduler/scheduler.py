@@ -75,6 +75,36 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _resolve_zone(timezone_name: Optional[str]) -> Any:
+    """Resolve an IANA name or a fixed ``UTC+HH:MM`` offset to a tzinfo.
+
+    Daily alarms created on Windows cannot rely on the OS exposing an IANA zone
+    name, so the alarm tool stores a fixed offset string in that case. Both
+    forms must evaluate the cron expression identically.
+    """
+    if not timezone_name:
+        return None
+    name = str(timezone_name).strip()
+    if name.upper().startswith("UTC") and len(name) > 3:
+        rest = name[3:].strip()
+        sign = -1 if rest.startswith("-") else 1
+        digits = rest.lstrip("+-")
+        hours_text, _, minutes_text = digits.partition(":")
+        try:
+            delta = timedelta(
+                hours=int(hours_text or 0), minutes=int(minutes_text or 0)
+            )
+        except ValueError:
+            delta = None
+        if delta is not None:
+            return timezone(sign * delta)
+    try:
+        return ZoneInfo(name)
+    except Exception:
+        logger.warning("Unknown scheduler timezone %r; falling back to UTC", name)
+        return None
+
+
 class TaskScheduler:
     """Scheduler that polls for due tasks and executes them.
 
@@ -236,12 +266,18 @@ class TaskScheduler:
         success = False
         result_text = ""
         error_text = ""
-        # Reminders are scheduled as one-shot tasks with metadata.kind ==
-        # "reminder". Firing one means "make it durably visible as due", which
-        # is exactly what the run log does; there is nothing for a language
-        # model to answer, and calling one would add seconds of latency plus a
-        # chance to paraphrase the user's own note.
-        is_reminder = str((task.metadata or {}).get("kind") or "") == "reminder"
+        # Reminders and alarms are scheduled with metadata.kind in
+        # {"reminder", "alarm"} (alarms may be one-shot or daily cron). Firing
+        # one means "make it durably visible as due", which is exactly what the
+        # run log does; there is nothing for a language model to answer, and
+        # calling one would add seconds of latency plus a chance to paraphrase
+        # the user's own note.
+        task_kind = str((task.metadata or {}).get("kind") or "")
+        is_reminder = task_kind in ("reminder", "alarm")
+        # The morning digest already synthesized its narrative and audio; the
+        # caller's on_reminder hook is the only way that spoken briefing reaches
+        # the person who asked for it on a schedule.
+        is_digest = task.agent == "morning_digest"
         # Mission 13 ops briefings are deterministic and local: they must never
         # call a language model.  The handler lives in openjarvis.ops and reuses
         # the Mission 11/12 stores; importing lazily keeps the scheduler
@@ -363,11 +399,11 @@ class TaskScheduler:
         # Surface the reminder only after the run log and the status update are
         # committed, so a callback that prints (or crashes) can never make the
         # store disagree with what the user was told.
-        if is_reminder and success and self._on_reminder is not None:
+        if (is_reminder or is_digest) and success and self._on_reminder is not None:
             try:
                 self._on_reminder(task.id, result_text)
             except Exception:  # noqa: BLE001 - a notifier must not kill polling
-                logger.exception("Reminder callback failed for task %s", task.id)
+                logger.exception("Announcement callback failed for task %s", task.id)
 
     def _compute_next_run(self, task: ScheduledTask) -> Optional[str]:
         """Compute the next run time for a task.
@@ -414,7 +450,8 @@ class TaskScheduler:
 
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
-        local_now = now.astimezone(ZoneInfo(timezone_name)) if timezone_name else now
+        zone = _resolve_zone(timezone_name)
+        local_now = now.astimezone(zone) if zone is not None else now
         next_local = croniter(cron_expr, local_now).get_next(datetime)
         if next_local.tzinfo is None:
             next_local = next_local.replace(tzinfo=local_now.tzinfo)

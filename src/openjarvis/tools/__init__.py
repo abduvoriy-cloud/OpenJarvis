@@ -61,6 +61,7 @@ _BUILTIN_TOOL_MODULES = (
     "app_intel",
     "proactive_tools",
     "reminder_tools",
+    "alarm_tools",
 )
 
 for _name in _BUILTIN_TOOL_MODULES:

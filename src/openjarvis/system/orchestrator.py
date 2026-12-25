@@ -237,6 +237,16 @@ class QueryOrchestrator:
                 sc = getattr(dc, sec, None)
                 if sc and hasattr(sc, "sources"):
                     section_sources[sec] = sc.sources
+            digest_language = getattr(dc, "language", "")
+            if not isinstance(digest_language, str):
+                digest_language = ""
+            if not digest_language:
+                speech_language = getattr(
+                    getattr(s.config, "speech", None), "language", ""
+                )
+                digest_language = (
+                    speech_language if isinstance(speech_language, str) else ""
+                )
             agent_kwargs.update(
                 {
                     "persona": dc.persona,
@@ -247,6 +257,7 @@ class QueryOrchestrator:
                     "voice_speed": dc.voice_speed,
                     "tts_backend": dc.tts_backend,
                     "honorific": dc.honorific,
+                    "language": digest_language,
                 }
             )
             from openjarvis.tools.digest_collect import DigestCollectTool

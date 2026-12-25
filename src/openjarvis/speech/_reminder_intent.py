@@ -117,4 +117,115 @@ def parse_reminder_request(text: str) -> Optional[Tuple[str, str]]:
     return None
 
 
-__all__ = ["parse_reminder_request"]
+# -- alarm parsing -----------------------------------------------------------
+
+_ALARM_WORD_RE = re.compile(
+    r"\b(?:alarms?|budilnik\w*|uyg['ʻ‘`’]?o\w*|uyqudan|wake\s*(?:me|up))\b",
+    re.IGNORECASE,
+)
+_ALARM_QUESTION_PREFIXES = (
+    "what",
+    "when",
+    "which",
+    "how",
+    "why",
+    "who",
+    "show",
+    "list",
+    "cancel",
+    "delete",
+    "remove",
+    "stop",
+    "disable",
+    "turn off",
+    "qanday",
+    "qachon",
+    "nechta",
+    "qaysi",
+    "ko'rsat",
+    "koʻrsat",
+    "bekor",
+    "o'chir",
+    "oʻchir",
+)
+_WAKE_WORD_RE = re.compile(
+    r"\b(?:wake\s*(?:me|up)|uyg['ʻ‘`’]?o\w*|uyqudan)\b", re.IGNORECASE
+)
+_DAILY_WORD_RE = re.compile(
+    r"\b(?:every\s*day|daily|each\s+day|har\s*kuni|harkuni)\b", re.IGNORECASE
+)
+_ALARM_REL_TIME_RE = re.compile(
+    r"\bin\s+\d+(?:\.\d+)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b",
+    re.IGNORECASE,
+)
+_ALARM_CLOCK_RE = re.compile(
+    r"(?:(?P<day>tomorrow|today|ertaga|bugun)\s+)?"
+    r"(?:(?P<prep>at|soat)\s+)?"
+    r"(?P<clock>\d{1,2}(?::\d{2})?\s*(?:am|pm)?)"
+    r"(?:\s*(?P<tail>da|ga|gacha))?\b",
+    re.IGNORECASE,
+)
+
+_DAY_WORDS = {"ertaga": "tomorrow", "bugun": "today"}
+
+
+def parse_alarm_request(text: str) -> Optional[Tuple[str, str, bool]]:
+    """Return ``(when, label, daily)`` for an explicit alarm request, else None."""
+    if not isinstance(text, str):
+        return None
+    cleaned = " ".join(text.strip().split())
+    if not cleaned:
+        return None
+    cleaned = _LEADING_WAKE_RE.sub("", cleaned).strip(_TRAILING)
+    if not cleaned or cleaned.endswith("?"):
+        return None
+    if not _ALARM_WORD_RE.search(cleaned):
+        return None
+    lowered = cleaned.lower()
+    if lowered.startswith(_ALARM_QUESTION_PREFIXES):
+        return None
+    if lowered.startswith(("remind me", "please remind me", "set a reminder", "eslat")):
+        return None
+
+    from openjarvis.tools.reminder_tools import resolve_when
+
+    daily = bool(_DAILY_WORD_RE.search(cleaned))
+    label = "Wake up" if _WAKE_WORD_RE.search(cleaned) else "Alarm"
+
+    relative = _ALARM_REL_TIME_RE.search(cleaned)
+    if relative and not daily:
+        candidate = relative.group(0).strip()
+        try:
+            resolve_when(candidate)
+        except ValueError:
+            return None
+        return candidate, label, False
+
+    for match in _ALARM_CLOCK_RE.finditer(cleaned):
+        clock = " ".join(match.group("clock").split())
+        day = (match.group("day") or "").lower()
+        prep = (match.group("prep") or "").lower()
+        tail = (match.group("tail") or "").lower()
+        explicit = bool(
+            day
+            or prep
+            or tail
+            or ":" in clock
+            or re.search(r"\b(?:am|pm)\b", clock, re.IGNORECASE)
+        )
+        if not explicit:
+            continue
+        if daily:
+            candidate = clock
+        else:
+            day_word = _DAY_WORDS.get(day, day)
+            candidate = f"{day_word} {clock}".strip()
+        try:
+            resolve_when(candidate)
+        except ValueError:
+            continue
+        return candidate, label, daily
+    return None
+
+
+__all__ = ["parse_alarm_request", "parse_reminder_request"]

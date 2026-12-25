@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import signal
 import sys
 from datetime import datetime
@@ -10,6 +11,8 @@ from typing import Optional
 import click
 from rich.console import Console
 from rich.table import Table
+
+logger = logging.getLogger(__name__)
 
 
 def _get_store() -> "SchedulerStore":  # noqa: F821
@@ -296,6 +299,77 @@ def scheduler_run_task(agent_name: str, dry_run: bool) -> None:
         store.close()
 
 
+def _play_latest_digest_audio() -> bool:
+    """Play the most recent digest's pre-rendered audio, if it exists."""
+    try:
+        from openjarvis.agents.digest_store import DigestStore
+
+        store = DigestStore()
+        try:
+            artifact = store.get_latest()
+        finally:
+            store.close()
+        if artifact is None:
+            return False
+        audio_path = artifact.audio_path
+        if not audio_path or not audio_path.is_file():
+            return False
+        from openjarvis.speech.voice_io import play_audio_file
+
+        play_audio_file(audio_path)
+        return True
+    except Exception as exc:  # noqa: BLE001 - fall back to TTS below
+        logger.warning("Digest audio playback failed (%s)", type(exc).__name__)
+        return False
+
+
+def _make_announcer(console: Console, store: "SchedulerStore", *, voice: bool = True):  # noqa: F821
+    """Build the scheduler's on_reminder callback.
+
+    A fired reminder, alarm, or digest must reach the person waiting for it,
+    not only the run log. Text is always printed; when a TTS backend is
+    available the message is spoken too (an alarm repeats).
+    """
+
+    def announce_reminder(task_id: str, text: str) -> None:
+        stamp = datetime.now().strftime("%H:%M")
+        try:
+            row = store.get_task(task_id) or {}
+        except Exception:  # noqa: BLE001 - printing must still happen
+            row = {}
+        meta = row.get("metadata") or {}
+        kind = str(meta.get("kind") or "")
+        is_alarm = kind == "alarm"
+        is_digest = row.get("agent") == "morning_digest"
+        if is_digest:
+            label = "Morning digest"
+        elif is_alarm:
+            label = "Alarm"
+        else:
+            label = "Reminder"
+        console.print(
+            f"\a[bold]{label} ({stamp}):[/bold] {text}  [dim]({task_id})[/dim]",
+            markup=True,
+        )
+        console.print()
+        if not voice:
+            return
+        if is_digest and _play_latest_digest_audio():
+            return
+        try:
+            repeat = int(meta.get("repeat") or 1) if is_alarm else 1
+        except (TypeError, ValueError):
+            repeat = 1
+        try:
+            from openjarvis.speech.announce import announce
+
+            announce(text, repeat=max(1, min(repeat, 10)))
+        except Exception as exc:  # noqa: BLE001 - text already shown
+            logger.warning("Spoken announcement failed (%s)", type(exc).__name__)
+
+    return announce_reminder
+
+
 @scheduler.command("start")
 @click.option(
     "--poll-interval",
@@ -303,26 +377,19 @@ def scheduler_run_task(agent_name: str, dry_run: bool) -> None:
     type=int,
     help="Seconds between poll cycles.",
 )
-def scheduler_start(poll_interval: int) -> None:
+@click.option(
+    "--no-voice",
+    is_flag=True,
+    help="Print reminders/alarms/digests without speaking them.",
+)
+def scheduler_start(poll_interval: int, no_voice: bool) -> None:
     """Start the scheduler daemon (foreground)."""
     console = Console()
     store = _get_store()
 
     from openjarvis.scheduler.scheduler import TaskScheduler
 
-    def announce_reminder(task_id: str, text: str) -> None:
-        """Make a fired reminder visible to the person who is waiting for it.
-
-        The run log is durable but invisible; without this the daemon would
-        fire reminders into a database the user is not watching. Printed
-        without markup so the reminder text is shown exactly as it was stored.
-        """
-        stamp = datetime.now().strftime("%H:%M")
-        console.print(
-            f"\a[bold]Reminder ({stamp}):[/bold] {text}  [dim]({task_id})[/dim]",
-            markup=True,
-        )
-        console.print()
+    announce_reminder = _make_announcer(console, store, voice=not no_voice)
 
     sched = TaskScheduler(
         store,

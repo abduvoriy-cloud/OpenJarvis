@@ -18,12 +18,78 @@ from openjarvis.core.registry import AgentRegistry
 from openjarvis.core.types import Message, Role, ToolCall
 
 _SECTION_PROMPTS = {
+    "agenda": "AGENDA — List today's reminders and alarms with their times.",
     "messages": "MESSAGES — Prioritize provided messages or tasks needing action.",
     "calendar": "CALENDAR — Cover only provided upcoming events.",
     "health": "HEALTH — Describe only supported trends; omit raw measurements.",
     "world": "WORLD — Summarize only provided world items.",
     "music": "MUSIC — Summarize only provided listening information.",
 }
+
+_LANGUAGE_NAMES = {
+    "uz": "Uzbek (Latin script)",
+    "en": "English",
+    "ru": "Russian",
+    "tr": "Turkish",
+    "ar": "Arabic",
+    "fa": "Persian",
+    "kk": "Kazakh",
+    "ky": "Kyrgyz",
+    "tg": "Tajik",
+}
+
+_AGENDA_KINDS = {"reminder": "Reminder", "alarm": "Alarm"}
+
+
+def _collect_agenda(timezone_name: str, *, now: Optional[datetime] = None) -> str:
+    """Format today's pending reminders and alarms from the scheduler store."""
+    try:
+        from openjarvis.prompt.time_context import resolve_timezone
+        from openjarvis.scheduler.store import SchedulerStore
+        from openjarvis.tools.reminder_tools import _scheduler_db_path
+
+        _name, zone = resolve_timezone(timezone_name)
+        local_now = now or datetime.now(zone)
+        if local_now.tzinfo is None:
+            local_now = local_now.replace(tzinfo=zone)
+        local_now = local_now.astimezone(zone)
+        store = SchedulerStore(_scheduler_db_path())
+        try:
+            rows = store.list_tasks()
+        finally:
+            store.close()
+    except Exception:  # noqa: BLE001 - agenda must never break the digest
+        return "Agenda is unavailable (the scheduler store could not be read)."
+
+    entries = []
+    for row in rows:
+        meta = row.get("metadata") or {}
+        kind = str(meta.get("kind") or "")
+        if kind not in _AGENDA_KINDS:
+            continue
+        if row.get("status") not in ("active", "paused"):
+            continue
+        raw_when = str(row.get("next_run") or row.get("schedule_value") or "")
+        try:
+            due = datetime.fromisoformat(raw_when.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=zone)
+        due_local = due.astimezone(zone)
+        if due_local.date() != local_now.date():
+            continue
+        label = _AGENDA_KINDS[kind]
+        entries.append(
+            (
+                due_local,
+                f"- {due_local.strftime('%H:%M')} {label}: {row.get('prompt', '')}",
+            )
+        )
+    entries.sort(key=lambda item: item[0])
+    if not entries:
+        return "No reminders or alarms scheduled for today."
+    return "\n".join(text for _, text in entries)
 
 
 def _load_persona(persona_name: str) -> str:
@@ -57,6 +123,7 @@ class MorningDigestAgent(ToolUsingAgent):
         self._tts_backend = kwargs.pop("tts_backend", "cartesia")
         self._digest_store_path = kwargs.pop("digest_store_path", "")
         self._honorific = kwargs.pop("honorific", "sir")
+        self._language = kwargs.pop("language", "")
         super().__init__(*args, **kwargs)
 
     def _build_system_prompt(self) -> str:
@@ -73,6 +140,16 @@ class MorningDigestAgent(ToolUsingAgent):
             f"- {_SECTION_PROMPTS.get(section, section.upper())}"
             for section in sections
         )
+        language = str(getattr(self, "_language", "") or "").strip()
+        language_block = ""
+        if language:
+            language_label = _LANGUAGE_NAMES.get(language.casefold(), language)
+            language_block = (
+                f"Write the ENTIRE briefing in {language_label}, including the "
+                "opening and every section, regardless of the language of the "
+                "collected data. Use natural, grammatically correct text in "
+                "that language.\n\n"
+            )
 
         return (
             f"{persona_text}\n\n"
@@ -82,6 +159,7 @@ class MorningDigestAgent(ToolUsingAgent):
             "You receive structured data from the user's connected services. "
             "The data has ALREADY been collected — it appears in the user "
             "message. You do NOT fetch anything yourself.\n\n"
+            f"{language_block}"
             "Produce a concise spoken briefing in decreasing order of importance. "
             "Cover only the configured sections below and only when the collected "
             "data supports them. Silently omit absent data and sources.\n\n"
@@ -140,12 +218,25 @@ class MorningDigestAgent(ToolUsingAgent):
 
         # Step 2: Synthesize narrative via LLM
         system_prompt = self._build_system_prompt()
+        normalized_sections = {
+            str(section).strip().casefold()
+            for section in self._sections
+            if str(section).strip()
+        }
+        agenda_block = ""
+        if "agenda" in normalized_sections:
+            agenda_block = (
+                "<agenda>\n"
+                f"{_collect_agenda(self._timezone)}\n"
+                "</agenda>\n\n"
+            )
         messages = [
             Message(role=Role.SYSTEM, content=system_prompt),
             Message(
                 role=Role.USER,
                 content=(
-                    "The following collected data is the only factual evidence for "
+                    agenda_block
+                    + "The following collected data is the only factual evidence for "
                     f"the briefing:\n\n<collected_data>\n{collected_data}\n"
                     "</collected_data>\n\nUse configured sections only. Omit missing "
                     "data and sources. Do not add personal context or activities. "
