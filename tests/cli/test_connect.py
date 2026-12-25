@@ -263,3 +263,122 @@ def test_connect_disconnect() -> None:
 
     assert result.exit_code == 0
     mock_instance.disconnect.assert_called_once()
+
+
+def test_connect_token_delegates_to_set_token() -> None:
+    """Token connectors with set_token() persist via the connector itself."""
+    mock_cls = mock.MagicMock()
+    mock_cls.auth_type = "token"
+    mock_instance = mock.MagicMock()
+    mock_instance.is_connected.side_effect = [False, True]
+    mock_cls.return_value = mock_instance
+
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=mock_cls,
+        ),
+    ):
+        result = CliRunner().invoke(
+            cli, ["connect", "github_notifications"], input="ghp_test\n"
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "connected successfully" in result.output
+    mock_instance.set_token.assert_called_once_with("ghp_test")
+
+
+def test_connect_token_weather_prompts_api_key_and_location() -> None:
+    """Weather-style token connectors use configure(api_key, location)."""
+    mock_cls = mock.MagicMock()
+    mock_cls.auth_type = "token"
+    mock_instance = mock.MagicMock(spec=["is_connected", "configure"])
+    mock_instance.is_connected.side_effect = [False, True]
+    mock_cls.return_value = mock_instance
+
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=mock_cls,
+        ),
+    ):
+        result = CliRunner().invoke(
+            cli,
+            ["connect", "weather"],
+            input="owm_key\nTashkent,UZ\n",
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "connected successfully" in result.output
+    mock_instance.configure.assert_called_once_with(
+        api_key="owm_key", location="Tashkent,UZ"
+    )
+
+
+def test_connect_token_generic_fallback_writes_config_dir(
+    tmp_path, monkeypatch
+) -> None:
+    """A token connector without set_token/configure saves <source>.json."""
+    import openjarvis.core.config as core_config
+
+    monkeypatch.setattr(core_config, "DEFAULT_CONFIG_DIR", tmp_path)
+
+    class GenericToken:
+        auth_type = "token"
+
+        def is_connected(self):
+            return (tmp_path / "connectors" / "generic.json").exists()
+
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=GenericToken,
+        ),
+    ):
+        result = CliRunner().invoke(
+            cli, ["connect", "generic"], input="tok\n"
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "connected successfully" in result.output
+    assert (tmp_path / "connectors" / "generic.json").exists()
+
+
+def test_connect_token_setup_failure_reports_error() -> None:
+    """A rejected token is reported without claiming success."""
+    mock_cls = mock.MagicMock()
+    mock_cls.auth_type = "token"
+    mock_instance = mock.MagicMock()
+    mock_instance.is_connected.return_value = False
+    mock_instance.set_token.side_effect = RuntimeError("bad token")
+    mock_cls.return_value = mock_instance
+
+    with (
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.contains",
+            return_value=True,
+        ),
+        mock.patch(
+            "openjarvis.core.registry.ConnectorRegistry.get",
+            return_value=mock_cls,
+        ),
+    ):
+        result = CliRunner().invoke(
+            cli, ["connect", "oura"], input="nope\n"
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Token setup failed for oura: bad token" in result.output
+    assert "connected successfully" not in result.output

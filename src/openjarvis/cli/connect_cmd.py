@@ -237,26 +237,56 @@ def _connect_source(registry: object, source: str, path: str = "") -> None:
             console.print(f"[red]OAuth flow failed for {source}: {exc}[/red]")
 
     elif auth_type == "token":
-        # Token-based connectors (e.g. Oura) — prompt for personal access token
-        import json
-        from pathlib import Path
-
-        from openjarvis.connectors.oauth import save_tokens
-        from openjarvis.core.config import DEFAULT_CONFIG_DIR
-
+        # Token-based connectors — delegate to the connector's own credential
+        # setter so the right file name/keys are written and the secret is
+        # validated before it is persisted.
         try:
             instance = connector_cls()
             if instance.is_connected():
                 console.print(f"[green]{source} is already connected.[/green]")
                 return
 
-            token = click.prompt(f"Enter your {source} personal access token")
-            token_dir = Path(DEFAULT_CONFIG_DIR) / "connectors"
-            token_dir.mkdir(parents=True, exist_ok=True)
-            token_file = token_dir / f"{source}.json"
-            token_file.write_text(json.dumps({"token": token}))
-            save_tokens(source, {"token": token})
-            console.print(f"[green]{source} connected successfully.[/green]")
+            set_token = getattr(instance, "set_token", None)
+            configure = getattr(instance, "configure", None)
+
+            if callable(set_token):
+                token = click.prompt(
+                    f"Enter your {source} personal access token",
+                    hide_input=True,
+                )
+                set_token(token)
+            elif callable(configure):
+                api_key = click.prompt(
+                    f"Enter your {source} API key", hide_input=True
+                )
+                location = click.prompt(
+                    "Enter your location (e.g. Tashkent,UZ)"
+                )
+                configure(api_key=api_key, location=location)
+            else:
+                # Generic token connector without a setter: persist the token
+                # next to the other connector credentials.
+                from pathlib import Path
+
+                from openjarvis.connectors.oauth import save_tokens
+                from openjarvis.core.config import DEFAULT_CONFIG_DIR
+
+                token = click.prompt(
+                    f"Enter your {source} personal access token",
+                    hide_input=True,
+                )
+                token_file = (
+                    Path(DEFAULT_CONFIG_DIR) / "connectors" / f"{source}.json"
+                )
+                save_tokens(str(token_file), {"token": token})
+
+            if instance.is_connected():
+                console.print(f"[green]{source} connected successfully.[/green]")
+            else:
+                console.print(
+                    f"[red]Token setup for {source} did not persist a "
+                    "credential.[/red]"
+                )
         except Exception as exc:  # noqa: BLE001
             console.print(f"[red]Token setup failed for {source}: {exc}[/red]")
 
