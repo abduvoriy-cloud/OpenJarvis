@@ -40,6 +40,43 @@ def _knowledge_sources(connector_id: str, connector: Any = None) -> tuple[str, .
     return tuple(explicit) if explicit else (connector_id,)
 
 
+def get_or_create_connector(connector_id: str) -> Any:
+    """Return a cached connector instance, creating it if needed."""
+    from openjarvis.core.registry import ConnectorRegistry
+
+    if connector_id not in _instances:
+        cls = ConnectorRegistry.get(connector_id)
+        _instances[connector_id] = cls()
+    return _instances[connector_id]
+
+
+def summarize_connector(connector_id: str, instance: Any) -> Dict[str, Any]:
+    """Build the dict returned by GET /connectors."""
+    chunks = 0
+    try:
+        from openjarvis.connectors.store import KnowledgeStore
+
+        sources = _knowledge_sources(connector_id, instance)
+        placeholders = ", ".join("?" for _ in sources)
+        with KnowledgeStore() as store:
+            rows = store._conn.execute(
+                f"SELECT COUNT(*) FROM knowledge_chunks "
+                f"WHERE source IN ({placeholders})",
+                sources,
+            ).fetchone()
+            chunks = rows[0] if rows else 0
+    except Exception:
+        pass
+
+    return {
+        "connector_id": connector_id,
+        "display_name": getattr(instance, "display_name", connector_id),
+        "auth_type": getattr(instance, "auth_type", "unknown"),
+        "connected": instance.is_connected(),
+        "chunks": chunks,
+    }
+
+
 def _ensure_connectors_registered() -> None:
     """Ensure ConnectorRegistry is populated.
 
@@ -136,36 +173,11 @@ def create_connectors_router():
 
     def _get_or_create(connector_id: str) -> Any:
         """Return a cached connector instance, creating it if needed."""
-        if connector_id not in _instances:
-            cls = ConnectorRegistry.get(connector_id)
-            _instances[connector_id] = cls()
-        return _instances[connector_id]
+        return get_or_create_connector(connector_id)
 
     def _connector_summary(connector_id: str, instance: Any) -> Dict[str, Any]:
         """Build the dict returned by GET /connectors."""
-        chunks = 0
-        try:
-            from openjarvis.connectors.store import KnowledgeStore
-
-            sources = _knowledge_sources(connector_id, instance)
-            placeholders = ", ".join("?" for _ in sources)
-            with KnowledgeStore() as store:
-                rows = store._conn.execute(
-                    f"SELECT COUNT(*) FROM knowledge_chunks "
-                    f"WHERE source IN ({placeholders})",
-                    sources,
-                ).fetchone()
-                chunks = rows[0] if rows else 0
-        except Exception:
-            pass
-
-        return {
-            "connector_id": connector_id,
-            "display_name": getattr(instance, "display_name", connector_id),
-            "auth_type": getattr(instance, "auth_type", "unknown"),
-            "connected": instance.is_connected(),
-            "chunks": chunks,
-        }
+        return summarize_connector(connector_id, instance)
 
     def _maybe_oauth_client_pair(
         connector_id: str, req: ConnectRequest

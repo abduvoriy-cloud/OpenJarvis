@@ -376,6 +376,150 @@ export async function fetchTraces(limit: number = 50): Promise<unknown> {
 }
 
 // ---------------------------------------------------------------------------
+// Live status (GUI overview)
+// ---------------------------------------------------------------------------
+
+export interface LiveStatusGpu {
+  vendor?: string;
+  name?: string;
+  vram_gb?: number;
+  compute_capability?: string;
+  count?: number;
+  live?: boolean;
+  utilization_percent?: number | null;
+  memory_used_mb?: number | null;
+  memory_total_mb?: number | null;
+  temperature_c?: number | null;
+  power_w?: number | null;
+  reason?: string;
+}
+
+export interface LiveStatusSystem {
+  cpu: {
+    percent: number | null;
+    count: number | null;
+    brand: string;
+    platform: string;
+  };
+  memory: {
+    percent: number | null;
+    used_gb: number | null;
+    total_gb: number | null;
+  };
+  gpu: LiveStatusGpu | null;
+  error: string | null;
+}
+
+export interface LiveCapability {
+  key: string;
+  label: string;
+  ready: boolean;
+  extra?: string;
+  missing_packages?: string[];
+  missing_models?: string[];
+  reason?: string;
+}
+
+export interface LiveStatusMicrophone {
+  input: {
+    index?: number | null;
+    name?: string;
+    default_samplerate?: number | null;
+    max_input_channels?: number;
+    supports_target_format?: boolean;
+    resolved?: boolean;
+    error?: string;
+    resolved_sample_rate?: number | null;
+    resolved_channels?: number | null;
+    unavailable?: boolean;
+  } | null;
+  guard_owner: string | null;
+  guard_held: boolean;
+  wake: {
+    state: string;
+    reason: string;
+    details?: Record<string, unknown>;
+  };
+  voice: {
+    ready: boolean;
+    capabilities: LiveCapability[];
+  };
+  error: string | null;
+}
+
+export interface LiveStatusSpeech {
+  stt: { backend: string; model: string; language: string };
+  tts: {
+    backend: string;
+    configured_voice_id: string;
+    available: boolean;
+    active_backend?: string;
+    default_voice?: string;
+    reason?: string;
+  };
+}
+
+export interface LiveConnector {
+  connector_id: string;
+  display_name: string;
+  auth_type: string;
+  connected: boolean;
+  chunks: number;
+  error?: string;
+}
+
+export interface LiveStatusIntegrations {
+  total: number;
+  connected: number;
+  items: LiveConnector[];
+  error: string | null;
+}
+
+export interface LiveUpcomingJob {
+  id: string;
+  prompt: string;
+  schedule_type: string;
+  schedule_value: string;
+  next_run: string | null;
+  last_run?: string | null;
+  agent: string;
+  kind: string;
+}
+
+export interface LiveStatusJobs {
+  scheduler: {
+    total: number;
+    active: number;
+    paused: number;
+    completed: number;
+    cancelled: number;
+    upcoming: LiveUpcomingJob[];
+    error: string | null;
+  };
+  agents: {
+    total: number;
+    running: number;
+    names: string[];
+    error: string | null;
+  };
+}
+
+export interface LiveStatus {
+  generated_at: number;
+  system: LiveStatusSystem;
+  microphone: LiveStatusMicrophone;
+  speech: LiveStatusSpeech;
+  integrations: LiveStatusIntegrations;
+  jobs: LiveStatusJobs;
+}
+
+export async function fetchLiveStatus(): Promise<LiveStatus> {
+  const res = await apiFetch(`/v1/live-status`);
+  if (!res.ok) throw new Error(`Failed to fetch live status: ${res.status}`);
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
 // Speech
 // ---------------------------------------------------------------------------
 
