@@ -513,18 +513,39 @@ class GmailConnector(BaseConnector):
 
     def auth_url(self) -> str:
         """Return a Google OAuth consent URL for the shared Google scopes."""
+        tokens = load_tokens(self._credentials_path)
+        client_id = ""
+        if tokens:
+            client_id = tokens.get("client_id", "")
+        if not client_id:
+            return "https://console.cloud.google.com/apis/credentials"
         return build_google_auth_url(
-            client_id="",  # placeholder — real client_id from config
+            client_id=client_id,
             scopes=GOOGLE_ALL_SCOPES,
         )
 
     def handle_callback(self, code: str) -> None:
-        """Handle the OAuth callback by persisting the authorization code.
+        """Handle the OAuth callback.
 
-        In a full implementation this would exchange the code for tokens.
-        For now the code is saved directly as the token value.
+        A ``client_id:client_secret`` pair (containing
+        ``.apps.googleusercontent.com``) is persisted as app credentials; the
+        browser consent and code→token exchange are owned by the in-process
+        server flow (``/v1/connectors/gmail/oauth/start`` → ``/oauth/callback``).
+        Any other value is treated as a raw token / auth code and stored as
+        the token, matching the other Google connectors.
         """
-        save_tokens(self._credentials_path, {"token": code})
+        code = code.strip()
+        if ":" in code and ".apps.googleusercontent.com" in code:
+            client_id, client_secret = code.split(":", 1)
+            save_tokens(
+                self._credentials_path,
+                {
+                    "client_id": client_id.strip(),
+                    "client_secret": client_secret.strip(),
+                },
+            )
+        else:
+            save_tokens(self._credentials_path, {"token": code})
 
     def sync(
         self,

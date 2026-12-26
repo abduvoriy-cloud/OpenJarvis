@@ -108,11 +108,45 @@ def test_auth_type_is_oauth(connector) -> None:
 
 
 def test_auth_url_returns_string(connector) -> None:
-    """auth_url() returns a URL pointing to Google's OAuth endpoint."""
+    """Without a stored client_id, auth_url points at the credentials page."""
     url = connector.auth_url()
     assert isinstance(url, str)
+    assert url == "https://console.cloud.google.com/apis/credentials"
+
+
+def test_auth_url_uses_stored_client_id(connector, tmp_path: Path) -> None:
+    from openjarvis.connectors.oauth import save_tokens
+
+    save_tokens(
+        str(tmp_path / "gmail.json"),
+        {
+            "client_id": "test-id.apps.googleusercontent.com",
+            "client_secret": "test-secret",
+        },
+    )
+    url = connector.auth_url()
     assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth")
     assert "gmail.modify" in url
+    assert "test-id.apps.googleusercontent.com" in url
+
+
+def test_handle_callback_client_pair_and_raw_token(connector) -> None:
+    from openjarvis.connectors.oauth import load_tokens
+
+    connector.handle_callback(
+        "test-id.apps.googleusercontent.com:test-secret"
+    )
+    tokens = load_tokens(connector._credentials_path)
+    assert tokens == {
+        "client_id": "test-id.apps.googleusercontent.com",
+        "client_secret": "test-secret",
+    }
+    assert connector.is_connected() is False
+
+    connector.handle_callback("raw-access-token")
+    tokens = load_tokens(connector._credentials_path)
+    assert tokens == {"token": "raw-access-token"}
+    assert connector.is_connected() is True
 
 
 # ---------------------------------------------------------------------------
