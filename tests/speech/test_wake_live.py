@@ -811,3 +811,43 @@ def test_wake_runtime_status_reason_strips_detail(message: str, expected: str) -
     from openjarvis.speech._wake_runtime import _status_reason
 
     assert _status_reason(message) == expected
+
+
+@pytest.mark.parametrize(
+    "runtime_state",
+    ["INITIALIZING", "LISTENING_READY", "MODEL_READY", "LISTENING", "THINKING", "SPEAKING"],
+)
+def test_probe_wake_reports_live_phase_states_as_ready(tmp_path, runtime_state) -> None:
+    """A live listener warming up / listening must not read as STANDBY."""
+    path = tmp_path / "wake-session.json"
+    _write_record(
+        path,
+        {
+            "pid": os.getpid(),
+            "state": "listening",
+            "runtime_state": runtime_state,
+        },
+    )
+
+    status, reason, details = registry.probe_wake(state_path=path)
+
+    assert status == registry.READY
+    assert "wake listener is running" in reason
+    assert details["runtime_state"] == runtime_state
+
+
+def test_probe_wake_keeps_alive_idle_session_as_standby(tmp_path) -> None:
+    path = tmp_path / "wake-session.json"
+    _write_record(
+        path,
+        {
+            "pid": os.getpid(),
+            "state": "listening",
+            "runtime_state": "STANDBY",
+        },
+    )
+
+    status, reason, _ = registry.probe_wake(state_path=path)
+
+    assert status == registry.STANDBY
+    assert "STANDBY" in reason

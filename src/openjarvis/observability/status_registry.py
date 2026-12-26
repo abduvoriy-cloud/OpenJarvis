@@ -664,6 +664,27 @@ def _pid_alive(pid: Any) -> bool:
         return False
 
 
+#: Runtime states of a live (alive, serving voice) wake listener. The
+#: always-ready runtime reports the phase it is in -- warming up, listening,
+#: transcribing, thinking, speaking -- and all of them mean "running", not
+#: "standby" (the legacy READY-only check mislabelled a live listener as
+#: STANDBY while it was actually listening).
+_WAKE_RUNNING_STATES = frozenset(
+    {
+        "READY",
+        "OPERATIONAL",
+        "ACTIVE",
+        "INITIALIZING",
+        "LISTENING_READY",
+        "MODEL_READY",
+        "LISTENING",
+        "TRANSCRIBING",
+        "THINKING",
+        "SPEAKING",
+    }
+)
+
+
 def probe_wake(
     config: Any = None,
     *,
@@ -733,10 +754,10 @@ def probe_wake(
         return STANDBY, "wake listener is not running", details
     if runtime_state in {"ERROR", "FAILED"} or listener_state in {"error", "failed"}:
         return FAILED, "wake listener reported a failure", details
-    if runtime_state in {"READY", "OPERATIONAL", "ACTIVE"} or (
+    if runtime_state in _WAKE_RUNNING_STATES or (
         not runtime_state and listener_state == "listening"
     ):
-        label = listener_state or "active"
+        label = listener_state or runtime_state.lower() or "active"
         return READY, f"wake listener is running ({label})", details
     return (
         STANDBY,

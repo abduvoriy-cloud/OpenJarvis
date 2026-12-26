@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse
 
 logger = logging.getLogger(__name__)
@@ -114,8 +114,17 @@ def _wake_executable() -> list[str]:
     return [sys.executable, "-m", "openjarvis.cli", "wake", "assist"]
 
 
-def _spawn_wake_assist() -> int:
-    """Launch ``jarvis wake assist`` detached and return its PID."""
+def _spawn_wake_assist(model: str | None = None) -> int:
+    """Launch ``jarvis wake assist`` detached and return its PID.
+
+    *model* is the chat model the server is currently serving; passing it
+    keeps voice mode on the same model the HUD uses instead of whatever the
+    config happens to list first.
+    """
+    command = _wake_executable()
+    model_name = str(model or "").strip()
+    if model_name:
+        command = [*command, "--model", model_name]
     log_path = _mode_path().parent / "hud-wake.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -138,7 +147,7 @@ def _spawn_wake_assist() -> int:
             )
         else:
             kwargs["start_new_session"] = True
-        proc = subprocess.Popen(_wake_executable(), **kwargs)
+        proc = subprocess.Popen(command, **kwargs)
     finally:
         log_file.close()
     return int(proc.pid)
@@ -156,7 +165,10 @@ def _live_wake_session() -> Dict[str, Any] | None:
 
 
 @router.post("/v1/hud/wake")
-def control_wake(body: Dict[str, Any] = Body(default_factory=dict)) -> Dict[str, Any]:
+def control_wake(
+    request: Request,
+    body: Dict[str, Any] = Body(default_factory=dict),
+) -> Dict[str, Any]:
     """Start, pause, resume or stop the persistent wake listener."""
     action = str(body.get("action", "")).strip().lower()
     if action not in _WAKE_ACTIONS:
@@ -174,7 +186,8 @@ def control_wake(body: Dict[str, Any] = Body(default_factory=dict)) -> Dict[str,
                 "pid": live.get("pid"),
             }
         try:
-            pid = _spawn_wake_assist()
+            server_model = str(getattr(request.app.state, "model", "") or "").strip()
+            pid = _spawn_wake_assist(model=server_model or None)
         except Exception as exc:  # noqa: BLE001 - report launch failure cleanly
             logger.warning("Could not start wake assistant: %s", exc)
             raise HTTPException(

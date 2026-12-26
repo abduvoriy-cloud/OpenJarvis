@@ -2689,18 +2689,45 @@ def build_assistant_loop(
     return loop
 
 
+def _is_embed_only_model(model_name: str) -> bool:
+    """Return whether *model_name* is an embedding model, not a chat model."""
+    try:
+        from openjarvis.server.model_capabilities import is_embed_only_model
+
+        return is_embed_only_model(model_name)
+    except Exception:  # noqa: BLE001 - fall back to the conservative check
+        leaf = (model_name or "").strip().lower().rsplit("/", 1)[-1].split(":", 1)[0]
+        return "embed" in leaf or "minilm" in leaf
+
+
 def _select_model(cfg: Any, engine: Any, engine_name: str) -> str:
-    """Pick the model to use, preferring an explicitly configured one."""
-    default_model = getattr(cfg, "default_model", "") or ""
-    if default_model:
-        return default_model
+    """Pick the chat model to use, preferring an explicitly configured one.
+
+    The real ``JarvisConfig`` nests the configured model under
+    ``[intelligence] default_model``; some callers/tests pass a simple object
+    with a top-level ``default_model``. Both are honoured. Embedding models
+    (``nomic-embed-text`` etc.) must never be chosen: Ollama answers chat
+    requests to them with HTTP 400 and every voice turn fails.
+    """
+    configured: list[str] = []
+    for candidate in (
+        getattr(cfg, "default_model", "") or "",
+        getattr(getattr(cfg, "intelligence", None), "default_model", "") or "",
+    ):
+        text = str(candidate).strip()
+        if text and text not in configured:
+            configured.append(text)
+    for candidate in configured:
+        if not _is_embed_only_model(candidate):
+            return candidate
     try:
         models = engine.list_models()
     except Exception:  # noqa: BLE001 - enumeration is best-effort
         models = []
-    if models:
-        first = models[0]
-        return str(getattr(first, "name", first))
+    for first in models:
+        name = str(getattr(first, "name", first))
+        if name and not _is_embed_only_model(name):
+            return name
     return "qwen3.5:2b"
 
 

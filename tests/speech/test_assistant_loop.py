@@ -1412,3 +1412,73 @@ def test_reminder_failure_log_omits_the_exception_message(monkeypatch, caplog):
     assert "reminder fast path failed: RuntimeError" in caplog.text
     assert "stretch" not in caplog.text
     assert "secret detail" not in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Voice model selection: never fall back to an embedding model
+# ---------------------------------------------------------------------------
+
+def test_select_model_uses_intelligence_config_default() -> None:
+    from openjarvis.speech._assistant_loop import _select_model
+
+    cfg = SimpleNamespace(
+        default_model=None,
+        intelligence=SimpleNamespace(default_model="qwen3.5:4b"),
+    )
+
+    class Engine:
+        def list_models(self):
+            return ["nomic-embed-text:latest", "qwen3.5:2b"]
+
+    assert _select_model(cfg, Engine(), "ollama") == "qwen3.5:4b"
+
+
+def test_select_model_keeps_top_level_default_for_simple_configs() -> None:
+    from openjarvis.speech._assistant_loop import _select_model
+
+    cfg = SimpleNamespace(default_model="fake-model")
+
+    class Engine:
+        def list_models(self):
+            return ["nomic-embed-text:latest"]
+
+    assert _select_model(cfg, Engine(), "ollama") == "fake-model"
+
+
+def test_select_model_skips_embedding_models_in_list() -> None:
+    from openjarvis.speech._assistant_loop import _select_model
+
+    cfg = SimpleNamespace(default_model="", intelligence=SimpleNamespace(default_model=""))
+
+    class Engine:
+        def list_models(self):
+            return ["nomic-embed-text:latest", "all-minilm:latest", "qwen3.5:2b"]
+
+    assert _select_model(cfg, Engine(), "ollama") == "qwen3.5:2b"
+
+
+def test_select_model_never_returns_configured_embedding_model() -> None:
+    from openjarvis.speech._assistant_loop import _select_model
+
+    cfg = SimpleNamespace(
+        default_model="nomic-embed-text:latest",
+        intelligence=SimpleNamespace(default_model="mxbai-embed-large"),
+    )
+
+    class Engine:
+        def list_models(self):
+            return ["nomic-embed-text:latest", "qwen3.5:4b"]
+
+    assert _select_model(cfg, Engine(), "ollama") == "qwen3.5:4b"
+
+
+def test_select_model_falls_back_when_only_embedders_installed() -> None:
+    from openjarvis.speech._assistant_loop import _select_model
+
+    cfg = SimpleNamespace(default_model="", intelligence=SimpleNamespace(default_model=""))
+
+    class Engine:
+        def list_models(self):
+            return ["nomic-embed-text:latest"]
+
+    assert _select_model(cfg, Engine(), "ollama") == "qwen3.5:2b"

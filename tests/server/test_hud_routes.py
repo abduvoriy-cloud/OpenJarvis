@@ -171,8 +171,8 @@ def test_hud_wake_start_spawns_listener_when_idle(monkeypatch) -> None:
     monkeypatch.setattr(hud_routes, "_live_wake_session", lambda: None)
     spawned = []
 
-    def fake_spawn() -> int:
-        spawned.append(True)
+    def fake_spawn(model=None) -> int:
+        spawned.append(model)
         return 4242
 
     monkeypatch.setattr(hud_routes, "_spawn_wake_assist", fake_spawn)
@@ -181,7 +181,28 @@ def test_hud_wake_start_spawns_listener_when_idle(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"action": "start", "status": "started", "pid": 4242}
-    assert spawned == [True]
+    assert spawned == [None]
+
+
+def test_hud_wake_start_uses_server_model(monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    app = FastAPI()
+    app.include_router(hud_router)
+    app.state.model = "qwen3.5:2b"
+    monkeypatch.setattr(hud_routes, "_live_wake_session", lambda: None)
+    spawned = []
+
+    def fake_spawn(model=None) -> int:
+        spawned.append(model)
+        return 4242
+
+    monkeypatch.setattr(hud_routes, "_spawn_wake_assist", fake_spawn)
+
+    response = TestClient(app).post("/v1/hud/wake", json={"action": "start"})
+
+    assert response.status_code == 200
+    assert spawned == ["qwen3.5:2b"]
 
 
 def test_hud_wake_start_is_noop_when_already_running(monkeypatch) -> None:
@@ -259,3 +280,24 @@ def test_spawn_wake_assist_disables_duplicate_hud_window(
     assert hud_routes._spawn_wake_assist() == 5151
     assert captured["command"][-2:] == ["wake", "assist"]
     assert captured["kwargs"]["env"]["OPENJARVIS_HUD_ON_WAKE"] == "0"
+
+
+def test_spawn_wake_assist_passes_model_flag(tmp_path, monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    monkeypatch.setattr(
+        hud_routes, "_mode_path", lambda: tmp_path / "run" / "hud-mode.json"
+    )
+    captured = {}
+
+    class FakeProc:
+        pid = 5252
+
+    def fake_popen(command, **kwargs):
+        captured["command"] = command
+        return FakeProc()
+
+    monkeypatch.setattr(hud_routes.subprocess, "Popen", fake_popen)
+
+    assert hud_routes._spawn_wake_assist(model="qwen3.5:2b") == 5252
+    assert captured["command"][-4:] == ["wake", "assist", "--model", "qwen3.5:2b"]
