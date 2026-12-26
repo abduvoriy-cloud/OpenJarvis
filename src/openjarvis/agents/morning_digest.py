@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, List, Optional
 
 from openjarvis.agents._stubs import AgentContext, AgentResult, ToolUsingAgent
+from openjarvis.agents.digest_evaluator import DigestEvaluator, fallback_briefing
 from openjarvis.agents.digest_store import DigestArtifact, DigestStore
 from openjarvis.core.paths import get_config_dir
 from openjarvis.core.registry import AgentRegistry
@@ -125,6 +126,13 @@ class MorningDigestAgent(ToolUsingAgent):
         self._honorific = kwargs.pop("honorific", "sir")
         self._language = kwargs.pop("language", "")
         super().__init__(*args, **kwargs)
+        # Digests must stay close to collected facts; small local models drift
+        # into invention at higher sampling temperatures.
+        try:
+            if float(self._temperature) > 0.3:
+                self._temperature = 0.3
+        except (TypeError, ValueError):
+            pass
 
     def _build_system_prompt(self) -> str:
         """Assemble the system prompt from persona + briefing structure."""
@@ -224,12 +232,16 @@ class MorningDigestAgent(ToolUsingAgent):
             if str(section).strip()
         }
         agenda_block = ""
+        agenda_text = ""
         if "agenda" in normalized_sections:
-            agenda_block = (
-                "<agenda>\n"
-                f"{_collect_agenda(self._timezone)}\n"
-                "</agenda>\n\n"
-            )
+            agenda_text = _collect_agenda(self._timezone)
+            agenda_block = f"<agenda>\n{agenda_text}\n</agenda>\n\n"
+        evidence_text = "\n".join(
+            part for part in (collected_data, agenda_text) if part
+        )
+        # Only connector data is checked for grounding; agenda items come from
+        # the scheduler store (already local, often translated by the model).
+        has_evidence = bool(collected_data.strip())
         messages = [
             Message(role=Role.SYSTEM, content=system_prompt),
             Message(
@@ -249,33 +261,46 @@ class MorningDigestAgent(ToolUsingAgent):
         result = self._generate(messages)
         narrative = self._strip_think_tags(result.get("content", ""))
 
-        # Step 2b: Self-evaluate and optionally regenerate
-        quality_score = 0.0
-        evaluator_feedback = ""
-        try:
-            from openjarvis.agents.digest_evaluator import DigestEvaluator
-
-            evaluator = DigestEvaluator(self._engine, self._model)
+        # Step 2b: Evaluate grounding and optionally regenerate
+        evaluator = DigestEvaluator(self._engine, self._model)
+        if has_evidence:
             quality_score, evaluator_feedback = evaluator.evaluate(
-                collected_data, narrative
+                evidence_text, narrative
             )
 
             if quality_score < 7.0 and evaluator_feedback:
-                # Regenerate with feedback
+                # Regenerate once with the evaluator's feedback
                 messages.append(
                     Message(
                         role=Role.USER,
                         content=(
                             f"Your briefing scored {quality_score:.1f}/10. "
                             f"Feedback: {evaluator_feedback}\n"
-                            f"Please revise the briefing addressing this feedback."
+                            "Please revise the briefing addressing this feedback."
                         ),
                     )
                 )
                 result = self._generate(messages)
                 narrative = self._strip_think_tags(result.get("content", ""))
-        except Exception:  # noqa: BLE001
-            pass  # Evaluator failure shouldn't block digest delivery
+                quality_score, evaluator_feedback = evaluator.evaluate(
+                    evidence_text, narrative
+                )
+        else:
+            # Nothing was collected; the legacy behavior of keeping any
+            # content the model produced still applies.
+            quality_score, evaluator_feedback = 10.0, ""
+
+        # If the model still cannot stay grounded, deliver facts directly.
+        if has_evidence and quality_score < 4.0:
+            narrative = fallback_briefing(
+                collected_data,
+                honorific=self._honorific,
+                language=self._language,
+                agenda_text=agenda_text,
+            )
+            evaluator_feedback = evaluator_feedback or (
+                "Model output failed the grounding check; used factual fallback."
+            )
 
         # Step 3: Generate audio via TTS
         # Strip any markdown that slipped through (##, *, -, etc.)
