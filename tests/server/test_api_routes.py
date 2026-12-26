@@ -541,3 +541,45 @@ class TestTraceRoutes:
         assert steps[0]["output"] == {"content": "hi", "tool_calls": []}
         assert steps[1]["duration_ms"] == 0
         assert steps[1]["data"] == {}
+
+
+class TestFeedbackAndOptimizeRoutes:
+    def test_feedback_stats_empty(self):
+        client = TestClient(_make_app())
+        resp = client.get("/v1/feedback/stats")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 0
+        assert data["mean_score"] == 0.0
+
+    def test_feedback_stats_computes_from_traces(self, tmp_path, monkeypatch):
+        import openjarvis.core.config as config_mod
+        from openjarvis.core.types import Trace
+        from openjarvis.traces.store import TraceStore
+
+        db_path = tmp_path / "traces.db"
+        store = TraceStore(db_path)
+        store.save(Trace(query="q1", feedback=4.0))
+        store.save(Trace(query="q2", feedback=2.0))
+        store.save(Trace(query="q3"))
+        store.close()
+
+        # The route resolves DEFAULT_CONFIG_DIR from the config module.
+        monkeypatch.setattr(config_mod, "DEFAULT_CONFIG_DIR", tmp_path)
+        client = TestClient(_make_app())
+        resp = client.get("/v1/feedback/stats")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 2
+        assert data["mean_score"] == 3.0
+
+    def test_start_optimize_run_is_honest_not_implemented(self):
+        client = TestClient(_make_app())
+        resp = client.post(
+            "/v1/optimize/runs",
+            json={"benchmark": "swe-bench", "max_trials": 5},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "not_implemented"
+        assert "run_id" not in data

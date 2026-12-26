@@ -1351,8 +1351,29 @@ async def submit_feedback(req: FeedbackScoreRequest, request: Request):
 
 @feedback_router.get("/stats")
 async def feedback_stats(request: Request):
-    """Get feedback statistics."""
-    return {"total": 0, "mean_score": 0.0}
+    """Get feedback statistics from the trace store."""
+    try:
+        from openjarvis.core.config import DEFAULT_CONFIG_DIR
+        from openjarvis.traces.store import TraceStore
+
+        db_path = DEFAULT_CONFIG_DIR / "traces.db"
+        if not db_path.exists():
+            return {"total": 0, "mean_score": 0.0}
+
+        store = TraceStore(db_path)
+        try:
+            # list_traces defaults to the newest 100; feedback scores are
+            # sparse, so scan a larger window for an honest aggregate.
+            traces = store.list_traces(limit=10000)
+        finally:
+            store.close()
+        scores = [t.feedback for t in traces if t.feedback is not None]
+        total = len(scores)
+        mean_score = (sum(scores) / total) if total else 0.0
+        return {"total": total, "mean_score": round(mean_score, 4)}
+    except Exception as exc:
+        logger.warning("Failed to compute feedback stats: %s", exc)
+        return {"total": 0, "mean_score": 0.0}
 
 
 # ---- Optimize routes ----
@@ -1412,8 +1433,14 @@ async def get_optimize_run(run_id: str, request: Request):
 
 @optimize_router.post("/runs")
 async def start_optimize_run(req: OptimizeRunRequest, request: Request):
-    """Start a new optimization run."""
-    return {"status": "started", "run_id": "placeholder"}
+    """Start a new optimization run (not wired to a runner yet)."""
+    return {
+        "status": "not_implemented",
+        "detail": (
+            "Optimization runs are not started by the server yet; use the CLI. "
+            f"benchmark: {req.benchmark}"
+        ),
+    }
 
 
 def include_all_routes(app) -> None:
