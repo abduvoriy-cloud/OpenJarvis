@@ -131,6 +131,15 @@
     width: 6px; height: 6px; border-radius: 50%; background: var(--cyan);
     box-shadow: 0 0 10px var(--glow); animation: pulse 2.2s ease-in-out infinite;
   }
+  button.state-chip {
+    cursor: pointer; font-family: var(--mono); letter-spacing: 0.3em;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, color 0.2s;
+  }
+  button.state-chip:hover {
+    border-color: var(--cyan); background: rgba(12, 52, 74, 0.8);
+    color: var(--ice); box-shadow: 0 0 18px rgba(111, 231, 255, 0.3);
+  }
+  .chip-row { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
   @keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
 
   /* ---------- bottom console ---------- */
@@ -257,7 +266,12 @@
   <main class="center">
     <div class="status" id="statusText">SYSTEM ONLINE</div>
     <div class="substatus" id="subStatus">all systems nominal</div>
-    <div class="state-chip"><i></i><span id="stateLabel">STANDBY</span></div>
+    <div class="chip-row">
+      <div class="state-chip"><i></i><span id="stateLabel">STANDBY</span></div>
+      <button type="button" class="state-chip" id="fullBtn" title="Open full-system control HUD">
+        <span>RUN FULL SYSTEM</span>
+      </button>
+    </div>
   </main>
 
   <div class="bottom-stack">
@@ -274,7 +288,7 @@
         <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 8 6 8-16-8z"/></svg>
       </button>
     </form>
-    <div class="hint">SAY <b>“JARVIS”</b> OR TYPE A COMMAND</div>
+    <div class="hint">SAY <b>“JARVIS”</b> · <b>“RUN FULL SYSTEM”</b> · OR TYPE A COMMAND</div>
   </div>
 
   <footer class="foot">
@@ -343,6 +357,32 @@
   const $ = (id) => document.getElementById(id);
   const transcriptEl = $("transcript");
   const inputEl = $("commandInput");
+  const FULL_SYSTEM_RE = /\b(?:run|start|launch|open|show|activate|enter)\s+(?:the\s+)?(?:full\s+system|full\s+hud|full\s+interface|system\s+control)\b|\bfull\s+system\b|\btizimni\s+to[‘’'`ʻ]?liq\b|\bto[‘’'`ʻ]?liq\s+tizim\b/i;
+  let switchingToFull = false;
+
+  async function openFullSystem() {
+    if (switchingToFull) return;
+    switchingToFull = true;
+    chirp();
+    setMode("thinking", "FULL SYSTEM", "switching to control deck");
+    pushLine("jarvis", "Full system online. Opening control deck…");
+    try {
+      await api("/v1/hud/mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "full" }),
+      });
+    } catch (_) { /* navigation still works without the mode file */ }
+    setTimeout(() => { location.href = "/hud/full"; }, 300);
+  }
+
+  async function pollHudMode() {
+    if (switchingToFull) return;
+    try {
+      const res = await api("/v1/hud/mode");
+      if (res && res.mode === "full" && !switchingToFull) openFullSystem();
+    } catch (_) { /* server unreachable: stay on the wake HUD */ }
+  }
 
   function setMode(mode, label, sub) {
     S.mode = mode;
@@ -480,6 +520,11 @@
   async function sendCommand(raw) {
     const text = (raw || "").trim();
     if (!text || S.busy) return;
+    if (FULL_SYSTEM_RE.test(text)) {
+      pushLine("user", text);
+      openFullSystem();
+      return;
+    }
     S.busy = true;
     pushLine("user", text);
     const pending = pushLine("jarvis", "thinking…", "thinking");
@@ -559,6 +604,11 @@
       if (!last.isFinal) return;
       const text = last[0].transcript.trim();
       if (!text) return;
+      if (FULL_SYSTEM_RE.test(text)) {
+        pushLine("user", text);
+        openFullSystem();
+        return;
+      }
       const wakeMatch = text.match(/\b(?:hey\s+)?jarvis\b/i);
       if (wakeMatch) {
         const rest = text.slice(wakeMatch.index + wakeMatch[0].length).trim();
@@ -612,6 +662,8 @@
     $("speakBtn").classList.toggle("active", S.speakReplies);
     if (!S.speakReplies && "speechSynthesis" in window) window.speechSynthesis.cancel();
   });
+
+  $("fullBtn").addEventListener("click", () => openFullSystem());
 
   $("commandForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -857,8 +909,10 @@
   // -------------------------------------------------------------------- boot
   refreshInfo();
   refreshStatus();
+  pollHudMode();
   setInterval(refreshInfo, 30000);
   setInterval(refreshStatus, 4000);
+  setInterval(pollHudMode, 1200);
 
   if (params.get("wake") === "1") {
     setTimeout(() => wakeUp("listening"), 500);

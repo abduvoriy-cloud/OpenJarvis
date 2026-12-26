@@ -8,11 +8,13 @@ the moment the user says "Jarvis".
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
 import subprocess
 import threading
+import urllib.request
 import webbrowser
 from typing import Optional
 
@@ -39,8 +41,7 @@ _wake_launched = False
 _wake_thread: Optional[threading.Thread] = None
 
 
-def hud_url(*, wake: bool = False) -> str:
-    """Return the HUD URL derived from the configured server bind address."""
+def _server_base() -> str:
     host, port = "127.0.0.1", 8000
     try:
         from openjarvis.core.config import load_config
@@ -54,10 +55,33 @@ def hud_url(*, wake: bool = False) -> str:
             port = configured_port
     except Exception:  # noqa: BLE001 - fall back to the default local server
         pass
-    url = f"http://{host}:{port}/hud"
+    return f"http://{host}:{port}"
+
+
+def hud_url(*, wake: bool = False, view: Optional[str] = None) -> str:
+    """Return the HUD URL derived from the configured server bind address."""
+    url = _server_base() + "/hud"
+    if str(view or "").strip().lower() == "full":
+        url += "/full"
     if wake:
         url += "?wake=1"
     return url
+
+
+def notify_hud_mode(mode: str, *, timeout: float = 1.5) -> bool:
+    """Tell a running server/HUD to switch between ``wake`` and ``full``."""
+    try:
+        body = json.dumps({"mode": str(mode).strip().lower()}).encode("utf-8")
+        request = urllib.request.Request(
+            _server_base() + "/v1/hud/mode",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return 200 <= int(response.status) < 300
+    except Exception:  # noqa: BLE001 - server may not be running yet
+        return False
 
 
 def _app_browser_command(url: str) -> Optional[list[str]]:
@@ -142,14 +166,22 @@ def _reset_wake_launch_guard() -> None:
 @click.command("hud")
 @click.option("--url", "url_override", default=None, help="HUD URL to open.")
 @click.option(
+    "--full",
+    is_flag=True,
+    default=False,
+    help="Open the full-system control HUD directly.",
+)
+@click.option(
     "--no-open",
     is_flag=True,
     default=False,
     help="Print the HUD URL without opening a browser window.",
 )
-def hud(url_override: Optional[str], no_open: bool) -> None:
+def hud(url_override: Optional[str], full: bool, no_open: bool) -> None:
     """Open the full-screen JARVIS HUD served by the local API server."""
-    target = url_override or hud_url()
+    if full and not url_override:
+        notify_hud_mode("full")
+    target = url_override or hud_url(view="full" if full else None)
     if no_open:
         click.echo(target)
         return

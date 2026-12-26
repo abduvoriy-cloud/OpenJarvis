@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>J.A.R.V.I.S. OS — Full System Control</title>
+<style>
+  :root {
+    --bg: #02060c;
+    --cyan: #6fe7ff;
+    --ice: #dcfaff;
+    --blue: #2f9cff;
+    --deep: #052a3f;
+    --line: rgba(111, 231, 255, 0.32);
+    --line-soft: rgba(111, 231, 255, 0.13);
+    --glow: rgba(111, 231, 255, 0.6);
+    --mono: "Consolas", "Cascadia Mono", "SFMono-Regular", "Menlo", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ice);
+    font-family: var(--mono); letter-spacing: 0.05em;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      linear-gradient(rgba(111, 231, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 44px,
+      linear-gradient(90deg, rgba(111, 231, 255, 0.035) 1px, transparent 1px) 0 0 / 44px 100%,
+      radial-gradient(circle at 50% 48%, #04121d 0%, #02060c 62%, #010307 100%);
+  }
+  .scanlines {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0.22;
+    background: repeating-linear-gradient(to bottom, rgba(111, 231, 255, 0.07) 0 1px, transparent 1px 4px);
+    mix-blend-mode: screen;
+  }
+  .frame {
+    position: fixed; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; gap: 8px;
+    padding: clamp(8px, 1.1vw, 16px);
+  }
+
+  /* ---------------- top bar ---------------- */
+  .topbar {
+    display: flex; align-items: center; gap: 14px;
+    padding: 4px 6px 8px; border-bottom: 1px solid var(--line-soft);
+    position: relative; flex: none;
+  }
+  .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, var(--cyan), transparent 26%, transparent 74%, var(--cyan));
+    opacity: 0.5;
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .brand b {
+    font-size: clamp(13px, 1.35vw, 18px); font-weight: 600; letter-spacing: 0.4em;
+    color: var(--ice); text-shadow: 0 0 18px var(--glow); white-space: nowrap;
+  }
+  .brand span { font-size: 9px; color: rgba(160, 230, 255, 0.55); letter-spacing: 0.28em; }
+  .top-mid {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px;
+    min-width: 0;
+  }
+  .top-mid .line { height: 1px; flex: 1; max-width: 180px; background: linear-gradient(90deg, transparent, var(--line), transparent); }
+  .segments { display: flex; gap: 3px; align-items: flex-end; height: 16px; }
+  .segments i {
+    display: block; width: 4px; height: 5px; background: var(--line-soft);
+    transform: skewX(-18deg); transition: background 0.25s, height 0.25s, box-shadow 0.25s;
+  }
+  .segments i.on { background: var(--cyan); box-shadow: 0 0 8px var(--glow); }
+  .top-state { font-size: 9px; letter-spacing: 0.3em; color: rgba(200, 245, 255, 0.75); white-space: nowrap; }
+  .top-right { display: flex; align-items: center; gap: 12px; }
+  .clock-wrap { text-align: right; }
+  .clock { font-size: clamp(14px, 1.5vw, 20px); color: var(--ice); text-shadow: 0 0 16px var(--glow); }
+  .date { font-size: 9px; color: rgba(160, 230, 255, 0.55); letter-spacing: 0.2em; }
+  .conn { font-size: 8px; letter-spacing: 0.14em; color: rgba(160, 230, 255, 0.55); display: flex; align-items: center; gap: 5px; }
+
+  /* ---------------- grid ---------------- */
+  .grid {
+    flex: 1; min-height: 0;
+    display: grid; gap: 10px;
+    grid-template-columns: minmax(252px, 332px) minmax(0, 1fr) minmax(226px, 296px);
+  }
+  .col {
+    min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    padding-right: 2px; scrollbar-width: thin;
+    scrollbar-color: rgba(111, 231, 255, 0.25) transparent;
+  }
+  .col::-webkit-scrollbar, .list::-webkit-scrollbar, .chat-log::-webkit-scrollbar { width: 4px; height: 4px; }
+  .col::-webkit-scrollbar-thumb, .list::-webkit-scrollbar-thumb, .chat-log::-webkit-scrollbar-thumb {
+    background: rgba(111, 231, 255, 0.28);
+  }
+
+  /* ---------------- panels ---------------- */
+  .panel {
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(4, 22, 34, 0.82), rgba(2, 12, 20, 0.86));
+    backdrop-filter: blur(7px);
+    position: relative; flex: none;
+    clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 13px 100%, 0 calc(100% - 13px));
+    box-shadow: 0 0 26px rgba(47, 156, 255, 0.07) inset;
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 10px; border-bottom: 1px solid var(--line-soft);
+    background: rgba(111, 231, 255, 0.06);
+    font-size: 9.5px; letter-spacing: 0.24em; color: var(--ice);
+  }
+  .panel-head .tag { color: var(--cyan); font-size: 8px; letter-spacing: 0.14em; opacity: 0.85; white-space: nowrap; }
+  .panel-head .tag.bad { color: #ffb4b4; }
+  .panel-body { padding: 7px 9px 8px; display: flex; flex-direction: column; gap: 5px; }
+
+  /* ---------------- controls ---------------- */
+  .btn {
+    font-family: var(--mono); font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ice); background: rgba(8, 40, 58, 0.65);
+    border: 1px solid var(--line); padding: 5px 8px; border-radius: 1px;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s, color 0.18s, opacity 0.18s;
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--cyan); background: rgba(16, 66, 92, 0.88);
+    box-shadow: 0 0 14px rgba(111, 231, 255, 0.22);
+  }
+  .btn:active:not(:disabled) { background: rgba(26, 96, 128, 0.95); }
+  .btn:disabled { opacity: 0.4; cursor: wait; }
+  .btn.primary {
+    background: rgba(20, 84, 116, 0.82); border-color: var(--cyan);
+    box-shadow: inset 0 0 14px rgba(111, 231, 255, 0.12);
+  }
+  .btn.danger { border-color: rgba(255, 130, 130, 0.45); color: #ffd2d2; }
+  .btn.danger:hover:not(:disabled) { border-color: #ff9c9c; box-shadow: 0 0 14px rgba(255, 120, 120, 0.25); }
+  .btn.active { background: rgba(24, 96, 128, 0.95); border-color: var(--ice); color: var(--ice); box-shadow: 0 0 16px var(--glow); }
+  .btn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .btn-row { display: flex; gap: 5px; align-items: center; }
+  .btn.grow { flex: 1; min-width: 0; }
+
+  .input {
+    width: 100%; font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em;
+    color: var(--ice); background: rgba(2, 14, 22, 0.78);
+    border: 1px solid var(--line-soft); padding: 6px 8px; outline: none; border-radius: 1px;
+  }
+  .input:focus { border-color: var(--cyan); box-shadow: 0 0 12px rgba(111, 231, 255, 0.14); }
+  .input::placeholder { color: rgba(140, 210, 235, 0.4); }
+  select.input { cursor: pointer; }
+  select.input option { background: #04121d; color: var(--ice); }
+  input[type="checkbox"] { accent-color: var(--cyan); }
+
+  .row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .row > .input { flex: 1; min-width: 0; }
+  .row.between { justify-content: space-between; }
+  .kv {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 9px; letter-spacing: 0.1em; color: rgba(160, 230, 250, 0.65); min-width: 0;
+  }
+  .kv b { color: var(--ice); font-weight: 500; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; }
+  .kv .left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .muted { color: rgba(150, 220, 245, 0.5); font-size: 8.5px; letter-spacing: 0.07em; line-height: 1.45; word-break: break-word; }
+
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--glow); flex: none; }
+  .dot.off { background: #4b6470; box-shadow: none; }
+  .dot.warn { background: #9be1ff; animation: pulse 1.6s ease-in-out infinite; }
+  .dot.bad { background: #ff9c9c; box-shadow: 0 0 8px rgba(255, 120, 120, 0.5); }
+  @keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+
+  .meter { height: 4px; background: rgba(111, 231, 255, 0.09); border: 1px solid rgba(111, 231, 255, 0.12); overflow: hidden; }
+  .meter > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--blue), var(--cyan), var(--ice)); box-shadow: 0 0 10px var(--glow); transition: width 0.45s ease; }
+
+  .list {
+    display: flex; flex-direction: column; gap: 4px;
+    max-height: 138px; overflow-y: auto; padding-right: 2px;
+    scrollbar-width: thin; scrollbar-color: rgba(111, 231, 255, 0.25) transparent;
+  }
+  .list.tall { max-height: 176px; }
+  .list:empty { display: none; }
+  .list-item {
+    border: 1px solid var(--line-soft); background: rgba(2, 14, 22, 0.55);
+    padding: 5px 7px; font-size: 9px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .list-item .title { color: var(--ice); line-height: 1.35; word-break: break-word; }
+  .conn-row {
+    display: flex; align-items: center; gap: 6px; font-size: 8.5px;
+    padding: 3px 1px; border-bottom: 1px dashed rgba(111, 231, 255, 0.08);
+  }
+  .conn-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(220, 250, 255, 0.82); }
+  .conn-row .btn { padding: 3px 6px; font-size: 7.5px; letter-spacing: 0.1em; }
+
+  .chat-log { display: flex; flex-direction: column; gap: 4px; max-height: 96px; overflow-y: auto; font-size: 9.5px; line-height: 1.48; padding-right: 2px; }
+  .chat-line { white-space: pre-wrap; word-break: break-word; }
+  .chat-line.user { color: rgba(220, 250, 255, 0.7); }
+  .chat-line.user::before { content: "> "; color: var(--cyan); }
+  .chat-line.jarvis { color: var(--ice); text-shadow: 0 0 10px rgba(111, 231, 255, 0.18); }
+  .chat-line.jarvis::before { content: "◈ "; color: var(--cyan); }
+  .chat-line.error { color: #ffd2d2; }
+  .chat-line.sys { color: rgba(150, 220, 245, 0.5); font-style: italic; }
+
+  /* ---------------- center stage ---------------- */
+  .stage {
+    position: relative; min-height: 0; overflow: hidden;
+    border: 1px solid var(--line-soft);
+    background: radial-gradient(circle at 50% 47%, rgba(6, 40, 60, 0.55) 0%, rgba(2, 10, 18, 0.25) 46%, rgba(1, 5, 10, 0.1) 100%);
+  }
+  .stage::before, .stage::after {
+    content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none; opacity: 0.8;
+  }
+  .stage::before { top: 6px; left: 6px; border-top: 1px solid var(--cyan); border-left: 1px solid var(--cyan); }
+  .stage::after { bottom: 6px; right: 6px; border-bottom: 1px solid var(--cyan); border-right: 1px solid var(--cyan); }
+  #core { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .stage-tag {
+    position: absolute; top: 12px; left: 16px; font-size: 8.5px; letter-spacing: 0.22em;
+    color: rgba(160, 230, 250, 0.55); pointer-events: none;
+  }
+  .stage-tag b { color: var(--cyan); font-weight: 500; }
+  .stage-right {
+    position: absolute; top: 12px; right: 16px; text-align: right; font-size: 8.5px;
+    letter-spacing: 0.2em; color: rgba(160, 230, 250, 0.55); pointer-events: none;
+  }
+  .stage-right b { color: var(--ice); font-weight: 500; }
+  .stage-status {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    width: min(560px, 94%); text-align: center; pointer-events: none;
+  }
+  .status-plate {
+    display: inline-block; padding: 7px 22px; border: 1px solid var(--line);
+    background: rgba(1, 8, 15, 0.72); backdrop-filter: blur(4px);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    font-size: clamp(10px, 1vw, 13px); letter-spacing: 0.4em; color: var(--ice);
+    text-shadow: 0 0 18px var(--glow); transition: border-color 0.25s, color 0.25s;
+  }
+  body[data-state="busy"] .status-plate { border-color: var(--ice); }
+  .stage-sub { margin-top: 6px; font-size: 8.5px; letter-spacing: 0.24em; color: rgba(200, 240, 255, 0.68); text-shadow: 0 0 10px rgba(0, 0, 0, 0.9); min-height: 12px; }
+
+  /* ---------------- footer ---------------- */
+  .foot {
+    display: flex; align-items: center; gap: 12px; flex: none;
+    padding-top: 6px; border-top: 1px solid var(--line-soft);
+    font-size: 8.5px; letter-spacing: 0.12em; color: rgba(150, 220, 245, 0.55);
+  }
+  #toast { flex: 1; color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #toast.err { color: #ffd2d2; }
+  .foot .hint b { color: rgba(190, 240, 255, 0.8); font-weight: 500; }
+  .foot .link b { color: var(--ice); font-weight: 500; }
+
+  @media (max-width: 980px) {
+    html, body { overflow: auto; height: auto; min-height: 100%; }
+    .frame { position: relative; min-height: 100vh; }
+    .grid { display: flex; flex-direction: column; }
+    .col { overflow: visible; }
+    .stage { order: 0; min-height: 340px; height: 52vh; }
+    .left { order: 1; }
+    .right { order: 2; }
+    .top-mid { display: none; }
+  }
+  @media (max-width: 560px) {
+    .topbar { flex-wrap: wrap; }
+    .brand b { letter-spacing: 0.24em; }
+    .foot .hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dot.warn { animation: none; }
+  }
+</style>
+</head>
+<body data-state="idle">
+<div class="scanlines"></div>
+<div class="frame">
+  <header class="topbar">
+    <div class="brand">
+      <b>J.A.R.V.I.S. OS</b>
+      <span>OPENJARVIS · FULL SYSTEM CONTROL</span>
+    </div>
+    <div class="top-mid" aria-hidden="true">
+      <div class="line"></div>
+      <div class="segments" id="segments"></div>
+      <div class="top-state" id="topState">SYSTEM ONLINE</div>
+      <div class="line"></div>
+    </div>
+    <div class="top-right">
+      <div class="clock-wrap">
+        <div class="clock" id="clock">--:--:--</div>
+        <div class="date" id="date">—</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+        <span class="conn"><i class="dot off" id="connDot"></i><span id="connText">CONNECTING</span></span>
+        <button type="button" class="btn" id="btnBackWake">WAKE HUD</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- ============ LEFT: all control panels ============ -->
+    <aside class="col left">
+      <section class="panel">
+        <div class="panel-head"><span>SYSTEM CONTROL</span><span class="tag" id="panelSysTag">ONLINE</span></div>
+        <div class="panel-body">
+          <div class="row between">
+            <span class="kv"><span class="left"><i class="dot off" id="wakeDot"></i>WAKE <b id="wakeState">—</b></span></span>
+            <span class="muted" id="wakePi">PID —</span>
+          </div>
+          <div class="muted" id="wakeReason">checking wake listener…</div>
+          <div class="btn-grid">
+            <button type="button" class="btn primary" id="btnWakeStart">START WAKE</button>
+            <button type="button" class="btn" id="btnWakePause">PAUSE</button>
+            <button type="button" class="btn" id="btnWakeResume">RESUME</button>
+            <button type="button" class="btn danger" id="btnWakeStop">STOP</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn grow" id="btnRefresh">REFRESH ALL</button>
+            <button type="button" class="btn grow" id="btnWakeHud">WAKE VIEW</button>
+          </div>
+          <div class="muted">START launches the voice listener; PAUSE / RESUME / STOP control the live session.</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>COMMAND CONSOLE</span><span class="tag" id="chatTag">READY</span></div>
+        <div class="panel-body">
+          <div class="row">
+            <select class="input" id="modelSelect" title="Model used by the HUD console"></select>
+          </div>
+          <form class="row" id="cmdForm" autocomplete="off">
+            <input class="input" id="cmdInput" placeholder="Ask JARVIS anything…" aria-label="Command" />
+            <button type="submit" class="btn primary" id="btnSend">SEND</button>
+          </form>
+          <div class="btn-row">
+            <button type="button" class="btn grow" id="btnMic">MIC</button>
+            <button type="button" class="btn grow" id="btnSpeak">SPEAK</button>
+            <button type="button" class="btn grow" id="btnClearChat">CLEAR</button>
+          </div>
+          <div class="chat-log" id="chatLog" aria-live="polite">
+            <div class="chat-line sys">Full control deck ready. Say "Jarvis" or type a command.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>VOICE / SPEECH</span><span class="tag" id="voiceTag">—</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>STT</span><b id="sttInfo">—</b></div>
+          <div class="kv"><span>TTS</span><b id="ttsInfo">—</b></div>
+          <div class="kv"><span>MIC INPUT</span><b id="micName">—</b></div>
+          <div class="btn-row">
+            <button type="button" class="btn grow primary" id="btnTestVoice">TEST VOICE</button>
+            <button type="button" class="btn grow" id="btnStopAudio">STOP AUDIO</button>
+          </div>
+          <div class="muted" id="voiceStatus">Voice output is ready.</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>MEMORY</span><span class="tag" id="memBackend">—</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>ENTRIES</span><b id="memEntries">—</b></div>
+          <div class="row">
+            <input class="input" id="factInput" placeholder="Remember: ..." aria-label="Store memory" />
+            <button type="button" class="btn" id="btnMemStore">STORE</button>
+          </div>
+          <div class="row">
+            <input class="input" id="memQuery" placeholder="Search memory..." aria-label="Search memory" />
+            <button type="button" class="btn" id="btnMemSearch">SEARCH</button>
+          </div>
+          <div class="row">
+            <input class="input" id="indexPath" placeholder="Folder path to index" aria-label="Index path" />
+            <button type="button" class="btn" id="btnMemIndex">INDEX</button>
+          </div>
+          <div class="list" id="memResults"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>AGENTS</span><span class="tag" id="agentTag">0 AGENTS</span></div>
+        <div class="panel-body">
+          <select class="input" id="agentSelect" aria-label="Managed agent"></select>
+          <div class="btn-grid">
+            <button type="button" class="btn primary" id="btnAgentRun">RUN</button>
+            <button type="button" class="btn" id="btnAgentPause">PAUSE</button>
+            <button type="button" class="btn" id="btnAgentResume">RESUME</button>
+            <button type="button" class="btn" id="btnAgentRecover">RECOVER</button>
+          </div>
+          <div class="muted" id="agentStatus">No managed agents.</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>INTEGRATIONS</span><span class="tag" id="connTag">—</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>CONNECTED</span><b id="connSummary">—</b></div>
+          <div class="list tall" id="connList"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>DIGEST / SCHEDULE</span><span class="tag" id="digestTag">—</span></div>
+        <div class="panel-body">
+          <div class="row between">
+            <label class="kv" style="gap:6px"><input type="checkbox" id="digestEnabled" /> ENABLED</label>
+            <span class="muted" id="digestStatus">—</span>
+          </div>
+          <div class="row">
+            <input class="input" id="digestCron" placeholder="0 5 * * *" aria-label="Digest cron" />
+            <button type="button" class="btn" id="btnDigestSave">SAVE</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn grow primary" id="btnDigestGenerate">GENERATE NOW</button>
+            <button type="button" class="btn grow" id="btnDigestPlay">PLAY DIGEST</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>APPROVALS</span><span class="tag" id="approvalCount">0 PENDING</span></div>
+        <div class="panel-body">
+          <div class="list" id="approvalList"><div class="muted">No pending approvals.</div></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ============ CENTER: reactor ============ -->
+    <section class="stage" id="stage">
+      <canvas id="core" aria-hidden="true"></canvas>
+      <div class="stage-tag">REACTOR CORE · <b id="stageModel">—</b></div>
+      <div class="stage-right"><b id="stageWake">STANDBY</b> · <span id="stageClock">--:--</span></div>
+      <div class="stage-status">
+        <div class="status-plate" id="stageStatus">FULL SYSTEM ONLINE</div>
+        <div class="stage-sub" id="stageSub">all subsystems nominal</div>
+      </div>
+    </section>
+
+    <!-- ============ RIGHT: live readouts ============ -->
+    <aside class="col right">
+      <section class="panel">
+        <div class="panel-head"><span>TELEMETRY</span><span class="tag" id="telTag">LIVE</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>CPU</span><b id="rCpu">—</b></div>
+          <div class="meter"><i id="mCpu"></i></div>
+          <div class="kv"><span>MEMORY</span><b id="rRam">—</b></div>
+          <div class="meter"><i id="mRam"></i></div>
+          <div class="kv"><span>GPU</span><b id="rGpu">—</b></div>
+          <div class="meter"><i id="mGpu"></i></div>
+          <div class="kv"><span>VRAM</span><b id="rVram">—</b></div>
+          <div class="kv"><span>GPU TEMP</span><b id="rTemp">—</b></div>
+          <div class="kv"><span>CORES / OS</span><b id="rCores">—</b></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>SERVICES</span><span class="tag" id="svcTag">—</span></div>
+        <div class="panel-body">
+          <div class="list tall" id="servicesList"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>WAKE LISTENER</span><span class="tag" id="wakeTag">—</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>STATE</span><b id="rWakeState">—</b></div>
+          <div class="kv"><span>RUNTIME</span><b id="rWakeRuntime">—</b></div>
+          <div class="kv"><span>PID</span><b id="rWakePid">—</b></div>
+          <div class="muted" id="rWakeReason">—</div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>RUNTIME</span><span class="tag" id="rtTag">—</span></div>
+        <div class="panel-body">
+          <div class="kv"><span>MODEL</span><b id="rModel">—</b></div>
+          <div class="kv"><span>ENGINE</span><b id="rEngine">—</b></div>
+          <div class="kv"><span>AGENT</span><b id="rAgent">—</b></div>
+          <div class="kv"><span>MEMORY SVC</span><b id="rMemSvc">—</b></div>
+          <div class="kv"><span>TOOLS ACTIVE</span><b id="toolCount">—</b></div>
+          <div class="kv"><span>JOBS ACTIVE</span><b id="rJobs">—</b></div>
+          <div class="kv"><span>MANAGED AGENTS</span><b id="rAgents">—</b></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><span>UPCOMING JOBS</span><span class="tag" id="jobsTag">—</span></div>
+        <div class="panel-body">
+          <div class="list" id="jobsList"><div class="muted">No scheduled jobs.</div></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <div id="toast">Full control deck online.</div>
+    <div class="hint">SAY <b>"JARVIS"</b> · <b>"RUN FULL SYSTEM"</b> · ALL CONTROLS LIVE</div>
+    <div class="link"><b id="footModel">—</b> · <span id="footState">ONLINE</span></div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const API = location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+  const $ = (id) => document.getElementById(id);
+  const body = document.body;
+  const state = {
+    mode: "idle",            // idle | busy | listening | speaking
+    model: "",
+    models: [],
+    history: [],
+    chatBusy: false,
+    micEnabled: false,
+    speakReplies: false,
+    audio: null,
+    audioUrl: null,
+    loading: false,
+    agents: [],
+    connectors: [],
+    approvals: [],
+    services: [],
+  };
+
+  // ---------------------------------------------------------------- helpers
+  function setMode(mode, status, sub) {
+    state.mode = mode;
+    body.dataset.state = mode;
+    if (status) $("stageStatus").textContent = status;
+    if (sub !== undefined) $("stageSub").textContent = sub;
+    const top = $("topState");
+    if (status) top.textContent = status;
+  }
+
+  let toastTimer = null;
+  function toast(message, isError = false) {
+    const el = $("toast");
+    el.textContent = String(message || "");
+    el.classList.toggle("err", !!isError);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.textContent = "Full control deck online.";
+      el.classList.remove("err");
+    }, 6000);
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(API + path, options);
+    const contentType = response.headers.get("content-type") || "";
+    let payload = null;
+    if (contentType.includes("application/json")) {
+      try { payload = await response.json(); } catch (_) { payload = null; }
+    } else {
+      payload = await response.text();
+    }
+    if (!response.ok) {
+      let detail = "";
+      if (payload && typeof payload === "object") detail = payload.detail || payload.error || "";
+      else if (typeof payload === "string" && payload && payload.length < 240) detail = payload;
+      throw new Error(detail || `HTTP ${response.status}`);
+    }
+    return payload;
+  }
+
+  async function withBusy(button, task) {
+    if (button) button.disabled = true;
+    try {
+      return await task();
+    } catch (error) {
+      toast(error.message || String(error), true);
+      throw error;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function jsonBody(value) {
+    return {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(value),
+    };
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function fmtNumber(value, digits = 0) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(digits) : "—";
+  }
+
+  function formatTime(value) {
+    if (!value) return "—";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value);
+    return d.toLocaleString(undefined, { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ------------------------------------------------------------------ clock
+  const segments = $("segments");
+  for (let i = 0; i < 18; i++) segments.appendChild(document.createElement("i"));
+  const segEls = [...segments.children];
+  function tickClock() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    const time = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    $("clock").textContent = time;
+    $("stageClock").textContent = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    $("date").textContent = d.toLocaleDateString(undefined, {
+      weekday: "short", day: "2-digit", month: "short", year: "numeric",
+    }).toUpperCase();
+    const level = state.mode === "idle"
+      ? 4 + Math.round((Math.sin(d.getSeconds() / 2) + 1) * 3)
+      : 13 + Math.round(Math.random() * 5);
+    segEls.forEach((node, i) => node.classList.toggle("on", i < level));
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  // ------------------------------------------------------------------- chat
+  function pushChat(role, text) {
+    const log = $("chatLog");
+    const line = el("div", `chat-line ${role}`, text);
+    log.appendChild(line);
+    while (log.children.length > 40) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+    return line;
+  }
+
+  function openFullSystemModal() { /* full HUD is already open */ }
+
+  async function sendCommand(raw) {
+    const text = (raw || "").trim();
+    if (!text || state.chatBusy) return;
+    state.chatBusy = true;
+    $("chatTag").textContent = "THINKING";
+    $("btnSend").disabled = true;
+    pushChat("user", text);
+    const pending = pushChat("sys", "thinking…");
+    state.history.push({ role: "user", content: text });
+    state.history = state.history.slice(-12);
+    setMode("busy", "PROCESSING", "reasoning with local model");
+    const model = $("modelSelect").value || state.model || undefined;
+    try {
+      const res = await api("/v1/chat/completions", jsonBody({
+        model,
+        messages: state.history,
+        stream: false,
+        max_tokens: 700,
+      }));
+      const msg = res && res.choices && res.choices[0] && res.choices[0].message;
+      const reply = ((msg && msg.content) || "").trim() || "(no answer)";
+      pending.remove();
+      pushChat("jarvis", reply);
+      state.history.push({ role: "assistant", content: reply });
+      state.history = state.history.slice(-12);
+      if (res && res.orchestration && Array.isArray(res.orchestration.needs_attention) && res.orchestration.needs_attention.length) {
+        pushChat("sys", res.orchestration.needs_attention.join(" · "));
+      }
+      if (state.speakReplies) speakText(reply);
+      setMode("idle", "FULL SYSTEM ONLINE", "all subsystems nominal");
+    } catch (error) {
+      pending.remove();
+      pushChat("error", `Connection error: ${error.message || error}`);
+      setMode("idle", "FULL SYSTEM ONLINE", "chat endpoint unreachable");
+    } finally {
+      state.chatBusy = false;
+      $("chatTag").textContent = "READY";
+      $("btnSend").disabled = false;
+    }
+  }
+
+  $("cmdForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = $("cmdInput");
+    const text = input.value;
+    input.value = "";
+    sendCommand(text);
+  });
+
+  $("btnClearChat").addEventListener("click", () => {
+    state.history = [];
+    $("chatLog").innerHTML = "";
+    pushChat("sys", "Console cleared.");
+  });
+
+  // ---------------------------------------------------------------- speech
+  let audioCtx = null;
+  function chirp() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      [880, 1320].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.09 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.22);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.25);
+      });
+    } catch (_) { /* audio is optional */ }
+  }
+
+  function stopAudio() {
+    try { if (state.audio) { state.audio.pause(); state.audio.currentTime = 0; } } catch (_) {}
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (_) {}
+    if (state.audioUrl) { URL.revokeObjectURL(state.audioUrl); state.audioUrl = null; }
+    $("btnStopAudio").classList.remove("active");
+    if (state.mode === "speaking") setMode("idle", "FULL SYSTEM ONLINE", "all subsystems nominal");
+  }
+
+  function playAudioBlob(blob) {
+    stopAudio();
+    state.audioUrl = URL.createObjectURL(blob);
+    const audio = new Audio(state.audioUrl);
+    state.audio = audio;
+    audio.onplay = () => setMode("speaking", "RESPONDING", "voice output");
+    audio.onended = () => {
+      if (state.mode === "speaking") setMode("idle", "FULL SYSTEM ONLINE", "all subsystems nominal");
+    };
+    audio.onerror = () => {
+      $("voiceStatus").textContent = "Audio playback failed.";
+      if (state.mode === "speaking") setMode("idle", "FULL SYSTEM ONLINE", "audio playback failed");
+    };
+    audio.play().catch((error) => {
+      $("voiceStatus").textContent = `Playback blocked: ${error.message || error}`;
+    });
+  }
+
+  function speakText(text) {
+    if (!("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text.slice(0, 700));
+      utterance.lang = "uz-UZ";
+      utterance.rate = 1.02;
+      utterance.pitch = 0.92;
+      utterance.onstart = () => setMode("speaking", "RESPONDING", "voice output");
+      utterance.onend = () => { if (state.mode === "speaking") setMode("idle", "FULL SYSTEM ONLINE", "all subsystems nominal"); };
+      window.speechSynthesis.speak(utterance);
+    } catch (_) { /* speech is optional */ }
+  }
+
+  $("btnSpeak").addEventListener("click", () => {
+    state.speakReplies = !state.speakReplies;
+    $("btnSpeak").classList.toggle("active", state.speakReplies);
+    if (!state.speakReplies) stopAudio();
+  });
+
+  $("btnStopAudio").addEventListener("click", stopAudio);
+
+  $("btnTestVoice").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    $("voiceStatus").textContent = "Synthesizing…";
+    const response = await fetch(API + "/v1/speech/synthesize", jsonBody({ text: "Salom, men JARVIS. Barcha tizimlar ishga tayyor." }));
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { const data = await response.json(); if (data && data.detail) detail = data.detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    playAudioBlob(blob);
+    $("voiceStatus").textContent = `Voice output: ${response.headers.get("X-Voice-Id") || "active"}`;
+    toast("Voice test playing.");
+  }));
+
+  // ---------------------------------------------------------- speech input
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizer = null;
+  let restartTimer = null;
+
+  function configureRecognizer() {
+    if (!SR) return null;
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    r.lang = (navigator.language && navigator.language.toLowerCase().startsWith("uz")) ? navigator.language : "en-US";
+    r.onstart = () => {
+      state.micEnabled = true;
+      $("btnMic").classList.add("active");
+    };
+    r.onend = () => {
+      if (state.micEnabled) {
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(() => { try { r.start(); } catch (_) {} }, 350);
+      }
+    };
+    r.onerror = (error) => {
+      if (error.error === "not-allowed" || error.error === "service-not-allowed") {
+        state.micEnabled = false;
+        $("btnMic").classList.remove("active");
+        toast("Microphone permission denied — allow the mic or type instead.", true);
+      }
+    };
+    r.onresult = (event) => {
+      const last = event.results[event.results.length - 1];
+      if (!last.isFinal) return;
+      const text = last[0].transcript.trim();
+      if (!text) return;
+      const wakeMatch = text.match(/\b(?:hey\s+)?jarvis\b/i);
+      let command = text;
+      if (wakeMatch && wakeMatch.index > 0) {
+        command = text.slice(wakeMatch.index + wakeMatch[0].length).trim();
+        chirp();
+      } else if (wakeMatch) {
+        command = text.slice(wakeMatch.index + wakeMatch[0].length).trim();
+        chirp();
+      }
+      if (command) sendCommand(command);
+    };
+    return r;
+  }
+
+  function startMic() {
+    if (!SR) {
+      toast("This browser has no SpeechRecognition — type commands instead.", true);
+      return;
+    }
+    state.micEnabled = true;
+    recognizer = recognizer || configureRecognizer();
+    try { recognizer.start(); } catch (_) {}
+    $("btnMic").classList.add("active");
+    toast("Microphone active — say “Jarvis, …”");
+  }
+
+  function stopMic() {
+    state.micEnabled = false;
+    clearTimeout(restartTimer);
+    if (recognizer) { try { recognizer.stop(); } catch (_) {} }
+    $("btnMic").classList.remove("active");
+    toast("Microphone off.");
+  }
+
+  $("btnMic").addEventListener("click", () => (state.micEnabled ? stopMic() : startMic()));
+
+  // --------------------------------------------------------------- wake api
+  async function wakeAction(button, action) {
+    return withBusy(button, async () => {
+      const res = await api("/v1/hud/wake", jsonBody({ action }));
+      const status = res && res.status ? res.status : "ok";
+      const pid = res && res.pid ? ` (PID ${res.pid})` : "";
+      toast(`Wake ${action}: ${status}${pid}`);
+      if (action === "start") setMode("idle", "WAKE STARTING", "launching voice listener…");
+      await refreshWakeAndStatus();
+    });
+  }
+
+  $("btnWakeStart").addEventListener("click", (e) => wakeAction(e.currentTarget, "start"));
+  $("btnWakePause").addEventListener("click", (e) => wakeAction(e.currentTarget, "pause"));
+  $("btnWakeResume").addEventListener("click", (e) => wakeAction(e.currentTarget, "resume"));
+  $("btnWakeStop").addEventListener("click", (e) => wakeAction(e.currentTarget, "stop"));
+
+  function goWakeHud() {
+    api("/v1/hud/mode", jsonBody({ mode: "wake" })).catch(() => {}).finally(() => {
+      location.href = "/hud";
+    });
+  }
+  $("btnWakeHud").addEventListener("click", goWakeHud);
+  $("btnBackWake").addEventListener("click", goWakeHud);
+
+  $("btnRefresh").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    await refreshAll();
+    toast("All panels refreshed.");
+  }));
+
+  // -------------------------------------------------------------- telemetry
+  function setMeter(id, percent) {
+    const value = Math.max(0, Math.min(100, Number(percent) || 0));
+    $(id).style.width = `${value}%`;
+  }
+
+  function renderServices(components) {
+    state.services = components || [];
+    const list = $("servicesList");
+    list.innerHTML = "";
+    if (!state.services.length) {
+      list.appendChild(el("div", "muted", "No service status reported."));
+      $("svcTag").textContent = "0";
+      return;
+    }
+    let ready = 0;
+    for (const item of state.services) {
+      const row = el("div", "kv");
+      const left = el("span", "left");
+      const stateName = String(item.state || "UNKNOWN").toUpperCase();
+      const dotClass = stateName === "READY" ? "" : stateName === "FAILED" ? " bad" : stateName === "DEGRADED" ? " warn" : " off";
+      if (stateName === "READY") ready += 1;
+      left.appendChild(el("i", `dot${dotClass}`));
+      left.appendChild(el("span", "", item.name || "?"));
+      const right = el("b", "", stateName);
+      right.title = item.reason || "";
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    }
+    $("svcTag").textContent = `${ready}/${state.services.length} READY`;
+  }
+
+  async function refreshStatus() {
+    try {
+      const [status, live] = await Promise.all([
+        api("/v1/status").catch(() => null),
+        api("/v1/live-status").catch(() => null),
+      ]);
+      if (status && Array.isArray(status.components)) {
+        renderServices(status.components);
+        const readyCount = status.components.filter((c) => String(c.state || "").toUpperCase() === "READY").length;
+        $("panelSysTag").textContent = `${readyCount}/${status.components.length} READY`;
+        const memComp = status.components.find((c) => (c.name || "").toLowerCase() === "memory");
+        if (memComp) $("rMemSvc").textContent = String(memComp.state || "—").toUpperCase();
+      }
+      if (live) {
+        const sys = live.system || {};
+        const cpu = sys.cpu || {};
+        const mem = sys.memory || {};
+        const gpu = sys.gpu || {};
+        $("rCpu").textContent = cpu.percent != null ? `${fmtNumber(cpu.percent, 1)}%` : "—";
+        setMeter("mCpu", cpu.percent);
+        $("rRam").textContent = mem.percent != null
+          ? `${fmtNumber(mem.percent, 1)}% · ${fmtNumber(mem.used_gb, 1)} / ${fmtNumber(mem.total_gb, 1)} GB`
+          : "—";
+        setMeter("mRam", mem.percent);
+        $("rGpu").textContent = gpu.live
+          ? `${fmtNumber(gpu.utilization_percent, 0)}% · ${gpu.name || "GPU"}`
+          : (gpu.name || "unavailable");
+        setMeter("mGpu", gpu.live ? gpu.utilization_percent : 0);
+        $("rVram").textContent = gpu.memory_used_mb != null
+          ? `${fmtNumber(gpu.memory_used_mb, 0)} / ${fmtNumber(gpu.memory_total_mb, 0)} MB`
+          : "—";
+        $("rTemp").textContent = gpu.temperature_c != null ? `${fmtNumber(gpu.temperature_c, 0)}°C` : "—";
+        $("rCores").textContent = `${cpu.count != null ? cpu.count : "—"} · ${cpu.platform || "—"}`;
+        $("telTag").textContent = gpu.live ? "LIVE" : "PARTIAL";
+
+        const wake = ((live.microphone || {}).wake) || {};
+        const details = wake.details || {};
+        renderWake(wake);
+
+        const mic = live.microphone || {};
+        const input = mic.input || {};
+        $("micName").textContent = input.name || "—";
+        $("micName").title = input.name || "";
+        const voice = mic.voice || {};
+        const caps = Array.isArray(voice.capabilities) ? voice.capabilities : [];
+        const ready = caps.filter((c) => c.ready).length;
+        $("voiceTag").textContent = `${ready}/${caps.length} READY`;
+
+        const speech = live.speech || {};
+        const stt = speech.stt || {};
+        const tts = speech.tts || {};
+        $("sttInfo").textContent = `${stt.backend || "—"} · ${stt.model || "—"} · ${stt.language || "—"}`;
+        $("ttsInfo").textContent = `${tts.active_backend || tts.backend || "—"} · ${tts.default_voice || tts.configured_voice_id || "—"}`;
+        $("sttInfo").title = $("sttInfo").textContent;
+        $("ttsInfo").title = $("ttsInfo").textContent;
+
+        const integrations = live.integrations || {};
+        const connected = integrations.connected;
+        const total = integrations.total;
+        if (connected != null && total != null) {
+          $("connSummary").textContent = `${connected} / ${total}`;
+          $("connTag").textContent = `${connected} ON`;
+        }
+
+        const jobs = live.jobs || {};
+        const scheduler = jobs.scheduler || {};
+        $("rJobs").textContent = scheduler.active != null
+          ? `${scheduler.active} active / ${scheduler.total != null ? scheduler.total : "—"}`
+          : "—";
+        renderJobs(scheduler);
+        const agentsJobs = jobs.agents || {};
+        if (agentsJobs.total != null) $("rAgents").textContent = `${agentsJobs.running || 0} run / ${agentsJobs.total}`;
+      }
+    } catch (error) {
+      $("telTag").textContent = "OFFLINE";
+      $("connDot").classList.add("off");
+      $("connText").textContent = "OFFLINE";
+    }
+  }
+
+  function renderWake(wake) {
+    const details = wake.details || {};
+    const stateName = String(wake.state || "UNKNOWN").toUpperCase();
+    const runtime = String(details.runtime_state || "").toUpperCase();
+    const pid = details.pid || "—";
+    $("wakeState").textContent = stateName;
+    $("wakePi").textContent = `PID ${pid}`;
+    $("wakeReason").textContent = wake.reason || (runtime ? `runtime ${runtime}` : "—");
+    const dot = $("wakeDot");
+    dot.className = "dot " + (stateName === "READY" ? "" : stateName === "DEGRADED" || stateName === "FAILED" ? " bad" : " off");
+    $("rWakeState").textContent = stateName;
+    $("rWakeRuntime").textContent = runtime || "—";
+    $("rWakePid").textContent = String(pid);
+    $("rWakeReason").textContent = wake.reason || "—";
+    $("wakeTag").textContent = stateName;
+    $("stageWake").textContent = stateName;
+  }
+
+  function renderJobs(scheduler) {
+    const list = $("jobsList");
+    const upcoming = Array.isArray(scheduler.upcoming) ? scheduler.upcoming : [];
+    list.innerHTML = "";
+    if (!upcoming.length) {
+      list.appendChild(el("div", "muted", "No scheduled jobs."));
+      $("jobsTag").textContent = "0";
+      return;
+    }
+    $("jobsTag").textContent = `${upcoming.length}`;
+    for (const job of upcoming) {
+      const item = el("div", "list-item");
+      item.appendChild(el("div", "title", job.prompt || job.id || "scheduled task"));
+      const meta = [];
+      if (job.schedule_type) meta.push(`${job.schedule_type} ${job.schedule_value || ""}`.trim());
+      if (job.next_run) meta.push(`next ${formatTime(job.next_run)}`);
+      if (job.agent) meta.push(String(job.agent));
+      item.appendChild(el("div", "muted", meta.join(" · ") || "—"));
+      list.appendChild(item);
+    }
+  }
+
+  async function refreshWakeAndStatus() {
+    await refreshStatus();
+  }
+
+  // ------------------------------------------------------------- info/models
+  async function refreshInfo() {
+    try {
+      const info = await api("/v1/info");
+      state.model = info.model || "";
+      $("rModel").textContent = info.model || "—";
+      $("rEngine").textContent = info.engine || "—";
+      $("rAgent").textContent = info.agent || "—";
+      $("stageModel").textContent = info.model || "—";
+      $("footModel").textContent = info.model || "—";
+      $("connDot").classList.remove("off");
+      $("connText").textContent = "LINK ACTIVE";
+      $("rtTag").textContent = "ACTIVE";
+      $("footState").textContent = "ONLINE";
+      return info;
+    } catch (_) {
+      $("connDot").classList.add("off");
+      $("connText").textContent = "OFFLINE";
+      $("rtTag").textContent = "OFFLINE";
+      $("footState").textContent = "OFFLINE";
+      return null;
+    }
+  }
+
+  async function refreshModels() {
+    try {
+      const data = await api("/v1/models");
+      const models = (data && Array.isArray(data.data) ? data.data : []).map((m) => m.id).filter(Boolean);
+      state.models = models;
+      const select = $("modelSelect");
+      const current = select.value || state.model;
+      select.innerHTML = "";
+      for (const id of models) {
+        const option = document.createElement("option");
+        option.value = id;
+        option.textContent = id;
+        select.appendChild(option);
+      }
+      if (current && models.includes(current)) select.value = current;
+      else if (state.model && models.includes(state.model)) select.value = state.model;
+    } catch (_) { /* model list is optional */ }
+  }
+
+  $("modelSelect").addEventListener("change", () => {
+    toast(`HUD model set to ${$("modelSelect").value}`);
+  });
+
+  // ----------------------------------------------------------------- memory
+  async function refreshMemory() {
+    try {
+      const stats = await api("/v1/memory/stats");
+      $("memEntries").textContent = stats && stats.entries != null ? String(stats.entries) : "—";
+      $("memBackend").textContent = String((stats && stats.backend) || "—").toUpperCase();
+    } catch (_) { $("memEntries").textContent = "—"; }
+  }
+
+  $("btnMemStore").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    const input = $("factInput");
+    const content = input.value.trim();
+    if (!content) { toast("Type something to remember first.", true); return; }
+    await api("/v1/memory/store", jsonBody({ content }));
+    input.value = "";
+    toast("Stored in memory.");
+    await refreshMemory();
+  }));
+
+  $("btnMemSearch").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    const query = $("memQuery").value.trim();
+    if (!query) { toast("Type a memory search query.", true); return; }
+    const res = await api("/v1/memory/search", jsonBody({ query, top_k: 5 }));
+    const list = $("memResults");
+    list.innerHTML = "";
+    const items = Array.isArray(res) ? res : (res && (res.results || res.entries || res.matches)) || [];
+    if (!items.length) {
+      list.appendChild(el("div", "muted", "No matches."));
+    } else {
+      for (const item of items) {
+        const box = el("div", "list-item");
+        const text = typeof item === "string" ? item : (item.content || item.text || item.fact || JSON.stringify(item));
+        box.appendChild(el("div", "title", String(text).slice(0, 400)));
+        if (item && item.score != null) box.appendChild(el("div", "muted", `score ${fmtNumber(item.score, 3)}`));
+        list.appendChild(box);
+      }
+    }
+    toast(`Memory search: ${items.length} match(es).`);
+  }));
+
+  $("btnMemIndex").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    const path = $("indexPath").value.trim();
+    if (!path) { toast("Type a folder path to index.", true); return; }
+    const res = await api("/v1/memory/index", jsonBody({ path }));
+    toast(`Indexed: ${(res && (res.indexed != null ? res.indexed : res.count)) != null ? (res.indexed != null ? res.indexed : res.count) : "done"}`);
+    await refreshMemory();
+  }));
+
+  // ------------------------------------------------------------ approvals
+  async function refreshApprovals() {
+    try {
+      const data = await api("/v1/approvals/pending");
+      const actions = (data && Array.isArray(data.actions)) ? data.actions : [];
+      state.approvals = actions;
+      $("approvalCount").textContent = `${actions.length} PENDING`;
+      $("approvalCount").classList.toggle("bad", actions.length > 0);
+      const list = $("approvalList");
+      list.innerHTML = "";
+      if (!actions.length) {
+        list.appendChild(el("div", "muted", "No pending approvals."));
+        return;
+      }
+      for (const action of actions) {
+        const box = el("div", "list-item");
+        box.appendChild(el("div", "title", action.description || action.action_type || action.id));
+        const meta = [action.action_type, action.tier].filter(Boolean).join(" · ");
+        if (meta) box.appendChild(el("div", "muted", meta));
+        const row = el("div", "btn-row");
+        const approve = el("button", "btn primary grow", "APPROVE");
+        approve.type = "button";
+        approve.addEventListener("click", () => decideApproval(approve, action.id, true));
+        const deny = el("button", "btn danger grow", "DENY");
+        deny.type = "button";
+        deny.addEventListener("click", () => decideApproval(deny, action.id, false));
+        row.appendChild(approve);
+        row.appendChild(deny);
+        box.appendChild(row);
+        list.appendChild(box);
+      }
+    } catch (_) {
+      $("approvalCount").textContent = "—";
+    }
+  }
+
+  async function decideApproval(button, id, approved) {
+    return withBusy(button, async () => {
+      await api(`/v1/approvals/${encodeURIComponent(id)}/${approved ? "approve" : "deny"}`, { method: "POST" });
+      toast(`Action ${approved ? "approved" : "denied"}.`);
+      await refreshApprovals();
+    });
+  }
+
+  // -------------------------------------------------------------- agents
+  async function refreshAgents() {
+    try {
+      const data = await api("/v1/managed-agents");
+      const agents = (data && Array.isArray(data.agents)) ? data.agents : [];
+      state.agents = agents;
+      $("agentTag").textContent = `${agents.length} AGENT${agents.length === 1 ? "" : "S"}`;
+      const select = $("agentSelect");
+      const previous = select.value;
+      select.innerHTML = "";
+      if (!agents.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No managed agents";
+        select.appendChild(option);
+        $("agentStatus").textContent = "No managed agents.";
+        return;
+      }
+      for (const agent of agents) {
+        const option = document.createElement("option");
+        option.value = agent.id;
+        option.textContent = `${agent.name || agent.id} · ${agent.agent_type || "agent"} · ${agent.status || "?"}`;
+        select.appendChild(option);
+      }
+      if (previous && agents.some((a) => a.id === previous)) select.value = previous;
+      const selected = agents.find((a) => a.id === select.value) || agents[0];
+      if (selected) {
+        $("agentStatus").textContent = `${selected.name || selected.id} — ${selected.status || "unknown"}${selected.last_error ? ` · ${selected.last_error}` : ""}`;
+      }
+    } catch (error) {
+      $("agentTag").textContent = "—";
+      $("agentStatus").textContent = `Agent list unavailable: ${error.message || error}`;
+    }
+  }
+
+  $("agentSelect").addEventListener("change", () => {
+    const agent = state.agents.find((a) => a.id === $("agentSelect").value);
+    if (agent) $("agentStatus").textContent = `${agent.name || agent.id} — ${agent.status || "unknown"}`;
+  });
+
+  function agentAction(button, action) {
+    return withBusy(button, async () => {
+      const id = $("agentSelect").value;
+      if (!id) throw new Error("No managed agent selected");
+      await api(`/v1/managed-agents/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+      toast(`Agent ${action} requested.`);
+      await refreshAgents();
+    });
+  }
+  $("btnAgentRun").addEventListener("click", (e) => agentAction(e.currentTarget, "run"));
+  $("btnAgentPause").addEventListener("click", (e) => agentAction(e.currentTarget, "pause"));
+  $("btnAgentResume").addEventListener("click", (e) => agentAction(e.currentTarget, "resume"));
+  $("btnAgentRecover").addEventListener("click", (e) => agentAction(e.currentTarget, "recover"));
+
+  // ------------------------------------------------------------ integrations
+  async function refreshConnectors() {
+    try {
+      const data = await api("/v1/connectors");
+      const connectors = (data && Array.isArray(data.connectors)) ? data.connectors : [];
+      state.connectors = connectors;
+      const list = $("connList");
+      list.innerHTML = "";
+      let connected = 0;
+      for (const connector of connectors) if (connector.connected) connected += 1;
+      $("connSummary").textContent = `${connected} / ${connectors.length}`;
+      $("connTag").textContent = `${connected} ON`;
+      for (const connector of connectors) {
+        const row = el("div", "conn-row");
+        const dot = el("i", `dot${connector.connected ? "" : " off"}`);
+        const name = el("span", "name", connector.display_name || connector.connector_id);
+        name.title = `${connector.display_name || connector.connector_id} (${connector.auth_type || "unknown"})`;
+        row.appendChild(dot);
+        row.appendChild(name);
+        if (connector.connected) {
+          const sync = el("button", "btn", "SYNC");
+          sync.type = "button";
+          sync.addEventListener("click", () => connectorAction(sync, connector, "sync"));
+          const off = el("button", "btn danger", "OFF");
+          off.type = "button";
+          off.addEventListener("click", () => connectorAction(off, connector, "disconnect"));
+          row.appendChild(sync);
+          row.appendChild(off);
+        } else {
+          const on = el("button", "btn", "ON");
+          on.type = "button";
+          on.addEventListener("click", () => connectorAction(on, connector, "connect"));
+          row.appendChild(on);
+        }
+        list.appendChild(row);
+      }
+    } catch (error) {
+      $("connTag").textContent = "—";
+      $("connSummary").textContent = "—";
+    }
+  }
+
+  function connectorAction(button, connector, action) {
+    return withBusy(button, async () => {
+      const id = encodeURIComponent(connector.connector_id);
+      const options = action === "connect" ? jsonBody({}) : { method: "POST" };
+      const res = await api(`/v1/connectors/${id}/${action}`, options);
+      if (res && typeof res === "object") {
+        const url = res.auth_url || res.authorize_url || res.oauth_url || res.url;
+        if (url && /^https?:\/\//i.test(String(url))) window.open(String(url), "_blank", "noopener");
+        if (res.message) toast(String(res.message));
+        else if (res.directive || res.next_step) toast(String(res.directive || res.next_step));
+        else toast(`${connector.display_name || connector.connector_id}: ${action} ok`);
+      } else {
+        toast(`${connector.display_name || connector.connector_id}: ${action} ok`);
+      }
+      await refreshConnectors();
+    });
+  }
+
+  // --------------------------------------------------------------- digest
+  async function refreshDigest() {
+    try {
+      const schedule = await api("/api/digest/schedule");
+      if (schedule) {
+        $("digestEnabled").checked = !!schedule.enabled;
+        $("digestCron").value = schedule.cron || "";
+        $("digestStatus").textContent = schedule.enabled ? `on · ${schedule.cron || "—"}` : "disabled";
+        $("digestTag").textContent = schedule.enabled ? "ARMED" : "OFF";
+      }
+    } catch (_) { $("digestStatus").textContent = "unavailable"; }
+  }
+
+  $("btnDigestSave").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    const enabled = $("digestEnabled").checked;
+    const cron = $("digestCron").value.trim() || null;
+    const res = await api("/api/digest/schedule", jsonBody({ enabled, cron }));
+    $("digestStatus").textContent = res && res.enabled ? `on · ${res.cron || "—"}` : "disabled";
+    $("digestTag").textContent = res && res.enabled ? "ARMED" : "OFF";
+    toast("Digest schedule saved.");
+  }));
+
+  $("btnDigestGenerate").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    setMode("busy", "PROCESSING", "generating daily digest…");
+    try {
+      const res = await api("/api/digest/generate", { method: "POST" });
+      toast("Digest generated.");
+      const text = res && (res.text || res.digest || res.summary);
+      if (text) pushChat("jarvis", String(text).slice(0, 1200));
+    } finally {
+      setMode("idle", "FULL SYSTEM ONLINE", "all subsystems nominal");
+    }
+  }));
+
+  $("btnDigestPlay").addEventListener("click", (event) => withBusy(event.currentTarget, async () => {
+    const response = await fetch(API + "/api/digest/audio");
+    if (!response.ok) {
+      let detail = `HTTP ${response.status}`;
+      try { const data = await response.json(); if (data && data.detail) detail = data.detail; } catch (_) {}
+      throw new Error(detail);
+    }
+    const blob = await response.blob();
+    playAudioBlob(blob);
+    toast("Playing latest digest audio.");
+  }));
+
+  // --------------------------------------------------------------- tools
+  async function refreshTools() {
+    try {
+      const data = await api("/v1/tools");
+      const tools = (data && Array.isArray(data.tools)) ? data.tools : [];
+      const active = tools.filter((t) => t.configured !== false).length;
+      $("toolCount").textContent = `${active} / ${tools.length}`;
+    } catch (_) { $("toolCount").textContent = "—"; }
+  }
+
+  // ------------------------------------------------------------- refresh all
+  async function refreshAll() {
+    await Promise.allSettled([
+      refreshInfo(),
+      refreshStatus(),
+      refreshModels(),
+      refreshMemory(),
+      refreshApprovals(),
+      refreshAgents(),
+      refreshConnectors(),
+      refreshDigest(),
+      refreshTools(),
+    ]);
+  }
+
+  // ----------------------------------------------------------- reactor core
+  const stage = $("stage");
+  const canvas = $("core");
+  const ctx = canvas.getContext("2d", { alpha: true });
+  let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, R = 200;
+  function resize() {
+    const rect = stage.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, rect.width);
+    H = Math.max(1, rect.height);
+    canvas.width = Math.floor(W * DPR);
+    canvas.height = Math.floor(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    CX = W / 2;
+    CY = H * 0.47;
+    R = Math.min(W * 0.34, H * 0.36, 430);
+    if (R < 110) R = Math.min(W * 0.42, H * 0.42, 160);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  let seed = 4242;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  const dust = [];
+  const sparks = [];
+  for (let i = 0; i < 420; i++) {
+    dust.push({
+      a: rnd() * Math.PI * 2,
+      r: 0.72 + rnd() * 0.62,
+      speed: (0.18 + rnd() * 0.55) * (rnd() < 0.62 ? 1 : -1),
+      size: 0.5 + rnd() * 1.35,
+      tw: rnd() * 6.28,
+      tone: rnd(),
+      squash: 0.2 + rnd() * 0.5,
+      z: rnd(),
+    });
+  }
+  for (let i = 0; i < 110; i++) {
+    sparks.push({
+      a: rnd() * Math.PI * 2,
+      r: 0.08 + rnd() * 0.3,
+      speed: 0.7 + rnd() * 2.1,
+      size: 0.5 + rnd() * 1.0,
+      tw: rnd() * 6.28,
+      tone: rnd(),
+    });
+  }
+
+  const CYAN = (a) => `rgba(111, 231, 255, ${a})`;
+  const ICE = (a) => `rgba(222, 250, 255, ${a})`;
+  const BLUE = (a) => `rgba(47, 156, 255, ${a})`;
+
+  function polygon(radius, points, rotation, cx = 0, cy = 0) {
+    ctx.beginPath();
+    for (let i = 0; i < points; i++) {
+      const a = rotation + (i / points) * Math.PI * 2;
+      const x = cx + Math.cos(a) * radius;
+      const y = cy + Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function drawRingTicks(radius, count, length, alpha, rotation, width = 1) {
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(rotation);
+    ctx.strokeStyle = CYAN(alpha);
+    ctx.lineWidth = width;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const len = i % 8 === 0 ? length * 1.9 : i % 4 === 0 ? length * 1.25 : length * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+      ctx.lineTo(Math.cos(a) * (radius + len), Math.sin(a) * (radius + len));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  let activity = 0.3;
+  let lastT = performance.now();
+
+  function drawCore(t) {
+    ctx.clearRect(0, 0, W, H);
+    const target = state.mode === "busy" ? 0.95 : state.mode === "speaking" ? 1.1 : state.mode === "listening" ? 0.85 : 0.34;
+    activity += (target - activity) * 0.045;
+    const act = activity;
+    const pulse = 0.5 + Math.sin(t * 1.6) * 0.5;
+
+    ctx.save();
+    ctx.translate(CX, CY);
+
+    // ambient halo
+    ctx.globalCompositeOperation = "lighter";
+    const halo = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R * 1.5);
+    halo.addColorStop(0, CYAN(0.14 + act * 0.1));
+    halo.addColorStop(0.4, BLUE(0.06 + act * 0.04));
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // outer rotating dashed rings
+    ctx.strokeStyle = CYAN(0.34 + act * 0.2);
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([3, 8]);
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([42, 18, 6, 16]);
+    ctx.strokeStyle = CYAN(0.42 + act * 0.22);
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.15, t * 0.05, t * 0.05 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // tick ring
+    drawRingTicks(R * 1.33, 120, 9, 0.26 + act * 0.16, t * 0.03, 1);
+
+    // segmented arcs
+    ctx.save();
+    ctx.rotate(-t * 0.1 * (0.65 + act));
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ICE(0.35 + act * 0.28);
+    ctx.shadowColor = CYAN(0.85);
+    ctx.shadowBlur = 12;
+    for (let k = 0; k < 4; k++) {
+      const a0 = k * (Math.PI / 2) + t * 0.18;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * (1.0 - k * 0.035), a0, a0 + 0.5 + act * 0.25);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.shadowBlur = 0;
+
+    // gear-tooth ring around the core emblem
+    ctx.save();
+    ctx.rotate(t * 0.07);
+    ctx.strokeStyle = CYAN(0.36 + act * 0.24);
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const r1 = R * 0.66;
+      const r2 = R * (i % 3 === 0 ? 0.72 : 0.69);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = CYAN(0.55);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = CYAN(0.22);
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.58, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // dust particles in orbital discs
+    for (const p of dust) {
+      const a = p.a + t * p.speed * (0.5 + act * 0.75);
+      const rr = R * p.r;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr * p.squash + (p.z - 0.5) * R * 0.5;
+      const alpha = (0.16 + act * 0.34) * (0.55 + 0.45 * Math.sin(t * 2 + p.tw));
+      ctx.fillStyle = p.tone > 0.66 ? ICE(alpha) : p.tone > 0.33 ? CYAN(alpha) : BLUE(alpha * 0.9);
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * (0.7 + p.z * 0.6), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // central reactor glow
+    const coreR = R * (0.36 + act * 0.05 + pulse * 0.025);
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR * 1.8);
+    core.addColorStop(0, ICE(0.92));
+    core.addColorStop(0.22, CYAN(0.68 + act * 0.15));
+    core.addColorStop(0.55, BLUE(0.28 + act * 0.14));
+    core.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // triangular reactor emblem (inverted triangle like the reference HUD)
+    const tri = R * (0.46 + act * 0.03 + pulse * 0.01);
+    ctx.save();
+    ctx.rotate(Math.sin(t * 0.25) * 0.04);
+    ctx.shadowColor = CYAN(1);
+    ctx.shadowBlur = 22 + act * 14;
+    ctx.fillStyle = CYAN(0.16 + act * 0.1);
+    polygon(tri, 3, Math.PI / 2 + Math.PI);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ICE(0.88);
+    polygon(tri, 3, Math.PI / 2 + Math.PI);
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = CYAN(0.8);
+    polygon(tri * 0.78, 3, Math.PI / 2 + Math.PI);
+    ctx.stroke();
+    ctx.fillStyle = ICE(0.16);
+    polygon(tri * 0.52, 3, Math.PI / 2 + Math.PI);
+    ctx.fill();
+    // inner glowing triangle core
+    const inner = ctx.createRadialGradient(0, 0, 0, 0, 0, tri * 0.42);
+    inner.addColorStop(0, ICE(0.95));
+    inner.addColorStop(0.45, CYAN(0.6));
+    inner.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = inner;
+    ctx.beginPath();
+    ctx.arc(0, 0, tri * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.shadowBlur = 0;
+
+    // rotating orbital arcs inside the emblem
+    ctx.save();
+    ctx.rotate(t * (0.6 + act * 0.9));
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1.4 + act * 1.2;
+    ctx.strokeStyle = ICE(0.4 + act * 0.3);
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * (0.2 + k * 0.07), R * (0.09 + k * 0.03), k * 2.1 + t * 0.3, 0.15, Math.PI * 1.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // sparks
+    for (const p of sparks) {
+      const a = p.a + t * p.speed * (0.5 + act * 0.9);
+      const rr = R * p.r * (0.75 + 0.3 * Math.sin(t * 1.7 + p.tw));
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      const alpha = (0.34 + act * 0.46) * (0.5 + 0.5 * Math.sin(t * 4 + p.tw));
+      ctx.fillStyle = p.tone > 0.5 ? ICE(alpha) : CYAN(alpha);
+      ctx.beginPath();
+      ctx.arc(px, py, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+
+    // vertical light shaft through the stage core
+    ctx.globalCompositeOperation = "lighter";
+    const shaft = ctx.createLinearGradient(CX, CY - R * 1.5, CX, CY + R * 1.5);
+    shaft.addColorStop(0, "rgba(0,0,0,0)");
+    shaft.addColorStop(0.5, CYAN(0.06 + act * 0.07));
+    shaft.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = shaft;
+    ctx.fillRect(CX - R * 0.02, CY - R * 1.5, R * 0.04, R * 3);
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    drawCore(now / 1000, dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // ------------------------------------------------------------------ boot
+  // The full deck "consumes" the one-shot full-system signal so a later wake
+  // opens the minimal wake HUD again instead of auto-redirecting here.
+  api("/v1/hud/mode", jsonBody({ mode: "wake" })).catch(() => {});
+  refreshAll();
+  setInterval(refreshInfo, 15000);
+  setInterval(refreshStatus, 4000);
+  setInterval(refreshApprovals, 4000);
+  setInterval(refreshAgents, 8000);
+  setInterval(refreshConnectors, 15000);
+  setInterval(refreshDigest, 15000);
+  setInterval(refreshMemory, 15000);
+  setInterval(refreshTools, 20000);
+  setInterval(refreshModels, 60000);
+})();
+</script>
+</body>
+</html>

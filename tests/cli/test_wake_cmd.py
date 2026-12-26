@@ -1818,6 +1818,51 @@ def test_assist_publishes_loop_counters_while_still_running(
     assert runtime_mod.get_live_session(tmp_path) is None
 
 
+def test_assist_switches_hud_to_full_system_on_spoken_phrase(monkeypatch) -> None:
+    """Saying "run full system" must flip the open HUD to the control deck."""
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    modes = []
+    opened = []
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.notify_hud_mode",
+        lambda mode, **kw: modes.append(mode) or True,
+    )
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.open_hud_on_wake", lambda: opened.append(True)
+    )
+
+    result = _assist_with_events(
+        monkeypatch, [("heard", "jarvis run full system")], LoopStats()
+    )
+
+    assert result.exit_code == 0, result.output
+    assert modes == ["full"]
+    assert opened == [True]
+
+
+def test_assist_ignores_normal_commands_for_full_system(monkeypatch) -> None:
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    modes = []
+    opened = []
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.notify_hud_mode",
+        lambda mode, **kw: modes.append(mode) or True,
+    )
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.open_hud_on_wake", lambda: opened.append(True)
+    )
+
+    result = _assist_with_events(
+        monkeypatch, [("heard", "what time is it")], LoopStats()
+    )
+
+    assert result.exit_code == 0, result.output
+    assert modes == []
+    assert opened == []
+
+
 def test_assist_startup_failure_releases_session_and_reports_error(monkeypatch) -> None:
     from openjarvis.speech import _wake_runtime as runtime_mod
 

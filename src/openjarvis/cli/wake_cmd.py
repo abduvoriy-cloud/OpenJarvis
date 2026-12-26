@@ -20,10 +20,22 @@ the startup guarantee that a broken numpy cannot crash unrelated commands.
 from __future__ import annotations
 
 import json
+import re
 import time
 from typing import Any
 
 import click
+
+#: Spoken phrase that switches an open HUD from the minimal wake view to the
+#: full-system control deck (also recognised by the HUD's own microphone).
+_FULL_SYSTEM_RE = re.compile(
+    r"\b(?:run|start|launch|open|show|activate|enter)\s+(?:the\s+)?"
+    r"(?:full\s+system|full\s+hud|full\s+interface|system\s+control)\b"
+    r"|\bfull\s+system\b"
+    r"|\btizimni\s+to[‘’'`ʻ]?liq\b"
+    r"|\bto[‘’'`ʻ]?liq\s+tizim\b",
+    re.IGNORECASE,
+)
 
 
 def _status_payload() -> dict[str, object]:
@@ -687,6 +699,20 @@ def assist(
         elif kind == "stt":
             click.echo(f"  {_safe_text(message)}")
         elif kind == "heard":
+            if _FULL_SYSTEM_RE.search(message or ""):
+                # Switch any open HUD to the full-system control deck. The HUD
+                # polls the mode file, so this works even across processes;
+                # open_hud_on_wake is a no-op when the window is already up.
+                try:
+                    from openjarvis.cli.hud_cmd import (
+                        notify_hud_mode,
+                        open_hud_on_wake,
+                    )
+
+                    notify_hud_mode("full")
+                    open_hud_on_wake()
+                except Exception:  # noqa: BLE001 - HUD switching is optional
+                    pass
             if show_transcripts:
                 click.echo(f"  JARVIS heard: {_safe_text(message)}")
         elif kind == "response":

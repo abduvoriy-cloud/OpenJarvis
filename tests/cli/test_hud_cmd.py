@@ -28,15 +28,88 @@ def test_hud_url_uses_configured_server_and_loopback_for_wildcard(
 
     assert hud_cmd.hud_url() == "http://127.0.0.1:8123/hud"
     assert hud_cmd.hud_url(wake=True) == "http://127.0.0.1:8123/hud?wake=1"
+    assert hud_cmd.hud_url(view="full") == "http://127.0.0.1:8123/hud/full"
+    assert (
+        hud_cmd.hud_url(wake=True, view="full")
+        == "http://127.0.0.1:8123/hud/full?wake=1"
+    )
 
 
 def test_hud_no_open_prints_url(monkeypatch) -> None:
-    monkeypatch.setattr(hud_cmd, "hud_url", lambda wake=False: "http://127.0.0.1:8000/hud")
+    monkeypatch.setattr(
+        hud_cmd,
+        "hud_url",
+        lambda wake=False, view=None: "http://127.0.0.1:8000/hud",
+    )
 
     result = CliRunner().invoke(cli, ["hud", "--no-open"])
 
     assert result.exit_code == 0, result.output
     assert "http://127.0.0.1:8000/hud" in result.output
+
+
+def test_hud_help_lists_full_flag() -> None:
+    result = CliRunner().invoke(cli, ["hud", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "--full" in result.output
+
+
+def test_hud_full_no_open_switches_mode_and_prints_full_url(monkeypatch) -> None:
+    notified = []
+    monkeypatch.setattr(
+        hud_cmd, "notify_hud_mode", lambda mode, **kw: notified.append(mode) or True
+    )
+    monkeypatch.setattr(
+        hud_cmd,
+        "hud_url",
+        lambda wake=False, view=None: (
+            f"http://127.0.0.1:8000/hud/{view}" if view else "http://127.0.0.1:8000/hud"
+        ),
+    )
+
+    result = CliRunner().invoke(cli, ["hud", "--full", "--no-open"])
+
+    assert result.exit_code == 0, result.output
+    assert "http://127.0.0.1:8000/hud/full" in result.output
+    assert notified == ["full"]
+
+
+def test_notify_hud_mode_posts_mode_to_server(monkeypatch) -> None:
+    captured = {}
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout=0):
+        captured["request"] = request
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(hud_cmd, "_server_base", lambda: "http://127.0.0.1:8123")
+    monkeypatch.setattr(hud_cmd.urllib.request, "urlopen", fake_urlopen)
+
+    assert hud_cmd.notify_hud_mode("full") is True
+    request = captured["request"]
+    assert request.full_url == "http://127.0.0.1:8123/v1/hud/mode"
+    assert request.get_method() == "POST"
+    assert request.data == b'{"mode": "full"}'
+
+
+def test_notify_hud_mode_returns_false_when_server_unreachable(monkeypatch) -> None:
+    def broken_urlopen(request, timeout=0):
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(hud_cmd, "_server_base", lambda: "http://127.0.0.1:8123")
+    monkeypatch.setattr(hud_cmd.urllib.request, "urlopen", broken_urlopen)
+
+    assert hud_cmd.notify_hud_mode("full") is False
 
 
 def test_launch_hud_prefers_app_window_browser(monkeypatch) -> None:
