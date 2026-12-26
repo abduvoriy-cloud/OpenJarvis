@@ -1845,9 +1845,11 @@ def create_agent_manager_router(
                 name=req.name, agent_type=req.agent_type, config=req.config
             )
 
-        # Register with scheduler if cron/interval
+        # Register with scheduler if cron/interval. Use the stored agent
+        # config (templates may supply schedule_type even when req.config is
+        # None).
         scheduler = getattr(request.app.state, "agent_scheduler", None)
-        sched_type = (req.config or {}).get("schedule_type", "manual")
+        sched_type = (agent.get("config") or {}).get("schedule_type", "manual")
         if scheduler and sched_type in ("cron", "interval"):
             scheduler.register_agent(agent["id"])
 
@@ -1861,7 +1863,9 @@ def create_agent_manager_router(
         return agent
 
     @agents_router.patch("/{agent_id}")
-    async def update_agent(agent_id: str, req: UpdateAgentRequest):
+    async def update_agent(
+        agent_id: str, req: UpdateAgentRequest, request: Request
+    ):
         if not manager.get_agent(agent_id):
             raise HTTPException(status_code=404, detail="Agent not found")
         kwargs: Dict[str, Any] = {}
@@ -1871,13 +1875,28 @@ def create_agent_manager_router(
             kwargs["agent_type"] = req.agent_type
         if req.config is not None:
             kwargs["config"] = req.config
-        return manager.update_agent(agent_id, **kwargs)
+        updated = manager.update_agent(agent_id, **kwargs)
+
+        # Keep the scheduler in sync with the new schedule settings.
+        scheduler = getattr(request.app.state, "agent_scheduler", None)
+        if scheduler and req.config is not None:
+            sched_type = (updated.get("config") or {}).get(
+                "schedule_type", "manual"
+            )
+            if sched_type in ("cron", "interval"):
+                scheduler.register_agent(agent_id)
+            else:
+                scheduler.deregister_agent(agent_id)
+        return updated
 
     @agents_router.delete("/{agent_id}")
-    async def delete_agent(agent_id: str):
+    async def delete_agent(agent_id: str, request: Request):
         if not manager.get_agent(agent_id):
             raise HTTPException(status_code=404, detail="Agent not found")
         manager.delete_agent(agent_id)
+        scheduler = getattr(request.app.state, "agent_scheduler", None)
+        if scheduler:
+            scheduler.deregister_agent(agent_id)
         return {"status": "archived"}
 
     @agents_router.post("/{agent_id}/pause")

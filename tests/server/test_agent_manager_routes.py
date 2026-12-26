@@ -1343,3 +1343,63 @@ class TestLightweightSystemEngineResolution:
         assert results == [backend] * 8
         assert runtime.memory_backend is backend
         assert runtime._owns_memory_backend is True
+
+
+@pytest.mark.skipif(not HAS_FASTAPI, reason="fastapi not installed")
+class TestManagedAgentSchedulerSync:
+    @pytest.fixture
+    def client_with_scheduler(self, manager):
+        from fastapi import FastAPI
+
+        from openjarvis.server.agent_manager_routes import create_agent_manager_router
+
+        app = FastAPI()
+        scheduler = MagicMock()
+        app.state.agent_scheduler = scheduler
+        for r in create_agent_manager_router(manager):
+            app.include_router(r)
+        return TestClient(app), scheduler
+
+    def test_create_registers_template_schedule(self, client_with_scheduler):
+        client, scheduler = client_with_scheduler
+        resp = client.post(
+            "/v1/managed-agents",
+            json={
+                "name": "scheduled",
+                "config": {"schedule_type": "interval", "schedule_value": 60},
+            },
+        )
+        assert resp.status_code == 200
+        scheduler.register_agent.assert_called_once_with(resp.json()["id"])
+
+    def test_patch_resyncs_and_delete_deregisters(self, client_with_scheduler):
+        client, scheduler = client_with_scheduler
+        created = client.post(
+            "/v1/managed-agents",
+            json={
+                "name": "scheduled",
+                "config": {"schedule_type": "interval", "schedule_value": 60},
+            },
+        )
+        agent_id = created.json()["id"]
+        scheduler.reset_mock()
+
+        patched = client.patch(
+            f"/v1/managed-agents/{agent_id}",
+            json={"config": {"schedule_type": "manual"}},
+        )
+        assert patched.status_code == 200
+        scheduler.deregister_agent.assert_called_once_with(agent_id)
+
+        scheduler.reset_mock()
+        patched = client.patch(
+            f"/v1/managed-agents/{agent_id}",
+            json={"config": {"schedule_type": "cron", "schedule_value": "0 5 * * *"}},
+        )
+        assert patched.status_code == 200
+        scheduler.register_agent.assert_called_once_with(agent_id)
+
+        scheduler.reset_mock()
+        deleted = client.delete(f"/v1/managed-agents/{agent_id}")
+        assert deleted.status_code == 200
+        scheduler.deregister_agent.assert_called_once_with(agent_id)
