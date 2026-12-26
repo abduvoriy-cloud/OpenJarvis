@@ -219,3 +219,29 @@ class TestDigestScheduleEndpoints:
         assert data["cron"] == "0 6 * * *"
         mock_save.assert_called_once_with(enabled=False, cron="0 6 * * *")
         mock_cancel.assert_called_once()
+
+    def test_schedule_endpoint_fails_when_task_cannot_be_created(self, client):
+        """Enabling the schedule must not claim success without a task."""
+        mock_cfg = MagicMock()
+        mock_cfg.digest.enabled = False
+        mock_cfg.digest.schedule = "0 6 * * *"
+        mock_cfg.digest.timezone = "Asia/Tashkent"
+
+        with (
+            patch(
+                "openjarvis.server.digest_routes.load_config",
+                return_value=mock_cfg,
+            ),
+            patch("openjarvis.server.digest_routes._save_digest_schedule"),
+            patch(
+                "openjarvis.server.digest_routes._create_scheduler_task",
+                return_value=None,
+            ),
+        ):
+            resp = client.post(
+                "/api/digest/schedule",
+                json={"enabled": True, "cron": "0 5 * * *"},
+            )
+
+        assert resp.status_code == 500
+        assert "scheduler task" in resp.json()["detail"]

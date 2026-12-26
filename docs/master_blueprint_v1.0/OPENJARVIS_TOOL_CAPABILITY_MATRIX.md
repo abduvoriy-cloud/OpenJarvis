@@ -12,17 +12,17 @@ python -X utf8 scripts/tool_contract_matrix.py --markdown --output docs/master_b
 
 | Metric | Value |
 |---|---:|
-| Advertised rows (`GET /v1/tools`) | 91 |
-| Advertised by source | `channel` = 30, `tool` = 61 |
-| Registered tools (incl. browser/desktop sub-tools) | 81 |
+| Advertised rows (`GET /v1/tools`) | 94 |
+| Advertised by source | `channel` = 30, `tool` = 64 |
+| Registered tools (incl. browser/desktop sub-tools) | 84 |
 | Registered channel adapters | 30 |
-| Direct tool rows | 59 |
+| Direct tool rows | 62 |
 | Aggregate surface rows (`browser`, `desktop`) | 2 |
 | Channel adapter rows | 30 |
-| Consequential rows | 61 |
+| Consequential rows | 64 |
 | Read-only rows | 30 |
 | Approval-required rows | 6 |
-| Valid direct tool schemas | 59 |
+| Valid direct tool schemas | 62 |
 | Invalid direct tool schemas | 0 |
 | Contract defects | 0 |
 
@@ -40,12 +40,15 @@ python -X utf8 scripts/tool_contract_matrix.py --markdown --output docs/master_b
 
 ### Consequential advertised rows
 
-`apply_patch`, `bluebubbles`, `browser`, `channel_list`, `channel_send`, `channel_status`, `code_interpreter`, `code_interpreter_docker`, `db_query`, `desktop`, `discord`, `docker_shell_exec`, `email`, `execute_pending_actions`, `feishu`, `file_write`, `git_commit`, `gmail`, `google_chat`, `image_generate`, `irc`, `kg_add_entity`, `kg_add_relation`, `line`, `mastodon`, `matrix`, `mattermost`, `memory_index`, `memory_manage`, `memory_store`, `messenger`, `nostr`, `queue_action`, `record_decision`, `reddit`, `reminder_cancel`, `reminder_create`, `reminder_due`, `reminder_list`, `repl`, `rocketchat`, `sendblue`, `shell_exec`, `signal`, `skill_manage`, `slack`, `teams`, `telegram`, `text_to_speech`, `twilio`, `twitch`, `twitter`, `user_profile_manage`, `viber`, `vision_screen`, `webchat`, `webhook`, `whatsapp`, `whatsapp_baileys`, `xmpp`, `zulip`
+`alarm_cancel`, `alarm_create`, `alarm_list`, `apply_patch`, `bluebubbles`, `browser`, `channel_list`, `channel_send`, `channel_status`, `code_interpreter`, `code_interpreter_docker`, `db_query`, `desktop`, `discord`, `docker_shell_exec`, `email`, `execute_pending_actions`, `feishu`, `file_write`, `git_commit`, `gmail`, `google_chat`, `image_generate`, `irc`, `kg_add_entity`, `kg_add_relation`, `line`, `mastodon`, `matrix`, `mattermost`, `memory_index`, `memory_manage`, `memory_store`, `messenger`, `nostr`, `queue_action`, `record_decision`, `reddit`, `reminder_cancel`, `reminder_create`, `reminder_due`, `reminder_list`, `repl`, `rocketchat`, `sendblue`, `shell_exec`, `signal`, `skill_manage`, `slack`, `teams`, `telegram`, `text_to_speech`, `twilio`, `twitch`, `twitter`, `user_profile_manage`, `viber`, `vision_screen`, `webchat`, `webhook`, `whatsapp`, `whatsapp_baileys`, `xmpp`, `zulip`
 
 ## Matrix
 
 | Tool | Source | Kind | Capabilities | Risk | Approval | Schema contract |
 |---|---|---|---|---|---|---|
+| `alarm_cancel`<br>Cancel a pending alarm. Get the id from alarm_list; an unknown id is reported as an error. | tool | tool | `schedule:create` | consequential | no | valid (1 props / 1 required) |
+| `alarm_create`<br>Set an alarm that JARVIS announces aloud when the scheduler is running ('wake me at 7:30 am'). Use daily=true for a repeating alarm every day at the same clock time. Use label for what the alarm is for; it is spoken as the alarm message. | tool | tool | `schedule:create` | consequential | no | valid (4 props / 1 required) |
+| `alarm_list`<br>List pending alarms with their ids, next ring time, and labels. | tool | tool | `schedule:create` | consequential | no | valid (1 props / 0 required) |
 | `apply_patch`<br>Apply a unified diff patch to a file. Supports standard unified diff format with context lines, additions, and removals. | tool | tool | `file:write` | consequential | no | valid (4 props / 1 required) |
 | `audio_transcribe`<br>Transcribe an audio file to text. Supports mp3, wav, m4a, ogg, flac, and webm formats. | tool | tool | `file:read`, `network:fetch` | read | no | valid (3 props / 1 required) |
 | `bluebubbles`<br>Bluebubbles messaging channel | channel | channel_adapter | `channel:send` | consequential | no | n/a (channel adapter) |
@@ -140,4 +143,4 @@ python -X utf8 scripts/tool_contract_matrix.py --markdown --output docs/master_b
 
 ## Contract Checks
 
-PASS — 91 advertised rows reconciled with 81 registered tools and 30 channel adapters; 59 direct schemas valid.
+PASS — 94 advertised rows reconciled with 84 registered tools and 30 channel adapters; 62 direct schemas valid.

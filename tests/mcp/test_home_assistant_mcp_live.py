@@ -134,10 +134,12 @@ def test_wrong_token_server_is_skipped_and_healthy_server_still_loads(
         for client in clients:
             client.close()
 
-    # The bad server was rejected at initialize; the good one then performed
-    # its own full handshake and call.
-    assert mock_ha_server.authorization_headers[0] == "Bearer wrong-token"
-    assert mock_ha_server.authorization_headers[1:] == [f"Bearer {_TOKEN}"] * 4
+    # The bad server was rejected at initialize while the good one performed
+    # its own full handshake and call. Servers load concurrently, so request
+    # arrival order is not deterministic -- count the headers instead.
+    headers = mock_ha_server.authorization_headers
+    assert headers.count("Bearer wrong-token") == 1
+    assert headers.count(f"Bearer {_TOKEN}") == 4
     assert mock_ha_server.tool_calls == [
         ("ha_get_state", {"entity_id": "sensor.temperature"})
     ]

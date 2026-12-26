@@ -320,6 +320,11 @@ DEFAULT_TOOL_CAPABILITIES: Dict[str, List[str]] = {
     "agent_list": [Capability.SYSTEM_ADMIN],
     "agent_send": [Capability.SYSTEM_ADMIN],
     "agent_spawn": [Capability.SYSTEM_ADMIN],
+    # Alarms are scheduled tasks tagged ``metadata.kind == "alarm"`` in the
+    # same local scheduler DB as reminders, so they carry the same floor.
+    "alarm_cancel": [Capability.SCHEDULE_CREATE],
+    "alarm_create": [Capability.SCHEDULE_CREATE],
+    "alarm_list": [Capability.SCHEDULE_CREATE],
     "apply_patch": [Capability.FILE_WRITE],
     "audio_transcribe": [Capability.FILE_READ, Capability.NETWORK_FETCH],
     "browser_axtree": [Capability.NETWORK_FETCH],

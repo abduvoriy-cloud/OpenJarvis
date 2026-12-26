@@ -247,20 +247,20 @@ def test_matrix_covers_every_advertised_surface_row_exactly_once(live_matrix):
     rows = live_matrix["rows"]
     row_names = [row["name"] for row in rows]
 
-    assert len(advertised_names) == 91
+    assert len(advertised_names) == 94
     assert len(set(advertised_names)) == len(advertised_names)
-    assert len(rows) == 91
+    assert len(rows) == 94
     assert len(set(row_names)) == len(row_names)
     assert set(row_names) == set(advertised_names)
     assert row_names == sorted(row_names)
 
     summary = live_matrix["summary"]
-    assert summary["advertised_total"] == 91
-    assert summary["rows_total"] == 91
-    assert summary["by_source"] == {"tool": 61, "channel": 30}
-    assert summary["registry_tools_total"] == 81
+    assert summary["advertised_total"] == 94
+    assert summary["rows_total"] == 94
+    assert summary["by_source"] == {"tool": 64, "channel": 30}
+    assert summary["registry_tools_total"] == 84
     assert summary["channel_adapters_total"] == 30
-    assert summary["direct_tool_rows"] == 59
+    assert summary["direct_tool_rows"] == 62
     assert summary["aggregate_rows"] == 2
     assert summary["channel_rows"] == 30
     assert live_matrix["checks"] == {
@@ -318,7 +318,7 @@ def test_direct_tool_rows_agree_with_spec_and_canonical_floor(live_matrix):
     direct_rows = [
         row for row in live_matrix["rows"] if row["dispatch_kind"] == "tool"
     ]
-    assert len(direct_rows) == 59
+    assert len(direct_rows) == 62
     for row in direct_rows:
         name = row["name"]
         tool = registry_tools[name]
@@ -345,7 +345,7 @@ def test_all_registered_tool_schemas_are_valid_contracts(matrix_module):
         )
         for name, cls in ToolRegistry.items()
     }
-    assert len(tools) == 81
+    assert len(tools) == 84
     for name, tool in tools.items():
         schema = tool.spec.parameters
         errors = matrix_module.validate_tool_schema(schema)
@@ -430,7 +430,7 @@ def test_generated_matrix_document_is_in_sync(matrix_module, live_matrix):
     assert actual == expected
     assert "OpenJarvis Tool Capability & Permission Matrix" in actual
     assert "## Contract Checks" in actual
-    assert "PASS — 91 advertised rows" in actual
+    assert "PASS — 94 advertised rows" in actual
 
 
 def test_matrix_cli_check_json_and_output(tmp_path, matrix_module, capsys):
@@ -443,7 +443,7 @@ def test_matrix_cli_check_json_and_output(tmp_path, matrix_module, capsys):
     assert "MATRIX_OK" in captured.out
     data = json.loads(target.read_text(encoding="utf-8"))
     assert data["checks"]["ok"] is True
-    assert data["summary"]["rows_total"] == 91
+    assert data["summary"]["rows_total"] == 94
     assert "defects" not in captured.err.lower()
 
 

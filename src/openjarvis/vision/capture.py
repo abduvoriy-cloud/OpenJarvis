@@ -17,6 +17,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -232,15 +233,29 @@ $null = [Windows.Media.MediaProperties.ImageEncodingProperties, Windows.Media.Me
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime]
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 $asTaskAction = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' })[0]
+# Every WinRT await shares one budget so a stuck MediaCapture.InitializeAsync
+# returns a clean timeout error instead of hanging until Python kills us.
+$deadline = [DateTime]::UtcNow.AddMilliseconds(__BUDGET_MS__)
+function WaitTask($t) {
+  try {
+    $ms = [int]($deadline - [DateTime]::UtcNow).TotalMilliseconds
+    if ($ms -lt 1) { $ms = 1 }
+    if (-not $t.Wait($ms)) { throw 'camera backend operation timed out' }
+  } catch {
+    if ($_.Exception -is [System.TimeoutException] -or $_.Exception.Message -eq 'camera backend operation timed out') { throw }
+    $inner = $_.Exception.InnerException
+    if ($null -ne $inner) { throw $inner } else { throw }
+  }
+}
 function Await($op, $type) {
   $m = $asTaskGeneric.MakeGenericMethod($type)
   $t = $m.Invoke($null, @($op))
-  try { $t.Wait(-1) | Out-Null } catch { throw $_.Exception.InnerException }
+  WaitTask $t
   $t.Result
 }
 function AwaitAction($op) {
   $t = $asTaskAction.Invoke($null, @($op))
-  try { $t.Wait(-1) | Out-Null } catch { throw $_.Exception.InnerException }
+  WaitTask $t
 }
 $ok = $false
 $errorCode = ''
@@ -280,8 +295,8 @@ try {
     }
   }
 } catch {
-  $errorCode = 'capture_failed'
   $errorMessage = [string]$_.Exception.Message
+  if ($errorMessage -match 'timed out') { $errorCode = 'timeout' } else { $errorCode = 'capture_failed' }
 } finally {
   if ($null -ne $cam) {
     try { $cam.Dispose() } catch { }
@@ -299,11 +314,18 @@ Write-Output ($payload | ConvertTo-Json -Depth 8 -Compress)
 """
 
 
-def _camera_script(*, mode: str, device_id: str = "", capture_path: str = "") -> str:
+def _camera_script(
+    *,
+    mode: str,
+    device_id: str = "",
+    capture_path: str = "",
+    budget_ms: int = 15000,
+) -> str:
     return (
         _PS_CAMERA.replace("__MODE__", mode)
         .replace("__DEVICE_ID__", _escape_ps_single(device_id))
         .replace("__CAPTURE_PATH__", _escape_ps_single(capture_path))
+        .replace("__BUDGET_MS__", str(max(1000, int(budget_ms))))
     )
 
 
@@ -331,9 +353,12 @@ def _parse_cameras(raw: Any) -> list[CameraInfo]:
 
 def list_cameras(*, timeout: float = 15.0) -> list[CameraInfo]:
     """Enumerate Windows video-capture devices without opening the camera."""
+    budget = max(1.0, float(timeout))
     payload = _run_powershell_json(
-        _camera_script(mode="list"),
-        timeout=timeout,
+        _camera_script(mode="list", budget_ms=int(budget * 1000)),
+        # Give the PowerShell helper a small grace period to report its own
+        # timed-out result instead of being killed mid-await.
+        timeout=budget + 1.5,
     )
     if not payload.get("ok"):
         raise VisionCaptureError(
@@ -384,8 +409,18 @@ def capture_camera(
     timeout: float = 30.0,
 ) -> CapturedImage:
     """Capture one JPEG frame from a real Windows camera into memory."""
-    cameras = list_cameras(timeout=min(float(timeout), 15.0))
+    total_budget = max(1.0, float(timeout))
+    deadline = time.monotonic() + total_budget
+    # Enumeration is the cheaper stage; cap it so the capture stage always
+    # keeps a usable share of the caller's timeout budget.
+    list_budget = max(1.0, min(15.0, total_budget * 0.5))
+    cameras = list_cameras(timeout=list_budget)
     chosen = select_camera(cameras, device)
+    capture_budget = deadline - time.monotonic()
+    if capture_budget <= 0.5:
+        raise VisionCaptureError(
+            f"camera backend timed out after {total_budget:.0f}s"
+        )
     fd, temp_path = tempfile.mkstemp(prefix="oj_camera_", suffix=".jpg")
     os.close(fd)
     try:
@@ -394,8 +429,9 @@ def capture_camera(
                 mode="capture",
                 device_id=chosen.device_id,
                 capture_path=os.path.abspath(temp_path),
+                budget_ms=int(capture_budget * 1000),
             ),
-            timeout=timeout,
+            timeout=capture_budget + 1.5,
         )
         if not payload.get("ok"):
             message = _clip(

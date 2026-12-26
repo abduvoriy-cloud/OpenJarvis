@@ -313,6 +313,60 @@ def _resolve_server_model(
     return available[0] if available else ""
 
 
+def _start_task_scheduler(
+    config: object,
+    system: object = None,
+    bus: object = None,
+) -> tuple[object, object]:
+    """Start the TaskScheduler when scheduled work is configured.
+
+    The API server owns the agent scheduler, while the morning digest,
+    reminders, and alarms live in the separate TaskScheduler DB
+    (``scheduler.db``). Starting that scheduler only from
+    ``jarvis scheduler start`` meant a digest enabled in config never ran on a
+    machine that only ran ``jarvis serve``. Returns ``(scheduler, store)`` so
+    the caller can stop and close them; both are ``None`` when disabled or
+    when startup fails.
+    """
+    digest_enabled = bool(
+        getattr(getattr(config, "digest", None), "enabled", False)
+    )
+    scheduler_cfg = getattr(config, "scheduler", None)
+    scheduler_enabled = bool(getattr(scheduler_cfg, "enabled", False))
+    if not (digest_enabled or scheduler_enabled):
+        return None, None
+    store = None
+    try:
+        from openjarvis.scheduler.scheduler import TaskScheduler
+        from openjarvis.scheduler.store import SchedulerStore
+
+        db_path = (
+            getattr(scheduler_cfg, "db_path", "")
+            or str(get_config_dir() / "scheduler.db")
+        )
+        store = SchedulerStore(db_path=db_path)
+        poll_interval = max(
+            5, int(getattr(scheduler_cfg, "poll_interval", 60) or 60)
+        )
+        scheduler = TaskScheduler(
+            store,
+            system=system,
+            poll_interval=poll_interval,
+            bus=bus,
+        )
+        scheduler.start()
+        logger.info("Task scheduler started (poll_interval=%ds)", poll_interval)
+        return scheduler, store
+    except Exception as exc:  # noqa: BLE001 - never block server boot
+        logger.warning("Task scheduler init failed: %s", exc)
+        if store is not None:
+            try:
+                store.close()
+            except Exception:
+                pass
+        return None, None
+
+
 @click.command()
 @click.option("--host", default=None, help="Bind address (default: config).")
 @click.option(
@@ -794,6 +848,10 @@ def serve(
     except Exception as exc:  # noqa: BLE001 - ageing must never block boot
         logger.debug("Document-memory sweep failed: %s", exc)
 
+    task_scheduler = None
+    task_scheduler_store = None
+    _scheduler_system = None
+
     # Set up agent manager
     agent_manager = None
     if config.agent_manager.enabled:
@@ -900,6 +958,7 @@ def serve(
                 agent_executor=executor,
                 _mcp_clients=mcp_clients,
             )
+            _scheduler_system = system
             executor.set_system(system)
 
             agent_scheduler = AgentScheduler(
@@ -918,6 +977,16 @@ def serve(
             console.print("  Scheduler: [cyan]active[/cyan]")
         except Exception as exc:
             logger.debug("Agent scheduler init failed: %s", exc)
+
+    # Task scheduler: runs scheduled prompts such as the morning digest,
+    # reminders, and alarms even when only the API server is running.
+    task_scheduler, task_scheduler_store = _start_task_scheduler(
+        config,
+        _scheduler_system or _channel_wire_system,
+        bus,
+    )
+    if task_scheduler is not None:
+        console.print("  Task scheduler: [cyan]active[/cyan]")
 
     # --- Channel Gateway: API key, sessions, ChannelBridge ---
     import os as _os
@@ -1044,4 +1113,16 @@ def serve(
 
     from openjarvis.server.daemon import run_server
 
-    run_server(app, host=bind_host, port=bind_port, log_level="info")
+    try:
+        run_server(app, host=bind_host, port=bind_port, log_level="info")
+    finally:
+        if task_scheduler is not None:
+            try:
+                task_scheduler.stop()
+            except Exception:
+                pass
+        if task_scheduler_store is not None:
+            try:
+                task_scheduler_store.close()
+            except Exception:
+                pass

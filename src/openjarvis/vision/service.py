@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -42,6 +43,20 @@ MAX_RETRIES = 2
 
 class VisionTimeoutError(VisionInferenceError):
     """A bounded vision request stage exceeded its timeout budget."""
+
+
+def _accepts_timeout(func: Any) -> bool:
+    """Return whether *func* can be called with a ``timeout=`` keyword."""
+    try:
+        parameters = inspect.signature(func).parameters
+    except (TypeError, ValueError):
+        return False
+    if "timeout" in parameters:
+        return True
+    return any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
 
 DEFAULT_QUESTION = "Describe this image in clear, specific detail."
 MAX_OCR_PROMPT_CHARS = 8000
@@ -665,10 +680,20 @@ class VisionService:
             remaining("capture")
         elif source == "camera":
             capture_started = time.monotonic()
-            captures.append(self._camera_capture(camera_device))
+            capture_timeout = max(0.5, remaining("capture"))
+            if _accepts_timeout(self._camera_capture):
+                captured_camera = self._camera_capture(
+                    camera_device, timeout=capture_timeout
+                )
+            else:
+                # Injected capture callables in older integrations/tests may
+                # only accept the device argument.
+                captured_camera = self._camera_capture(camera_device)
+            captures.append(captured_camera)
             timings["capture_ms"] = round(
                 (time.monotonic() - capture_started) * 1000, 1
             )
+            remaining("capture")
         for path in image_path_list:
             captures.append(self._image_loader(path))
         if follow_record is not None and not captures:

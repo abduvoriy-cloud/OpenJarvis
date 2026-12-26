@@ -116,7 +116,15 @@ def create_digest_router(*, db_path: str = "") -> APIRouter:
 
         # Sync with the TaskScheduler
         if body.enabled:
-            _create_scheduler_task(cron, cfg.digest.timezone)
+            task_id = _create_scheduler_task(cron, cfg.digest.timezone)
+            if not task_id:
+                raise HTTPException(
+                    status_code=500,
+                    detail=(
+                        "Digest schedule was saved but the scheduler task "
+                        "could not be created"
+                    ),
+                )
         else:
             _cancel_scheduler_tasks()
 
