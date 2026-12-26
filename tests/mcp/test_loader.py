@@ -202,14 +202,22 @@ class TestLoaderFailureIsolation:
     def test_one_server_failure_doesnt_abort_others(self, _mock_mcp_stack, caplog):
         """When one server's initialize() raises, the loader logs and
         moves on — the remaining servers still contribute tools."""
+        import types
+
         from openjarvis.mcp.loader import load_mcp_tools_from_config
 
-        # First initialize() raises, second succeeds
+        # Servers connect concurrently, so pick the failing client from the
+        # transport URL instead of relying on call order.
+        _mock_mcp_stack["http"].side_effect = lambda url, token=None: types.SimpleNamespace(
+            url=url
+        )
         bad_client = MagicMock()
         bad_client.initialize.side_effect = RuntimeError("can't reach server")
         good_client = MagicMock()
         good_client.initialize.return_value = None
-        _mock_mcp_stack["client"].side_effect = [bad_client, good_client]
+        _mock_mcp_stack["client"].side_effect = lambda transport: (
+            bad_client if "broken" in transport.url else good_client
+        )
         _mock_mcp_stack["provider"].return_value.discover.return_value = [
             _fake_tool("survivor")
         ]
@@ -226,6 +234,43 @@ class TestLoaderFailureIsolation:
         assert [t.spec.name for t in tools] == ["survivor"]
         assert len(clients) == 1
         assert any("broken" in r.message for r in caplog.records)
+
+    def test_servers_initialize_concurrently(self, _mock_mcp_stack):
+        """Servers must not wait for each other during startup.
+
+        A barrier only releases when both handshakes are in flight at the same
+        time; a serial loader would hit the timeout and report both as failed.
+        """
+        import threading
+        import types
+
+        from openjarvis.mcp.loader import load_mcp_tools_from_config
+
+        barrier = threading.Barrier(2)
+
+        def fake_initialize():
+            barrier.wait(timeout=5)
+
+        _mock_mcp_stack["http"].side_effect = lambda url, token=None: types.SimpleNamespace(
+            url=url
+        )
+        client = MagicMock()
+        client.initialize.side_effect = fake_initialize
+        _mock_mcp_stack["client"].return_value = client
+        _mock_mcp_stack["provider"].return_value.discover.return_value = [
+            _fake_tool("ok")
+        ]
+
+        cfg = _make_mcp_cfg(
+            enabled=True,
+            servers=[
+                {"name": "one", "url": "http://one"},
+                {"name": "two", "url": "http://two"},
+            ],
+        )
+        tools, clients = load_mcp_tools_from_config(cfg)
+        assert len(clients) == 2
+        assert [t.spec.name for t in tools] == ["ok", "ok"]
 
     def test_failed_initialize_closes_the_client(self, _mock_mcp_stack, caplog):
         """Regression for #753: a client whose initialize() fails must

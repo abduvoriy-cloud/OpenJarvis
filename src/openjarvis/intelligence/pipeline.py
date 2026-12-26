@@ -838,7 +838,9 @@ _DIRECT_CHAT_WORK_RE = re.compile(
     r"screenshot|capture|remember|memori[sz]e|forget|recall|remind|"
     r"screen|window|desktop|monitor|app|application|browser|file|folder|"
     r"directory|path|url|website|page|code|function|script|program|error|"
-    r"bug|fix|debug|test|verify|check|weather|time|date|news"
+    r"bug|fix|debug|test|verify|check|weather|time|date|news|"
+    r"turn (on|off)|switch|toggle|light|lights|lamp|thermostat|temperature|"
+    r"lock|unlock|music|volume|chiroq|yoq|yoqib|o[‘’'`ʻ]?chir|yondir"
     r")\b",
     re.IGNORECASE,
 )

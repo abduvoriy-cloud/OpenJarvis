@@ -548,8 +548,17 @@ def serve(
     try:
         from openjarvis.mcp.loader import load_mcp_tools_from_config
 
+        # ``[tools] enabled`` is the canonical selection for MCP tools too.
+        # Filtering here (rather than only when building the primary agent's
+        # tool list) keeps the managed-agent routes, ``/v1/tools`` and the
+        # primary agent on the same set. When the user never configured a
+        # selection, keep every MCP tool: the built-in defaults are not a
+        # user choice and must not hide MCP servers.
+        allowed_mcp, tools_selected = _resolve_allowed_tools(config)
         managed_mcp_tools, mcp_clients = load_mcp_tools_from_config(
-            config.tools.mcp, config_dir=config._config_dir
+            config.tools.mcp,
+            allowed_names=allowed_mcp if tools_selected else None,
+            config_dir=config._config_dir,
         )
     except Exception as exc:
         logger.warning("Managed-agent MCP tools failed to load: %s", exc)

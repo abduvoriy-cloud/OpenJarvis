@@ -78,6 +78,28 @@ def test_an_explicit_tool_request_is_a_tool_need_without_an_action_verb():
     assert understand("What does `my_var` mean?").requirements.needs_tools is False
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Turn on the kitchen light.",
+        "Turn off the bedroom lamp",
+        "Switch on the porch lights",
+        "Set the thermostat to 22 degrees",
+        "Chiroqni yoq",
+        "Chiroqni o‘chir",
+        "Konditsionerni yoqib qo‘y",
+    ],
+)
+def test_smart_home_commands_require_tools_not_direct_chat(text):
+    reading = understand(text)
+    assert reading.requirements.needs_tools is True
+
+
+def test_small_talk_still_does_not_require_tools():
+    for text in ("Tell me a joke", "What is a monad?", "How are you?"):
+        assert understand(text).requirements.needs_tools is False
+
+
 def test_intent_signals_are_recorded_for_audit():
     reading = understand("screenshot the dashboard in the browser")
     assert reading.signals

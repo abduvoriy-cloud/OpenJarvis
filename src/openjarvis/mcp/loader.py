@@ -99,12 +99,25 @@ def load_mcp_tools_from_config(
 
         manifest_base = get_config_dir()
 
-    tools: list["BaseTool"] = []
-    clients: list["MCPClient"] = []
+    import concurrent.futures
 
-    for server_cfg in server_list:
+    def _load_server(
+        server_cfg: Any,
+    ) -> tuple[list["BaseTool"], Optional["MCPClient"], Optional[tuple[str, Exception]]]:
+        """Initialize one server and discover its tools.
+
+        Returns ``(tools, client, failure)``. The failure tuple carries the
+        server name and exception so the caller can log it in input order.
+        A server that discovers no tools still returns its live client: the
+        caller owns closing every connected server.
+        """
+        cfg: Any = None
+        name = "<unparsed>"
+        client = None
         try:
             cfg = json.loads(server_cfg) if isinstance(server_cfg, str) else server_cfg
+            if not isinstance(cfg, dict):
+                raise ValueError("server config must be an object")
             name = cfg.get("name", "<unnamed>")
             url = cfg.get("url")
             token = cfg.get("token")
@@ -125,7 +138,7 @@ def load_mcp_tools_from_config(
                         name,
                         exc,
                     )
-                    continue
+                    return [], None, None
 
             if url:
                 if manifest is not None:
@@ -149,7 +162,7 @@ def load_mcp_tools_from_config(
                     "MCP server '%s' has neither 'url' nor 'command' — skipping",
                     name,
                 )
-                continue
+                return [], None, None
 
             client = MCPClient(transport)
             try:
@@ -171,8 +184,8 @@ def load_mcp_tools_from_config(
                         cleanup_exc,
                         exc_info=True,
                     )
+                client = None
                 raise
-            clients.append(client)
 
             if manifest is not None:
                 provider = MCPToolProvider(
@@ -188,19 +201,53 @@ def load_mcp_tools_from_config(
                 discovered = [t for t in discovered if t.spec.name in include_tools]
             if exclude_tools:
                 discovered = [t for t in discovered if t.spec.name not in exclude_tools]
-            if allowed_names:
+            if allowed_names is not None:
                 discovered = [t for t in discovered if t.spec.name in allowed_names]
 
-            tools.extend(discovered)
             logger.info(
                 "Discovered %d MCP tools from server '%s'", len(discovered), name
             )
+            return list(discovered), client, None
         except Exception as exc:  # per-server isolation
-            logger.warning(
-                "Failed to discover MCP tools from '%s': %s",
-                cfg.get("name", "<unnamed>") if "cfg" in locals() else "<unparsed>",
-                exc,
-            )
+            if client is not None:
+                try:
+                    client.close()
+                except Exception as cleanup_exc:
+                    logger.warning(
+                        "Failed to close MCP client for '%s' after "
+                        "discovery failed: %s",
+                        name,
+                        cleanup_exc,
+                        exc_info=True,
+                    )
+            return [], None, (name, exc)
+
+    tools: list["BaseTool"] = []
+    clients: list["MCPClient"] = []
+
+    # Servers connect concurrently: a stdio server launched through npx can
+    # take many seconds to answer ``initialize``, and doing that serially made
+    # startup wait for the sum of every server. Input order is preserved so
+    # tool ordering (and therefore prompts) stays deterministic.
+    results: list[
+        tuple[list["BaseTool"], Optional["MCPClient"], Optional[tuple[str, Exception]]]
+    ]
+    if len(server_list) > 1:
+        max_workers = min(8, len(server_list))
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=max_workers, thread_name_prefix="mcp-load"
+        ) as pool:
+            results = list(pool.map(_load_server, server_list))
+    else:
+        results = [_load_server(server_cfg) for server_cfg in server_list]
+
+    for discovered, client, failure in results:
+        if failure is not None:
+            name, exc = failure
+            logger.warning("Failed to discover MCP tools from '%s': %s", name, exc)
             continue
+        if client is not None:
+            clients.append(client)
+        tools.extend(discovered)
 
     return tools, clients

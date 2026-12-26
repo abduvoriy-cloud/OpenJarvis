@@ -189,6 +189,65 @@ def test_handles_config_load_failure(mock_load_config: MagicMock):
 
 
 @patch("openjarvis.core.config.load_config")
+def test_lazy_discovery_honours_tools_enabled_filter(mock_load_config: MagicMock):
+    """``[tools] enabled`` scopes lazily discovered MCP tools too."""
+    from openjarvis.server.agent_manager_routes import _get_mcp_tools
+
+    config = _make_config(
+        servers_json=json.dumps(
+            [{"name": "test-server", "url": "http://localhost:9999"}]
+        ),
+    )
+    config.tools.enabled = ["keep_me"]
+    config.agent.tools = None
+    config._tools_explicitly_configured = True
+    mock_load_config.return_value = config
+
+    keep = _make_adapter("keep_me")
+    drop = _make_adapter("hide_me")
+
+    with (
+        patch("openjarvis.mcp.transport.StreamableHTTPTransport"),
+        patch("openjarvis.mcp.client.MCPClient"),
+        patch("openjarvis.tools.mcp_adapter.MCPToolProvider") as MockProvider,
+    ):
+        MockProvider.return_value.discover.return_value = [keep, drop]
+        tools, adapters = _get_mcp_tools(_FakeAppState())
+
+    assert [t["function"]["name"] for t in tools] == ["keep_me"]
+    assert adapters == {"keep_me": keep}
+
+
+@patch("openjarvis.core.config.load_config")
+def test_lazy_discovery_without_explicit_selection_keeps_all_mcp_tools(
+    mock_load_config: MagicMock,
+):
+    from openjarvis.server.agent_manager_routes import _get_mcp_tools
+
+    config = _make_config(
+        servers_json=json.dumps(
+            [{"name": "test-server", "url": "http://localhost:9999"}]
+        ),
+    )
+    config.tools.enabled = []
+    config.agent.tools = []
+    config._tools_explicitly_configured = False
+    mock_load_config.return_value = config
+
+    a = _make_adapter("alpha")
+    b = _make_adapter("beta")
+    with (
+        patch("openjarvis.mcp.transport.StreamableHTTPTransport"),
+        patch("openjarvis.mcp.client.MCPClient"),
+        patch("openjarvis.tools.mcp_adapter.MCPToolProvider") as MockProvider,
+    ):
+        MockProvider.return_value.discover.return_value = [a, b]
+        _, adapters = _get_mcp_tools(_FakeAppState())
+
+    assert set(adapters) == {"alpha", "beta"}
+
+
+@patch("openjarvis.core.config.load_config")
 def test_uses_preloaded_full_system_pool(mock_load_config: MagicMock):
     """Server and scheduled paths reuse one unfiltered MCP discovery."""
 

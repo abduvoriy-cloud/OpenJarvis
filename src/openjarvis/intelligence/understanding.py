@@ -115,10 +115,18 @@ _CUE_PATTERNS: Dict[str, Sequence[Tuple[str, float]]] = {
 }
 
 #: Action verbs that mean the answer must come from a tool, not from prose.
+#: Smart-home commands ("turn on the kitchen light", "chiroqni yoq") are
+#: device actions even though they read like short chat: without these cues
+#: the direct-chat fast path answered them without ever offering a tool.
 _TOOL_VERBS = re.compile(
     r"\b(search|browse|fetch|download|open|click|calculate|compute|run|execute|"
     r"read|write|create|edit|delete|rename|move|copy|install|send|save|check|"
-    r"verify|test|query|scrape|upload|screenshot|navigate)\b",
+    r"verify|test|query|scrape|upload|screenshot|navigate|"
+    r"turn (on|off)|switch|toggle|dim|brighten|lock|unlock|play|pause|resume|"
+    r"set (the )?(temperature|thermostat|volume|brightness)|"
+    r"lights?|lamps?|thermostat|temperature|chiroq|lampochka|konditsioner|"
+    r"harorat|ovoz|musiqa|yondir|yoq|yoqib|"
+    r"o[‘’'`ʻ]?chir|o[‘’'`ʻ]?chirib)\b",
     re.IGNORECASE,
 )
 

@@ -686,6 +686,37 @@ def _merge_tool_call_fragments(
             entry["function"]["arguments"] += fn["arguments"]
 
 
+def _configured_mcp_allowed_names(app_config: Any) -> Optional[set[str]]:
+    """Return the user's explicit MCP tool selection, or None for "all".
+
+    Mirrors ``cli/serve.py::_resolve_allowed_tools``: ``[tools] enabled`` is
+    canonical, ``agent.tools`` is the legacy fallback, and an unset selection
+    must not be treated as the built-in default allowlist (which would hide
+    every MCP server). An explicitly empty selection hides all MCP tools.
+    """
+    tools_cfg = getattr(app_config, "tools", None)
+    agent_cfg = getattr(app_config, "agent", None)
+    configured = getattr(tools_cfg, "enabled", None) or getattr(
+        agent_cfg, "tools", None
+    )
+    explicitly_configured = bool(
+        getattr(app_config, "_tools_explicitly_configured", False)
+    )
+    if not configured:
+        return set() if explicitly_configured else None
+    if isinstance(configured, str):
+        names = {part.strip() for part in configured.split(",") if part.strip()}
+    elif isinstance(configured, (list, tuple, set)):
+        names = {
+            str(part).strip()
+            for part in configured
+            if str(part).strip()
+        }
+    else:
+        return None
+    return names
+
+
 def _get_mcp_tools(app_state: Any) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Return (openai_tools_list, mcp_adapters_by_name).
 
@@ -711,6 +742,9 @@ def _get_mcp_tools_locked(
 
     preloaded = list(getattr(app_state, "mcp_tools", []) or [])
     if preloaded:
+        # The caller that preloaded the pool already applied the configured
+        # selection (``serve`` passes the filtered list), so this path stays
+        # config-free and fast.
         adapters_by_name: Dict[str, Any] = {}
         for tool in preloaded:
             spec = getattr(tool, "spec", None)
@@ -743,6 +777,10 @@ def _get_mcp_tools_locked(
 
     if not app_config.tools.mcp.enabled or not app_config.tools.mcp.servers:
         return openai_tools, adapters_by_name
+
+    # ``[tools] enabled`` scopes lazily discovered MCP tools the same way the
+    # preloaded/serve path does; an unset selection keeps every tool.
+    allowed_names = _configured_mcp_allowed_names(app_config)
 
     from openjarvis.mcp.client import MCPClient
     from openjarvis.mcp.transport import StdioTransport, StreamableHTTPTransport
@@ -796,6 +834,10 @@ def _get_mcp_tools_locked(
                 discovered = [t for t in discovered if t.spec.name in include_tools]
             if exclude_tools:
                 discovered = [t for t in discovered if t.spec.name not in exclude_tools]
+            if allowed_names is not None:
+                discovered = [
+                    t for t in discovered if t.spec.name in allowed_names
+                ]
 
             staged: list[tuple[Any, Any]] = []
             staged_names = set(adapters_by_name)
