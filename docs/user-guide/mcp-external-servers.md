@@ -81,7 +81,25 @@ When both `include_tools` and `exclude_tools` are specified, the whitelist is ap
 
 ### Home Assistant via Streamable HTTP
 
-Connect to the [ha-mcp](https://github.com/tevonsb/ha-mcp) Home Assistant add-on:
+Quickest setup is the `jarvis add` command. It writes
+`~/.openjarvis/mcp/home-assistant.json` **and** registers the server in
+`~/.openjarvis/mcp-servers.json` (the file `[tools.mcp] servers =
+"mcp-servers.json"` points at), preserving any other servers already there:
+
+```bash
+# Built-in Home Assistant MCP Server (Settings → Devices & services →
+# Add integration → "Model Context Protocol Server"), long-lived token from
+# your profile page.
+jarvis add home-assistant --url https://home.local:8123/api/mcp --key TOKEN
+```
+
+`--key` (alias `--token`) never appears in the command output. You can instead
+export `HOME_ASSISTANT_TOKEN` and omit `--key`; `--url` defaults to
+`http://homeassistant.local:8123/api/mcp`. Use `--no-register` to write only the
+per-server file. Restart Jarvis (or run a new `jarvis ask`) to load the server.
+
+Or configure it by hand — e.g. for the
+[ha-mcp](https://github.com/tevonsb/ha-mcp) Home Assistant add-on:
 
 ```toml
 [tools.mcp]
@@ -89,7 +107,19 @@ enabled = true
 servers = '[{"name": "homeassistant", "url": "http://172.16.3.1:9583/private_abc123"}]'
 ```
 
-This discovers all HA tools (entity control, automations, history, etc.) and makes them available to agents.
+or in `mcp-servers.json`:
+
+```json
+[
+  {
+    "name": "home-assistant",
+    "url": "http://homeassistant.local:8123/api/mcp",
+    "token": "YOUR_LONG_LIVED_TOKEN"
+  }
+]
+```
+
+This discovers all HA tools (entity control, automations, history, etc.) and makes them available to agents. MCP tools are untrusted, so each call asks for confirmation (or is refused when no confirmation channel is available) and is reported as unverified until a local verifier can check it.
 
 ### Stdio Server
 
