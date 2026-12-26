@@ -235,6 +235,7 @@ export function InputArea() {
       Array.from(researchSourcesByRef.values()).sort((a, b) => a.ref - b.ref);
     let lastFlush = 0;
     let ttftMs: number | undefined;
+    let streamError = false;
 
     setStreamState({
       conversationId: convId,
@@ -430,6 +431,21 @@ export function InputArea() {
             });
             updateLastAssistant(convId, accumulatedContent, [...toolCalls]);
           } catch {}
+        } else if (eventName === 'error') {
+          try {
+            const data = JSON.parse(sseEvent.data);
+            const errMsg = data?.error?.message || 'Unknown stream error';
+            streamError = true;
+            useAppStore.getState().addLogEntry({
+              timestamp: Date.now(), level: 'error', category: 'chat',
+              message: `Stream error: ${errMsg}`,
+            });
+            accumulatedContent =
+              (accumulatedContent ? accumulatedContent + '\n' : '') +
+              `Error: ${errMsg}`;
+            setStreamState({ content: accumulatedContent, phase: '' });
+            updateLastAssistant(convId, accumulatedContent, [...toolCalls]);
+          } catch {}
         } else {
           try {
             const data = JSON.parse(sseEvent.data);
@@ -439,7 +455,7 @@ export function InputArea() {
             if (data.orchestration) orchestration = data.orchestration;
             audioMeta = audioFromCompletionChunk(data) ?? audioMeta;
             routedEngine = engineFromCompletionChunk(data) ?? routedEngine;
-            if (delta?.content) {
+            if (delta?.content && !streamError) {
               if (!ttftMs) ttftMs = Date.now() - startTime;
               accumulatedContent += delta.content;
               setStreamState({ content: accumulatedContent, phase: '' });

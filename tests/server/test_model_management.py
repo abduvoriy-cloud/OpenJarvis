@@ -396,6 +396,15 @@ class TestStreamingResilience:
         assert "partial" in text
         assert "model not found" in text
         assert "[DONE]" in text
+        # Errors are also signalled with a dedicated SSE event so clients can
+        # distinguish a failed stream from a normal assistant answer.
+        assert "event: error" in text
+        error_line = next(
+            line for line in text.splitlines() if line.startswith("data: {")
+            and '"type": "server_error"' in line
+        )
+        payload = json.loads(error_line[len("data: "):])
+        assert payload["error"]["message"] == "model not found"
 
     def test_stream_tokens_arrive(self):
         """Verify tokens stream through correctly (not batched)."""

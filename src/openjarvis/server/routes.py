@@ -1028,6 +1028,10 @@ async def _handle_agent_stream(
                     )
                 ],
             )
+            error_event = _json.dumps(
+                {"error": {"message": str(exc), "type": "server_error"}}
+            )
+            yield f"event: error\ndata: {error_event}\n\n"
             yield f"data: {error_chunk.model_dump_json()}\n\n"
             yield "data: [DONE]\n\n"
             return
@@ -1341,6 +1345,7 @@ async def _handle_stream(
         except Exception as exc:
             # Surface errors as a content chunk so the frontend can
             # display them instead of silently failing.
+            import json as _json
             import logging
 
             logging.getLogger("openjarvis.server").error(
@@ -1360,6 +1365,10 @@ async def _handle_stream(
                     )
                 ],
             )
+            error_event = _json.dumps(
+                {"error": {"message": str(exc), "type": "server_error"}}
+            )
+            yield f"event: error\ndata: {error_event}\n\n"
             yield f"data: {error_chunk.model_dump_json()}\n\n"
             yield "data: [DONE]\n\n"
             return
