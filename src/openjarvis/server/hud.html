@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>J.A.R.V.I.S. — HUD</title>
+<style>
+  :root {
+    --bg: #02060c;
+    --cyan: #6fe7ff;
+    --ice: #dcfaff;
+    --blue: #2f9cff;
+    --deep: #052a3f;
+    --line: rgba(111, 231, 255, 0.35);
+    --line-soft: rgba(111, 231, 255, 0.14);
+    --glow: rgba(111, 231, 255, 0.65);
+    --mono: "Consolas", "Cascadia Mono", "SFMono-Regular", "Menlo", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ice);
+    font-family: var(--mono); letter-spacing: 0.06em;
+    -webkit-font-smoothing: antialiased;
+  }
+  #core {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; background: radial-gradient(circle at 50% 48%, #04121d 0%, #02060c 62%, #010307 100%);
+  }
+  .vignette {
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 48%, transparent 38%, rgba(1, 4, 9, 0.55) 78%, rgba(0, 0, 0, 0.92) 100%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.35), transparent 16%, transparent 82%, rgba(0, 0, 0, 0.55));
+  }
+  .scanlines {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0.28;
+    background: repeating-linear-gradient(to bottom, rgba(111, 231, 255, 0.07) 0 1px, transparent 1px 4px);
+    mix-blend-mode: screen;
+  }
+  .hud {
+    position: fixed; inset: 0; pointer-events: none;
+    padding: clamp(10px, 1.8vw, 26px);
+    display: flex; flex-direction: column; justify-content: flex-start;
+  }
+  .hud a, .hud button, .hud input { pointer-events: auto; }
+
+  /* ---------- top bar ---------- */
+  .top {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    border-bottom: 1px solid var(--line-soft); padding-bottom: 10px;
+    position: relative;
+  }
+  .top::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, var(--cyan), transparent 28%, transparent 72%, var(--cyan));
+    opacity: 0.55;
+  }
+  .brand { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .brand b {
+    font-size: clamp(13px, 1.4vw, 18px); font-weight: 600; letter-spacing: 0.42em;
+    color: var(--ice); text-shadow: 0 0 18px var(--glow);
+  }
+  .brand span { font-size: 10px; color: rgba(160, 230, 255, 0.55); letter-spacing: 0.28em; }
+  .top-center {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding-top: 4px; min-width: 0;
+  }
+  .segments { display: flex; gap: 3px; align-items: flex-end; height: 18px; }
+  .segments i {
+    display: block; width: 4px; height: 6px; background: var(--line-soft);
+    transform: skewX(-18deg); transition: background 0.25s, height 0.25s, box-shadow 0.25s;
+  }
+  .segments i.on { background: var(--cyan); box-shadow: 0 0 8px var(--glow); }
+  body[data-state="listening"] .segments i.on,
+  body[data-state="thinking"] .segments i.on,
+  body[data-state="speaking"] .segments i.on { background: var(--ice); box-shadow: 0 0 12px var(--glow); }
+  .top-line {
+    height: 1px; flex: 1; max-width: 240px;
+    background: linear-gradient(90deg, transparent, var(--line), transparent);
+  }
+  .top-right { text-align: right; display: flex; flex-direction: column; gap: 2px; }
+  .clock { font-size: clamp(15px, 1.7vw, 22px); color: var(--ice); text-shadow: 0 0 16px var(--glow); }
+  .date { font-size: 10px; color: rgba(160, 230, 255, 0.58); letter-spacing: 0.2em; }
+
+  /* ---------- corner brackets ---------- */
+  .corner { position: fixed; width: 34px; height: 34px; pointer-events: none; opacity: 0.85; }
+  .corner::before, .corner::after { content: ""; position: absolute; background: var(--cyan); box-shadow: 0 0 10px var(--glow); }
+  .corner::before { width: 100%; height: 1px; }
+  .corner::after { width: 1px; height: 100%; }
+  .corner.tl { top: 54px; left: 14px; }
+  .corner.tr { top: 54px; right: 14px; transform: scaleX(-1); }
+  .corner.bl { bottom: 74px; left: 14px; transform: scaleY(-1); }
+  .corner.br { bottom: 74px; right: 14px; transform: scale(-1, -1); }
+  .side-rail {
+    position: fixed; top: 26%; width: 1px; height: 30%;
+    background: linear-gradient(to bottom, transparent, var(--line), transparent);
+    pointer-events: none; opacity: 0.7;
+  }
+  .side-rail.left { left: 14px; }
+  .side-rail.right { right: 14px; }
+
+  /* ---------- center status ---------- */
+  .center {
+    position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%);
+    text-align: center; pointer-events: none; width: min(720px, 86vw);
+  }
+  .status {
+    display: inline-block; padding: 7px 22px;
+    background: rgba(1, 8, 15, 0.66);
+    border: 1px solid var(--line-soft);
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    backdrop-filter: blur(4px);
+    font-size: clamp(11px, 1.15vw, 14px); letter-spacing: 0.46em; padding-left: calc(22px + 0.46em);
+    color: var(--ice);
+    text-shadow: 0 0 18px var(--glow), 0 0 40px rgba(47, 156, 255, 0.35);
+    transition: opacity 0.3s;
+  }
+  .substatus {
+    margin-top: 8px; font-size: 10px; letter-spacing: 0.3em;
+    color: rgba(200, 240, 255, 0.78); min-height: 14px;
+    text-shadow: 0 0 8px rgba(0, 0, 0, 0.9), 0 0 14px rgba(2, 6, 12, 0.9);
+  }
+  .state-chip {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 12px;
+    padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px;
+    background: rgba(5, 30, 46, 0.45); font-size: 10px; letter-spacing: 0.3em;
+    color: rgba(200, 245, 255, 0.8); backdrop-filter: blur(4px);
+  }
+  .state-chip i {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--cyan);
+    box-shadow: 0 0 10px var(--glow); animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+
+  /* ---------- bottom console ---------- */
+  .bottom-stack {
+    margin-top: auto;
+    display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+  }
+  .transcript {
+    align-self: center; width: min(760px, 92vw); max-height: 22vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 10px 14px; border: 1px solid var(--line-soft);
+    background: linear-gradient(180deg, rgba(3, 18, 29, 0.5), rgba(2, 10, 18, 0.65));
+    backdrop-filter: blur(6px); scrollbar-width: thin;
+    opacity: 0; transform: translateY(6px); transition: opacity 0.25s, transform 0.25s;
+    pointer-events: auto;
+  }
+  .transcript.visible { opacity: 1; transform: translateY(0); }
+  .transcript .line { font-size: 12px; line-height: 1.55; letter-spacing: 0.03em; white-space: pre-wrap; word-break: break-word; }
+  .transcript .line.user { color: rgba(220, 250, 255, 0.72); }
+  .transcript .line.user::before { content: "> "; color: var(--cyan); }
+  .transcript .line.jarvis { color: var(--ice); text-shadow: 0 0 12px rgba(111, 231, 255, 0.25); }
+  .transcript .line.jarvis::before { content: "◈ "; color: var(--cyan); }
+  .transcript .line.error { color: #ffd2d2; }
+  .transcript .line.thinking { color: rgba(160, 230, 255, 0.55); font-style: italic; }
+
+  form.console {
+    align-self: center; width: min(760px, 92vw);
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border: 1px solid var(--line);
+    background: rgba(3, 16, 26, 0.68); backdrop-filter: blur(8px);
+    box-shadow: 0 0 34px rgba(47, 156, 255, 0.12), inset 0 0 22px rgba(111, 231, 255, 0.04);
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  }
+  form.console input {
+    flex: 1; min-width: 0; background: transparent; border: 0; outline: 0;
+    color: var(--ice); font-family: var(--mono); font-size: 13px; letter-spacing: 0.04em;
+    padding: 9px 10px;
+  }
+  form.console input::placeholder { color: rgba(140, 210, 235, 0.45); }
+  .icon-btn {
+    width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+    background: rgba(8, 34, 50, 0.6); border: 1px solid var(--line-soft);
+    color: var(--cyan); cursor: pointer; border-radius: 2px;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, color 0.2s;
+  }
+  .icon-btn:hover { border-color: var(--cyan); background: rgba(12, 52, 74, 0.8); box-shadow: 0 0 16px rgba(111, 231, 255, 0.25); }
+  .icon-btn.active { background: rgba(20, 80, 108, 0.85); border-color: var(--cyan); color: var(--ice); box-shadow: 0 0 20px var(--glow); }
+  .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .hint {
+    text-align: center; font-size: 9px; letter-spacing: 0.32em;
+    color: rgba(150, 220, 245, 0.42);
+  }
+  .hint b { color: rgba(190, 240, 255, 0.75); font-weight: 500; }
+
+  /* ---------- footer ---------- */
+  .foot {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
+    padding-top: 8px; border-top: 1px solid var(--line-soft);
+    position: relative;
+  }
+  .foot::before {
+    content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, var(--cyan), transparent 22%, transparent 78%, var(--cyan));
+    opacity: 0.4;
+  }
+  .widgets { display: flex; align-items: flex-end; gap: 10px; }
+  .widget {
+    width: clamp(58px, 6vw, 78px); height: clamp(58px, 6vw, 78px);
+    position: relative; display: grid; place-items: center;
+  }
+  .widget svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px rgba(111, 231, 255, 0.45)); }
+  .widget .ring-a { animation: spin 18s linear infinite; transform-origin: 50% 50%; }
+  .widget .ring-b { animation: spinRev 11s linear infinite; transform-origin: 50% 50%; }
+  .widget .pulse-core { animation: pulse 2.4s ease-in-out infinite; transform-origin: 50% 50%; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spinRev { to { transform: rotate(-360deg); } }
+  .telemetry {
+    flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px;
+    font-size: 9px; letter-spacing: 0.16em; color: rgba(150, 220, 245, 0.55);
+    padding-bottom: 4px;
+  }
+  .telemetry b { color: var(--cyan); font-weight: 500; }
+  .model-tag { text-align: right; font-size: 9px; letter-spacing: 0.16em; color: rgba(150, 220, 245, 0.55); padding-bottom: 4px; }
+  .model-tag b { display: block; color: var(--ice); font-size: 10px; font-weight: 500; letter-spacing: 0.1em; margin-top: 3px; }
+  .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--glow); margin-right: 6px; vertical-align: middle; }
+  .status-dot.off { background: #5a7380; box-shadow: none; }
+
+  @media (max-width: 640px) {
+    .top-center { display: none; }
+    .telemetry { display: none; }
+    .corner.tl, .corner.tr { top: 82px; }
+    .center { top: 44%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .widget .ring-a, .widget .ring-b, .pulse-core, .state-chip i { animation: none; }
+  }
+</style>
+</head>
+<body data-state="idle">
+<canvas id="core" aria-hidden="true"></canvas>
+<div class="vignette"></div>
+<div class="scanlines"></div>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="side-rail left"></div><div class="side-rail right"></div>
+
+<div class="hud">
+  <header class="top">
+    <div class="brand">
+      <b>J.A.R.V.I.S.</b>
+      <span>OPENJARVIS · HUD v1</span>
+    </div>
+    <div class="top-center" aria-hidden="true">
+      <div class="top-line"></div>
+      <div class="segments" id="segments"></div>
+      <div class="top-line"></div>
+    </div>
+    <div class="top-right">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="date" id="date">—</div>
+    </div>
+  </header>
+
+  <main class="center">
+    <div class="status" id="statusText">SYSTEM ONLINE</div>
+    <div class="substatus" id="subStatus">all systems nominal</div>
+    <div class="state-chip"><i></i><span id="stateLabel">STANDBY</span></div>
+  </main>
+
+  <div class="bottom-stack">
+    <div class="transcript" id="transcript" aria-live="polite"></div>
+    <form class="console" id="commandForm" autocomplete="off">
+      <button type="button" class="icon-btn" id="micBtn" title="Voice wake / command (say Jarvis)" aria-label="Toggle microphone">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+      </button>
+      <input id="commandInput" placeholder="Ask JARVIS anything…" aria-label="Command" />
+      <button type="button" class="icon-btn" id="speakBtn" title="Speak replies" aria-label="Toggle speech output">
+        <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+      </button>
+      <button type="submit" class="icon-btn" title="Send" aria-label="Send command">
+        <svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 8 6 8-16-8z"/></svg>
+      </button>
+    </form>
+    <div class="hint">SAY <b>“JARVIS”</b> OR TYPE A COMMAND</div>
+  </div>
+
+  <footer class="foot">
+    <div class="widgets" aria-hidden="true">
+      <div class="widget">
+        <svg viewBox="0 0 100 100">
+          <g class="ring-a">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(111,231,255,.45)" stroke-width="1.2" stroke-dasharray="6 5"/>
+            <circle cx="50" cy="50" r="33" fill="none" stroke="rgba(111,231,255,.22)" stroke-width="1"/>
+          </g>
+          <g class="ring-b">
+            <path d="M50 12 A38 38 0 0 1 85 38" fill="none" stroke="#6fe7ff" stroke-width="1.8"/>
+            <path d="M50 88 A38 38 0 0 1 15 62" fill="none" stroke="rgba(47,156,255,.7)" stroke-width="1.8"/>
+          </g>
+          <circle class="pulse-core" cx="50" cy="50" r="13" fill="rgba(8,40,58,.7)" stroke="#6fe7ff" stroke-width="1.2"/>
+          <path d="M41 57l9-16 9 16-9-4z" fill="rgba(111,231,255,.75)"/>
+        </svg>
+      </div>
+      <div class="widget">
+        <svg viewBox="0 0 100 100">
+          <g class="ring-b">
+            <circle cx="50" cy="50" r="43" fill="none" stroke="rgba(111,231,255,.3)" stroke-width="1"/>
+            <circle cx="50" cy="50" r="30" fill="none" stroke="rgba(111,231,255,.55)" stroke-width="1.4" stroke-dasharray="2 7"/>
+          </g>
+          <g class="ring-a">
+            <circle cx="50" cy="50" r="21" fill="none" stroke="rgba(47,156,255,.65)" stroke-width="1.2" stroke-dasharray="14 6"/>
+            <path d="M50 30a20 20 0 0 1 19 14" fill="none" stroke="#dcfaff" stroke-width="1.6"/>
+          </g>
+          <circle class="pulse-core" cx="50" cy="50" r="8" fill="rgba(111,231,255,.5)"/>
+        </svg>
+      </div>
+    </div>
+    <div class="telemetry">
+      <span>CPU <b id="tCpu">—</b></span>
+      <span>RAM <b id="tRam">—</b></span>
+      <span>GPU <b id="tGpu">—</b></span>
+      <span>WAKE <b id="tWake">STANDBY</b></span>
+    </div>
+    <div class="model-tag">
+      <span><i class="status-dot off" id="connDot"></i><span id="connText">CONNECTING</span></span>
+      <b id="modelName">—</b>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const API = location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+  const params = new URLSearchParams(location.search);
+  const body = document.body;
+
+  // ------------------------------------------------------------------ state
+  const S = {
+    mode: "idle",          // idle | listening | thinking | speaking
+    activity: 0.28,        // smoothed energy fed to the particle core
+    armed: false,          // wake word heard, waiting for the command
+    micEnabled: false,
+    speakReplies: false,
+    model: "",
+    online: false,
+    history: [],
+    lastWake: "",
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const transcriptEl = $("transcript");
+  const inputEl = $("commandInput");
+
+  function setMode(mode, label, sub) {
+    S.mode = mode;
+    body.dataset.state = mode;
+    $("stateLabel").textContent = label || mode.toUpperCase();
+    if (sub !== undefined) $("subStatus").textContent = sub;
+    if (mode === "listening") $("statusText").textContent = "LISTENING";
+    else if (mode === "thinking") $("statusText").textContent = "PROCESSING";
+    else if (mode === "speaking") $("statusText").textContent = "RESPONDING";
+    else $("statusText").textContent = "SYSTEM ONLINE";
+  }
+
+  // --------------------------------------------------------------- clock/ui
+  const segments = $("segments");
+  for (let i = 0; i < 16; i++) segments.appendChild(document.createElement("i"));
+  const segEls = [...segments.children];
+
+  function tick() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    $("clock").textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    $("date").textContent = d.toLocaleDateString(undefined, {
+      weekday: "short", day: "2-digit", month: "short", year: "numeric",
+    }).toUpperCase();
+    const level = S.mode === "idle" ? 5 + Math.round(Math.sin(d.getSeconds() / 2) * 2 + 3) : 12 + Math.round(Math.random() * 4);
+    segEls.forEach((el, i) => el.classList.toggle("on", i < level));
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ------------------------------------------------------------- transcript
+  function pushLine(role, text, cls = "") {
+    transcriptEl.classList.add("visible");
+    const line = document.createElement("div");
+    line.className = `line ${role} ${cls}`.trim();
+    line.textContent = text;
+    transcriptEl.appendChild(line);
+    while (transcriptEl.children.length > 12) transcriptEl.removeChild(transcriptEl.firstChild);
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    return line;
+  }
+
+  // ------------------------------------------------------------------ audio
+  let audioCtx = null;
+  function chirp() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime;
+      [880, 1320].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.07, now + i * 0.09 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.22);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.25);
+      });
+    } catch (_) { /* audio is optional */ }
+  }
+
+  function speak(text) {
+    if (!S.speakReplies || !("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.slice(0, 700));
+      u.lang = "uz-UZ";
+      u.rate = 1.02;
+      u.pitch = 0.92;
+      u.onstart = () => setMode("speaking", "SPEAKING", "voice output");
+      u.onend = () => { if (S.mode === "speaking") setMode("idle", "STANDBY", "all systems nominal"); };
+      window.speechSynthesis.speak(u);
+    } catch (_) { /* speech is optional */ }
+  }
+
+  // -------------------------------------------------------------------- api
+  async function api(path, options = {}) {
+    const res = await fetch(API + path, options);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  async function refreshInfo() {
+    try {
+      const info = await api("/v1/info");
+      S.model = info.model || "";
+      $("modelName").textContent = S.model || "unknown model";
+      S.online = true;
+      $("connDot").classList.remove("off");
+      $("connText").textContent = "LINK ACTIVE";
+    } catch (_) {
+      S.online = false;
+      $("connDot").classList.add("off");
+      $("connText").textContent = "OFFLINE";
+    }
+  }
+
+  const WAKE_LISTEN = new Set(["LISTENING", "WAKE", "WAKE_DETECTED", "RECORDING", "CAPTURING"]);
+  const WAKE_THINK = new Set(["THINKING", "PROCESSING", "TRANSCRIBING"]);
+  const WAKE_SPEAK = new Set(["SPEAKING", "PLAYING", "RESPONDING"]);
+
+  async function refreshStatus() {
+    try {
+      const d = await api("/v1/live-status");
+      const sys = d.system || {};
+      $("tCpu").textContent = sys.cpu ? `${Math.round(sys.cpu.percent)}%` : "—";
+      $("tRam").textContent = sys.memory ? `${Math.round(sys.memory.percent)}%` : "—";
+      $("tGpu").textContent = sys.gpu && sys.gpu.live
+        ? `${Math.round(sys.gpu.utilization_percent || 0)}%` : "—";
+      const wake = ((d.microphone || {}).wake) || {};
+      const details = wake.details || {};
+      const runtime = String(details.runtime_state || wake.state || "STANDBY").toUpperCase();
+      $("tWake").textContent = runtime;
+      // Mirror the Python wake loop on the HUD when the local mic is idle:
+      // a change away from standby lights the core up as if the HUD heard it.
+      if (!S.micEnabled && S.mode === "idle" && runtime !== "STANDBY" && runtime !== "SHUTTING_DOWN" && runtime !== "STOPPED") {
+        if (runtime !== S.lastWake) {
+          if (WAKE_LISTEN.has(runtime)) wakeUp("listening");
+          else if (WAKE_THINK.has(runtime)) setMode("thinking", "PROCESSING", "wake listener is working");
+          else if (WAKE_SPEAK.has(runtime)) setMode("speaking", "SPEAKING", "wake listener is replying");
+        }
+      } else if (!S.micEnabled && S.mode !== "idle" && !S.busy && (runtime === "STANDBY" || runtime === "STOPPED")) {
+        setMode("idle", "STANDBY", "all systems nominal");
+      }
+      S.lastWake = runtime;
+    } catch (_) {
+      $("tCpu").textContent = "—";
+      $("tRam").textContent = "—";
+      $("tGpu").textContent = "—";
+    }
+  }
+
+  async function sendCommand(raw) {
+    const text = (raw || "").trim();
+    if (!text || S.busy) return;
+    S.busy = true;
+    pushLine("user", text);
+    const pending = pushLine("jarvis", "thinking…", "thinking");
+    setMode("thinking", "PROCESSING", "reasoning with local model");
+    S.history.push({ role: "user", content: text });
+    S.history = S.history.slice(-12);
+    try {
+      const res = await api("/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: S.model || undefined,
+          messages: S.history,
+          stream: false,
+          max_tokens: 700,
+        }),
+      });
+      const msg = res && res.choices && res.choices[0] && res.choices[0].message;
+      let reply = (msg && msg.content) || "";
+      reply = reply.trim() || "(no answer)";
+      pending.remove();
+      pushLine("jarvis", reply);
+      S.history.push({ role: "assistant", content: reply });
+      S.history = S.history.slice(-12);
+      if (res.orchestration && res.orchestration.needs_attention && res.orchestration.needs_attention.length) {
+        pushLine("jarvis", res.orchestration.needs_attention.join(" · "), "thinking");
+      }
+      if (S.speakReplies) speak(reply);
+      else setMode("idle", "STANDBY", "all systems nominal");
+    } catch (err) {
+      pending.remove();
+      pushLine("jarvis", `Connection error: ${err.message || err}`, "error");
+      setMode("idle", "STANDBY", "server unreachable");
+    } finally {
+      S.busy = false;
+    }
+  }
+
+  function wakeUp(nextMode) {
+    chirp();
+    setMode(nextMode || "listening", "LISTENING", "at your service, sir");
+    S.armed = true;
+    if (!S.micEnabled && recognizer) startMic(false);
+  }
+
+  // ------------------------------------------------------------ speech input
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognizer = null;
+  let restartTimer = null;
+
+  function configureRecognizer() {
+    if (!SR) return null;
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    r.lang = (navigator.language && navigator.language.toLowerCase().startsWith("uz")) ? navigator.language : "en-US";
+    r.onstart = () => {
+      S.micEnabled = true;
+      $("micBtn").classList.add("active");
+    };
+    r.onend = () => {
+      if (S.micEnabled) {
+        clearTimeout(restartTimer);
+        restartTimer = setTimeout(() => { try { r.start(); } catch (_) {} }, 350);
+      }
+    };
+    r.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        S.micEnabled = false;
+        $("micBtn").classList.remove("active");
+        pushLine("jarvis", "Microphone permission denied — allow the mic or type instead.", "thinking");
+      }
+    };
+    r.onresult = (e) => {
+      const last = e.results[e.results.length - 1];
+      if (!last.isFinal) return;
+      const text = last[0].transcript.trim();
+      if (!text) return;
+      const wakeMatch = text.match(/\b(?:hey\s+)?jarvis\b/i);
+      if (wakeMatch) {
+        const rest = text.slice(wakeMatch.index + wakeMatch[0].length).trim();
+        if (rest) {
+          chirp();
+          setMode("listening", "LISTENING", "at your service, sir");
+          S.armed = true;
+          setTimeout(() => { S.armed = false; sendCommand(rest); }, 120);
+        } else {
+          wakeUp("listening");
+        }
+        return;
+      }
+      if (S.armed) {
+        S.armed = false;
+        sendCommand(text);
+      }
+    };
+    return r;
+  }
+
+  function startMic(enable) {
+    if (!SR) {
+      pushLine("jarvis", "This browser has no SpeechRecognition; type commands instead.", "thinking");
+      return;
+    }
+    S.micEnabled = true;
+    recognizer = recognizer || configureRecognizer();
+    try { recognizer.start(); } catch (_) {}
+    $("micBtn").classList.toggle("active", S.micEnabled);
+    setMode("listening", "MIC ACTIVE", "say “jarvis” then your command");
+    if (!enable) return;
+  }
+
+  function stopMic() {
+    S.micEnabled = false;
+    S.armed = false;
+    clearTimeout(restartTimer);
+    if (recognizer) { try { recognizer.stop(); } catch (_) {} }
+    $("micBtn").classList.remove("active");
+    setMode("idle", "STANDBY", "all systems nominal");
+  }
+
+  // ----------------------------------------------------------------- events
+  $("micBtn").addEventListener("click", () => {
+    if (S.micEnabled) stopMic(); else startMic(true);
+  });
+
+  $("speakBtn").addEventListener("click", () => {
+    S.speakReplies = !S.speakReplies;
+    $("speakBtn").classList.toggle("active", S.speakReplies);
+    if (!S.speakReplies && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
+
+  $("commandForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = inputEl.value;
+    inputEl.value = "";
+    sendCommand(text);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== inputEl) {
+      e.preventDefault();
+      inputEl.focus();
+    } else if (e.key === "Escape") {
+      inputEl.blur();
+    }
+  });
+
+  // -------------------------------------------------------------------- core
+  const cv = document.getElementById("core");
+  const ctx = cv.getContext("2d", { alpha: true });
+  let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, R = 300;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.floor(W * DPR); cv.height = Math.floor(H * DPR);
+    cv.style.width = W + "px"; cv.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    CX = W / 2; CY = H * 0.47;
+    R = Math.min(W * 0.33, H * 0.37, 420);
+    if (R < 150) R = Math.min(W * 0.4, 150);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // deterministic-ish random helper
+  let seed = 1337;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
+  const shell = [], dust = [], coreSparks = [];
+  function seedParticles() {
+    for (let i = 0; i < 620; i++) {
+      // points biased into a shell around R, with a noisy outer halo
+      const u = rnd(), v = rnd();
+      const theta = 2 * Math.PI * u;
+      const phi = Math.acos(2 * v - 1);
+      const radius = 0.92 + Math.pow(rnd(), 2.2) * 0.34;
+      shell.push({
+        theta, phi, radius,
+        size: 0.55 + rnd() * 1.25,
+        tw: rnd() * Math.PI * 2,
+        speed: 0.55 + rnd() * 0.9,
+        tone: rnd(),
+      });
+    }
+    for (let i = 0; i < 260; i++) {
+      const a = rnd() * Math.PI * 2;
+      const r = 0.55 + rnd() * 0.75;
+      dust.push({ a, r, speed: (0.25 + rnd() * 0.6) * (rnd() < 0.65 ? 1 : -1), size: 0.4 + rnd() * 0.9, off: (rnd() - 0.5) * 0.22, tw: rnd() * 6.28 });
+    }
+    for (let i = 0; i < 130; i++) {
+      coreSparks.push({
+        a: rnd() * Math.PI * 2,
+        r: 0.06 + rnd() * 0.24,
+        speed: 1.4 + rnd() * 2.4,
+        size: 0.5 + rnd() * 1.1,
+        tw: rnd() * 6.28,
+        sparkTone: rnd(),
+      });
+    }
+  }
+  seedParticles();
+
+  const CYAN = (a) => `rgba(111, 231, 255, ${a})`;
+  const ICE = (a) => `rgba(222, 250, 255, ${a})`;
+  const BLUE = (a) => `rgba(47, 156, 255, ${a})`;
+
+  function drawCore(t, dt) {
+    // trailing glow: dark translucent wash keeps the motion smooth
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(2, 6, 12, 0.30)";
+    ctx.fillRect(0, 0, W, H);
+
+    const target = S.mode === "listening" ? 0.95 : S.mode === "thinking" ? 0.85 : S.mode === "speaking" ? 1.15 : 0.26;
+    S.activity += (target - S.activity) * Math.min(1, dt * 3.2);
+    const act = S.activity;
+    const pulse = 0.5 + Math.sin(t * 1.7) * 0.5;
+
+    ctx.globalCompositeOperation = "lighter";
+
+    // ambient halo
+    const halo = ctx.createRadialGradient(CX, CY, R * 0.1, CX, CY, R * 1.45);
+    halo.addColorStop(0, CYAN(0.16 + act * 0.10));
+    halo.addColorStop(0.42, BLUE(0.07 + act * 0.04));
+    halo.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(CX, CY, R * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // outer mechanical rings + tick marks
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(t * 0.06 * (0.6 + act));
+    ctx.strokeStyle = CYAN(0.34 + act * 0.22);
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([2, 9]);
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.24, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([38, 22, 6, 18]);
+    ctx.strokeStyle = CYAN(0.42 + act * 0.25);
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.13, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    // tick marks
+    ctx.strokeStyle = CYAN(0.28 + act * 0.2);
+    for (let i = 0; i < 96; i++) {
+      const a = (i / 96) * Math.PI * 2;
+      const len = i % 8 === 0 ? 12 : i % 4 === 0 ? 7 : 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * R * 1.28, Math.sin(a) * R * 1.28);
+      ctx.lineTo(Math.cos(a) * (R * 1.28 + len), Math.sin(a) * (R * 1.28 + len));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // counter-rotating inner arcs
+    ctx.save();
+    ctx.translate(CX, CY);
+    ctx.rotate(-t * 0.11 * (0.6 + act));
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = ICE(0.36 + act * 0.3);
+    ctx.shadowColor = CYAN(0.9); ctx.shadowBlur = 14;
+    for (let k = 0; k < 3; k++) {
+      const a0 = k * 2.1 + t * 0.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * (0.99 - k * 0.11), a0, a0 + 0.7 + act * 0.3);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.shadowBlur = 0;
+
+    // 3D particle shell
+    const rotY = t * (0.16 + act * 0.28);
+    const rotX = Math.sin(t * 0.21) * 0.32 + 0.18;
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    const jitter = act * 0.05;
+
+    for (let i = 0; i < shell.length; i++) {
+      const p = shell[i];
+      const sp = p.theta + rotY * p.speed * 0.35;
+      const fx = Math.sin(p.phi) * Math.cos(sp);
+      const fy = Math.cos(p.phi);
+      const fz = Math.sin(p.phi) * Math.sin(sp);
+      // rotate around Y then X
+      const x1 = fx * cosY + fz * sinY;
+      const z1 = -fx * sinY + fz * cosY;
+      const y2 = fy * cosX - z1 * sinX;
+      const z2 = fy * sinX + z1 * cosX;
+      const rr = R * p.radius * (1 + Math.sin(t * p.speed + p.tw) * 0.012);
+      const px = CX + x1 * rr + (Math.sin(t * 9 + p.tw) * jitter * R);
+      const py = CY + y2 * rr + (Math.cos(t * 8 + p.tw) * jitter * R);
+      const depth = 0.55 + (z2 + 1) * 0.24; // 0.55..1.03
+      const twinkle = 0.62 + 0.38 * Math.sin(t * (1.4 + p.speed) + p.tw);
+      const alpha = Math.min(1, depth * (0.34 + act * 0.5) * twinkle);
+      const size = p.size * (0.65 + depth * 0.6) * (1 + act * 0.25);
+      if (p.tone > 0.78) ctx.fillStyle = ICE(alpha);
+      else if (p.tone > 0.42) ctx.fillStyle = CYAN(alpha);
+      else ctx.fillStyle = BLUE(alpha * 0.9);
+      ctx.beginPath();
+      ctx.arc(px, py, size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // orbital dust disc (flattened ellipse)
+    for (let i = 0; i < dust.length; i++) {
+      const p = dust[i];
+      const a = p.a + t * p.speed * (0.5 + act * 0.8) * 0.25;
+      const rr = R * p.r;
+      const px = CX + Math.cos(a) * rr;
+      const py = CY + Math.sin(a) * rr * 0.34 + p.off * R * 0.35;
+      const alpha = (0.16 + act * 0.34) * (0.6 + 0.4 * Math.sin(t * 2 + p.tw));
+      ctx.fillStyle = p.r > 0.95 ? ICE(alpha) : CYAN(alpha);
+      ctx.beginPath(); ctx.arc(px, py, p.size, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // core swirl — bright luminous heart
+    ctx.save();
+    ctx.translate(CX, CY);
+    const coreR = R * (0.20 + act * 0.045 + pulse * 0.02);
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR * 2.6);
+    core.addColorStop(0, ICE(0.95));
+    core.addColorStop(0.22, CYAN(0.75));
+    core.addColorStop(0.55, BLUE(0.25 + act * 0.15));
+    core.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = core;
+    ctx.beginPath(); ctx.arc(0, 0, coreR * 2.6, 0, Math.PI * 2); ctx.fill();
+
+    ctx.rotate(t * (0.9 + act * 1.1));
+    ctx.lineCap = "round";
+    for (let k = 0; k < 4; k++) {
+      ctx.rotate(Math.PI / 2);
+      const spiralR = coreR * (0.55 + k * 0.22);
+      ctx.strokeStyle = ICE(0.35 + act * 0.35);
+      ctx.lineWidth = 1.6 + act * 1.2;
+      ctx.shadowColor = CYAN(1); ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, spiralR, spiralR * 0.42, k * 0.7 + t * 0.4, 0.2, Math.PI * 1.25);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // core sparks
+    for (let i = 0; i < coreSparks.length; i++) {
+      const p = coreSparks[i];
+      const a = p.a + t * p.speed * (0.5 + act);
+      const rr = R * p.r * (0.7 + 0.3 * Math.sin(t * 1.8 + p.tw));
+      const px = CX + Math.cos(a) * rr;
+      const py = CY + Math.sin(a) * rr * 0.72;
+      const alpha = (0.36 + act * 0.5) * (0.55 + 0.45 * Math.sin(t * 4 + p.tw));
+      ctx.fillStyle = p.sparkTone > 0.5 ? ICE(alpha) : CYAN(alpha);
+      ctx.beginPath(); ctx.arc(px, py, p.size * 0.9, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // soft vertical light shaft through the core
+    const shaft = ctx.createLinearGradient(CX, CY - R * 1.5, CX, CY + R * 1.5);
+    shaft.addColorStop(0, "rgba(0,0,0,0)");
+    shaft.addColorStop(0.5, CYAN(0.07 + act * 0.08));
+    shaft.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = shaft;
+    ctx.fillRect(CX - R * 0.028, CY - R * 1.5, R * 0.056, R * 3);
+  }
+
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    drawCore(now / 1000, dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // -------------------------------------------------------------------- boot
+  refreshInfo();
+  refreshStatus();
+  setInterval(refreshInfo, 30000);
+  setInterval(refreshStatus, 4000);
+
+  if (params.get("wake") === "1") {
+    setTimeout(() => wakeUp("listening"), 500);
+  }
+})();
+</script>
+</body>
+</html>

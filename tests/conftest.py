@@ -23,6 +23,9 @@ import pytest
 _MISSING = object()
 _ORIGINAL_OPENJARVIS_HOME = os.environ.get("OPENJARVIS_HOME", _MISSING)
 _ORIGINAL_OPENJARVIS_CONFIG = os.environ.get("OPENJARVIS_CONFIG", _MISSING)
+# Never pop a real browser window when a test drives `jarvis wake assist`
+# through a wake event. Tests that exercise the HUD launcher set it to "1".
+os.environ["OPENJARVIS_HUD_ON_WAKE"] = "0"
 _TEST_HOME = Path(tempfile.mkdtemp(prefix="openjarvis-test-home-"))
 _TEST_HOME_CLEANED = False
 os.environ["OPENJARVIS_HOME"] = str(_TEST_HOME)

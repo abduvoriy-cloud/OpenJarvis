@@ -133,6 +133,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     from openjarvis.cli.quickstart_cmd import quickstart
     from openjarvis.cli.registry_cmd import registry
     from openjarvis.cli.reminder_cmd import reminder
+    from openjarvis.cli.hud_cmd import hud
     from openjarvis.cli.scheduler_cmd import scheduler
     from openjarvis.cli.self_update_cmd import self_update
     from openjarvis.cli.serve import serve
@@ -180,6 +181,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(vault, "vault")
     cli.add_command(vision, "vision")
     cli.add_command(wake, "wake")
+    cli.add_command(hud, "hud")
     cli.add_command(workspace, "workspace")
     cli.add_command(add, "add")
     cli.add_command(operators, "operators")

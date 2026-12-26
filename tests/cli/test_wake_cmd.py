@@ -818,6 +818,38 @@ def _assist_with_events(monkeypatch, events, stats):
     return CliRunner().invoke(cli, ["wake", "assist"])
 
 
+def test_assist_opens_hud_when_wake_word_is_heard(monkeypatch) -> None:
+    """Saying "Jarvis" must bring the HUD up without breaking voice mode."""
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    opened = []
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.open_hud_on_wake",
+        lambda: opened.append(True),
+    )
+
+    result = _assist_with_events(
+        monkeypatch, [("wake", "hey jarvis")], LoopStats()
+    )
+
+    assert result.exit_code == 0, result.output
+    assert opened == [True]
+
+
+def test_assist_keeps_running_if_hud_launch_fails(monkeypatch) -> None:
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    def broken():
+        raise RuntimeError("no browser")
+
+    monkeypatch.setattr("openjarvis.cli.hud_cmd.open_hud_on_wake", broken)
+
+    result = _assist_with_events(monkeypatch, [("wake", "jarvis")], LoopStats())
+
+    assert result.exit_code == 0, result.output
+    assert "wake detected" in result.output
+
+
 def test_assist_uses_soft_stop_so_voice_mode_stays_on(monkeypatch) -> None:
     """``wake assist`` must tell the loop a spoken "stop" is not a process exit."""
     from openjarvis.speech._assistant_loop import LoopStats

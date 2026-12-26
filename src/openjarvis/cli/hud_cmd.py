@@ -1,0 +1,157 @@
+"""``jarvis hud`` -- open the full-screen JARVIS HUD in a browser window.
+
+The HUD is served by the API server at ``/hud``. This command only opens a
+window; it does not start or stop the server. ``jarvis wake assist`` calls
+:func:`open_hud_on_wake` when the wake word is heard so the interface appears
+the moment the user says "Jarvis".
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import shutil
+import subprocess
+import threading
+import webbrowser
+from typing import Optional
+
+import click
+
+logger = logging.getLogger(__name__)
+
+_LOOPBACK_WILDCARDS = {"0.0.0.0", "::", "[::]", ""}
+
+# Browsers that support the Chromium ``--app=`` window used for a chrome-less
+# HUD. Order matters: Edge ships with Windows, Chrome is a common alternative.
+_APP_BROWSER_CANDIDATES = (
+    ("msedge", ("msedge.exe",)),
+    ("chrome", ("chrome.exe",)),
+)
+
+_WINDOWS_BROWSER_PATHS = (
+    r"Microsoft\Edge\Application\msedge.exe",
+    r"Google\Chrome\Application\chrome.exe",
+)
+
+_wake_launch_lock = threading.Lock()
+_wake_launched = False
+_wake_thread: Optional[threading.Thread] = None
+
+
+def hud_url(*, wake: bool = False) -> str:
+    """Return the HUD URL derived from the configured server bind address."""
+    host, port = "127.0.0.1", 8000
+    try:
+        from openjarvis.core.config import load_config
+
+        server = load_config().server
+        configured_host = str(getattr(server, "host", "") or "").strip()
+        configured_port = int(getattr(server, "port", 0) or 0)
+        if configured_host and configured_host not in _LOOPBACK_WILDCARDS:
+            host = configured_host
+        if configured_port > 0:
+            port = configured_port
+    except Exception:  # noqa: BLE001 - fall back to the default local server
+        pass
+    url = f"http://{host}:{port}/hud"
+    if wake:
+        url += "?wake=1"
+    return url
+
+
+def _app_browser_command(url: str) -> Optional[list[str]]:
+    """Return an ``--app`` browser command line if a Chromium browser exists."""
+    if os.name != "nt":
+        return None
+    for executable, names in _APP_BROWSER_CANDIDATES:
+        found = shutil.which(executable)
+        if not found:
+            local = os.environ.get("LOCALAPPDATA", "")
+            for relative in _WINDOWS_BROWSER_PATHS:
+                candidate = os.path.join(local, relative) if local else ""
+                if candidate and candidate.lower().endswith(names[0]) and os.path.isfile(candidate):
+                    found = candidate
+                    break
+        if found:
+            return [found, f"--app={url}", "--new-window"]
+    return None
+
+
+def launch_hud(url: Optional[str] = None, *, wake: bool = False) -> str:
+    """Open the HUD in an app-style window, falling back to the default browser.
+
+    Returns the URL that was opened. Launch failures are logged rather than
+    raised so a missing browser never breaks ``jarvis wake assist``.
+    """
+    target = url or hud_url(wake=wake)
+    try:
+        command = _app_browser_command(target)
+        if command is not None:
+            subprocess.Popen(
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+            )
+        else:
+            webbrowser.open(target)
+    except Exception as exc:  # noqa: BLE001 - opening a window is best effort
+        logger.warning("Could not open HUD at %s: %s", target, exc)
+    return target
+
+
+def open_hud_on_wake() -> None:
+    """Open the HUD once per process when the wake word is detected.
+
+    The launch runs on a daemon thread so slow browser startup never delays
+    the voice loop. Repeated wake events in the same session reuse the window
+    instead of spawning a browser per turn.
+    """
+    global _wake_launched, _wake_thread
+    # Opt-out for users (and automated tests) that do not want a window to
+    # appear on every wake detection: ``OPENJARVIS_HUD_ON_WAKE=0``.
+    if os.environ.get("OPENJARVIS_HUD_ON_WAKE", "1").strip().lower() in {
+        "0",
+        "false",
+        "no",
+        "off",
+    }:
+        return
+    with _wake_launch_lock:
+        if _wake_launched:
+            return
+        _wake_launched = True
+        _wake_thread = threading.Thread(
+            target=launch_hud,
+            kwargs={"wake": True},
+            name="hud-wake-launch",
+            daemon=True,
+        )
+        _wake_thread.start()
+
+
+def _reset_wake_launch_guard() -> None:
+    """Test helper: allow the next wake to open the HUD again."""
+    global _wake_launched, _wake_thread
+    with _wake_launch_lock:
+        _wake_launched = False
+        _wake_thread = None
+
+
+@click.command("hud")
+@click.option("--url", "url_override", default=None, help="HUD URL to open.")
+@click.option(
+    "--no-open",
+    is_flag=True,
+    default=False,
+    help="Print the HUD URL without opening a browser window.",
+)
+def hud(url_override: Optional[str], no_open: bool) -> None:
+    """Open the full-screen JARVIS HUD served by the local API server."""
+    target = url_override or hud_url()
+    if no_open:
+        click.echo(target)
+        return
+    opened = launch_hud(target)
+    click.echo(f"JARVIS HUD: {opened}")

@@ -24,6 +24,7 @@ from openjarvis.server.comparison import comparison_router
 from openjarvis.server.connectors_router import create_connectors_router
 from openjarvis.server.dashboard import dashboard_router
 from openjarvis.server.digest_routes import create_digest_router
+from openjarvis.server.hud_routes import router as hud_router
 from openjarvis.server.live_status_routes import router as live_status_router
 from openjarvis.server.research_router import router as research_router
 from openjarvis.server.routes import router
@@ -569,6 +570,7 @@ def create_app(
     app.include_router(create_connectors_router())
     app.include_router(create_digest_router())
     app.include_router(live_status_router)
+    app.include_router(hud_router)
     app.include_router(upload_router)
     app.include_router(research_router)
     app.include_router(analytics_router)

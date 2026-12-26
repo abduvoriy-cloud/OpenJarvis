@@ -666,6 +666,15 @@ def assist(
                 click.echo("  listening again...")
         elif kind == "wake":
             click.echo(f"  wake detected ({message})")
+            # Bring the JARVIS HUD to the front the moment the wake word is
+            # heard. Launching happens on a daemon thread and is best effort:
+            # a missing browser or server must never break voice mode.
+            try:
+                from openjarvis.cli.hud_cmd import open_hud_on_wake
+
+                open_hud_on_wake()
+            except Exception:  # noqa: BLE001 - HUD launch is optional
+                pass
         elif kind == "mic_closed":
             # Mic ownership is part of the visible state: "it did not hear me"
             # is otherwise indistinguishable from "it was not listening".
