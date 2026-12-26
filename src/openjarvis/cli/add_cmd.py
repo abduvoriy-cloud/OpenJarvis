@@ -277,10 +277,17 @@ def add(
     if env_key and not (key or os.environ.get(env_key)):
         console.print(f"  [dim]Set {env_key} env var or re-run with --key[/dim]")
     if transport == "http":
-        console.print(
-            "  [dim]Token is stored locally in the config files and is not printed."
-            " Restart Jarvis (or run a new `jarvis ask`) to load the server.[/dim]"
-        )
+        if config.get("token"):
+            console.print(
+                "  [dim]Token is stored locally in the config files and is not printed."
+                " Restart Jarvis (or run a new `jarvis ask`) to load the server.[/dim]"
+            )
+        else:
+            console.print(
+                "  [yellow]No token was saved — the server will reject requests"
+                " (HTTP 401). Create a long-lived token in Home Assistant and"
+                " re-run with --key (or set HOME_ASSISTANT_TOKEN).[/yellow]"
+            )
 
 
 __all__ = ["add"]

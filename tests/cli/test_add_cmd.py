@@ -139,6 +139,23 @@ class TestAddHomeAssistant:
             assert data["url"].endswith("/api/mcp")
             assert data["token"] == "env-ha-token"
 
+    def test_home_assistant_without_token_is_not_reported_as_stored(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        mcp_dir, servers_file = _isolated(tmp_path)
+        monkeypatch.delenv("HOME_ASSISTANT_TOKEN", raising=False)
+        with mock.patch("openjarvis.cli.add_cmd._MCP_CONFIG_DIR", mcp_dir), (
+            mock.patch("openjarvis.cli.add_cmd._MCP_SERVERS_FILE", servers_file)
+        ):
+            result = CliRunner().invoke(add, ["home-assistant"])
+            assert result.exit_code == 0, result.output
+            assert "No token was saved" in result.output
+            assert "Token is stored locally" not in result.output
+            data = json.loads((mcp_dir / "home-assistant.json").read_text())
+            assert "token" not in data
+            registered = json.loads(servers_file.read_text())
+            assert "token" not in registered[0]
+
     def test_register_preserves_and_replaces_existing_entries(
         self, tmp_path: Path
     ) -> None:
