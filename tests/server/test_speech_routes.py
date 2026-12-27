@@ -402,6 +402,50 @@ def test_invalid_synthesis_does_not_load_tts_backend():
     discover.assert_not_called()
 
 
+def test_cached_backend_re_resolves_when_preference_changes(mock_tts_backend):
+    """A discovered backend is replaced when the configured backend changes."""
+    from types import SimpleNamespace
+
+    app = _unresolved_tts_app()
+    app.state.tts_backend = mock_tts_backend
+    app.state.tts_resolved = True
+    app.state.tts_preferred = "kokoro"
+    client = TestClient(app)
+
+    new_backend = MagicMock()
+    new_backend.backend_id = "piper"
+    new_backend.health.return_value = True
+    new_config = SimpleNamespace(
+        speech=SimpleNamespace(
+            tts_backend="piper", voice_id="uz_UZ-cv30fd02-medium", voice_speed=1.0
+        )
+    )
+
+    with (
+        patch("openjarvis.core.config.load_config", return_value=new_config),
+        patch(
+            "openjarvis.speech._tts_discovery.get_tts_backend",
+            return_value=new_backend,
+        ) as discover,
+    ):
+        data = client.get("/v1/speech/tts/health").json()
+
+    discover.assert_called_once_with("piper")
+    assert data["backend"] == "piper"
+    assert app.state.tts_preferred == "piper"
+
+
+def test_injected_backend_is_not_replaced_by_live_config(mock_tts_backend):
+    """A backend injected on app.state is returned even if live config differs."""
+    client = _tts_app(mock_tts_backend)
+
+    with patch("openjarvis.speech._tts_discovery.get_tts_backend") as discover:
+        data = client.get("/v1/speech/tts/health").json()
+
+    discover.assert_not_called()
+    assert data["backend"] == "mock_tts"
+
+
 def test_voice_id_not_reused_across_backends(mock_tts_backend):
     """A configured voice belongs to its backend; a fallback uses its own."""
     from types import SimpleNamespace

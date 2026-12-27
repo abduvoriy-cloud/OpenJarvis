@@ -1200,18 +1200,22 @@ async def _resolve_tts_backend(request: Request):
     if getattr(app.state, "tts_resolved", False):
         cached = getattr(app.state, "tts_backend", None)
         # If the configured backend changed (e.g. HUD voice switch), re-resolve
-        # instead of returning the stale cached backend.
+        # instead of returning the stale cached backend. Only compare against
+        # the preference recorded by our own discovery: a backend injected
+        # directly on app.state (tests, embeddings) must be returned as-is.
+        resolved_preferred = getattr(app.state, "tts_preferred", None)
+        if not resolved_preferred:
+            return cached
         try:
-            from openjarvis.speech._tts_discovery import voice_preferences
-
             from openjarvis.core.config import load_config
+            from openjarvis.speech._tts_discovery import voice_preferences
 
             cfg = load_config()
             preferred_now, _, _ = voice_preferences(cfg)
-            cached_id = getattr(cached, "backend_id", "") or ""
-            if cached is not None and preferred_now and cached_id != preferred_now:
+            if preferred_now and preferred_now != resolved_preferred:
                 app.state.tts_resolved = False
                 app.state.tts_backend = None
+                app.state.tts_preferred = None
             else:
                 return cached
         except Exception:
@@ -1226,16 +1230,16 @@ async def _resolve_tts_backend(request: Request):
     if task is None:
 
         def discover():
+            from openjarvis.core.config import load_config
             from openjarvis.speech._tts_discovery import (
                 get_tts_backend,
                 voice_preferences,
             )
 
-            from openjarvis.core.config import load_config
-
             config = load_config()
             app.state.config = config
             preferred, _, _ = voice_preferences(config)
+            app.state.tts_preferred = preferred
             return get_tts_backend(preferred)
 
         task = asyncio.create_task(asyncio.to_thread(discover))
@@ -1260,9 +1264,8 @@ def _tts_voice_and_speed(request: Request, backend) -> tuple[str, float]:
     applies only when the resolved backend is the configured one; otherwise the
     fallback backend's own default is used.
     """
-    from openjarvis.speech._tts_discovery import default_voice_for, voice_preferences
-
     from openjarvis.core.config import load_config
+    from openjarvis.speech._tts_discovery import default_voice_for, voice_preferences
 
     config = load_config()
     preferred, voice_id, speed = voice_preferences(config)

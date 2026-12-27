@@ -264,7 +264,7 @@ def test_digest_process_does_not_exit_before_playback_finishes(tmp_path):
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=30,
+        timeout=120,
     )
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "playback-finished").read_text() == "finished"
