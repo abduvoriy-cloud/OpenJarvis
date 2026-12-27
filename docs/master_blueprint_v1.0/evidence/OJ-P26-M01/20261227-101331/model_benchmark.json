@@ -1,0 +1,1512 @@
+{
+  "started_at": "2026-12-27T10:01:43",
+  "host": {
+    "cpu": "12th Gen Intel Core i5-12450H (12 logical)",
+    "ram_gb": 16.87,
+    "gpu": "NVIDIA GeForce RTX 2050 4GB"
+  },
+  "settings": {
+    "think": false,
+    "num_ctx": 16384,
+    "temperature": 0.0,
+    "offload_profile": {
+      "qwen3.5:2b": 25,
+      "qwen3.5:4b": 0,
+      "qwen3.5:9b": 20
+    }
+  },
+  "models": {
+    "qwen3.5:2b": {
+      "num_gpu": 25,
+      "ps_before": [],
+      "performance": [
+        {
+          "content": "Sunlight, which appears white to our eyes, consists of all colors mixing together. As light travels through Earth's atmosphere, it hits molecules that scatter shorter wavelengths more effectively than longer ones. Blue light scatters in all directions while red and green pass mostly straight through. This scattered blue light enters our eyes from every direction, creating the blue appearance we see on the sky.",
+          "tool_calls": [],
+          "ttft_s": 0.29269689999637194,
+          "elapsed_s": 2.323668099998031,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 2.2769046,
+            "load_duration_s": 0.0857183,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.121555,
+            "eval_count": 76,
+            "eval_duration_s": 2.031329,
+            "tokens_per_s": 37.41392950132647,
+            "prompt_tokens_per_s": 255.02858788202872
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 1220.9,
+            "peak_gpu_util": 94.0,
+            "peak_gpu_mem_mb": 3155.0,
+            "peak_power_w": 30.41
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:2b",
+              "model": "qwen3.5:2b",
+              "size": 2545470666,
+              "size_vram": 2545470666,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:06:56.6595229+05:00"
+            }
+          ]
+        },
+        {
+          "content": "Sunlight reflects off Earth's atmosphere, scattering shorter wavelengths (blue) more effectively than longer ones (red). This process, called Rayleigh scattering, is why scattered blue light reaches our eyes from all directions, making the sky appear blue during the day.",
+          "tool_calls": [],
+          "ttft_s": 0.1221981999988202,
+          "elapsed_s": 1.5084233999950811,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 1.4830856,
+            "load_duration_s": 0.0378834,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.041963,
+            "eval_count": 52,
+            "eval_duration_s": 1.384835,
+            "tokens_per_s": 37.549599771813966,
+            "prompt_tokens_per_s": 738.7460381764888
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 1262.6,
+            "peak_gpu_util": 92.0,
+            "peak_gpu_mem_mb": 3155.0,
+            "peak_power_w": 30.27
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:2b",
+              "model": "qwen3.5:2b",
+              "size": 2545470666,
+              "size_vram": 2545470666,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:06:58.527154+05:00"
+            }
+          ]
+        },
+        {
+          "content": "The sky appears blue because sunlight scatters as it passes through Earth's atmosphere. Shorter blue wavelengths scatter more efficiently than longer red wavelengths due to Rayleigh scattering. This occurs when air molecules absorb light and re-emit it in all directions, making the blue color visible to our eyes during daytime.",
+          "tool_calls": [],
+          "ttft_s": 0.1213702000095509,
+          "elapsed_s": 1.5958606000058353,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 1.5707813,
+            "load_duration_s": 0.0298806,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.039943,
+            "eval_count": 61,
+            "eval_duration_s": 1.473813,
+            "tokens_per_s": 41.389240018916915,
+            "prompt_tokens_per_s": 776.1059509801468
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 1304.1,
+            "peak_gpu_util": 94.0,
+            "peak_gpu_mem_mb": 3155.0,
+            "peak_power_w": 36.84
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:2b",
+              "model": "qwen3.5:2b",
+              "size": 2545470666,
+              "size_vram": 2545470666,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:07:00.3429543+05:00"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "reasoning_math": {
+          "result": {
+            "content": "To determine how many hours it will take for the tank to be full, we first calculate the net rate of water accumulation in the tank.\n\n1.  **Calculate the net inflow:**\n    The tank fills at a rate of 500 litres per hour but loses 125 litres per hour due to leaks.\n    $$ \\text{Net Rate} = \\text{Inflow} - \\text{Outflow} $$\n    $$ \\text{Net Rate} = 500 - 125 = 375 \\text{ litres/hour} $$\n\n2.  **Calculate the remaining volume to fill:**\n    The tank currently holds 1825 litres and needs to reach 2500 litres.\n    $$ \\text{Volume Needed} = 2500 - 1825 = 675 \\text{ litres} $$\n\n3.  **Calculate the time required:**\n    Divide the volume needed by the net rate of filling.\n    $$ \\text{Time} = \\frac{\\text{Volume Needed}}{\\text{Net Rate}} $$\n    $$ \\text{Time} = \\frac{675}{37",
+            "tool_calls": [],
+            "ttft_s": 0.20755510000162758,
+            "elapsed_s": 6.8266097999876365,
+            "error": null,
+            "done_reason": "length",
+            "metrics": {
+              "total_duration_s": 6.7738351,
+              "load_duration_s": 0.0325969,
+              "prompt_eval_count": 77,
+              "prompt_eval_duration_s": 0.086367,
+              "eval_count": 256,
+              "eval_duration_s": 6.619224,
+              "tokens_per_s": 38.67522839535269,
+              "prompt_tokens_per_s": 891.5442240670627
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1349.0,
+              "peak_gpu_util": 95.0,
+              "peak_gpu_mem_mb": 3155.0,
+              "peak_power_w": 35.39
+            }
+          },
+          "score": {
+            "passed": false,
+            "reason": "expected 1.8 hours (remaining 675 L / net 375 L/h)"
+          }
+        },
+        "reasoning_logic": {
+          "result": {
+            "content": "YES, because all engineers working on bridges are certified, and Mai is such an engineer.",
+            "tool_calls": [],
+            "ttft_s": 0.1254946000117343,
+            "elapsed_s": 0.5214003000000957,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.4891046,
+              "load_duration_s": 0.0169233,
+              "prompt_eval_count": 53,
+              "prompt_eval_duration_s": 0.060366,
+              "eval_count": 19,
+              "eval_duration_s": 0.394038,
+              "tokens_per_s": 48.21869971931641,
+              "prompt_tokens_per_s": 877.9776695490839
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1393.6,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 3155.0,
+              "peak_power_w": 10.52
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected YES"
+          }
+        },
+        "coding": {
+          "result": {
+            "content": "```python\ndef second_largest(nums):\n    if len(nums) < 2:\n        return None\n    \n    # Remove duplicates and sort descending\n    unique_nums = sorted(set(nums), reverse=True)\n    \n    if len(unique_nums) < 2:\n        return None\n    \n    return unique_nums[1]\n```",
+            "tool_calls": [],
+            "ttft_s": 0.17453319998458028,
+            "elapsed_s": 1.9916567000036594,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 1.9517479,
+              "load_duration_s": 0.037883,
+              "prompt_eval_count": 56,
+              "prompt_eval_duration_s": 0.063711,
+              "eval_count": 70,
+              "eval_duration_s": 1.817502,
+              "tokens_per_s": 38.5144005343598,
+              "prompt_tokens_per_s": 878.9690948187911
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1434.9,
+              "peak_gpu_util": 95.0,
+              "peak_gpu_mem_mb": 3155.0,
+              "peak_power_w": 41.17
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "ok",
+            "code": "def second_largest(nums):\n    if len(nums) < 2:\n        return None\n    \n    # Remove duplicates and sort descending\n    unique_nums = sorted(set(nums), reverse=True)\n    \n    if len(unique_nums) < 2:\n        return None\n    \n    return unique_nums[1]"
+          }
+        },
+        "instruction_following": {
+          "result": {
+            "content": "ALPHA\n42\nOMEGA",
+            "tool_calls": [],
+            "ttft_s": 0.1516976000275463,
+            "elapsed_s": 0.3672697000147309,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.3356209,
+              "load_duration_s": 0.0261565,
+              "prompt_eval_count": 52,
+              "prompt_eval_duration_s": 0.072759,
+              "eval_count": 9,
+              "eval_duration_s": 0.213934,
+              "tokens_per_s": 42.06904933297185,
+              "prompt_tokens_per_s": 714.688217265218
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1436.2,
+              "peak_gpu_util": 37.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 24.36
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "exact 3 lines ALPHA / 42 / OMEGA"
+          }
+        },
+        "multilingual_uz": {
+          "result": {
+            "content": "42",
+            "tool_calls": [],
+            "ttft_s": 0.15381940000224859,
+            "elapsed_s": 0.19928270002128556,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.1552855,
+              "load_duration_s": 0.0104411,
+              "prompt_eval_count": 45,
+              "prompt_eval_duration_s": 0.063228,
+              "eval_count": 3,
+              "eval_duration_s": 0.044595,
+              "tokens_per_s": 67.27211570803901,
+              "prompt_tokens_per_s": 711.7100018978932
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 0.0,
+              "peak_gpu_util": null,
+              "peak_gpu_mem_mb": null,
+              "peak_power_w": null
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected 42 only"
+          }
+        },
+        "multilingual_ru": {
+          "result": {
+            "content": "Небо кажется синим, потому что солнечный свет отражается от частиц в атмосфере и фильтруется через них.",
+            "tool_calls": [],
+            "ttft_s": 0.1716325000161305,
+            "elapsed_s": 0.6996866000117734,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.6594632,
+              "load_duration_s": 0.0382088,
+              "prompt_eval_count": 29,
+              "prompt_eval_duration_s": 0.053073,
+              "eval_count": 26,
+              "eval_duration_s": 0.540171,
+              "tokens_per_s": 48.132906061228766,
+              "prompt_tokens_per_s": 546.4171989523863
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1518.4,
+              "peak_gpu_util": 86.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 36.06
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected Russian explanation mentioning scattering/blue"
+          }
+        },
+        "multilingual_translate_uz": {
+          "result": {
+            "content": "Katta qo'ng'iyoq yashirin sofa ustida.",
+            "tool_calls": [],
+            "ttft_s": 0.19248530000913888,
+            "elapsed_s": 0.5458650000218768,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.4949354,
+              "load_duration_s": 0.0230601,
+              "prompt_eval_count": 32,
+              "prompt_eval_duration_s": 0.079122,
+              "eval_count": 17,
+              "eval_duration_s": 0.355855,
+              "tokens_per_s": 47.772266794059384,
+              "prompt_tokens_per_s": 404.4387148959834
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1559.5,
+              "peak_gpu_util": 46.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 23.53
+            }
+          },
+          "score": {
+            "passed": false,
+            "reason": "heuristic: Uzbek translation keywords (mushuk/divan/uxla...)"
+          }
+        },
+        "tool_call_weather": {
+          "result": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_6s6yzw5d",
+                "function": {
+                  "index": 0,
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tashkent"
+                  }
+                }
+              }
+            ],
+            "ttft_s": null,
+            "elapsed_s": 0.8003324999881443,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.7713428,
+              "load_duration_s": 0.0279295,
+              "prompt_eval_count": 314,
+              "prompt_eval_duration_s": 0.118366,
+              "eval_count": 28,
+              "eval_duration_s": 0.581504,
+              "tokens_per_s": 48.15100154083205,
+              "prompt_tokens_per_s": 2652.788807596776
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1600.9,
+              "peak_gpu_util": 91.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 36.99
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "tool_calls names=['get_weather']"
+          }
+        },
+        "tool_call_no_tool": {
+          "result": {
+            "content": "4",
+            "tool_calls": [],
+            "ttft_s": 0.29492089999257587,
+            "elapsed_s": 0.3170819999941159,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.2228443,
+              "load_duration_s": 0.0446001,
+              "prompt_eval_count": 312,
+              "prompt_eval_duration_s": 0.123519,
+              "eval_count": 2,
+              "eval_duration_s": 0.022862,
+              "tokens_per_s": 87.48141020033243,
+              "prompt_tokens_per_s": 2525.9271852913316
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1600.9,
+              "peak_gpu_util": 15.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 18.65
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected direct answer 4 with no tool call"
+          }
+        },
+        "long_context_needle": {
+          "result": {
+            "content": "8471",
+            "tool_calls": [],
+            "ttft_s": 0.6158959000022151,
+            "elapsed_s": 0.7040577000007033,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.6751431,
+              "load_duration_s": 0.0666162,
+              "prompt_eval_count": 1833,
+              "prompt_eval_duration_s": 0.48424,
+              "eval_count": 5,
+              "eval_duration_s": 0.087228,
+              "tokens_per_s": 57.32104370156372,
+              "prompt_tokens_per_s": 3785.3130679002147
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1622.4,
+              "peak_gpu_util": 66.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 33.32
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected access code 8471"
+          }
+        },
+        "everyday_conversation_uz": {
+          "result": {
+            "content": "Assalomu alaykum! Sizning savolingiz juda muhim va aniq.\n\nMen **otishli** (yoki \"otish\" deb yozilgan) manba emas, shuning uchun men sizga to'g'ridan-to'g'ri javob berib bo'laman. Men sizga quyidagi narsalarni yordam berishim mumkin:\n\n1.  **Ma'lumot topish:** Sizning savolingizda qanday ma'lumot borligini aniqlab, uni to'g'",
+            "tool_calls": [],
+            "ttft_s": 0.166699499997776,
+            "elapsed_s": 3.0057766000099946,
+            "error": null,
+            "done_reason": "length",
+            "metrics": {
+              "total_duration_s": 2.9571854,
+              "load_duration_s": 0.0184139,
+              "prompt_eval_count": 40,
+              "prompt_eval_duration_s": 0.059259,
+              "eval_count": 128,
+              "eval_duration_s": 2.838899,
+              "tokens_per_s": 45.08790203526085,
+              "prompt_tokens_per_s": 675.00295313792
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 1729.5,
+              "peak_gpu_util": 95.0,
+              "peak_gpu_mem_mb": 3157.0,
+              "peak_power_w": 38.36
+            }
+          },
+          "score": {
+            "passed": null,
+            "reason": "qualitative"
+          }
+        }
+      },
+      "cold_start": {
+        "content": "ok",
+        "tool_calls": [],
+        "ttft_s": 9.616709699999774,
+        "elapsed_s": 9.619286999979522,
+        "error": null,
+        "done_reason": "stop",
+        "metrics": {
+          "total_duration_s": 9.5670609,
+          "load_duration_s": 9.2427061,
+          "prompt_eval_count": 17,
+          "prompt_eval_duration_s": 0.230493,
+          "eval_count": 2,
+          "eval_duration_s": 0.02926,
+          "tokens_per_s": 68.3526999316473,
+          "prompt_tokens_per_s": 73.75495134342475
+        },
+        "resources": {
+          "peak_ollama_rss_mb": 1173.8,
+          "peak_gpu_util": 25.0,
+          "peak_gpu_mem_mb": 3153.0,
+          "peak_power_w": 10.37
+        },
+        "ps_after": [
+          {
+            "name": "qwen3.5:2b",
+            "model": "qwen3.5:2b",
+            "size": 2545470666,
+            "size_vram": 2545470666,
+            "context_length": 16384,
+            "expires_at": "2026-12-27T10:06:53.8541982+05:00"
+          }
+        ]
+      },
+      "ps_after_all": [
+        {
+          "name": "qwen3.5:2b",
+          "model": "qwen3.5:2b",
+          "size": 2545470666,
+          "size_vram": 2545470666,
+          "context_length": 16384,
+          "expires_at": "2026-12-27T10:07:18.5869351+05:00"
+        }
+      ],
+      "ps_after_unload": []
+    },
+    "qwen3.5:4b": {
+      "num_gpu": 0,
+      "ps_before": [],
+      "performance": [
+        {
+          "content": "The sky appears blue because sunlight interacts with Earth's atmosphere. Sunlight contains all visible colors, but shorter wavelengths (blue and violet) scatter more efficiently off air molecules than longer wavelengths (red and yellow), a phenomenon known as Rayleigh scattering. While violet light scatters even more than blue, our human eyes are far less sensitive to violet, so we perceive the scattered light as blue. This effect is most visible during the day when we look up at the entire atmosphere.",
+          "tool_calls": [],
+          "ttft_s": 0.6428671999892686,
+          "elapsed_s": 9.908271199994488,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 9.8845387,
+            "load_duration_s": 0.0418019,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.557744,
+            "eval_count": 96,
+            "eval_duration_s": 9.265222,
+            "tokens_per_s": 10.36132755372726,
+            "prompt_tokens_per_s": 55.58105510771967
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4258.5,
+            "peak_gpu_util": 0,
+            "peak_gpu_mem_mb": 0,
+            "peak_power_w": 7.08
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:4b",
+              "model": "qwen3.5:4b",
+              "size": 3661616904,
+              "size_vram": 0,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:07:38.9008306+05:00"
+            }
+          ]
+        },
+        {
+          "content": "The sky appears blue due to a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it collides with gas molecules like nitrogen and oxygen. Sunlight contains all colors of the rainbow, which scatter at different angles when hitting these particles. Blue light has the shortest wavelength in visible light and scatters much more readily than other colors. This scattered blue light is sent in all directions across the sky, giving us our familiar blue view from space.",
+          "tool_calls": [],
+          "ttft_s": 0.2787289999832865,
+          "elapsed_s": 9.128498000005493,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 9.0813984,
+            "load_duration_s": 0.0215184,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.135097,
+            "eval_count": 92,
+            "eval_duration_s": 8.874639,
+            "tokens_per_s": 10.366618856271224,
+            "prompt_tokens_per_s": 229.46475495384797
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4368.1,
+            "peak_gpu_util": 0,
+            "peak_gpu_mem_mb": 0,
+            "peak_power_w": 7.24
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:4b",
+              "model": "qwen3.5:4b",
+              "size": 3661616904,
+              "size_vram": 0,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:07:48.6951293+05:00"
+            }
+          ]
+        },
+        {
+          "content": "The sky appears blue due to a phenomenon called Rayleigh scattering. Sunlight contains all colors of the rainbow, but when it passes through Earth's atmosphere, shorter wavelengths (blue and violet) are scattered more effectively by gas molecules than longer wavelengths (red and yellow). Although violet light scatters even more, human eyes are less sensitive to violet, and some is absorbed by the upper atmosphere, making our sky appear predominantly blue.",
+          "tool_calls": [],
+          "ttft_s": 0.30651120000402443,
+          "elapsed_s": 8.765221900015604,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 8.693483,
+            "load_duration_s": 0.0324515,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.13243,
+            "eval_count": 86,
+            "eval_duration_s": 8.464779,
+            "tokens_per_s": 10.159745458209835,
+            "prompt_tokens_per_s": 234.08593219059128
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4477.1,
+            "peak_gpu_util": 0,
+            "peak_gpu_mem_mb": 0,
+            "peak_power_w": 7.36
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:4b",
+              "model": "qwen3.5:4b",
+              "size": 3661616904,
+              "size_vram": 0,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:07:57.7160367+05:00"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "reasoning_math": {
+          "result": {
+            "content": "To find the time it takes to fill the tank, we first calculate the remaining volume needed and then determine the net rate of water flow.\n\n1.  **Calculate the remaining volume:**\n    The tank holds 2500 litres and currently has 1825 litres.\n    Remaining volume = $2500 - 1825 = 675$ litres.\n\n2.  **Calculate the net flow rate:**\n    Water flows in at 500 L/hour and leaks out at 125 L/hour.\n    Net rate = $500 - 125 = 375$ litres per hour.\n\n3.  **Calculate the time required:**\n    Time = $\\frac{\\text{Remaining Volume}}{\\text{Net Rate}}$\n    Time = $\\frac{675}{375} = 1.8$ hours.\n\nAnswer: 1.8",
+            "tool_calls": [],
+            "ttft_s": 1.2873617000004742,
+            "elapsed_s": 21.00611580000259,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 20.9322559,
+              "load_duration_s": 0.02097,
+              "prompt_eval_count": 77,
+              "prompt_eval_duration_s": 1.128747,
+              "eval_count": 203,
+              "eval_duration_s": 19.720049,
+              "tokens_per_s": 10.294092068432487,
+              "prompt_tokens_per_s": 68.2172355718332
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4595.1,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.59
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected 1.8 hours (remaining 675 L / net 375 L/h)"
+          }
+        },
+        "reasoning_logic": {
+          "result": {
+            "content": "YES, because the statement \"all engineers who work on bridges are certified\" includes Mai as a specific case of such an engineer.",
+            "tool_calls": [],
+            "ttft_s": 0.8997492000053171,
+            "elapsed_s": 3.2080627999966964,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 3.1789493,
+              "load_duration_s": 0.0283962,
+              "prompt_eval_count": 53,
+              "prompt_eval_duration_s": 0.770323,
+              "eval_count": 27,
+              "eval_duration_s": 2.308202,
+              "tokens_per_s": 11.697416430624356,
+              "prompt_tokens_per_s": 68.80230760343389
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4708.3,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.53
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected YES"
+          }
+        },
+        "coding": {
+          "result": {
+            "content": "```python\ndef second_largest(nums):\n    unique_nums = set(nums)\n    if len(unique_nums) < 2:\n        return None\n    \n    sorted_unique = sorted(list(unique_nums), reverse=True)\n    return sorted_unique[1]\n```",
+            "tool_calls": [],
+            "ttft_s": 0.956057100003818,
+            "elapsed_s": 6.274648199992953,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 6.2348704,
+              "load_duration_s": 0.0256227,
+              "prompt_eval_count": 56,
+              "prompt_eval_duration_s": 0.820508,
+              "eval_count": 56,
+              "eval_duration_s": 5.326158,
+              "tokens_per_s": 10.514145468459628,
+              "prompt_tokens_per_s": 68.2504009711057
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4816.2,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.72
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "ok",
+            "code": "def second_largest(nums):\n    unique_nums = set(nums)\n    if len(unique_nums) < 2:\n        return None\n    \n    sorted_unique = sorted(list(unique_nums), reverse=True)\n    return sorted_unique[1]"
+          }
+        },
+        "instruction_following": {
+          "result": {
+            "content": "ALPHA\n42\nOMEGA",
+            "tool_calls": [],
+            "ttft_s": 0.8684986000007484,
+            "elapsed_s": 1.6268600999901537,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 1.565947,
+              "load_duration_s": 0.0199207,
+              "prompt_eval_count": 52,
+              "prompt_eval_duration_s": 0.693577,
+              "eval_count": 9,
+              "eval_duration_s": 0.759495,
+              "tokens_per_s": 11.84997926253629,
+              "prompt_tokens_per_s": 74.97365108704585
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4819.3,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.48
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "exact 3 lines ALPHA / 42 / OMEGA"
+          }
+        },
+        "multilingual_uz": {
+          "result": {
+            "content": "42",
+            "tool_calls": [],
+            "ttft_s": 0.7439769000047818,
+            "elapsed_s": 0.9533172000083141,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.9270026,
+              "load_duration_s": 0.0213971,
+              "prompt_eval_count": 45,
+              "prompt_eval_duration_s": 0.667808,
+              "eval_count": 3,
+              "eval_duration_s": 0.216223,
+              "tokens_per_s": 13.874564685532992,
+              "prompt_tokens_per_s": 67.38463750059898
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4871.0,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 6.7
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected 42 only"
+          }
+        },
+        "multilingual_ru": {
+          "result": {
+            "content": "Небо кажется синим из-за того, что молекулы воздуха рассеивают в пространстве голубой свет Солнца.",
+            "tool_calls": [],
+            "ttft_s": 0.571989099989878,
+            "elapsed_s": 2.943646700005047,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 2.8862595,
+              "load_duration_s": 0.0206104,
+              "prompt_eval_count": 29,
+              "prompt_eval_duration_s": 0.442288,
+              "eval_count": 28,
+              "eval_duration_s": 2.372698,
+              "tokens_per_s": 11.800911873318896,
+              "prompt_tokens_per_s": 65.56813659877727
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5033.6,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.52
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected Russian explanation mentioning scattering/blue"
+          }
+        },
+        "multilingual_translate_uz": {
+          "result": {
+            "content": "Itizod divanda uyqoqda.",
+            "tool_calls": [],
+            "ttft_s": 0.595240399998147,
+            "elapsed_s": 1.600751499994658,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 1.5450497,
+              "load_duration_s": 0.027861,
+              "prompt_eval_count": 32,
+              "prompt_eval_duration_s": 0.468602,
+              "eval_count": 12,
+              "eval_duration_s": 1.006324,
+              "tokens_per_s": 11.92458889979768,
+              "prompt_tokens_per_s": 68.28822753637415
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5140.8,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.55
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "heuristic: Uzbek translation keywords (mushuk/divan/uxla...)"
+          }
+        },
+        "tool_call_weather": {
+          "result": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_e8zyok4e",
+                "function": {
+                  "index": 0,
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tashkent"
+                  }
+                }
+              }
+            ],
+            "ttft_s": null,
+            "elapsed_s": 7.007346400001552,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 6.9533881,
+              "load_duration_s": 0.0462016,
+              "prompt_eval_count": 314,
+              "prompt_eval_duration_s": 4.280082,
+              "eval_count": 28,
+              "eval_duration_s": 2.573377,
+              "tokens_per_s": 10.880644382847908,
+              "prompt_tokens_per_s": 73.36308042696378
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5180.1,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.55
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "tool_calls names=['get_weather']"
+          }
+        },
+        "tool_call_no_tool": {
+          "result": {
+            "content": "4",
+            "tool_calls": [],
+            "ttft_s": 4.216702200006694,
+            "elapsed_s": 4.3171000000147615,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 4.2824657,
+              "load_duration_s": 0.0161546,
+              "prompt_eval_count": 312,
+              "prompt_eval_duration_s": 4.154683,
+              "eval_count": 2,
+              "eval_duration_s": 0.097279,
+              "tokens_per_s": 20.55942186905704,
+              "prompt_tokens_per_s": 75.09598205206028
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5124.7,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.49
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected direct answer 4 with no tool call"
+          }
+        },
+        "long_context_needle": {
+          "result": {
+            "content": "8471",
+            "tool_calls": [],
+            "ttft_s": 25.649430999998003,
+            "elapsed_s": 26.018081500020344,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 25.9779162,
+              "load_duration_s": 0.0295611,
+              "prompt_eval_count": 1833,
+              "prompt_eval_duration_s": 25.514052,
+              "eval_count": 5,
+              "eval_duration_s": 0.383656,
+              "tokens_per_s": 13.032508288675272,
+              "prompt_tokens_per_s": 71.84276335252433
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5428.2,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.59
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected access code 8471"
+          }
+        },
+        "everyday_conversation_uz": {
+          "result": {
+            "content": "Walaikum alaykum! Albatta, men sizga quyidagi vazifalarni bajara olaman:\n\n1. **Mavzuda ma'lumot berish**: Sizning savolingiz bo'yicha to'liq va aniq javoblar taqdim etaman.\n2. **Matn yaratish yoki tahrirlash**: Hikoya, she'r, xabar, e'lon yoki boshqa turdagi matnlarni yozib berishim mumkin.\n3. **Til o'g'itlash va tar",
+            "tool_calls": [],
+            "ttft_s": 0.9139015999971889,
+            "elapsed_s": 13.510381800006144,
+            "error": null,
+            "done_reason": "length",
+            "metrics": {
+              "total_duration_s": 13.4623992,
+              "load_duration_s": 0.0243186,
+              "prompt_eval_count": 40,
+              "prompt_eval_duration_s": 0.751594,
+              "eval_count": 128,
+              "eval_duration_s": 12.605909,
+              "tokens_per_s": 10.153968269959746,
+              "prompt_tokens_per_s": 53.22022262019122
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5519.3,
+              "peak_gpu_util": 0,
+              "peak_gpu_mem_mb": 0,
+              "peak_power_w": 7.64
+            }
+          },
+          "score": {
+            "passed": null,
+            "reason": "qualitative"
+          }
+        }
+      },
+      "cold_start": {
+        "content": "ok",
+        "tool_calls": [],
+        "ttft_s": 8.024277999997139,
+        "elapsed_s": 8.133088899980066,
+        "error": null,
+        "done_reason": "stop",
+        "metrics": {
+          "total_duration_s": 8.1093869,
+          "load_duration_s": 7.6370368,
+          "prompt_eval_count": 17,
+          "prompt_eval_duration_s": 0.345807,
+          "eval_count": 2,
+          "eval_duration_s": 0.095891,
+          "tokens_per_s": 20.85701473548091,
+          "prompt_tokens_per_s": 49.16036980165237
+        },
+        "resources": {
+          "peak_ollama_rss_mb": 3985.7,
+          "peak_gpu_util": 0,
+          "peak_gpu_mem_mb": 0,
+          "peak_power_w": 7.92
+        },
+        "ps_after": [
+          {
+            "name": "qwen3.5:4b",
+            "model": "qwen3.5:4b",
+            "size": 3661616904,
+            "size_vram": 0,
+            "context_length": 16384,
+            "expires_at": "2026-12-27T10:07:28.9370203+05:00"
+          }
+        ]
+      },
+      "ps_after_all": [
+        {
+          "name": "qwen3.5:4b",
+          "model": "qwen3.5:4b",
+          "size": 3661616904,
+          "size_vram": 0,
+          "context_length": 16384,
+          "expires_at": "2026-12-27T10:09:33.1373744+05:00"
+        }
+      ],
+      "ps_after_unload": []
+    },
+    "qwen3.5:9b": {
+      "num_gpu": 20,
+      "ps_before": [],
+      "performance": [
+        {
+          "content": "The sky appears blue due to a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it collides with gas molecules like nitrogen and oxygen. These particles are smaller than the wavelengths of visible light. They scatter shorter wavelengths (blue and violet) much more strongly than longer ones (red). Although violet light scatters even more than blue, our eyes are more sensitive to blue, and some violet light is absorbed by the upper atmosphere, making the sky look predominantly blue to us.",
+          "tool_calls": [],
+          "ttft_s": 0.8865826999826822,
+          "elapsed_s": 10.94885250000516,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 10.9065647,
+            "load_duration_s": 0.0128088,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.803596,
+            "eval_count": 99,
+            "eval_duration_s": 10.062066,
+            "tokens_per_s": 9.838933674257355,
+            "prompt_tokens_per_s": 38.57659819113087
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4278.9,
+            "peak_gpu_util": 44.0,
+            "peak_gpu_mem_mb": 3755.0,
+            "peak_power_w": 20.97
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:9b",
+              "model": "qwen3.5:9b",
+              "size": 6714346698,
+              "size_vram": 3854387117,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:10:00.9656783+05:00"
+            }
+          ]
+        },
+        {
+          "content": "Sunlight appears white but contains all colors of the rainbow. As this light passes through Earth's atmosphere, it hits gas molecules and scatters. Blue light travels in shorter, smaller waves and is scattered much more strongly than red, which has longer waves. This scattered blue light enters our eyes from all directions, making the sky appear blue.",
+          "tool_calls": [],
+          "ttft_s": 0.28258920001098886,
+          "elapsed_s": 7.366115200013155,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 7.3393058,
+            "load_duration_s": 0.0243634,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.197131,
+            "eval_count": 69,
+            "eval_duration_s": 7.083526,
+            "tokens_per_s": 9.74091151779495,
+            "prompt_tokens_per_s": 157.25583495239206
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4387.0,
+            "peak_gpu_util": 42.0,
+            "peak_gpu_mem_mb": 3755.0,
+            "peak_power_w": 20.77
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:9b",
+              "model": "qwen3.5:9b",
+              "size": 6714346698,
+              "size_vram": 3854387117,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:10:08.6062289+05:00"
+            }
+          ]
+        },
+        {
+          "content": "The sky appears blue due to a phenomenon called Rayleigh scattering. Sunlight contains all colors of the rainbow, but as it travels through Earth's atmosphere, shorter wavelengths (blue and violet) scatter much more strongly than longer ones. Although violet scatters even more, our eyes are more sensitive to blue light, and some of the violet spectrum is absorbed by the upper atmosphere. Consequently, we perceive the scattered light across the sky as predominantly blue during the day.",
+          "tool_calls": [],
+          "ttft_s": 0.4501958999899216,
+          "elapsed_s": 10.015169399994193,
+          "error": null,
+          "done_reason": "stop",
+          "metrics": {
+            "total_duration_s": 9.9576823,
+            "load_duration_s": 0.0197942,
+            "prompt_eval_count": 31,
+            "prompt_eval_duration_s": 0.215754,
+            "eval_count": 93,
+            "eval_duration_s": 9.560185,
+            "tokens_per_s": 9.72784522475245,
+            "prompt_tokens_per_s": 143.68215653012226
+          },
+          "resources": {
+            "peak_ollama_rss_mb": 4495.8,
+            "peak_gpu_util": 43.0,
+            "peak_gpu_mem_mb": 3755.0,
+            "peak_power_w": 21.35
+          },
+          "ps_after": [
+            {
+              "name": "qwen3.5:9b",
+              "model": "qwen3.5:9b",
+              "size": 6714346698,
+              "size_vram": 3854387117,
+              "context_length": 16384,
+              "expires_at": "2026-12-27T10:10:18.6938724+05:00"
+            }
+          ]
+        }
+      ],
+      "quality": {
+        "reasoning_math": {
+          "result": {
+            "content": "To find the time required to fill the tank, we first determine the net rate at which the water level rises. The water flows in at 500 litres per hour and leaks out at 125 litres per hour, resulting in a net inflow of $500 - 125 = 375$ litres per hour.\n\nNext, we calculate the remaining volume needed to fill the tank. The tank holds 2500 litres and currently has 1825 litres, so the deficit is $2500 - 1825 = 675$ litres.\n\nFinally, we divide the remaining volume by the net inflow rate: $675 / 375 = 1.8$ hours.\n\nAnswer: 1.8",
+            "tool_calls": [],
+            "ttft_s": 0.7252927999943495,
+            "elapsed_s": 17.901469600008568,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 17.8457271,
+              "load_duration_s": 0.0607925,
+              "prompt_eval_count": 77,
+              "prompt_eval_duration_s": 0.572266,
+              "eval_count": 169,
+              "eval_duration_s": 17.177787,
+              "tokens_per_s": 9.838287085525046,
+              "prompt_tokens_per_s": 134.55281285276425
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4610.4,
+              "peak_gpu_util": 46.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 21.84
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected 1.8 hours (remaining 675 L / net 375 L/h)"
+          }
+        },
+        "reasoning_logic": {
+          "result": {
+            "content": "YES; since all engineers who work on bridges are certified and Mai is such an engineer, she must be certified.",
+            "tool_calls": [],
+            "ttft_s": 0.5711417999991681,
+            "elapsed_s": 2.963317299989285,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 2.9352973,
+              "load_duration_s": 0.0228975,
+              "prompt_eval_count": 53,
+              "prompt_eval_duration_s": 0.4866,
+              "eval_count": 24,
+              "eval_duration_s": 2.391056,
+              "tokens_per_s": 10.037406066608227,
+              "prompt_tokens_per_s": 108.91903000411016
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4723.7,
+              "peak_gpu_util": 84.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 20.77
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected YES"
+          }
+        },
+        "coding": {
+          "result": {
+            "content": "```python\ndef second_largest(nums):\n    if len(nums) < 2:\n        return None\n    \n    distinct_nums = sorted(list(set(nums)), reverse=True)\n    \n    if len(distinct_nums) < 2:\n        return None\n        \n    return distinct_nums[1]\n```",
+            "tool_calls": [],
+            "ttft_s": 0.623555900005158,
+            "elapsed_s": 7.258443900005659,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 7.1906027,
+              "load_duration_s": 0.0342359,
+              "prompt_eval_count": 56,
+              "prompt_eval_duration_s": 0.477068,
+              "eval_count": 64,
+              "eval_duration_s": 6.6346,
+              "tokens_per_s": 9.64639918005607,
+              "prompt_tokens_per_s": 117.38368534464689
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4831.5,
+              "peak_gpu_util": 42.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 21.8
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "ok",
+            "code": "def second_largest(nums):\n    if len(nums) < 2:\n        return None\n    \n    distinct_nums = sorted(list(set(nums)), reverse=True)\n    \n    if len(distinct_nums) < 2:\n        return None\n        \n    return distinct_nums[1]"
+          }
+        },
+        "instruction_following": {
+          "result": {
+            "content": "ALPHA\n42\nOMEGA",
+            "tool_calls": [],
+            "ttft_s": 0.6873692000226583,
+            "elapsed_s": 1.4998508000280708,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 1.4457005,
+              "load_duration_s": 0.0673164,
+              "prompt_eval_count": 52,
+              "prompt_eval_duration_s": 0.465679,
+              "eval_count": 9,
+              "eval_duration_s": 0.811385,
+              "tokens_per_s": 11.092144912710982,
+              "prompt_tokens_per_s": 111.6649022180515
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4834.9,
+              "peak_gpu_util": 42.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 22.07
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "exact 3 lines ALPHA / 42 / OMEGA"
+          }
+        },
+        "multilingual_uz": {
+          "result": {
+            "content": "42",
+            "tool_calls": [],
+            "ttft_s": 0.5798326999938581,
+            "elapsed_s": 0.7786970000015572,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.7310008,
+              "load_duration_s": 0.0240201,
+              "prompt_eval_count": 45,
+              "prompt_eval_duration_s": 0.463951,
+              "eval_count": 3,
+              "eval_duration_s": 0.198173,
+              "tokens_per_s": 15.13828826328511,
+              "prompt_tokens_per_s": 96.99300141609783
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 4942.2,
+              "peak_gpu_util": 79.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 18.76
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected 42 only"
+          }
+        },
+        "multilingual_ru": {
+          "result": {
+            "content": "Небо кажется синим из-за явления, называемого рэлеевским рассеянием, когда атмосфера Земли рассеивает коротковолновый синий свет солнечного спектра сильнее, чем другие цвета.",
+            "tool_calls": [],
+            "ttft_s": 0.7880004000035115,
+            "elapsed_s": 5.539786200009985,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 5.4867582,
+              "load_duration_s": 0.0390131,
+              "prompt_eval_count": 29,
+              "prompt_eval_duration_s": 0.64493,
+              "eval_count": 47,
+              "eval_duration_s": 4.751422,
+              "tokens_per_s": 9.891775556875395,
+              "prompt_tokens_per_s": 44.96612035414696
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5050.5,
+              "peak_gpu_util": 42.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 21.67
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected Russian explanation mentioning scattering/blue"
+          }
+        },
+        "multilingual_translate_uz": {
+          "result": {
+            "content": "Mushuk divanda uxlayapti.",
+            "tool_calls": [],
+            "ttft_s": 0.8132501999789383,
+            "elapsed_s": 1.783594999986235,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 1.733212,
+              "load_duration_s": 0.0267006,
+              "prompt_eval_count": 32,
+              "prompt_eval_duration_s": 0.66807,
+              "eval_count": 11,
+              "eval_duration_s": 0.968125,
+              "tokens_per_s": 11.362169141381536,
+              "prompt_tokens_per_s": 47.89917224242968
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5158.3,
+              "peak_gpu_util": 46.0,
+              "peak_gpu_mem_mb": 3757.0,
+              "peak_power_w": 23.17
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "heuristic: Uzbek translation keywords (mushuk/divan/uxla...)"
+          }
+        },
+        "tool_call_weather": {
+          "result": {
+            "content": "",
+            "tool_calls": [
+              {
+                "id": "call_9vgbcst4",
+                "function": {
+                  "index": 0,
+                  "name": "get_weather",
+                  "arguments": {
+                    "city": "Tashkent"
+                  }
+                }
+              }
+            ],
+            "ttft_s": null,
+            "elapsed_s": 3.7141307999845594,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 3.673223,
+              "load_duration_s": 0.0189016,
+              "prompt_eval_count": 314,
+              "prompt_eval_duration_s": 0.724885,
+              "eval_count": 28,
+              "eval_duration_s": 2.863499,
+              "tokens_per_s": 9.778246823204757,
+              "prompt_tokens_per_s": 433.17215834235776
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5266.1,
+              "peak_gpu_util": 92.0,
+              "peak_gpu_mem_mb": 3759.0,
+              "peak_power_w": 30.86
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "tool_calls names=['get_weather']"
+          }
+        },
+        "tool_call_no_tool": {
+          "result": {
+            "content": "4",
+            "tool_calls": [],
+            "ttft_s": 0.855792400019709,
+            "elapsed_s": 0.9576873000187334,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 0.9216149,
+              "load_duration_s": 0.028653,
+              "prompt_eval_count": 312,
+              "prompt_eval_duration_s": 0.776327,
+              "eval_count": 2,
+              "eval_duration_s": 0.10157,
+              "tokens_per_s": 19.690853598503498,
+              "prompt_tokens_per_s": 401.8925014845548
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5263.1,
+              "peak_gpu_util": 100.0,
+              "peak_gpu_mem_mb": 3759.0,
+              "peak_power_w": 22.49
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected direct answer 4 with no tool call"
+          }
+        },
+        "long_context_needle": {
+          "result": {
+            "content": "8471",
+            "tool_calls": [],
+            "ttft_s": 3.3098815999983344,
+            "elapsed_s": 3.722918200015556,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 3.6695676,
+              "load_duration_s": 0.0393568,
+              "prompt_eval_count": 1833,
+              "prompt_eval_duration_s": 3.126886,
+              "eval_count": 5,
+              "eval_duration_s": 0.441232,
+              "tokens_per_s": 11.331907023969249,
+              "prompt_tokens_per_s": 586.206212826435
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5376.2,
+              "peak_gpu_util": 100.0,
+              "peak_gpu_mem_mb": 3767.0,
+              "peak_power_w": 37.3
+            }
+          },
+          "score": {
+            "passed": true,
+            "reason": "expected access code 8471"
+          }
+        },
+        "everyday_conversation_uz": {
+          "result": {
+            "content": "Assalomu alaykum! Men turli mavzularda savol-javob qilish, matnlar yozish va tarjima qilish kabi vazifalarni bajarishga qodirman.",
+            "tool_calls": [],
+            "ttft_s": 0.5626175999932457,
+            "elapsed_s": 5.4956185999908485,
+            "error": null,
+            "done_reason": "stop",
+            "metrics": {
+              "total_duration_s": 5.4613023,
+              "load_duration_s": 0.0387193,
+              "prompt_eval_count": 40,
+              "prompt_eval_duration_s": 0.439365,
+              "eval_count": 50,
+              "eval_duration_s": 4.933322,
+              "tokens_per_s": 10.135158418607176,
+              "prompt_tokens_per_s": 91.04047887291887
+            },
+            "resources": {
+              "peak_ollama_rss_mb": 5463.0,
+              "peak_gpu_util": 45.0,
+              "peak_gpu_mem_mb": 3767.0,
+              "peak_power_w": 21.64
+            }
+          },
+          "score": {
+            "passed": null,
+            "reason": "qualitative"
+          }
+        }
+      },
+      "cold_start": {
+        "content": "ok",
+        "tool_calls": [],
+        "ttft_s": 14.559500599978492,
+        "elapsed_s": 14.670135799999116,
+        "error": null,
+        "done_reason": "stop",
+        "metrics": {
+          "total_duration_s": 14.6455834,
+          "load_duration_s": 13.9023647,
+          "prompt_eval_count": 17,
+          "prompt_eval_duration_s": 0.617513,
+          "eval_count": 2,
+          "eval_duration_s": 0.110543,
+          "tokens_per_s": 18.092506988230824,
+          "prompt_tokens_per_s": 27.529784798052834
+        },
+        "resources": {
+          "peak_ollama_rss_mb": 4104.4,
+          "peak_gpu_util": 35.0,
+          "peak_gpu_mem_mb": 3755.0,
+          "peak_power_w": 9.81
+        },
+        "ps_after": [
+          {
+            "name": "qwen3.5:9b",
+            "model": "qwen3.5:9b",
+            "size": 6714346698,
+            "size_vram": 3854387117,
+            "context_length": 16384,
+            "expires_at": "2026-12-27T10:09:49.9369177+05:00"
+          }
+        ]
+      },
+      "ps_after_all": [
+        {
+          "name": "qwen3.5:9b",
+          "model": "qwen3.5:9b",
+          "size": 6714346698,
+          "size_vram": 3854387117,
+          "context_length": 16384,
+          "expires_at": "2026-12-27T10:11:13.8429879+05:00"
+        }
+      ],
+      "ps_after_unload": []
+    }
+  },
+  "finished_at": "2026-12-27T10:06:15"
+}

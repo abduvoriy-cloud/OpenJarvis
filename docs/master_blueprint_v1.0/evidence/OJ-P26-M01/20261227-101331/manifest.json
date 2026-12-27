@@ -1,0 +1,41 @@
+{
+  "mission": "OJ-P26-M01",
+  "generated_at": "2026-12-27T10:17:44.559869",
+  "files": [
+    {
+      "name": "benchmark.log",
+      "bytes": 11446,
+      "sha256": "585d2afd0debed466f8448eae1c4e717f4a96c32c996ce43dc1d3be73c30234c"
+    },
+    {
+      "name": "capability_scorecard.md",
+      "bytes": 9033,
+      "sha256": "446c9ea06ddc3eca8338cd893fa216a262eead40cde978d3964f798c6b870b54"
+    },
+    {
+      "name": "daily_use_acceptance.json",
+      "bytes": 9919,
+      "sha256": "f27155f1634a0f6fa975f6ecfd9fe40de89de463f8f13599abfe99d1ecb2edf4"
+    },
+    {
+      "name": "daily_use_acceptance.md",
+      "bytes": 3421,
+      "sha256": "eae1d954e05a85e83456d6a0caad6beb27e0b8583a361b3c333b4f9c34073eab"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 37507,
+      "sha256": "af74b2e1c885cd90e1d819f97ee713038b1b85c98ff85794bf7f75ac3a1a9e22"
+    },
+    {
+      "name": "model_benchmark.json",
+      "bytes": 58960,
+      "sha256": "6fe7f7f9257d4382b7ae45a73a2bd1a6dbcd43ae00c7c03528f347becef50abe"
+    },
+    {
+      "name": "model_benchmark.md",
+      "bytes": 6641,
+      "sha256": "dda0ece1780d7fbaf57e62f6787564ae6b4694166c1c806f876e41802467d838"
+    }
+  ]
+}

@@ -28,6 +28,7 @@ under `docs/master_blueprint_v1.0/evidence/`.
 | `OJ-P23-M01` | Real second physical device (iPhone) over LAN TLS A2A (owner-operated) | DONE - `IPHONE_LAN_TLS_A2A_ACCEPTED` (test CA, LAN) | `evidence/OJ-P23-M01/20261224-212428/` |
 | `OJ-P24-M01` | Live local VLM image QA and latency on the production default model (`qwen3.5:4b`, Ollama, CPU-only) | DONE - `LOCAL_VLM_LIVE_QA_ACCEPTED` | `evidence/OJ-P24-M01/20261225-070107/` |
 | `OJ-P25-M01` | Final pre-release acceptance & regression campaign (live probes, doctor, full backend/frontend regression, failure triage and fixes) | DONE - `PRE_RELEASE_ACCEPTANCE_ACCEPTED` | `evidence/OJ-P25-M01/20261227-091123/` |
+| `OJ-P26-M01` | Production readiness & hybrid intelligence assessment (read-only audit, local model benchmark 2b/4b/9b, readiness scorecard, hybrid routing proposal) | DONE - `PRODUCTION_READINESS_ASSESSED_CONDITIONAL` | `evidence/OJ-P26-M01/20261227-101331/` |
 
 ## Post-v1.0 code commits on the fork branch
 
@@ -68,6 +69,48 @@ under `docs/master_blueprint_v1.0/evidence/`.
 - Evidence: `evidence/OJ-P25-M01/20261227-091123/` (probe JSON, doctor JSON,
   frontend outputs, HUD/web screenshots, both full-run logs/XML,
   `MISSION_REPORT.md`, `manifest.json`).
+
+## Production readiness & hybrid intelligence assessment (OJ-P26-M01)
+
+- Read-only audit (no code/config/routing/user-data changes; no paid cloud calls). Verdict:
+  **CONDITIONAL** — usable for single-user local daily use with caveats, **not release-ready for
+  distribution or shared/multi-user deployment**.
+- Scorecard (18 areas): 10 PASS WITH NOTES, 4 PARTIAL (desktop, DB durability, voice, computer control),
+  1 FAIL (licensing/distribution), plus partial error handling / security / observability; overall
+  CONDITIONAL. See `capability_scorecard.md`.
+- Local model benchmark (2026-12-27, 10:01–10:06, i5-12450H / 16.87 GB RAM / RTX 2050 4 GB,
+  `think=false`, `num_ctx=16384`, `temperature=0.0`, 3 warm runs, unloaded after):
+  `qwen3.5:2b` GPU 25: cold load 9.24 s, warm TTFT 0.12–0.29 s, 37.4–41.4 tok/s, RSS 1.22–1.30 GB,
+  VRAM 3155 MB, GPU 92–94 %, power 30–37 W, quality 8/10 (math truncated at 256 tok; Uzbek translation wrong).
+  `qwen3.5:4b` CPU-only: cold 7.64 s, warm TTFT 0.28–0.64 s, 10.2–10.4 tok/s, RSS 4.26–4.48 GB,
+  VRAM 0, power ~7 W, quality 10/10 heuristic but translation actually wrong ("Itizod divanda uyqoqda.")
+  and long-context TTFT 25.65 s; `qwen3.5:9b` GPU 20: cold 13.90 s, warm TTFT 0.28–0.89 s, 9.7–9.8 tok/s,
+  RSS 4.28–4.50 GB, VRAM 3755 MB (~290 MB headroom), GPU 42–44 %, power ~21 W, quality 10/10 (correct
+  translation "Mushuk divanda uxlayapti.", long-context TTFT 3.31 s). Larger model is not automatically
+  better; routing must stay task/cost/latency-aware.
+- Daily-use scenarios (9): 4 PASS WITH NOTES (general conversation, complex reasoning, coding, email
+  summarization via real Gmail from P25), 2 PARTIAL (voice, desktop understanding), 3 NOT VERIFIED
+  (research, live memory retrieval, multi-step task execution); see `daily_use_acceptance.md/.json`.
+- Critical release blockers found: licensing/redistribution (MIT vs Apache-2.0 in
+  `frontend/src-tauri/Cargo.toml:6`, no NOTICE/third-party licenses, unpinned Ollama sidecar with no
+  license bundle); default-install plaintext credential storage (`cryptography` only in optional
+  `security-signing` extra); SSE raw exception leak (`server/routes.py:1019–1036,1356–1373`); doctor
+  false FAILs from racy full-desktop `observation_digest` (38768.json / 28540.json); vision probe 4 s
+  timeout + 300 s negative cache vs 15 s OCR; security-assessment (2026-12-03) P0s not re-verified;
+  production code-signing thumbprint unset; API contract mismatch (`/v1/chat/completions` model required
+  vs WS fallback) and placeholder routes; analytics built-in bare-IP sslip.io host + PostHog key in source
+  (opt-in default off); DB WAL/FK/backup gaps; live config drift (`default_model="qwen3.5:2b"` vs
+  blueprint 4b; config SHA `7c60d21c…` vs P25 `ebb76273…`, unchanged by this audit).
+- Hybrid intelligence proposal (design only, nothing implemented): reuse `model_catalog.py`,
+  `model_health.py`, `engine/cloud.py`, `engine/multi.py`, `server/cloud_router.py`,
+  `engine/_discovery.py`, `learning/routing/`, and `INTELLIGENCE_ROUTING_DESIGN.md`; add user-selectable
+  LOCAL/HYBRID/CLOUD modes (default LOCAL), task/cost/latency/health-aware routing with fallback and
+  cooldown, routing metadata/disclosure, privacy gate and budget guardrails; preserve all §5.2 routing
+  invariants. Complexity estimate: P0/P1 fixes ~8–15 dev-days + external signing; security re-audit
+  ~5–10+ dev-days; hybrid phases A–D ~10–18 dev-days; cloud benchmark blocked on owner keys/cost approval.
+- Evidence: `evidence/OJ-P26-M01/20261227-101331/` (`MISSION_REPORT.md` with 9 sections,
+  `capability_scorecard.md`, `model_benchmark.json/.md`, `benchmark.log`,
+  `daily_use_acceptance.json/.md`, `manifest.json`).
 
 ## Vision live QA (OJ-P24-M01)
 

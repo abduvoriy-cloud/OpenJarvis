@@ -1,0 +1,226 @@
+{
+  "mission": "OJ-P26-M01",
+  "generated_at": "2026-12-27T10:13:31",
+  "scope": "Daily-use acceptance results from OJ-P26-M01 local model benchmark + existing OJ-P25-M01/OJ-P24-M01 live acceptance evidence. Read-only; no routing/config changes; no paid cloud calls.",
+  "status_legend": {
+    "PASS": "verified live on this host with evidence",
+    "PASS WITH NOTES": "verified, with recorded caveats/limits",
+    "PARTIAL": "partially verified; some paths unverified or degraded",
+    "NOT VERIFIED": "not exercised with real integration/hardware in OJ-P26"
+  },
+  "scenarios": [
+    {
+      "id": "general_conversation",
+      "status": "PASS WITH NOTES",
+      "real_or_mocked": "real local Ollama models (benchmark)",
+      "evidence": "model_benchmark.json quality.everyday_conversation_uz; quality.multilingual_uz; quality.instruction_following",
+      "notes": "2b and 4b hit the 128-token generation cap (done_reason=length); 2b's Uzbek reply was partly off-topic and truncated; 4b opened with 'Walaikum alaykum!' and was truncated; 9b produced a complete coherent reply (50 tokens, 5.5 s). Warm TTFT: 2b 0.12-0.29 s, 4b 0.28-0.64 s, 9b 0.28-0.89 s.",
+      "latency_s": {
+        "2b": 3.01,
+        "4b": 13.51,
+        "9b": 5.5
+      },
+      "failures": [
+        "2b everyday_conversation_uz truncated at 128 tokens",
+        "4b everyday_conversation_uz truncated at 128 tokens"
+      ]
+    },
+    {
+      "id": "complex_reasoning",
+      "status": "PASS WITH NOTES",
+      "real_or_mocked": "real local Ollama models (benchmark)",
+      "evidence": "model_benchmark.json quality.reasoning_math, reasoning_logic",
+      "notes": "2b failed reasoning_math due to 256-token truncation (done_reason=length) and failed Uzbek translation; 2b passed logic. 4b and 9b passed math and logic. 4b math 21.0 s, 9b 17.9 s (CPU-only vs partial GPU).",
+      "latency_s": {
+        "2b": {
+          "math": 6.83,
+          "logic": 0.52
+        },
+        "4b": {
+          "math": 21.01,
+          "logic": 3.21
+        },
+        "9b": {
+          "math": 17.9,
+          "logic": 2.96
+        }
+      },
+      "failures": [
+        "2b reasoning_math truncated at 256 tokens (unproven reasoning error)",
+        "4b translation heuristic false positive ('Itizod divanda uyqoqda.')"
+      ]
+    },
+    {
+      "id": "coding",
+      "status": "PASS WITH NOTES",
+      "real_or_mocked": "real local Ollama models (benchmark)",
+      "evidence": "model_benchmark.json quality.coding",
+      "notes": "All three models produced a correct-looking second_largest implementation; only one simple function tested, no execution-based test, no repo-scale coding scenario.",
+      "latency_s": {
+        "2b": 1.99,
+        "4b": 6.27,
+        "9b": 7.26
+      },
+      "failures": []
+    },
+    {
+      "id": "research",
+      "status": "NOT VERIFIED",
+      "real_or_mocked": "none in OJ-P26",
+      "evidence": "no live research/search-synthesis scenario in OJ-P25 or OJ-P26; browser doctor status STANDBY",
+      "notes": "Web research (search, fetch, multi-source synthesis) was not exercised against real sources. Only unit/contract tests and browser CDP boundary (OJ-P17) exist. Should not be claimed as accepted.",
+      "failures": []
+    },
+    {
+      "id": "email_summarization",
+      "status": "PASS WITH NOTES",
+      "real_or_mocked": "real Gmail account via live OpenJarvis server (OJ-P25-M01)",
+      "evidence": "OJ-P25-M01 MISSION_REPORT.md \u00a71 and live_acceptance.json; digest history 2 entries latest 2026-12-27T08:11:35; scheduler.db digest task success=1 on 2026-12-26 and 2026-12-27",
+      "notes": "Live chat in EN and UZ routed to digest_collect and returned real Gmail messages (Meta, Instagram, Grammarly, OpenRouter): 67.5 s and 46.0 s. Scheduled digest cron '0 5 * * *' ran successfully. /v1/channels/status is 'not_configured'. OAuth Testing token ~7-day expiry risk; Gmail OAuth token file stored as plaintext JSON (0o600). Not re-run in OJ-P26 (read-only audit).",
+      "latency_s": {
+        "en_chat": 67.5,
+        "uz_chat": 46
+      },
+      "failures": []
+    },
+    {
+      "id": "memory_retrieval",
+      "status": "NOT VERIFIED",
+      "real_or_mocked": "sqlite endpoint check only in OJ-P25; unit tests in P25",
+      "evidence": "OJ-P25 live_acceptance.json (/v1/memory/* sqlite available); memory/store.py Fact.user_id + user_in_scope; cli/memory_cmd.py:110,132 trust metadata",
+      "notes": "No live end-to-end recall scenario (store -> restart -> retrieve in chat) was run in OJ-P26; OJ-P25 only verified the endpoint is available and tests pass. Cross-restart persistence, scoping and trust-gate behavior remain to be re-verified live.",
+      "failures": []
+    },
+    {
+      "id": "voice",
+      "status": "PARTIAL",
+      "real_or_mocked": "real mic unavailable/degraded + recovery (OJ-P19-M01, owner-run); real wake ONNX model present; faster-whisper healthy; P25 TTS real Kokoro",
+      "evidence": "OJ-P19-M01 evidence; OJ-P25 speech health endpoints; doctor wake STANDBY; speech/_openwakeword.py",
+      "notes": "Real microphone acceptance was unavailable/degraded in OJ-P19 with recovery verified; full live wake-word/barge-in not re-run in OJ-P26. VAD is RMS-energy (not Silero/WebRTC). TTS synthesis took 35.2 s for a short reply (slow).",
+      "failures": []
+    },
+    {
+      "id": "desktop_understanding",
+      "status": "PARTIAL",
+      "real_or_mocked": "real local VLM QA on synthetic images (OJ-P24-M01, qwen3.5:4b CPU-only); real live desktop verifier snapshots (doctor)",
+      "evidence": "OJ-P24-M01 MISSION_REPORT.md; tools/desktop.py:271-319,2426-2455; verifier_health/38768.json, 28540.json",
+      "notes": "OJ-P24 verified correct VLM answers on synthetic red-circle/blue-square images (cold 29.25 s, warm 500/688/390 ms, OCR-first fallback 1187 ms) but CPU-only with synthetic images only. Live desktop observation/verification is racy: doctor shows 2 FAILs for desktop_context/desktop_screen observation_digest mismatch. No live desktop-understanding scenario in OJ-P26.",
+      "failures": [
+        "doctor FAIL: desktop_context.observation_digest mismatch (38768.json)",
+        "doctor FAIL: desktop_screen.observation_digest mismatch (28540.json)"
+      ]
+    },
+    {
+      "id": "multi_step_task_execution",
+      "status": "NOT VERIFIED",
+      "real_or_mocked": "scheduler digest job success recorded in live scheduler.db (single scheduled task, not interactive multi-step)",
+      "evidence": "C:\\\\Users\\\\i7\\\\.openjarvis\\\\scheduler.db (digest task success=1, last_run 2026-12-27T02:50:45+00:00); cli/serve.py:316,983 TaskScheduler; /v1/agents/health idle:1; /v1/managed-agents 1",
+      "notes": "Single scheduled digest task executed successfully, but no live end-to-end multi-step agent task (plan -> tool calls -> verification -> final answer) was run in OJ-P26. Desktop/browser verifier signal reliability is a concern (see blockers).",
+      "failures": []
+    }
+  ],
+  "resource_profile": {
+    "host": {
+      "cpu": "12th Gen Intel Core i5-12450H (12 logical)",
+      "ram_gb": 16.87,
+      "gpu": "NVIDIA GeForce RTX 2050 4GB"
+    },
+    "models": {
+      "qwen3.5:2b": {
+        "num_gpu": 25,
+        "warm_ttft_s": [
+          0.121,
+          0.293
+        ],
+        "decode_tok_s": [
+          37.41,
+          41.39
+        ],
+        "peak_rss_mb": [
+          1220.9,
+          1304.1
+        ],
+        "peak_vram_mb": 3155,
+        "gpu_util_pct": [
+          92,
+          94
+        ],
+        "peak_power_w": [
+          30.27,
+          36.84
+        ],
+        "cold_load_s": 9.24
+      },
+      "qwen3.5:4b": {
+        "num_gpu": 0,
+        "warm_ttft_s": [
+          0.279,
+          0.643
+        ],
+        "decode_tok_s": [
+          10.16,
+          10.37
+        ],
+        "peak_rss_mb": [
+          4258.5,
+          4477.1
+        ],
+        "peak_vram_mb": 0,
+        "gpu_util_pct": [
+          0,
+          0
+        ],
+        "peak_power_w": [
+          7.08,
+          7.36
+        ],
+        "cold_load_s": 7.64
+      },
+      "qwen3.5:9b": {
+        "num_gpu": 20,
+        "warm_ttft_s": [
+          0.283,
+          0.887
+        ],
+        "decode_tok_s": [
+          9.73,
+          9.84
+        ],
+        "peak_rss_mb": [
+          4278.9,
+          4495.8
+        ],
+        "peak_vram_mb": 3755,
+        "gpu_util_pct": [
+          42,
+          44
+        ],
+        "peak_power_w": [
+          20.77,
+          21.35
+        ],
+        "cold_load_s": 13.9
+      }
+    },
+    "limitations": "Single host, n=3 warm runs, one performance prompt, ~4.3 GB free RAM at run time, short prompts (num_ctx=16384), think=false."
+  },
+  "summary": {
+    "PASS": 0,
+    "PASS WITH NOTES": 4,
+    "PARTIAL": 2,
+    "NOT VERIFIED": 3,
+    "FAIL": 0,
+    "note": "Counts over the 9 listed everyday scenarios: general conversation, complex reasoning, coding, email summarization = PASS WITH NOTES; voice and desktop understanding = PARTIAL; research, memory retrieval, multi-step task execution = NOT VERIFIED. Overall daily-use verdict: usable for single-user local use with notes; NOT production-ready for distribution/shared deployment."
+  },
+  "unverified_areas": [
+    "Research / web browsing live scenario",
+    "Memory retrieval across restart (live)",
+    "Multi-step agent task execution (live)",
+    "Real microphone wake-word / barge-in (owner hardware)",
+    "Camera live capture (hardware)",
+    "Cloud model latency/quality/cost (no API keys/cost approval)",
+    "Desktop shell / installer live run and code signing",
+    "DB backup/restore and corruption recovery",
+    "Shared / multi-user security posture (assessment P0 re-audit)"
+  ]
+}
