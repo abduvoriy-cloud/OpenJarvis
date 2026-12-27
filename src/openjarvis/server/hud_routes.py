@@ -6,6 +6,8 @@
   (a separate process) can switch an already-open HUD.
 * ``POST /v1/hud/wake`` -- start / pause / resume / stop the persistent wake
   listener from the full HUD.
+* ``GET/POST /v1/hud/voice`` -- read / switch the TTS voice (Piper Uzbek or
+  Kokoro English) from the full HUD.
 
 The HUD pages are single self-contained HTML documents (no build step) that
 talk to the existing ``/v1/*`` routes. Keeping these routes outside the SPA
@@ -37,6 +39,10 @@ _HUD_FULL_HTML = _BASE_DIR / "hud_full.html"
 _NO_STORE_HEADERS = {"Cache-Control": "no-store"}
 _VALID_MODES = {"wake", "full"}
 _WAKE_ACTIONS = {"start", "pause", "resume", "stop"}
+_VOICE_CHOICES: Dict[str, Dict[str, str]] = {
+    "piper": {"backend": "piper", "voice_id": "uz_UZ-cv30fd02-medium", "label": "Piper · Uzbek"},
+    "kokoro": {"backend": "kokoro", "voice_id": "bm_george", "label": "Kokoro · English"},
+}
 
 
 def _mode_path() -> Path:
@@ -162,6 +168,119 @@ def _live_wake_session() -> Dict[str, Any] | None:
         logger.debug("wake session probe failed", exc_info=True)
         return None
     return live if isinstance(live, dict) else None
+
+
+
+
+def _voice_config_path() -> Path:
+    from openjarvis.core.paths import get_config_path
+    env = os.environ.get("OPENJARVIS_CONFIG", "").strip()
+    if env:
+        return Path(env).expanduser()
+    return get_config_path()
+
+
+def _rewrite_voice_in_config(text: str, backend: str, voice_id: str) -> str:
+    lines = text.splitlines()
+    out = []
+    section = ""
+    seen = {"speech": set(), "digest": set()}
+    targets = {"speech", "digest"}
+    def close_section(sec):
+        if sec in targets:
+            for key, val in (("tts_backend", backend), ("voice_id", voice_id)):
+                if key not in seen[sec]:
+                    out.append(key + ' = "' + val + '"')
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            close_section(section)
+            section = stripped[1:-1].strip()
+            out.append(line)
+            continue
+        if section in targets:
+            done = False
+            for key, val in (("tts_backend", backend), ("voice_id", voice_id)):
+                if stripped.startswith(key) and "=" in stripped:
+                    indent = line[:len(line)-len(line.lstrip())]
+                    out.append(indent + key + ' = "' + val + '"')
+                    seen[section].add(key)
+                    done = True
+                    break
+            if not done:
+                out.append(line)
+            continue
+        out.append(line)
+    close_section(section)
+    result = "\n".join(out) + "\n"
+    return result
+
+
+def read_hud_voice() -> Dict[str, Any]:
+    from openjarvis.core.config import load_config
+    from openjarvis.speech._tts_discovery import voice_preferences
+    cfg = load_config(_voice_config_path())
+    backend, voice_id, _speed = voice_preferences(cfg)
+    active = str(backend or "").strip().lower()
+    key = active if active in _VOICE_CHOICES else ""
+    choices = [{"id": cid, "backend": spec["backend"], "voice_id": spec["voice_id"], "label": spec["label"]} for cid, spec in _VOICE_CHOICES.items()]
+    return {"backend": active, "voice_id": voice_id, "choice": key, "choices": choices}
+
+
+def write_hud_voice(choice: str, request: Request | None = None) -> Dict[str, Any]:
+    key = str(choice or "").strip().lower()
+    if key not in _VOICE_CHOICES:
+        raise ValueError("voice must be one of " + str(sorted(_VOICE_CHOICES)))
+    spec = _VOICE_CHOICES[key]
+    path = _voice_config_path()
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    updated = _rewrite_voice_in_config(text, spec["backend"], spec["voice_id"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(updated, encoding="utf-8")
+    os.replace(tmp, path)
+    try:
+        from openjarvis.core.config import load_config as _lc
+
+        cache_clear = getattr(_lc, "cache_clear", None)
+        if callable(cache_clear):
+            cache_clear()
+    except Exception:
+        logger.debug("HUD voice switch: config cache clear failed", exc_info=True)
+    if request is not None:
+        app = request.app
+        app.state.tts_backend = None
+        app.state.tts_resolved = False
+        app.state.tts_resolution_task = None
+        try:
+            from openjarvis.server.live_status_routes import _TTS_CACHE
+
+            _TTS_CACHE.clear()
+        except Exception:
+            logger.debug("HUD voice switch: live-status TTS cache clear failed", exc_info=True)
+        try:
+            from openjarvis.core.config import load_config
+            app.state.config = load_config()
+        except Exception:
+            logger.debug("HUD voice switch: config reload failed", exc_info=True)
+    return {"backend": spec["backend"], "voice_id": spec["voice_id"], "choice": key, "label": spec["label"]}
+
+
+@router.get("/v1/hud/voice")
+def get_hud_voice() -> Dict[str, Any]:
+    return read_hud_voice()
+
+
+@router.post("/v1/hud/voice")
+def set_hud_voice(request: Request, body: Dict[str, Any] = Body(default_factory=dict)) -> Dict[str, Any]:
+    choice = str(body.get("voice") or body.get("choice") or body.get("backend") or "")
+    if choice.strip().lower() not in _VOICE_CHOICES:
+        raise HTTPException(status_code=400, detail="voice must be one of " + str(sorted(_VOICE_CHOICES)))
+    try:
+        return write_hud_voice(choice, request)
+    except (OSError, UnicodeError) as exc:
+        logger.warning("Could not persist HUD voice choice: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save voice choice: " + str(exc)) from exc
 
 
 @router.post("/v1/hud/wake")

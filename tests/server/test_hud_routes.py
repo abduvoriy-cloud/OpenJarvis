@@ -301,3 +301,78 @@ def test_spawn_wake_assist_passes_model_flag(tmp_path, monkeypatch) -> None:
 
     assert hud_routes._spawn_wake_assist(model="qwen3.5:2b") == 5252
     assert captured["command"][-4:] == ["wake", "assist", "--model", "qwen3.5:2b"]
+
+
+def test_hud_full_page_has_voice_switcher() -> None:
+    html = _client().get("/hud/full").text
+    assert 'id="btnVoicePiper"' in html
+    assert 'id="btnVoiceKokoro"' in html
+    assert 'id="voiceChoiceInfo"' in html
+    assert "/v1/hud/voice" in html
+
+
+def test_hud_voice_round_trip_updates_speech_and_digest(tmp_path, monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        '[intelligence]\ndefault_model = "qwen3.5:2b"\n\n'
+        '[speech]\nbackend = "faster-whisper"\ntts_backend = "piper"\nvoice_id = "uz_UZ-cv30fd02-medium"\nvoice_speed = 1.1\n\n'
+        '[digest]\ntts_backend = "piper"\nvoice_id = "uz_UZ-cv30fd02-medium"\nlanguage = "uz"\n\n'
+        '[digest.messages]\nsources = ["gmail"]\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(hud_routes, "_voice_config_path", lambda: cfg)
+    client = _client()
+
+    current = client.get("/v1/hud/voice")
+    assert current.status_code == 200
+    assert current.json()["choice"] == "piper"
+    assert current.json()["voice_id"] == "uz_UZ-cv30fd02-medium"
+    assert {c["id"] for c in current.json()["choices"]} == {"piper", "kokoro"}
+
+    switched = client.post("/v1/hud/voice", json={"voice": "kokoro"})
+    assert switched.status_code == 200
+    assert switched.json() == {
+        "backend": "kokoro",
+        "voice_id": "bm_george",
+        "choice": "kokoro",
+        "label": "Kokoro \u00b7 English",
+    }
+
+    text = cfg.read_text(encoding="utf-8")
+    assert text.count('tts_backend = "kokoro"') == 2
+    assert text.count('voice_id = "bm_george"') == 2
+    assert "piper" not in text
+    # Unrelated keys/sections must survive verbatim.
+    assert 'default_model = "qwen3.5:2b"' in text
+    assert 'backend = "faster-whisper"' in text
+    assert "voice_speed = 1.1" in text
+    assert 'language = "uz"' in text
+    assert 'sources = ["gmail"]' in text
+
+    back = client.post("/v1/hud/voice", json={"voice": "piper"})
+    assert back.status_code == 200
+    assert back.json()["choice"] == "piper"
+    text = cfg.read_text(encoding="utf-8")
+    assert text.count('tts_backend = "piper"') == 2
+    assert text.count('voice_id = "uz_UZ-cv30fd02-medium"') == 2
+
+
+def test_hud_voice_rejects_unknown_choice(tmp_path, monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    monkeypatch.setattr(hud_routes, "_voice_config_path", lambda: tmp_path / "config.toml")
+    response = _client().post("/v1/hud/voice", json={"voice": "turbo"})
+    assert response.status_code == 400
+
+
+def test_rewrite_voice_appends_missing_keys_without_touching_others() -> None:
+    from openjarvis.server.hud_routes import _rewrite_voice_in_config
+
+    text = '[speech]\nbackend = "faster-whisper"\n\n[digest]\nlanguage = "uz"\n'
+    out = _rewrite_voice_in_config(text, "kokoro", "bm_george")
+    assert 'backend = "faster-whisper"' in out
+    assert 'language = "uz"' in out
+    assert out.count('tts_backend = "kokoro"') == 2
+    assert out.count('voice_id = "bm_george"') == 2

@@ -1198,7 +1198,26 @@ async def _resolve_tts_backend(request: Request):
     """
     app = request.app
     if getattr(app.state, "tts_resolved", False):
-        return getattr(app.state, "tts_backend", None)
+        cached = getattr(app.state, "tts_backend", None)
+        # If the configured backend changed (e.g. HUD voice switch), re-resolve
+        # instead of returning the stale cached backend.
+        try:
+            from openjarvis.speech._tts_discovery import voice_preferences
+
+            from openjarvis.core.config import load_config
+
+            cfg = load_config()
+            preferred_now, _, _ = voice_preferences(cfg)
+            cached_id = getattr(cached, "backend_id", "") or ""
+            if cached is not None and preferred_now and cached_id != preferred_now:
+                app.state.tts_resolved = False
+                app.state.tts_backend = None
+            else:
+                return cached
+        except Exception:
+            return cached
+        # (fall through to fresh discovery below)
+
 
     # The first health probe can load Kokoro's model. A shared task keeps that
     # work off the event loop and coalesces concurrent probes, including when
@@ -1212,12 +1231,10 @@ async def _resolve_tts_backend(request: Request):
                 voice_preferences,
             )
 
-            config = getattr(app.state, "config", None)
-            if config is None:
-                from openjarvis.core.config import load_config
+            from openjarvis.core.config import load_config
 
-                config = load_config()
-
+            config = load_config()
+            app.state.config = config
             preferred, _, _ = voice_preferences(config)
             return get_tts_backend(preferred)
 
@@ -1245,10 +1262,9 @@ def _tts_voice_and_speed(request: Request, backend) -> tuple[str, float]:
     """
     from openjarvis.speech._tts_discovery import default_voice_for, voice_preferences
 
-    config = getattr(request.app.state, "config", None)
-    if config is None:
-        return "", 1.0
+    from openjarvis.core.config import load_config
 
+    config = load_config()
     preferred, voice_id, speed = voice_preferences(config)
     active = getattr(backend, "backend_id", "")
     if active and active != preferred:
