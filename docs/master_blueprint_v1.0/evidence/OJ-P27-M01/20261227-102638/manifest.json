@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P27-M01",
+  "generated_at": "2026-12-27T10:32:46.894629",
+  "files": [
+    {
+      "name": "credential_protection_assessment.md",
+      "bytes": 9317,
+      "sha256": "1fdba7dbae0f6b76cd1a7d04ea5a9153291e5b34fa5730123f1f989f7c24d031"
+    },
+    {
+      "name": "dependency_attribution_inventory.md",
+      "bytes": 7304,
+      "sha256": "f002c9f69d46159451d6f2337b1fd0fcc73bae66c32dcc4b5369b2e24508d913"
+    },
+    {
+      "name": "dependency_inventory.json",
+      "bytes": 273103,
+      "sha256": "785e1b3d9f6d0f2328d777efb2e0fbebec4521470d066c2a82a5a602a9f459da"
+    },
+    {
+      "name": "distribution_readiness_assessment.md",
+      "bytes": 9820,
+      "sha256": "6afc371483e9dca1946ff1da9acd2a6d2d99d0c9bfe31555bc36952201b38e7f"
+    },
+    {
+      "name": "fixed_issues_and_regression_evidence.md",
+      "bytes": 4953,
+      "sha256": "d61ee9e7e5fac9b8e8cdaab745fbc6145a36a34ae5ed53f18ea25b12658bbc26"
+    },
+    {
+      "name": "licensing_compliance_report.md",
+      "bytes": 9611,
+      "sha256": "906b7971c9b0679083935016f4f8702775d8a7536970cf48158b2ec6b705bbf7"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 16423,
+      "sha256": "3edf2f68413553fef5602933edb0db17244da3620f373eaf89836bd6f2b2039d"
+    },
+    {
+      "name": "privacy_analytics_assessment.md",
+      "bytes": 8152,
+      "sha256": "20688c07aa120aafe3f680b04a5e27a8b944c31842d523a4f9ffef616730a9a3"
+    },
+    {
+      "name": "release_scorecard.md",
+      "bytes": 5233,
+      "sha256": "ac2e475857f62f0a2f5bf03e4a0dac7feecc6cdc1d2831e6e7047d007e132926"
+    },
+    {
+      "name": "remaining_blockers.md",
+      "bytes": 6833,
+      "sha256": "772593edf77fbf12a4d0679d152ae711d11f1a56d573eeb49cd1dbe0aa978a46"
+    },
+    {
+      "name": "security_findings.md",
+      "bytes": 9963,
+      "sha256": "275b6898d7b7330ee9ea41e1e6cfe9d24e3a147687b495bb5179f6e506a68edf"
+    }
+  ]
+}

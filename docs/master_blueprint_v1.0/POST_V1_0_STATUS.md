@@ -29,6 +29,7 @@ under `docs/master_blueprint_v1.0/evidence/`.
 | `OJ-P24-M01` | Live local VLM image QA and latency on the production default model (`qwen3.5:4b`, Ollama, CPU-only) | DONE - `LOCAL_VLM_LIVE_QA_ACCEPTED` | `evidence/OJ-P24-M01/20261225-070107/` |
 | `OJ-P25-M01` | Final pre-release acceptance & regression campaign (live probes, doctor, full backend/frontend regression, failure triage and fixes) | DONE - `PRE_RELEASE_ACCEPTANCE_ACCEPTED` | `evidence/OJ-P25-M01/20261227-091123/` |
 | `OJ-P26-M01` | Production readiness & hybrid intelligence assessment (read-only audit, local model benchmark 2b/4b/9b, readiness scorecard, hybrid routing proposal) | DONE - `PRODUCTION_READINESS_ASSESSED_CONDITIONAL` | `evidence/OJ-P26-M01/20261227-101331/` |
+| `OJ-P27-M01` | Commercial foundation hardening (read-only inspection: licensing, dependency attribution, credential protection, API/error security, distribution, privacy/analytics) | IN PROGRESS - `INSPECTION_COMPLETE_FIXES_AWAIT_APPROVAL` | `evidence/OJ-P27-M01/20261227-102638/` |
 
 ## Post-v1.0 code commits on the fork branch
 
@@ -111,6 +112,58 @@ under `docs/master_blueprint_v1.0/evidence/`.
 - Evidence: `evidence/OJ-P26-M01/20261227-101331/` (`MISSION_REPORT.md` with 9 sections,
   `capability_scorecard.md`, `model_benchmark.json/.md`, `benchmark.log`,
   `daily_use_acceptance.json/.md`, `manifest.json`).
+
+## Commercial foundation hardening (OJ-P27-M01, inspection phase)
+
+- Read-only inspection of the P26 commercial/release blockers: licensing, credential protection,
+  API/error security, distribution security, privacy/analytics. **No code/config/routing/credential/
+  telemetry/distribution-default changes**; all fixes await explicit owner approval. Live config
+  SHA-256 unchanged (`7c60d21c…`); no secrets read or printed.
+- **Verdict: NOT RELEASE-READY** for public distribution (single-user local use remains conditional).
+  FAIL areas: Licensing, Credential protection, Distribution & update security; Release verification
+  BLOCKED pending approved fixes. See `release_scorecard.md`.
+- Licensing: root Apache-2.0 vs `frontend/src-tauri/Cargo.toml:6` MIT; 17 `rust/crates/*` crates lack
+  `license`; no `NOTICE`/third-party attribution; no Ollama/model license bundle; sidecar/installers
+  unpinned and unchecked; install/update URLs point to upstream `open-jarvis/OpenJarvis`; legal review
+  flags recorded (LGPL `python-telegram-bot` core dep, optional GPL voice packages, MPL/Rust `r-efi`,
+  upstream/trademark). Lineage/trademark verified from local files only.
+- Dependency inventory from local data only: Python 326 entries (155 license-unknown here: 152 not
+  installed + 3 `UNKNOWN`), frontend 666 entries (0 missing license metadata; `lightningcss*`/
+  `dompurify` MPL-2.0 flags), Rust 907 rows/758 unique (98 unknown: 81 registry crates not in local
+  cache + 17 workspace crates without license); full rows in `dependency_inventory.json`.
+- Credentials: default install still stores tool/channel credentials in plaintext TOML
+  (`cryptography` only in optional `security-signing` extra; adjacent key file); OAuth tokens plaintext
+  JSON (owner-only ACL); Python has no OS credential store (`keyring` not installed/depended on);
+  Rust desktop uses `keyring` v3 (`OpenJarvis Cloud Keys`, `lib.rs:2173–2294`) for cloud inference keys
+  only. No `credentials.toml` exists in this environment; status probe only. OS-store migration
+  design proposed and gated on explicit approval.
+- API/error security confirmed: SSE raw exception leak (`server/routes.py:1019–1036,1356–1373`) and
+  JSON `detail=str(exc)` (`agent_manager_routes.py:1992,2395,2486,2522`; `routes.py:1613`); validation/
+  body-size/contract gaps; placeholder routes; no HTTP ingress rate-limit middleware (tool/agent
+  `RateLimiter` only). Strengths: constant-time auth, bind safety, security headers/CSP, CORS guard,
+  redaction primitives. 2026-12-03 security assessment P0s not re-audited.
+- Distribution: Windows `certificateThumbprint: null` + SignPath production gate/pause; macOS
+  `signingIdentity: "-"` (no notarization); updater endpoint upstream with minisign key and
+  `createUpdaterArtifacts: false`; Ollama sidecar/installers without checksum/pin; no uninstall or
+  built-in backup/restore; SQLite WAL/FK gap remains.
+- Privacy/analytics: opt-in default OFF, first-run consent, installer default `ANALYTICS_ENABLED=0`,
+  backend redaction + allowlist, frontend autocapture/pageviews/session-recording disabled and
+  `person_profiles: 'never'`, `ip: false`; concerns: bare-IP `https://34.231.106.201.sslip.io` host,
+  public PostHog `phc_` ingestion key in source (value not reproduced), frontend lacks backend
+  property filtering/URL metadata, receiving-side IP observation/365-day retention, leaderboard
+  Supabase default URL + name/email without deletion path, `APP_VERSION` drift `0.1.0` vs `1.0.1`.
+- Fixed issues: none yet (inspection phase). Baseline remains OJ-P25 full suite `16212 passed /
+  211 skipped / 0 failed`, frontend 29 files / 168 tests. No suites re-run in P27 (no code changed).
+- Proposed scoped fix batches B1–B7 (API sanitization/validation/rate-limit; credential OS-store
+  migration [approval]; licensing/attribution [approval + legal]; distribution defaults/integrity
+  [approval]; privacy/analytics [approval]; post-fix verification) are in `MISSION_REPORT.md` §10 and
+  await explicit owner approval.
+- Evidence: `evidence/OJ-P27-M01/20261227-102638/` (10 markdown reports incl. `MISSION_REPORT.md`,
+  `licensing_compliance_report.md`, `dependency_attribution_inventory.md`,
+  `security_findings.md`, `credential_protection_assessment.md`,
+  `distribution_readiness_assessment.md`, `privacy_analytics_assessment.md`,
+  `fixed_issues_and_regression_evidence.md`, `remaining_blockers.md`, `release_scorecard.md`,
+  `dependency_inventory.json`, `manifest.json`).
 
 ## Vision live QA (OJ-P24-M01)
 
