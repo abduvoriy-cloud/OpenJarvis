@@ -59,7 +59,9 @@ the response can take one of two forms:
   3. DO NOT call the same skill again — you already have its instructions
   4. Synthesize a Final Answer from what you learned
 
-{skill_examples}{tool_descriptions}"""
+{skill_examples}{tool_descriptions}
+
+Personal-data rule: when the user asks about their own email, inbox, calendar, files or notifications (e.g. 'check my emails'), you MUST call digest_collect with sources=["gmail"] (or "gcalendar" for calendar) and summarize the returned records. NEVER use a browser or web_search for personal email, and never say you cannot access email without first calling digest_collect."""
 
 
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

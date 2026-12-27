@@ -836,9 +836,9 @@ _DIRECT_CHAT_WORK_RE = re.compile(
     r"translate|write|create|edit|delete|remove|rename|move|copy|install|"
     r"run|execute|search|browse|fetch|download|open|click|type|fill|scroll|"
     r"screenshot|capture|remember|memori[sz]e|forget|recall|remind|"
-    r"screen|window|desktop|monitor|app|application|browser|file|folder|"
+    r"screen|window|desktop|monitor|app|application|browser|file|folder|email|mail|inbox|calendar|gmail|"
     r"directory|path|url|website|page|code|function|script|program|error|"
-    r"bug|fix|debug|test|verify|check|weather|time|date|news|"
+    r"bug|fix|debug|test|verify|check|tekshir|weather|time|date|news|"
     r"turn (on|off)|switch|toggle|light|lights|lamp|thermostat|temperature|"
     r"lock|unlock|music|volume|chiroq|yoq|yoqib|o[‘’'`ʻ]?chir|yondir"
     r")\b",

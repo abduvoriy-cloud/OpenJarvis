@@ -494,6 +494,16 @@ class TaskPlanner:
                 "\nRegistered agents you may name: "
                 + ", ".join(sorted(str(a) for a in available_agents))
             )
+        if "digest_collect" in available_tools:
+            system_prompt += (
+                "\nTools you may name in a step's 'tool' field, when one applies: "
+                + ", ".join(sorted(str(t) for t in available_tools if t)) + "\n"
+                "Rules for personal data: when the goal asks about the user's own "
+                "email/inbox/calendar/notifications, set that step's tool to "
+                "'digest_collect' and its goal to checking that source "
+                "(sources=['gmail'] for email, ['gcalendar'] for calendar). "
+                "Never route a personal-email step to a browser or web search."
+            )
         # The examples name the agent placeholder so the shape is concrete
         # without asserting an agent that may not be registered here.
         example_agent = (

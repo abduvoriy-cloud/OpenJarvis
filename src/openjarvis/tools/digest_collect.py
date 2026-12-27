@@ -437,7 +437,9 @@ class DigestCollectTool(BaseTool):
                 "Fetch recent data from configured connectors (email, calendar, "
                 "health, tasks, etc.) and return a structured, human-readable "
                 "summary grouped by section (Health, Messages, Calendar, Music) "
-                "for digest synthesis."
+                "for digest synthesis. This is also the tool to use when the user "
+                "asks in chat to check their email/inbox or calendar: pass "
+                "sources=['gmail'] for email or ['gcalendar'] for calendar."
             ),
             parameters={
                 "type": "object",

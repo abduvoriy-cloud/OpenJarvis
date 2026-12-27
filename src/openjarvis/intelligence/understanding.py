@@ -125,7 +125,7 @@ _TOOL_VERBS = re.compile(
     r"turn (on|off)|switch|toggle|dim|brighten|lock|unlock|play|pause|resume|"
     r"set (the )?(temperature|thermostat|volume|brightness)|"
     r"lights?|lamps?|thermostat|temperature|chiroq|lampochka|konditsioner|"
-    r"harorat|ovoz|musiqa|yondir|yoq|yoqib|"
+    r"harorat|ovoz|musiqa|yondir|yoq|yoqib|tekshir|qidir|och|"
     r"o[‘’'`ʻ]?chir|o[‘’'`ʻ]?chirib)\b",
     re.IGNORECASE,
 )
