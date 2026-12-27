@@ -1,0 +1,240 @@
+{
+  "generated_at": "2026-12-27T09:13:52.521133",
+  "results": {
+    "GET /health": {
+      "status": 200,
+      "ms": 3473,
+      "len": 15,
+      "error": null
+    },
+    "GET /v1/info": {
+      "status": 200,
+      "ms": 5,
+      "len": 57,
+      "error": null,
+      "json": {
+        "model": "qwen3.5:2b",
+        "agent": "jarvis",
+        "engine": "ollama"
+      }
+    },
+    "GET /v1/status?source=gui": {
+      "status": 200,
+      "ms": 5742,
+      "len": 1582,
+      "error": null,
+      "overall": "DEGRADED",
+      "components": [
+        [
+          "api",
+          "READY",
+          "server is responding"
+        ],
+        [
+          "ollama",
+          "READY",
+          "Ollama responded to a live probe"
+        ],
+        [
+          "gui",
+          "READY",
+          "GUI requested status heartbeat"
+        ],
+        [
+          "wake",
+          "STANDBY",
+          "wake listener is running (STANDBY)"
+        ],
+        [
+          "memory",
+          "READY",
+          "automatic memory service enabled"
+        ],
+        [
+          "browser",
+          "STANDBY",
+          "Playwright installed; no browser session initialized"
+        ],
+        [
+          "vision",
+          "DEGRADED",
+          "Windows OCR unavailable: camera backend timed out after 4s"
+        ]
+      ]
+    },
+    "GET /v1/approvals/pending": {
+      "status": 200,
+      "ms": 2747,
+      "len": 24,
+      "error": null
+    },
+    "GET /v1/sessions": {
+      "status": 200,
+      "ms": 26,
+      "len": 15,
+      "error": null
+    },
+    "GET /v1/hud/voice": {
+      "status": 200,
+      "ms": 1698,
+      "len": 250,
+      "error": null
+    },
+    "GET /v1/speech/tts/health": {
+      "status": 200,
+      "ms": 977,
+      "len": 72,
+      "error": null
+    },
+    "GET /api/digest": {
+      "status": 200,
+      "ms": 39,
+      "len": 1345,
+      "error": null,
+      "keys": [
+        "text",
+        "sections",
+        "sources_used",
+        "generated_at",
+        "model_used",
+        "voice_used",
+        "audio_available"
+      ]
+    },
+    "GET /openapi.json": {
+      "status": 200,
+      "ms": 18,
+      "len": 65463,
+      "error": null
+    },
+    "GET /a2a/": {
+      "status": 200,
+      "ms": 128,
+      "len": 1127,
+      "error": null
+    },
+    "GET /.well-known/agent.json": {
+      "status": 200,
+      "note": "jarvis serve serves the SPA catch-all; the A2A node is a separate process (jarvis a2a serve) with its own /.well-known/agent.json and /a2a/tasks"
+    },
+    "GET /hud": {
+      "status": 200,
+      "ms": 125,
+      "len": 37847,
+      "error": null
+    },
+    "GET /hud/full": {
+      "status": 200,
+      "ms": 143,
+      "len": 72076,
+      "error": null
+    },
+    "GET /metrics": {
+      "status": 200,
+      "ms": 211,
+      "len": 402,
+      "error": null
+    },
+    "memory_stats": {
+      "status": 200,
+      "body": "{\"entries\":0,\"backend\":\"sqlite\"}"
+    },
+    "memory_search": {
+      "status": 200,
+      "body": "{\"results\":[]}"
+    },
+    "tts": {
+      "status": 405,
+      "ms": 17,
+      "len": 31,
+      "body_head": "{\"detail\":\"Method Not Allowed\"}"
+    },
+    "GET /v1/tools": {
+      "status": 200,
+      "len": 38014,
+      "body": "{\"tools\":[{\"name\":\"calculator\",\"description\":\"Evaluate a mathematical expression safely. Supports arithmetic, math functions (sqrt, log, sin, cos), and constants.\",\"category\":\"math\",\"source\":\"tool\",\"requires_credentials\":false,\"credential_keys\":[],\"configured\":true},{\"name\":\"think\",\"description\":\"A "
+    },
+    "GET /v1/agents": {
+      "status": 200,
+      "len": 1617,
+      "body": "{\"registered\":[{\"key\":\"advisors\",\"class\":\"AdvisorsAgent\",\"accepts_tools\":false},{\"key\":\"archon\",\"class\":\"ArchonAgent\",\"accepts_tools\":false},{\"key\":\"baseline_cloud\",\"class\":\"BaselineCloudAgent\",\"accepts_tools\":false},{\"key\":\"baseline_local\",\"class\":\"BaselineLocalAgent\",\"accepts_tools\":false},{\"key\":"
+    },
+    "GET /v1/models": {
+      "status": 200,
+      "len": 272,
+      "body": "{\"object\":\"list\",\"data\":[{\"id\":\"qwen3.5:2b\",\"object\":\"model\",\"created\":1798343355,\"owned_by\":\"openjarvis\"},{\"id\":\"qwen3.5:4b\",\"object\":\"model\",\"created\":1798343355,\"owned_by\":\"openjarvis\"},{\"id\":\"qwen3.5:9b\",\"object\":\"model\",\"created\":1798343355,\"owned_by\":\"openjarvis\"}]}"
+    },
+    "GET /v1/skills": {
+      "status": 200,
+      "len": 13,
+      "body": "{\"skills\":[]}"
+    },
+    "POST /v1/speech/synthesize": {
+      "status": 200,
+      "content_type": "audio/wav",
+      "bytes": 142844,
+      "ms": 35172,
+      "voice": "kokoro/bm_george",
+      "result": "wav RIFF header"
+    },
+    "GET /v1/speech/health": {
+      "status": 200,
+      "body": "{\"available\":true,\"backend\":\"faster-whisper\"}"
+    },
+    "GET /api/digest/schedule": {
+      "status": 200,
+      "body": "{\"enabled\":true,\"cron\":\"0 5 * * *\"}"
+    },
+    "GET /api/digest/history": {
+      "status": 200,
+      "entries": 2,
+      "latest_generated_at": "2026-12-27T08:11:35.878147",
+      "latest_voice": "bm_george"
+    },
+    "GET /v1/feedback/stats": {
+      "status": 200,
+      "body": "{\"total\":0,\"mean_score\":0.0}"
+    },
+    "GET /v1/channels/status": {
+      "status": 200,
+      "body": "{\"status\":\"not_configured\",\"adapters\":[]}"
+    },
+    "GET /v1/agents/health": {
+      "status": 200,
+      "body": "{\"total\":1,\"by_status\":{\"idle\":1}}"
+    },
+    "GET /v1/managed-agents": {
+      "status": 200,
+      "count": 1,
+      "name": "JARVIS EXP"
+    },
+    "GET /v1/traces?limit=3": {
+      "status": 200,
+      "len": 62477,
+      "latest_query": "Emaillarimni tekshir"
+    },
+    "GET /v1/memory/config": {
+      "status": 200,
+      "body": "{\"backend_type\":\"sqlite\",\"available\":true,\"context_top_k\":5,\"context_min_tokens\":2048}"
+    },
+    "GET /v1/hud/wake": {
+      "status": 200,
+      "note": "GET returns SPA shell; wake state is published via /v1/status (wake STANDBY, pid 30088)"
+    },
+    "chat: Check my emails": {
+      "status": "verified 2026-12-27",
+      "tool": "digest_collect",
+      "result": "real inbox (Meta, Instagram, Grammarly, OpenRouter)",
+      "duration_s": 67.5
+    },
+    "chat: Emaillarimni tekshir": {
+      "status": "verified 2026-12-27",
+      "tool": "digest_collect",
+      "result": "real inbox (Meta, Instagram, Grammarly, OpenRouter)",
+      "duration_s": 46.0
+    }
+  },
+  "status_components": {
+    "overall_observed": "READY at 08:56; DEGRADED at 09:01 during full-suite CPU load (vision OCR probe 4s timeout); direct ocr_languages probe 0.44-0.52s available=true with en-US, ru after load"
+  }
+}

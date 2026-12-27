@@ -1,6 +1,6 @@
 # Post-v1.0 status (informational)
 
-- **Updated (UTC):** 2026-12-25
+- **Updated (UTC):** 2026-12-27
 - **Applies to:** the `abduvoriy-cloud/OpenJarvis` fork after the v1.0
   release acceptance (`OJ-P13-M02`, decision `RELEASE ACCEPTED`, 100.00%).
 - **Relationship to active v1.0 docs:** this file is an informational summary
@@ -27,6 +27,7 @@ under `docs/master_blueprint_v1.0/evidence/`.
 | `OJ-P22-M01` | Installer signing pipeline with a self-signed test certificate | DONE (pipeline) - `SELF_SIGNED_INSTALLER_SIGNING_PIPELINE_VERIFIED`; public trust is an owner follow-up | `evidence/OJ-P22-M01/20261224-211743/` |
 | `OJ-P23-M01` | Real second physical device (iPhone) over LAN TLS A2A (owner-operated) | DONE - `IPHONE_LAN_TLS_A2A_ACCEPTED` (test CA, LAN) | `evidence/OJ-P23-M01/20261224-212428/` |
 | `OJ-P24-M01` | Live local VLM image QA and latency on the production default model (`qwen3.5:4b`, Ollama, CPU-only) | DONE - `LOCAL_VLM_LIVE_QA_ACCEPTED` | `evidence/OJ-P24-M01/20261225-070107/` |
+| `OJ-P25-M01` | Final pre-release acceptance & regression campaign (live probes, doctor, full backend/frontend regression, failure triage and fixes) | DONE - `PRE_RELEASE_ACCEPTANCE_ACCEPTED` | `evidence/OJ-P25-M01/20261227-091123/` |
 
 ## Post-v1.0 code commits on the fork branch
 
@@ -38,6 +39,35 @@ under `docs/master_blueprint_v1.0/evidence/`.
 | `365e7eae` | Windows support for `jarvis scan` (BitLocker, `tasklist`, `netstat`, DNS, quick checks) | scan: 50 passed |
 | `e29b02bd` | Installable mobile PWA client for the A2A node (`/`, manifest, service worker, icons, CLI `--no-web`; token stays in localStorage; `/a2a/` and `/.well-known/` not cached) | A2A: 56 passed |
 | `feee0626` | Real `LORA_FINETUNE` applier (`lora_finetune.py`; `lora_stub.py` kept as backward-compat alias) and real full fine-tuning mode (`LoRATrainer(use_lora=False)`); manual-tier loop still skips without explicit dispatch | learning: 846 passed / 1 skipped / 4 deselected |
+| `d36e72c9` | Route email/inbox questions (EN + UZ) to `digest_collect` in chat | live both languages returned real Gmail; targeted server/agent tests 191+118+174 passed |
+| `c88a59c0` | Fix TTS route re-resolve regression (track discovered preference in `app.state.tts_preferred`), add 2 regression tests, raise digest subprocess test timeout to 120 s, regenerate tool capability matrix doc | speech routes 25 passed; speech+hud+matrix 79 passed; full suite 16212 passed / 0 failed |
+
+## Pre-release acceptance campaign (OJ-P25-M01)
+
+- Live probes (2026-12-27): `/health`, /v1/info (`qwen3.5:2b`, `jarvis`, `ollama`),
+  HUD (`/hud`, `/hud/full`), real Kokoro TTS WAV (142,844 B), faster-whisper
+  health, digest API/schedule/history, memory sqlite, tools/agents/models,
+  PWA manifest/service worker, traces, feedback/channels/agents health.
+- Doctor: 25 ok / 54 warn / 3 info / 2 fail. The 2 fails are historical
+  desktop verifier-health `observation_digest` mismatches (real desktop state
+  changed between observation and verification), recorded not cleared; vision
+  `DEGRADED` during full-suite CPU load was transient (direct OCR probe
+  0.44–0.52 s, available=true afterwards).
+- Full backend suite run 1: 16,200 passed / 10 failed / 211 skipped
+  (20:37). Triage: 7 TTS route test failures caused by the `111e787e`
+  re-resolve check discarding injected/mock backends (fixed in `c88a59c0`);
+  1 digest subprocess timeout under xdist load (timeout 30 → 120 s; passes
+  standalone); 1 wake-word import subprocess timeout (passes standalone
+  unchanged); 1 tool matrix doc drift from `d36e72c9` (regenerated).
+- Full backend suite run 2 (final): **16,212 passed / 0 failed / 211 skipped**
+  (882.32 s). Frontend: 29 files / 168 tests passed; build OK with
+  non-blocking warnings.
+- Observed, not changed: upstream web UI opt-in "Win a Mac mini"
+  giveaway/analytics modal (PostHog/Supabase, opt-out available) — owner
+  product decision. A2A node remains a separate process (`jarvis a2a serve`).
+- Evidence: `evidence/OJ-P25-M01/20261227-091123/` (probe JSON, doctor JSON,
+  frontend outputs, HUD/web screenshots, both full-run logs/XML,
+  `MISSION_REPORT.md`, `manifest.json`).
 
 ## Vision live QA (OJ-P24-M01)
 
@@ -96,9 +126,14 @@ trusted CA/issuer and are intentionally not claimed as completed:
   MCP confirmation approval in the boundary-guard test, TTY-simulated refusal
   in the browser confirmation test, privacy-consistent collector assertions,
   and first-wins multi-engine routing in the model-delete test.
+- Full test suite after the OJ-P25-M01 fixes (`c88a59c0`, 2026-12-27):
+  `16212 passed, 211 skipped, 0 failed` (882.32 s). Frontend: `29` test
+  files / `168` tests passed; `npm run build` succeeded.
 - Post-v1.0 commit history on the branch: merge `6715fabb`, then
   `bcbc66fa`, `24e03045`, `d4489d5e`, `365e7eae`, `e29b02bd`, `feee0626`,
   `b86d3e18` (post-v1.0 docs + OJ-P24-M01 evidence), `3403c63e` (test
-  alignment). Earlier post-v1.0 mission evidence commits (`0a264f03` through
+  alignment), then `d36e72c9` (email/inbox chat routing) and `c88a59c0`
+  (TTS re-resolve fix + tool matrix sync) and the OJ-P25-M01 evidence commit.
+  Earlier post-v1.0 mission evidence commits (`0a264f03` through
   `38b75492`) precede the merge. Push to the remote is done by the owner from
   GitHub Desktop when credentials are not available in this shell.

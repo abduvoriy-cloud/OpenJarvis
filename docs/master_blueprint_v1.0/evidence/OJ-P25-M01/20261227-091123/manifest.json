@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P25-M01",
+  "generated_at": "2026-12-27T09:54:59.329744",
+  "files": [
+    {
+      "name": "doctor.json",
+      "bytes": 24512,
+      "sha256": "33487f68171f6ed9d659007efc617604b17e95a43d11e5f9ce5ebc1bb8c6bb92"
+    },
+    {
+      "name": "frontend_build.txt",
+      "bytes": 8718,
+      "sha256": "a64a995e3168f635f8d084c2f17d0c097927639410f74e55c245d99c31735455"
+    },
+    {
+      "name": "frontend_vitest.txt",
+      "bytes": 505,
+      "sha256": "8a4f1f8db392841c7276c28a74de7981f0e92ba41ebd03c0df223f39ca4081d8"
+    },
+    {
+      "name": "full_pytest_final.log",
+      "bytes": 3458673,
+      "sha256": "902fc5140f723b4a3956b664df8a72af2063b2ea30445492f653b0f7c0a8a080"
+    },
+    {
+      "name": "full_pytest_final.xml",
+      "bytes": 2228695,
+      "sha256": "50158f8ff02e367232605327ae2aab3dc117e5c43b6ba96f616232d422b54605"
+    },
+    {
+      "name": "full_pytest_run1.log",
+      "bytes": 3486077,
+      "sha256": "becad92b2a0384b2927dee71b60e4858a7c99ad5013f20004dd3fc9558ede73d"
+    },
+    {
+      "name": "full_pytest_run1.xml",
+      "bytes": 2255698,
+      "sha256": "dcca73fac2016814a92b0cef555b4ea11006df10462584a32bf9260c3ba0e830"
+    },
+    {
+      "name": "hud_full_live.png",
+      "bytes": 866963,
+      "sha256": "0114a9ee15c3f999c1b432dae72d0ccac9c3ae7ad3104a7f438faafaf6f39393"
+    },
+    {
+      "name": "live_acceptance.json",
+      "bytes": 6930,
+      "sha256": "3c7e8fe725743f87c3d07e38d4c4c4c1e6f8b45469527df090fba0c2e1e85753"
+    },
+    {
+      "name": "MISSION_REPORT.md",
+      "bytes": 8982,
+      "sha256": "8bf4411b3d48cd8c39f4cd6491a8f84dbd0b4dfef0483ea032af76208b0e367c"
+    },
+    {
+      "name": "web_app_live.png",
+      "bytes": 159694,
+      "sha256": "a08479a32d40efd0f32c91f1f71ba4b72f6b74ffb9d2521a993d72fe7eaf85e0"
+    }
+  ]
+}
