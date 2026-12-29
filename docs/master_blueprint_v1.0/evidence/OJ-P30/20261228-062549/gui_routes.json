@@ -1,0 +1,545 @@
+{
+  "base": "http://127.0.0.1:5174",
+  "routes": {
+    "chat": {
+      "title": "OpenJarvis",
+      "headings": [
+        "Good morning",
+        "Sharing choices"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "Select model ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Hide system panel (Ctrl+I)",
+        "Connect Data Sources",
+        "Set Up Messaging Channels",
+        "Deep Research",
+        "Pick a model first (⌘K)",
+        "Close panel",
+        "Share Your Savings OFF",
+        "Close sharing choices",
+        "Enable analytics & join leaderboard",
+        "Join leaderboard only",
+        "Enable analytics only",
+        "Continue without sharing"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        },
+        {
+          "tag": "textarea",
+          "type": "",
+          "placeholder": "Pick a model first (⌘K)...",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Your leaderboard name",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "email",
+          "placeholder": "you@example.com",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 1070,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/",
+      "text_excerpt": "Select model ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Good morning Ask anything. Your AI runs locally — private, fast, and always available. Connect Data Sources Set Up Messaging Channels Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS No runtime status available COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADE"
+    },
+    "dashboard": {
+      "title": "OpenJarvis",
+      "headings": [
+        "System Overview",
+        "Live Status",
+        "Energy Monitoring",
+        "Cost Comparison",
+        "Trace Debugger"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 530,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/dashboard",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started System Overview 2026-12-28 06:14:56 UTC Live telemetry for the on-device inference engine — power draw, token throughput, and cost savings versus cloud APIs. Live status · every 3s updated 11:14:56 AM System CPU 96% Intel64 Family 6 Model 154 Stepping 3, GenuineIntel · 12 cores Memory 86% 13.5 / 15.7 GB NVIDIA GeForce RTX 2050 live Load 39% Temp 64°C VRAM 639 / 4096 MB Power 7.2 W nvidia · 4.0 GB · co"
+    },
+    "settings": {
+      "title": "OpenJarvis",
+      "headings": [
+        "Settings",
+        "Appearance",
+        "Connection",
+        "Inference source",
+        "Models",
+        "API Keys",
+        "Tools",
+        "Memory",
+        "Model Defaults",
+        "Speech",
+        "Data",
+        "Updates",
+        "About"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Light",
+        "Dark",
+        "System",
+        "Save inference source",
+        "Export",
+        "Import",
+        "Clear",
+        "Check now"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "placeholder": "",
+          "aria": "Time zone"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "http://localhost:8000",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "OPENJARVIS_API_KEY",
+          "aria": ""
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "sk-...",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "sk-ant-...",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "AI...",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "sk-or-...",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "Atlas Cloud API key",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "password",
+          "placeholder": "tvly-...",
+          "aria": ""
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "range",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "range",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "range",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "range",
+          "placeholder": "",
+          "aria": ""
+        },
+        {
+          "tag": "input",
+          "type": "range",
+          "placeholder": "",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 9191,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/settings",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Settings App preferences — appearance, model defaults, keyboard shortcuts, and data management. Appearance Theme Choose how OpenJarvis looks Light Dark System Font size Small Default Large Time zone Dates and times in answers use this zone. Now: Asia/Tashkent (UTC+05:00) Automatic (Asia/Tashkent) Africa/Abidjan Africa/Accra Africa/Addis_Ababa Africa/Algiers Africa/Asmera Africa/Bamako Africa/Bangui Af"
+    },
+    "get-started": {
+      "title": "OpenJarvis",
+      "headings": [
+        "OpenJarvis",
+        "Desktop App",
+        "SYSTEM REQUIREMENTS"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Command Line (macOS / Linux)",
+        "Copy",
+        "Copy",
+        "Browser App (Self-Hosted)",
+        "Docker (Cloud / VPS Deploy)"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 834,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/get-started",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started OpenJarvis Private AI that runs on your hardware. Chat, tools, agents, and energy profiling — no cloud required. v2.8 Desktop App One-click install. Bundles Ollama and the server — no setup required. Download for Windows (64-bit) Or macOS (Apple Silicon) macOS (Intel) Linux (DEB) Linux (RPM) Command Line (macOS / Linux) Clone and install (Python 3.10+ required): git clone https://github.com/open-jarvi"
+    },
+    "data-sources": {
+      "title": "OpenJarvis",
+      "headings": [
+        "Data Sources, Channels & Memory"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Data Sources",
+        "Messaging Channels",
+        "Memory",
+        "Sync Now",
+        "Disconnect"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 1387,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/data-sources",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory Connected · 1 Hacker News Connected — not synced yet Sync Now Disconnect Available · 26 Apple Calendar Not connected + Add Apple Contacts macOS Contacts app + Add Apple Health Not connected + Add Apple Music N"
+    },
+    "agents": {
+      "title": "OpenJarvis",
+      "headings": [
+        "Agents"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "New Agent",
+        "Launch your first agent"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 352,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/agents",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Agents New Agent Long-running autonomous agents that can monitor sources, run tasks on a schedule, and message you through connected channels. No agents yet Create your first agent to get started with autonomous task management. Launch your first agent"
+    },
+    "logs": {
+      "title": "OpenJarvis",
+      "headings": [
+        "Logs"
+      ],
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Copy All",
+        "Clear"
+      ],
+      "inputs": [
+        {
+          "tag": "input",
+          "type": "text",
+          "placeholder": "Search chats...",
+          "aria": ""
+        }
+      ],
+      "body_text_length": 312,
+      "backend_unreachable_banner": false,
+      "url": "http://127.0.0.1:5174/logs",
+      "text_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Logs 0 entries Copy All Clear Recent activity — chat events, model switches, tool calls, and system messages from this session. No log entries yet. Logs appear as you chat, switch models, and interact with the app."
+    }
+  },
+  "console": [],
+  "page_errors": [],
+  "failed_requests": [
+    {
+      "url": "http://127.0.0.1:5174/health",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/info",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/savings",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/managed-agents",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/approvals/pending",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/speech/health",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/connectors",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/telemetry/energy",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/telemetry/stats",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/status?source=gui",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/health",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/info",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/savings",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/analytics/identity",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/analytics/identity",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/telemetry/energy",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/telemetry/stats",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/status?source=gui",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/telemetry/stats",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:5174/v1/status?source=gui",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "http_errors": [],
+  "interactions": {
+    "initial_title": "OpenJarvis",
+    "sidebar_links": [
+      {
+        "text": "View Leaderboard",
+        "href": "https://open-jarvis.github.io/OpenJarvis/leaderboard"
+      },
+      {
+        "text": "Privacy details",
+        "href": "https://open-jarvis.github.io/OpenJarvis/telemetry/"
+      }
+    ],
+    "nav_buttons": [
+      "Theme: system (click for light)",
+      "New chat",
+      "Select model\n⌘K",
+      "Chat",
+      "Dashboard",
+      "Data Sources",
+      "Agents",
+      "Logs",
+      "Settings",
+      "Get Started"
+    ],
+    "first_nav_click": {
+      "note": "no sidebar <a> links found",
+      "links": [
+        {
+          "text": "View Leaderboard",
+          "href": "https://open-jarvis.github.io/OpenJarvis/leaderboard"
+        }
+      ]
+    },
+    "command_palette_ctrl_k": {
+      "visible": true
+    },
+    "settings_tabs": [],
+    "settings_role_buttons": [
+      "Agent approvals",
+      "qwen3.5:4b ⌘K",
+      "Chat",
+      "Dashboard",
+      "Data Sources",
+      "Agents",
+      "Logs",
+      "Settings",
+      "Get Started",
+      "Light",
+      "Dark",
+      "System",
+      "Save inference source",
+      "Export",
+      "Import",
+      "Clear",
+      "Check now"
+    ]
+  }
+}

@@ -89,7 +89,7 @@ def test_local_provider_routes_and_records_provider_reported_model(candidates):
     assert result.actual_model == "vision-small-resolved"
     assert result.model_identity_source == "provider"
     assert result.routing["model"] == "vision-small"
-    assert result.routing["requirements"] == "vision, local only, speed"
+    assert result.routing["requirements"] == "chat, vision, local only, speed"
     assert result.content == "mock visual answer"
 
 

@@ -61,6 +61,11 @@ class SessionStore:
             secure_create(Path(db_path))
         self._db_lock = threading.RLock()
         self._db = sqlite3.connect(db_path, check_same_thread=False)
+        # WAL improves concurrent reader/writer behavior and foreign keys guard
+        # any future relational links; busy_timeout avoids immediate lock errors.
+        self._db.execute("PRAGMA journal_mode=WAL")
+        self._db.execute("PRAGMA foreign_keys=ON")
+        self._db.execute("PRAGMA busy_timeout=5000")
         self._db.row_factory = sqlite3.Row
         self._history_max_age_hours = history_max_age_hours
         # ``None`` means "not swept yet by this instance", so the first request

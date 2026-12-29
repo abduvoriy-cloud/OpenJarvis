@@ -1,0 +1,63 @@
+{
+  "modal_dismiss": {
+    "close_button_count": 0
+  },
+  "system_panel": {
+    "visible": true,
+    "excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Good afternoon Ask anything. Your AI runs locally — private, fast, and always available. Connect Data Sources Set Up Messaging Channels Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard Sharing choices Choose what to share: anonymous usage analytics, and optionally your savings on the public leaderboard. Display"
+  },
+  "chat": {
+    "error": "Locator.click: Timeout 4000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"button\", name=\"New chat\", exact=True).first\n    - locator resolved to <button title=\"New chat\" class=\"p-2 rounded-lg transition-colors cursor-pointer\">…</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is "
+  },
+  "data_sources_tabs": {
+    "initial_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory Connected · 1 Hacker News Connected — not synced yet Sync Now Disconnect Available · 26 Apple Calendar Not connected + Add Apple Contacts macOS Contacts app + Add Apple Health Not connected + Add Apple Music Not connected + Add Apple Notes macOS Notes app + Add Dropbox Cloud file storage + Add Google Calendar Events and meetings + Add Google Contacts People and contact info + Add Google Drive Docs, Sheets,",
+    "Messaging Channels": {
+      "button_count": 1,
+      "excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory 📱 iMessage + SMS (SendBlue) Let people text your agent from any phone Set Up Get SendBlue API keys SendBlue lets your agent send and receive iMessages and SMS. You need an account and API credentials. 1. Sign up at sendblue.co → 2. Go to your API Credentials page → Copy the \"API Key\" and \"API Secret\" from the credentials page and paste them below. Next # Slack DM your agent in any Slack workspace Set Up",
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Data Sources",
+        "Messaging Channels",
+        "Memory",
+        "Next",
+        "Set Up"
+      ]
+    },
+    "Memory": {
+      "button_count": 1,
+      "excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory Memory Backend sqlite · 0 chunks Search Memory Search Index Folder Scan a folder and index all supported files into memory. Index Store Text Paste any text to add directly to your memory store. Store",
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started",
+        "Data Sources",
+        "Messaging Channels",
+        "Memory",
+        "Search",
+        "Index",
+        "Store"
+      ]
+    }
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": []
+}

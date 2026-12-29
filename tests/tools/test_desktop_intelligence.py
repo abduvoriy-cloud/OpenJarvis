@@ -448,14 +448,79 @@ class TestCapture:
         verified = tool._verify_with_context({}, result)
         assert verified.status == VerificationStatus.VERIFIED
         assert verified.verifier == "desktop_capture.capture_digest"
-        assert verified.evidence == {"content_read_back_matched": True}
+        assert verified.evidence == {"content_read_back_matched": True, "match_tier": "exact_sha256"}
         assert fixture.captures == 2
 
         fixture.state["windows"][0]["title"] = "Something changed"
         failed = tool._verify_with_context({}, result)
         assert failed.status == VerificationStatus.VERIFICATION_FAILED
         assert failed.verifier == "desktop_capture.capture_digest"
-        assert failed.evidence == {"content_read_back_matched": False}
+        assert failed.evidence == {"content_read_back_matched": False, "match_tier": "mismatch"}
+
+    def test_capture_verifier_tolerates_volatile_pixels_but_detects_scroll(self, monkeypatch):
+        """A blinking caret must not false-FAIL a capture; a real change must."""
+        import struct
+        import zlib
+
+        def chunk(tag: bytes, data: bytes) -> bytes:
+            return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+        def make_png(w: int, h: int, fn) -> bytes:
+            raw = bytearray()
+            for y in range(h):
+                raw.append(0)
+                for x in range(w):
+                    raw += bytes(fn(x, y))
+            return (
+                b"\x89PNG\r\n\x1a\n"
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", zlib.compress(bytes(raw)))
+                + chunk(b"IEND", b"")
+            )
+
+        base = make_png(64, 64, lambda x, y: (200, 200, 200))
+        blink = make_png(
+            64, 64, lambda x, y: (0, 0, 0) if (x < 3 and y < 3) else (200, 200, 200)
+        )
+        scrolled = make_png(
+            64, 64, lambda x, y: (30, 30, 30) if y >= 32 else (200, 200, 200)
+        )
+        state = {"png": base}
+        backend = SimpleNamespace(
+            capture=lambda **kwargs: {
+                "png": state["png"],
+                "sha256": hashlib.sha256(state["png"]).hexdigest(),
+                "pixel_token": desktop_module._png_pixel_token(state["png"]).hex(),
+            }
+        )
+        tool = SimpleNamespace(_backend=lambda: backend, timeout_seconds=15.0)
+        token = desktop_module._png_pixel_token(base).hex()
+        evidence = {
+            "image_sha256": hashlib.sha256(base).hexdigest(),
+            "image_pixel_token": token,
+            "capture_max_width": 64,
+            "capture_max_height": 64,
+        }
+        result = ToolResult(
+            tool_name="desktop_capture", content="ok", success=True,
+            metadata={"desktop_evidence": evidence},
+        )
+        verifier_id = "desktop_capture.capture_digest"
+
+        verified = desktop_module._verify_capture_result(tool, result, verifier_id)
+        assert verified.status == VerificationStatus.VERIFIED
+        assert verified.evidence["match_tier"] == "exact_sha256"
+
+        state["png"] = blink
+        volatile = desktop_module._verify_capture_result(tool, result, verifier_id)
+        assert volatile.status == VerificationStatus.VERIFIED
+        assert volatile.evidence["match_tier"] == "perceptual"
+        assert volatile.evidence["pixel_diff_fraction"] <= 0.02
+
+        state["png"] = scrolled
+        changed = desktop_module._verify_capture_result(tool, result, verifier_id)
+        assert changed.status == VerificationStatus.VERIFICATION_FAILED
+        assert changed.evidence["match_tier"] == "mismatch"
 
     def test_capture_verifier_is_not_verified_on_failure_or_readback_error(
         self, monkeypatch
@@ -630,6 +695,33 @@ class TestScreenTool:
         broken = tool._verify_with_context({}, result)
         assert broken.status == VerificationStatus.NOT_VERIFIED
         assert broken.evidence == {"readback_failed": "DesktopBackendError"}
+
+    def test_screen_verifier_ignores_volatile_ocr_and_element_churn(
+        self, monkeypatch
+    ):
+        fixture = install(monkeypatch)
+        tool = DesktopScreenTool()
+        result = tool.execute()
+        assert result.success is True
+
+        # A live desktop: the OCR clock ticks, a page element's name/bounds
+        # change and the window z-order flips between observe and re-observe.
+        fixture.state["ocr"]["lines"][0]["text"] = "12:35"
+        fixture.state["windows"][0]["elements"][0]["name"] = "Save (unsaved)"
+        fixture.state["windows"][0]["elements"][0]["bounds"]["width"] = 84
+        fixture.state["windows"][0]["bounds"]["x"] = 12
+        fixture.state["windows"].reverse()
+
+        verified = tool._verify_with_context({}, result)
+        assert verified.status == VerificationStatus.VERIFIED
+        assert verified.verifier == "desktop_screen.observation_digest"
+        assert verified.evidence == {"state_read_back_matched": True}
+
+        # A window-level change is still a real verification failure.
+        fixture.state["windows"][0]["title"] = "Unexpected window"
+        failed = tool._verify_with_context({}, result)
+        assert failed.status == VerificationStatus.VERIFICATION_FAILED
+        assert failed.evidence == {"state_read_back_matched": False}
 
 
 class TestUnderstandTool:
@@ -840,6 +932,38 @@ class TestContextTool:
         assert verification.evidence == {"state_read_back_matched": True}
 
         fixture.state["windows"][0]["foreground"] = False
+        failed = tool._verify_with_context({}, result)
+        assert failed.status == VerificationStatus.VERIFICATION_FAILED
+        assert failed.evidence == {"state_read_back_matched": False}
+
+    def test_context_verifier_tolerates_transient_window_but_detects_loss(
+        self, monkeypatch
+    ):
+        fixture = install(monkeypatch)
+        tool = DesktopContextTool()
+        result = tool.execute()
+        assert result.success is True
+
+        # A transient notification-like window appearing afterwards does
+        # not invalidate the earlier observation...
+        transient = copy.deepcopy(fixture.state["windows"][0])
+        transient.update(
+            {
+                "window_id": "hwnd:999",
+                "title": "Transient toast",
+                "foreground": False,
+            }
+        )
+        fixture.state["windows"].append(transient)
+        verified = tool._verify_with_context({}, result)
+        assert verified.status == VerificationStatus.VERIFIED
+
+        # ...but a window that was reported and has disappeared is a change.
+        fixture.state["windows"] = [
+            window
+            for window in fixture.state["windows"]
+            if window["window_id"] != "hwnd:303"
+        ]
         failed = tool._verify_with_context({}, result)
         assert failed.status == VerificationStatus.VERIFICATION_FAILED
         assert failed.evidence == {"state_read_back_matched": False}
@@ -1112,6 +1236,22 @@ class TestClick:
         assert verification.status == VerificationStatus.VERIFIED
         assert verification.verifier == "desktop_click.state_digest"
         assert verification.evidence == {"state_read_back_matched": True}
+
+    def test_click_verifier_ignores_volatile_element_and_bounds_churn(
+        self, monkeypatch
+    ):
+        fixture = install(monkeypatch)
+        fixture.on_click = _mark_changed
+        tool = DesktopClickTool()
+        result = tool.execute(element_id="hwnd:101:e1")
+        assert result.success is True
+        assert result.metadata["changed"] is True
+
+        fixture.state["windows"][1]["elements"][0]["name"] = "Clear (changed)"
+        fixture.state["windows"][1]["bounds"]["x"] = 1210
+        verified = tool._verify_with_context({}, result)
+        assert verified.status == VerificationStatus.VERIFIED
+        assert verified.evidence == {"state_read_back_matched": True}
 
     def test_click_by_target_is_narrowed_by_window_and_case_insensitive(
         self, monkeypatch

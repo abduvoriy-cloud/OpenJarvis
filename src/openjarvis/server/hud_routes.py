@@ -29,6 +29,8 @@ from typing import Any, Dict
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import FileResponse
 
+from openjarvis.server.error_utils import internal_error_detail
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["hud"])
@@ -279,8 +281,18 @@ def set_hud_voice(request: Request, body: Dict[str, Any] = Body(default_factory=
     try:
         return write_hud_voice(choice, request)
     except (OSError, UnicodeError) as exc:
-        logger.warning("Could not persist HUD voice choice: %s", exc)
-        raise HTTPException(status_code=500, detail="Could not save voice choice: " + str(exc)) from exc
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500,
+                exc,
+                context="Could not persist HUD voice choice",
+                message=(
+                    "Could not save the voice choice. "
+                    "Check the server logs for details."
+                ),
+            ),
+        ) from exc
 
 
 @router.post("/v1/hud/wake")
@@ -308,9 +320,17 @@ def control_wake(
             server_model = str(getattr(request.app.state, "model", "") or "").strip()
             pid = _spawn_wake_assist(model=server_model or None)
         except Exception as exc:  # noqa: BLE001 - report launch failure cleanly
-            logger.warning("Could not start wake assistant: %s", exc)
             raise HTTPException(
-                status_code=500, detail=f"Could not start wake assistant: {exc}"
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context="Could not start wake assistant",
+                    message=(
+                        "Could not start the wake assistant. "
+                        "Check the server logs for details."
+                    ),
+                ),
             ) from exc
         return {"action": action, "status": "started", "pid": pid}
 
@@ -327,6 +347,15 @@ def control_wake(
         )
     except Exception as exc:  # noqa: BLE001 - surface control errors to the HUD
         raise HTTPException(
-            status_code=500, detail=f"Could not send wake command: {exc}"
+            status_code=500,
+            detail=internal_error_detail(
+                500,
+                exc,
+                context="Could not send wake command",
+                message=(
+                    "Could not send the wake command. "
+                    "Check the server logs for details."
+                ),
+            ),
         ) from exc
     return {"action": action, "status": "requested", "pid": live.get("pid")}

@@ -1,0 +1,53 @@
+{
+  "mission": "OJ-P32-M01 Native Tauri isolation + safe startup + native WebView acceptance",
+  "date": "2026-12-29",
+  "verdict": "PASS",
+  "scope": "isolated temp OPENJARVIS_HOME; live config/exe/credentials untouched; live EXE not replaced",
+  "changes": [
+    "Rust openjarvis_home() honors OPENJARVIS_HOME (default ~/.openjarvis); inference.json, config.toml, cloud-keys.env, overlay-conversation.json routed through it",
+    "Isolated mode uses <OPENJARVIS_HOME>/isolated-cloud-keys.json instead of OS keyring; pending-key cleanup on startup never touches Credential Manager",
+    "Child backend processes receive OPENJARVIS_HOME explicitly (serve + run_jarvis_command)",
+    "parse_configured_inference_config tolerates UTF-8 BOM"
+  ],
+  "rust_unit_tests": {
+    "result": "54 passed; 0 failed",
+    "new_tests": 4,
+    "log": "rust_unit_tests.txt"
+  },
+  "native_launch": {
+    "exe": "isolated temp build (not live exe)",
+    "exe_bytes": 22841344,
+    "exe_sha256": "4ea6713b56f4e14c68e037b8c9e63c769987dc9967c2500ae57126819b544aaf",
+    "window_title": "OpenJarvis",
+    "page_url": "http://tauri.localhost/",
+    "page_title": "OpenJarvis",
+    "console_errors": 0,
+    "page_errors": 0,
+    "attached_isolated_backend_health": 200,
+    "system_panel_api": true,
+    "chat_reply_ok": true,
+    "chat_latency_label": "17.5s",
+    "requests_after_chat": true,
+    "output_tokens_after_chat": true
+  },
+  "isolation_proof": {
+    "isolated_cloud_keys_json": "{}",
+    "isolated_config_after": "engine = { ollama = { host = \"http://127.0.0.1:8000\" } }\n[intelligence]\ndefault_model = \"qwen3.5:2b\"",
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_exe_replaced": false
+  },
+  "known_notes": [
+    "Native WebView2 profile is shared per app identifier; UI localStorage may show prior client-side conversation titles even with an isolated backend home",
+    "Global shortcut Cmd/Ctrl+Shift+Space already registered by the running live wake stack in this session (warning only)"
+  ],
+  "artifacts": [
+    "native_ui.json",
+    "rust_unit_tests.txt",
+    "screenshots/native_01_start.png",
+    "screenshots/native_04_reply.png",
+    "isolated_inference.json",
+    "isolated_config_after.toml",
+    "isolated_cloud_keys_after.json"
+  ]
+}

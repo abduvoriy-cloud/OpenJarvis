@@ -196,6 +196,17 @@ def test_json_output_carries_the_same_orchestration_block(setup, runner):
     assert data["orchestration"]["steps"][0]["agent"] == "stub_agent"
 
 
+def test_json_reports_the_model_that_actually_ran(setup, runner):
+    _ScriptedAgent.metadata = _metadata(_step(1))
+    result = _run(runner, "-m", "requested-only:1b", "--json", "--no-stream")
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.stdout)
+    assert data["model"] == "test-model"
+    assert data["requested_model"] == "requested-only:1b"
+    assert data["actual_models"] == ["test-model"]
+
+
 def test_degraded_orchestration_is_unresolved(setup, runner):
     _ScriptedAgent.metadata = {"orchestration": {"degraded": True, "error": "boom"}}
     result = _run(runner, "--no-stream")

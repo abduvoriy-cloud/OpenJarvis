@@ -13,6 +13,7 @@ vi.mock('../lib/store', () => ({
     optInDisplayName: '',
     optInEmail: '',
     optInEnabled: mocks.joined,
+    optInAnonId: 'anon-test',
   }),
 }));
 vi.mock('../lib/analytics', () => ({
@@ -31,11 +32,13 @@ describe('existing sharing modal', () => {
   it('offers explicit analytics actions without a checkbox or side effects on render', () => {
     const html = renderToStaticMarkup(<OptInModal onClose={vi.fn()} />);
     expect(html).not.toContain('type="checkbox"');
-    expect(html).toContain('Enable analytics &amp; enter giveaway');
-    expect(html).toContain('Enter giveaway only');
+    expect(html).toContain('Enable analytics &amp; join leaderboard');
+    expect(html).toContain('Join leaderboard only');
     expect(html).toContain('Enable analytics only');
     expect(html).toContain('Continue without sharing');
-    expect(html).toContain('Win a Mac mini');
+    expect(html).toContain('Sharing choices');
+    expect(html).not.toContain('Mac mini');
+    expect(html).not.toContain('giveaway');
     expect(html).toContain('Your name and savings are public');
     expect(mocks.savePreference).not.toHaveBeenCalled();
     expect(mocks.setOptIn).not.toHaveBeenCalled();
@@ -46,6 +49,8 @@ describe('existing sharing modal', () => {
     const html = renderToStaticMarkup(<OptInModal onClose={vi.fn()} />);
     expect(html).toContain('Enable analytics');
     expect(html).toContain('Stop leaderboard updates');
+    expect(html).toContain('Delete leaderboard entry');
+    expect(html).not.toContain('type="checkbox"');
     expect(mocks.savePreference).not.toHaveBeenCalled();
   });
 });

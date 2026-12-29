@@ -1,0 +1,158 @@
+{
+  "mission": "OJ-P36 Resource admission for WebSocket chat, research SSE, and CLI --research",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated/injected resource-admission scope for WebSocket /v1/chat/stream, research SSE /api/research, and CLI jarvis ask --research; live host-pressure admission, live policy tuning, and owner-permission/external items NOT VERIFIED)",
+  "scope": "Uncommitted working tree on HEAD ac90c99636d58c8103efd45b4e0274fc5a835dd7, branch main, staged count 0. Isolated temp OPENJARVIS_HOME, in-process FastAPI TestClient/WebSocket, Click CliRunner, fake engines, and injected ResourceManager fake probes. No live config/credential/backup/user-data edits, no live Ollama/wake/Gmail/EXE sessions, no external network calls.",
+  "implementation": {
+    "src/openjarvis/server/resource_admission.py": [
+      "New shared optional admission helper: RESOURCE_ADMISSION_TIMEOUT_S=5.0, resolve_resource_manager (False opts out; explicit manager used; else get_resource_manager with best-effort None on failure), is_resource_admission_error, credential-redacted resource_admission_detail, run_with_admission, admit_slot (to_thread __enter__, idempotent release), AdmissionGatedStreamingResponse (preserves inner headers/body/background, releases once in finally), and admit_streaming_response (503 redacted refusal or generic 500 on manager failure; holds slot for stream lifetime)."
+    ],
+    "src/openjarvis/server/routes.py": [
+      "Refactored P35 HTTP chat admission helpers to delegate to the shared module while preserving _CHAT_RESOURCE_TIMEOUT_S monkeypatch, private helper names, and _admit_streaming_response(inner, manager, timeout_s) behavior with context 'Chat resource admission failed'."
+    ],
+    "src/openjarvis/server/api_routes.py": [
+      "WebSocket /v1/chat/stream adds WS_CHAT_RESOURCE_TIMEOUT_S=5.0 and per-message admission after validation/engine check via await admit_slot; admission refusal sends redacted JSON error frame and preserves connection; non-admission admission failure sends generic client_error_message(500); slot held through streaming/generate/trace and released in finally including WebSocketDisconnect."
+    ],
+    "src/openjarvis/server/research_router.py": [
+      "Adds RESOURCE_ADMISSION_TIMEOUT_S=5.0; /api/research wraps existing StreamingResponse via await admit_streaming_response(resolve_resource_manager(request.app.state), ..., context='Research resource admission failed') so refusal is HTTP 503 JSON before stream start and successful streams hold/release the slot for their lifetime."
+    ],
+    "src/openjarvis/cli/ask.py": [
+      "Research mode branch wraps _run_research in _ask_resource_admission(); admission refusal prints redacted Resource error: plus busy guidance via _print_resource_refusal and exits 1 without running research; other exceptions re-raised; P35 direct/agent admission unchanged."
+    ],
+    "tests/integration/test_resource_admission_remaining_paths.py": "New 14-test isolated suite covering WebSocket refusal/recovery/generate-only/busy-timeout/redaction/opt-out/generic-error release, research route refusal/success/busy-timeout/redaction/opt-out, and CLI --research refusal/success/redaction.",
+    "tests/server/test_research_planner.py": "Route test app state now sets resource_manager=False to avoid host resource discovery in the pre-existing planner route test."
+  },
+  "probe": {
+    "script": "probe.py",
+    "output": "probe_out.json",
+    "result": "8/8 scenarios ok=true",
+    "scenarios": [
+      "ws_stream_refusal: error frame, Resource temporarily unavailable, stream_calls=0, active_slots=0",
+      "ws_recovery: first error, second done with streamed content, stream_calls=1, active_during=[1], final_slots=0",
+      "ws_generate_success: done with generated reply, generate_calls=1, active_during=[1], final_slots=0",
+      "ws_redacted_refusal: error frame, [REDACTED] present, secret_leaked=false, stream_calls=0",
+      "research_refusal: 503 JSON, stream_started=false, active_slots=0",
+      "research_success: 200 SSE done event, stream_started=true, active_during=1, final_slots=0",
+      "cli_research_refusal: exit 1, Resource error visible, research_calls=0, active_slots=0",
+      "cli_research_success: exit 0, query passed, active_during=1, final_slots=0"
+    ]
+  },
+  "changes": {
+    "src/openjarvis/server/resource_admission.py": {
+      "bytes": 4867,
+      "sha256": "c3689081c610e60e19b0da44e364cad6bd11e2cbb1715ddd31a232c5cd89e17c",
+      "summary": "New shared ResourceManager admission helper for HTTP/WS/SSE paths."
+    },
+    "src/openjarvis/server/routes.py": {
+      "bytes": 83811,
+      "sha256": "78e79a0c48b269cd94b8508678cc70b9ab74d20f317eb04c283271d44668d60d",
+      "summary": "P35 HTTP chat admission now delegates to shared helper while preserving private aliases and timeout/decorator behavior."
+    },
+    "src/openjarvis/server/api_routes.py": {
+      "bytes": 62446,
+      "sha256": "84d96c10804d9b303c6dcc567608d1c0268143d608db1a6e4099a990a85657d3",
+      "summary": "WebSocket /v1/chat/stream per-message admission with redacted error frame, connection preservation, and finally release."
+    },
+    "src/openjarvis/server/research_router.py": {
+      "bytes": 23749,
+      "sha256": "2d4f932782efd77852b7e93e7a8047e66c5ebfb5844df97097836af2b792808f",
+      "summary": "Research SSE route admission before stream return with slot held for stream lifetime."
+    },
+    "src/openjarvis/cli/ask.py": {
+      "bytes": 94128,
+      "sha256": "81e16f10a2491736036bc66c0c7715ce0fc5038a29edd75f95fa017cd0bfae0e",
+      "summary": "CLI --research admission wrapper with redacted Resource error exit 1."
+    },
+    "tests/integration/test_resource_admission_remaining_paths.py": {
+      "bytes": 16969,
+      "sha256": "3620072db17bbae3e4856fd0e5bf3fd2481e4f1e37157a547b29fa17d68354d3",
+      "summary": "New 14-test isolated suite for remaining URL/WebSocket/CLI admission paths."
+    },
+    "tests/server/test_research_planner.py": {
+      "bytes": 11439,
+      "sha256": "8fb316f02cfcf4410fe9fa9fbdf7f88b36d9e5843402ac2c5b80238215873724",
+      "summary": "Isolation update: planner route test sets resource_manager=False."
+    }
+  },
+  "unchanged_verified": [
+    "src/openjarvis/computer/engine.py (P34)",
+    "tests/integration/test_error_recovery_fault_injection.py (P34)",
+    "OJ-P33 evidence manifest: 8/8 files hash-verified intact",
+    "OJ-P34 evidence manifest: 7/7 files hash-verified intact",
+    "OJ-P35 evidence manifest: 8/8 files hash-verified intact"
+  ],
+  "tests": {
+    "p36_focused": {
+      "command": "pytest tests/integration/test_resource_admission_remaining_paths.py -q",
+      "result": "14 passed, 3 warnings in 11.89s",
+      "log": "p36_tests.txt"
+    },
+    "affected_targeted": {
+      "command": "pytest tests/integration/test_resource_admission_remaining_paths.py tests/integration/test_resource_admission_direct_paths.py tests/integration/test_error_recovery_fault_injection.py tests/server/test_websocket.py tests/server/test_websocket_auth.py tests/server/test_research_planner.py tests/server/test_routes.py tests/server/test_resource_routes.py tests/server/test_team_resource_route.py tests/cli/test_ask_agent.py tests/cli/test_ask_model_health.py tests/cli/test_ask_context.py tests/cli/test_ask_memory_write.py tests/cli/test_ask_research_model.py tests/cli/test_ask_e2e.py tests/orchestration/test_resource_admission.py tests/orchestration/test_dependency_scheduler.py tests/agents/test_executor_resource_admission.py tests/agents/test_team_resource_admission.py tests/system/test_resource_manager.py -q",
+      "result": "326 passed, 653 warnings in 95.00s",
+      "log": "affected_tests.txt"
+    },
+    "server_and_remaining_cli": {
+      "command": "pytest tests/cli/test_ask_e2e.py tests/cli/test_ask_orchestration_surface.py tests/cli/test_ask_research_model.py tests/cli/test_ask_router.py tests/cli/test_ask_vision.py tests/server -q",
+      "result": "1 failed, 881 passed, 993 warnings in 324.84s",
+      "log": "server_cli_tests.txt",
+      "failure": "tests/server/test_live_status_routes.py::test_speech_section_handles_missing_config (assert tts available is False; host discovers available TTS backend via _tts_probe('')). Reproduces isolated; same accepted environment-sensitive failure as P35; unrelated to P36 admission changes; not modified in this mission."
+    },
+    "static": "py_compile passed for changed source and new test; ruff check passed clean for resource_admission.py, test_resource_admission_remaining_paths.py, research_router.py, routes.py, and test_research_planner.py; pre-existing ruff findings remain elsewhere in ask.py/api_routes.py outside P36-changed regions."
+  },
+  "regression_notes": [
+    "P35 affected targeted suite: 251 passed / 0 failed; P36 affected targeted suite: 326 passed / 0 failed (expanded with new P36 suite and related server/CLI tests).",
+    "P36 broader server+CLI run: 881 passed / 1 environment-sensitive TTS discovery failure (same as P35).",
+    "Full backend suite not re-run end-to-end in P36; P33 baseline before P34/P35/P36 fixes was 16,533 passed / 6 failed / 211 skipped (5 stale P33 tests/doc fixed; desktop live pointer test unchanged)."
+  ],
+  "guardrails": {
+    "live_config_unchanged": true,
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_ollama_pids": [
+      13928,
+      36732
+    ],
+    "live_wake_related_pids": [
+      15880,
+      26680,
+      41132
+    ],
+    "git_head": "ac90c99636d58c8103efd45b4e0274fc5a835dd7",
+    "git_branch": "main",
+    "staged_count": 0,
+    "dirty_or_untracked_count": 200,
+    "p33_evidence_intact": true,
+    "p34_evidence_intact": true,
+    "p35_evidence_intact": true,
+    "no_commit_push_stage_reset_clean": true
+  },
+  "limitations": [
+    "Live host-pressure admission enforcement and live resource policy tuning NOT VERIFIED; deterministic refusals use injected ResourceManager fake probes.",
+    "Managed-agent streaming/background inference paths (agent_manager_routes.py) and channel/webhook/iMessage inference paths remain unwrapped after P36; deferred to OJ-P37.",
+    "Full backend suite not re-run end-to-end in P36.",
+    "Environment-sensitive test failures not modified: desktop live pointer test (accepted prior baseline) and tests/server/test_live_status_routes.py::test_speech_section_handles_missing_config (host TTS backend available; same as P35).",
+    "Prior owner-permission/external blockers remain NOT VERIFIED: live Tauri EXE replacement/native visual acceptance, live backup/recovery kit creation, real mic/wake/barge-in/live voice latency, live Gmail/calendar, live iPhone/Android/tablet LAN/TLS handoff, real cloud keys/providers, real-LLM multi-role team latency/residency, live OS notifications/scheduler daemon, live health unknown-outcome reduction, legal/licensing, signing/update channel, Supabase RLS, camera hardware 0, public PKI, default_model=qwen3.5:2b drift, stale live Tauri EXE."
+  ],
+  "security_implications": [
+    "WebSocket/research HTTP/CLI refusal details are credential-redacted and length-bounded.",
+    "WebSocket admission refusal preserves the connection for recovery after resources free; non-admission manager failures use generic internal error text.",
+    "Streaming and WebSocket admission slots release exactly once on completion, cancellation, send failure, pre-body failure, or WebSocket disconnect.",
+    "Research SSE refusal occurs before the stream starts; CLI --research refusal exits 1 without invoking research or unreachable-engine hint.",
+    "No auth/credential/live-config/network/user-data behavior changed."
+  ],
+  "evidence": {
+    "directory": "docs/master_blueprint_v1.0/evidence/OJ-P36/20261229-remaining-path-admission/",
+    "files": [
+      "OJ_P36_REPORT.md",
+      "acceptance_summary.json",
+      "guard_checks.json",
+      "probe.py",
+      "probe_out.json",
+      "p36_tests.txt",
+      "affected_tests.txt",
+      "server_cli_tests.txt",
+      "manifest.json"
+    ]
+  }
+}

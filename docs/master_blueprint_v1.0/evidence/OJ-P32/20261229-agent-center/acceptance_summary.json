@@ -1,0 +1,154 @@
+{
+  "mission": "OJ-P32-M03 Agent Center 10-role team presets + parallel cross-check",
+  "date": "2026-12-29",
+  "verdict": "PASS",
+  "scope": "isolated scope; fake engine / injected executors; no live services; real local-LLM team latency NOT VERIFIED",
+  "catalog": {
+    "roles": 10,
+    "role_ids": [
+      "main",
+      "research",
+      "coding",
+      "browser",
+      "computer",
+      "memory",
+      "planning",
+      "security",
+      "monitoring",
+      "knowledge"
+    ],
+    "presets": [
+      "full-ecosystem",
+      "research-squad",
+      "engineering-squad",
+      "operations-squad",
+      "personal-assistant"
+    ],
+    "builtin_templates": 16,
+    "all_builtin_templates_mapped": true
+  },
+  "parallel_receipt": {
+    "status": "passed",
+    "wall_ms": 82.91,
+    "sum_role_ms": 244.23,
+    "max_parallel": 3,
+    "overlap_observed": true,
+    "parallel_groups": [
+      [
+        "main",
+        "planning",
+        "browser"
+      ]
+    ],
+    "worker_threads": 3,
+    "role_durations_ms": [
+      {
+        "role_id": "main",
+        "duration_ms": 82.03,
+        "status": "completed"
+      },
+      {
+        "role_id": "planning",
+        "duration_ms": 80.97,
+        "status": "completed"
+      },
+      {
+        "role_id": "browser",
+        "duration_ms": 81.23,
+        "status": "completed"
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "kind": "structural",
+      "independent": false
+    }
+  },
+  "independent_verifier_receipt": {
+    "status": "passed",
+    "verifier_calls": [
+      {
+        "team_id": "team-probe-verifier",
+        "has_task": true,
+        "roles": [
+          "main",
+          "knowledge"
+        ],
+        "prompt_chars": 315
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "kind": "executor",
+      "independent": true,
+      "summary": "two role outputs align",
+      "issues": [],
+      "duration_ms": 0.05
+    }
+  },
+  "api": {
+    "catalog_status": 200,
+    "catalog_roles": 10,
+    "plan_status": 200,
+    "plan_role_count": 2,
+    "instantiate_status": 200,
+    "instantiate_agents": 3,
+    "managed_agents_total": 3,
+    "run_status": 200,
+    "run_receipt_status": "passed",
+    "run_verification": {
+      "status": "passed",
+      "kind": "executor",
+      "independent": true,
+      "summary": "API roles agree",
+      "issues": [],
+      "duration_ms": 0.06
+    },
+    "run_roles": [
+      "main",
+      "research",
+      "knowledge"
+    ],
+    "fake_engine_calls": 4
+  },
+  "frontend": {
+    "dist_dir_exists": true,
+    "js_assets": 1,
+    "bundle_has_agent_teams": true,
+    "bundle_has_run_check": true,
+    "bundle_has_team_api": true,
+    "bundle_files": [
+      "index-qzTh_Fg_.js"
+    ]
+  },
+  "tests": {
+    "command": "pytest tests/agents/test_team_presets.py tests/server/test_agent_team_routes.py tests/server/test_agent_manager_routes.py tests/agents/test_manager.py tests/templates/test_agent_templates.py -q",
+    "result": "130 passed, 3 warnings in 30.28s",
+    "log": "p3_tests.txt"
+  },
+  "frontend_build": {
+    "tsc": "exit 0",
+    "vite_build": "exit 0 in 4.70s",
+    "log": "p3_frontend_build.txt",
+    "bundle": "src/openjarvis/server/static/assets/index-qzTh_Fg_.js"
+  },
+  "guards": {
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_config_unchanged_expected": true,
+    "live_exe_replaced": false,
+    "live_config_edited": false,
+    "live_services_touched": false
+  },
+  "artifacts": [
+    "p3_probe.py",
+    "p3_probe.json",
+    "p3_tests.txt",
+    "p3_frontend_build.txt"
+  ],
+  "remaining": [
+    "Real local-LLM multi-role latency/residency NOT VERIFIED (fake engine only); default max_parallel=2 is conservative",
+    "Independent verifier depends on strict JSON model compliance; malformed verdicts degrade to partial",
+    "Native/browser click-through visual verification of the Agent Teams panel not performed"
+  ]
+}

@@ -188,6 +188,30 @@ fn home_dir() -> String {
         .unwrap_or_default()
 }
 
+/// Resolve the OpenJarvis data directory from an optional `OPENJARVIS_HOME`
+/// override. Mirrors the Python precedence (`$OPENJARVIS_HOME` > `~/.openjarvis`).
+/// Pure so tests can exercise both branches without mutating process env.
+fn resolve_openjarvis_home(override_home: Option<std::ffi::OsString>) -> std::path::PathBuf {
+    match override_home {
+        Some(value) if !value.is_empty() => std::path::PathBuf::from(value),
+        _ => std::path::PathBuf::from(home_dir()).join(".openjarvis"),
+    }
+}
+
+/// Data directory for config, inference source, keys, and overlay history.
+fn openjarvis_home() -> std::path::PathBuf {
+    resolve_openjarvis_home(std::env::var_os("OPENJARVIS_HOME"))
+}
+
+/// True when `OPENJARVIS_HOME` redirects data away from the live profile.
+/// In this mode the desktop app must not touch the live data directory or the
+/// OS credential store.
+fn is_isolated_home() -> bool {
+    std::env::var_os("OPENJARVIS_HOME")
+        .map(|value| !value.is_empty())
+        .unwrap_or(false)
+}
+
 /// Resolve full path to a binary by checking common locations.
 /// macOS .app bundles don't inherit the shell PATH, so we probe manually.
 fn resolve_bin(name: &str) -> String {
@@ -1611,7 +1635,8 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
     cmd.args(&serve_argv)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
-        .current_dir(root);
+        .current_dir(root)
+        .env("OPENJARVIS_HOME", openjarvis_home());
     // Avoid LD_LIBRARY_PATH leak when running inside an AppImage (#455) —
     // do this BEFORE cmd.env() calls below so our explicit cloud-key env
     // additions aren't accidentally stripped.
@@ -1984,6 +2009,7 @@ async fn run_jarvis_command(args: Vec<String>) -> Result<String, String> {
 
     let mut cmd = tokio::process::Command::new(&uv_bin);
     cmd.args(&cmd_args);
+    cmd.env("OPENJARVIS_HOME", openjarvis_home());
     // Run from the project root so `uv run jarvis` resolves the OpenJarvis
     // project regardless of the app's launch cwd. In a packaged install the
     // cwd isn't the checkout, so without this `jarvis` isn't found and the
@@ -2188,10 +2214,7 @@ const MANAGED_CLOUD_KEY_NAMES: &[&str] = &[
 
 /// Legacy path used by older desktop builds. New saves never write here.
 fn legacy_cloud_keys_path() -> std::path::PathBuf {
-    let home = home_dir();
-    std::path::PathBuf::from(home)
-        .join(".openjarvis")
-        .join("cloud-keys.env")
+    openjarvis_home().join("cloud-keys.env")
 }
 
 fn validate_cloud_key_name(key_name: &str) -> Result<(), String> {
@@ -2250,8 +2273,52 @@ fn managed_cloud_key_names() -> Vec<String> {
     names
 }
 
+fn isolated_key_store_path() -> std::path::PathBuf {
+    openjarvis_home().join("isolated-cloud-keys.json")
+}
+
+fn isolated_key_store_read_at(path: &std::path::Path) -> std::collections::BTreeMap<String, String> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+fn isolated_key_store_write_at(
+    path: &std::path::Path,
+    keys: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|err| format!("Failed to create isolated key store dir: {}", err))?;
+    }
+    let body = serde_json::to_string_pretty(keys)
+        .map_err(|err| format!("Failed to encode isolated key store: {}", err))?;
+    std::fs::write(path, body)
+        .map_err(|err| format!("Failed to write isolated key store: {}", err))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+fn isolated_key_store_read() -> std::collections::BTreeMap<String, String> {
+    isolated_key_store_read_at(&isolated_key_store_path())
+}
+
+fn isolated_key_store_write(
+    keys: &std::collections::BTreeMap<String, String>,
+) -> Result<(), String> {
+    isolated_key_store_write_at(&isolated_key_store_path(), keys)
+}
+
 fn secure_store_get(key_name: &str) -> Result<Option<String>, String> {
     validate_cloud_key_name(key_name)?;
+    if is_isolated_home() {
+        return Ok(isolated_key_store_read().remove(key_name));
+    }
     let entry = keyring::Entry::new(SECURE_KEY_SERVICE, key_name).map_err(|err| {
         format!(
             "Failed to open secure key storage for {}: {}",
@@ -2270,6 +2337,15 @@ fn secure_store_get(key_name: &str) -> Result<Option<String>, String> {
 
 fn secure_store_set(key_name: &str, key_value: &str) -> Result<(), String> {
     validate_cloud_key_name(key_name)?;
+    if is_isolated_home() {
+        let mut keys = isolated_key_store_read();
+        if key_value.is_empty() {
+            keys.remove(key_name);
+        } else {
+            keys.insert(key_name.to_string(), key_value.to_string());
+        }
+        return isolated_key_store_write(&keys);
+    }
     let entry = keyring::Entry::new(SECURE_KEY_SERVICE, key_name).map_err(|err| {
         format!(
             "Failed to open secure key storage for {}: {}",
@@ -2585,11 +2661,9 @@ fn legacy_config_is_confirmed() -> bool {
     true
 }
 
-/// Path to the inference-source config (~/.openjarvis/inference.json).
+/// Path to the inference-source config (<OPENJARVIS_HOME>/inference.json).
 fn inference_config_path() -> std::path::PathBuf {
-    std::path::PathBuf::from(home_dir())
-        .join(".openjarvis")
-        .join("inference.json")
+    openjarvis_home().join("inference.json")
 }
 
 fn remove_inference_config_at(path: &std::path::Path) -> Result<(), String> {
@@ -2869,6 +2943,9 @@ impl Drop for PendingInferenceRollback {
 /// intentionally `None`: callers on the boot path must wait for setup rather
 /// than silently falling back to Ollama.
 fn parse_configured_inference_config(text: &str) -> Option<InferenceConfig> {
+    // Tolerate a UTF-8 BOM (Windows Notepad/PowerShell). A BOM must never
+    // silently discard a persisted source choice and send the app back to setup.
+    let text = text.trim_start_matches('\u{feff}');
     let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
     if !value.as_object()?.contains_key("kind") {
         return None;
@@ -2916,9 +2993,7 @@ fn upsert_engine_host(existing: &str, engine: &str, host: &str) -> Result<String
 /// The `<ENGINE>_HOST` env var is unreliable — it is shadowed by the engine's
 /// non-empty default host in the Python layer — so config.toml is the override.
 fn set_engine_host_in_config(engine: &str, host: &str) -> Result<(), String> {
-    let path = std::path::PathBuf::from(home_dir())
-        .join(".openjarvis")
-        .join("config.toml");
+    let path = openjarvis_home().join("config.toml");
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
@@ -3005,9 +3080,7 @@ mod native_overlay {
     // ------------------------------------------------------------------
 
     fn conversation_path() -> std::path::PathBuf {
-        std::path::PathBuf::from(super::home_dir())
-            .join(".openjarvis")
-            .join("overlay-conversation.json")
+        super::openjarvis_home().join("overlay-conversation.json")
     }
 
     pub fn load_conversation() -> String {
@@ -3522,6 +3595,7 @@ mod tests {
         parse_configured_inference_config, parse_ollama_model_names,
         persist_confirmed_inference_config_at, preferred_installed_model,
         project_root_near_executable, reload_cloud_keys_for_owned_backend_at,
+        isolated_key_store_read_at, isolated_key_store_write_at, resolve_openjarvis_home,
         should_persist_resolved_model, spawn_owned_child, stage_pending_inference_config_at,
         startup_installed_model, upsert_engine_host, uv_sync_stderr_tail, BackendManager,
         InferenceConfig, InferenceCredentialStore, PendingInferenceRollback, SetupStatus,
@@ -3534,6 +3608,51 @@ mod tests {
     #[test]
     fn atlas_cloud_key_is_loaded_with_managed_desktop_keys() {
         assert!(managed_cloud_key_names().contains(&"ATLASCLOUD_API_KEY".to_string()));
+    }
+
+    #[test]
+    fn inference_config_parser_tolerates_utf8_bom() {
+        let text = "\u{feff}{\"kind\":\"custom\",\"confirmed\":true,\"host\":\"http://127.0.0.1:8000\"}";
+        let cfg = parse_configured_inference_config(text).expect("BOM-prefixed config must parse");
+        assert_eq!(cfg.kind, SourceKind::Custom);
+        assert!(cfg.confirmed);
+        assert_eq!(cfg.host.as_deref(), Some("http://127.0.0.1:8000"));
+    }
+
+    #[test]
+    fn openjarvis_home_honors_override() {
+        let home = resolve_openjarvis_home(Some(std::ffi::OsString::from("/tmp/oj-isolated")));
+        assert_eq!(home, std::path::PathBuf::from("/tmp/oj-isolated"));
+    }
+
+    #[test]
+    fn openjarvis_home_empty_override_falls_back_to_profile() {
+        let home = resolve_openjarvis_home(Some(std::ffi::OsString::from("")));
+        assert_eq!(
+            home,
+            std::path::PathBuf::from(super::home_dir()).join(".openjarvis")
+        );
+        let none = resolve_openjarvis_home(None);
+        assert_eq!(
+            none,
+            std::path::PathBuf::from(super::home_dir()).join(".openjarvis")
+        );
+    }
+
+    #[test]
+    fn isolated_key_store_roundtrips_without_os_keyring() {
+        let root = unique_test_root("isolated-keys");
+        let path = root.join("isolated-cloud-keys.json");
+        let mut keys = std::collections::BTreeMap::new();
+        keys.insert("OPENAI_API_KEY".to_string(), "sk-test".to_string());
+        isolated_key_store_write_at(&path, &keys).unwrap();
+        let loaded = isolated_key_store_read_at(&path);
+        assert_eq!(loaded.get("OPENAI_API_KEY").map(String::as_str), Some("sk-test"));
+
+        keys.clear();
+        isolated_key_store_write_at(&path, &keys).unwrap();
+        assert!(isolated_key_store_read_at(&path).is_empty());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[derive(Default)]

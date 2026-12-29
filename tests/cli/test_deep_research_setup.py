@@ -183,6 +183,124 @@ def test_detect_token_sources_empty_dir(tmp_path: Path) -> None:
     assert len(sources) == 0
 
 
+def test_detect_token_sources_reads_encrypted_credentials(tmp_path: Path) -> None:
+    """Encrypted connector credentials are detected and plaintext stays off disk."""
+    from openjarvis.cli.deep_research_setup_cmd import detect_token_sources
+    from openjarvis.core.credentials import save_secret_json
+
+    connectors_dir = tmp_path / "connectors"
+    connectors_dir.mkdir()
+    creds = connectors_dir / "slack.json"
+    save_secret_json(creds, {"token": "xoxb-synthetic-encrypted"})
+
+    assert "xoxb-synthetic-encrypted" not in creds.read_text(encoding="utf-8")
+    sources = detect_token_sources(connectors_dir=connectors_dir)
+    assert [s["connector_id"] for s in sources] == ["slack"]
+
+
+def test_detect_token_sources_reads_keyring_entries(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """Keyring markers and keyring-only entries both count as connected."""
+    from openjarvis.cli.deep_research_setup_cmd import detect_token_sources
+    from openjarvis.core import credentials as credentials_module
+    from openjarvis.core.credentials import save_secret_json
+
+    class FakeKeyring:
+        def __init__(self) -> None:
+            self.data: dict[tuple[str, str], str] = {}
+
+        def get_password(self, service: str, username: str) -> str | None:
+            return self.data.get((service, username))
+
+        def set_password(self, service: str, username: str, value: str) -> None:
+            self.data[(service, username)] = value
+
+        def delete_password(self, service: str, username: str) -> None:
+            self.data.pop((service, username), None)
+
+    fake = FakeKeyring()
+    monkeypatch.setattr(
+        credentials_module, "_keyring_backend", lambda: fake
+    )
+    connectors_dir = tmp_path / "connectors"
+    connectors_dir.mkdir()
+    slack = connectors_dir / "slack.json"
+    notion = connectors_dir / "notion.json"
+    save_secret_json(slack, {"token": "xoxb-synthetic-keyring"})
+    save_secret_json(notion, {"token": "ntn_synthetic_keyring"})
+
+    # Marker file exists after a normal keyring save.
+    assert slack.exists()
+    # A keyring-only entry (for example after the marker was removed) is
+    # still recognized.
+    notion.unlink()
+    assert not notion.exists()
+
+    sources = detect_token_sources(connectors_dir=connectors_dir)
+    assert {s["connector_id"] for s in sources} == {"slack", "notion"}
+
+
+def test_prompt_connect_sources_recognizes_keyring_only_entries(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The interactive prompt must not ask to reconnect keyring-only sources."""
+    from openjarvis.cli import deep_research_setup_cmd as module
+    from openjarvis.core import credentials as credentials_module
+    from openjarvis.core.credentials import save_secret_json
+
+    class FakeKeyring:
+        def __init__(self) -> None:
+            self.data: dict[tuple[str, str], str] = {}
+
+        def get_password(self, service: str, username: str) -> str | None:
+            return self.data.get((service, username))
+
+        def set_password(self, service: str, username: str, value: str) -> None:
+            self.data[(service, username)] = value
+
+        def delete_password(self, service: str, username: str) -> None:
+            self.data.pop((service, username), None)
+
+    fake = FakeKeyring()
+    monkeypatch.setattr(
+        credentials_module, "_keyring_backend", lambda: fake
+    )
+    connectors_dir = tmp_path / "connectors"
+    connectors_dir.mkdir()
+    creds = connectors_dir / "slack.json"
+    save_secret_json(creds, {"token": "xoxb-synthetic-prompt"})
+    creds.unlink()
+
+    monkeypatch.setattr(module, "DEFAULT_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(
+        module,
+        "_TOKEN_SOURCES",
+        [
+            {
+                "connector_id": "slack",
+                "display_name": "Slack",
+                "creds_file": "slack.json",
+                "prompt_label": "Bot token",
+            }
+        ],
+    )
+
+    def fail_confirm(*_args, **_kwargs):
+        raise AssertionError("prompted even though keyring credentials exist")
+
+    monkeypatch.setattr(module.click, "confirm", fail_confirm)
+
+    import io
+
+    from rich.console import Console
+
+    buf = io.StringIO()
+    console = Console(file=buf, width=200, no_color=True)
+    assert module._prompt_connect_sources(console) == []
+    assert "All token sources already connected." in buf.getvalue()
+
+
 def _render(content: str, sources: list[str]) -> str:
     """Run the research printer against a fake result and return the text."""
     import io

@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 import pytest
 
+from openjarvis.core.credentials import load_secret_json
+
 
 @pytest.fixture(scope="module", autouse=True)
 def _no_embedder():
@@ -656,7 +658,7 @@ def test_connect_persists_generic_token_connector_credentials(
         resp = app.post(f"/v1/connectors/{connector_id}/connect", json=payload)
         assert resp.status_code == 200, resp.text
         assert resp.json()["connected"] is True
-        assert json.loads(path.read_text()) == expected
+        assert load_secret_json(path) == expected
         if os.name != "nt":
             assert stat.S_IMODE(path.stat().st_mode) == 0o600
     finally:
@@ -795,3 +797,199 @@ def test_gmail_quota_exhaustion_is_reported_as_rate_limited(app, monkeypatch):
         assert state["error"] == "Rate limited — wait a minute and try again."
     finally:
         _instances.pop("gmail", None)
+
+
+# ---------------------------------------------------------------------------
+# B1: connector error payloads must never echo raw exception text
+# ---------------------------------------------------------------------------
+
+
+class _FakeSyncStatus:
+    def __init__(self, **overrides):
+        self.state = "idle"
+        self.error = None
+        self.items_synced = 0
+        self.items_total = 0
+        self.last_sync = None
+        for key, value in overrides.items():
+            setattr(self, key, value)
+
+
+def test_sync_error_fallback_is_generic_and_never_exposes_raw_text(app):
+    from openjarvis.server import connectors_router as router_mod
+
+    marker = "RAW_SYNC_FAILURE_MARKER_1234"
+
+    class FailingSyncConnector:
+        connector_id = "obsidian"
+        indexed_sources = ("obsidian",)
+
+        def is_connected(self):
+            return True
+
+        def sync(self, **kwargs):
+            raise RuntimeError(marker)
+            yield  # pragma: no cover
+
+        def sync_status(self):
+            return _FakeSyncStatus()
+
+    router_mod._instances["obsidian"] = FailingSyncConnector()
+    try:
+        resp = app.post("/v1/connectors/obsidian/sync")
+        assert resp.status_code == 200
+        payload = {}
+        for _ in range(200):
+            state = app.get("/v1/connectors/obsidian/sync")
+            assert state.status_code == 200
+            payload = state.json()
+            if payload.get("state") == "error":
+                break
+            time.sleep(0.05)
+        assert payload.get("state") == "error"
+        assert payload["error"] == "Sync failed. Check the server logs for details."
+        assert marker not in state.text
+    finally:
+        router_mod._instances.pop("obsidian", None)
+
+
+def test_sync_checkpoint_error_is_translated_before_exposure(app):
+    from openjarvis.connectors.pipeline import IngestionPipeline
+    from openjarvis.connectors.store import KnowledgeStore
+    from openjarvis.connectors.sync_engine import SyncEngine
+    from openjarvis.server import connectors_router as router_mod
+
+    marker = "RAW_CHECKPOINT_ERROR_MARKER_5678"
+
+    class IdleConnector:
+        connector_id = "obsidian"
+        indexed_sources = ("obsidian",)
+
+        def is_connected(self):
+            return True
+
+        def sync_status(self):
+            return _FakeSyncStatus()
+
+    with KnowledgeStore() as store:
+        with SyncEngine(pipeline=IngestionPipeline(store=store)) as engine:
+            engine._save_checkpoint("obsidian", 0, error=marker)
+
+    router_mod._instances["obsidian"] = IdleConnector()
+    try:
+        response = app.get("/v1/connectors/obsidian/sync")
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["error"] == "Sync failed. Check the server logs for details."
+        assert marker not in response.text
+    finally:
+        router_mod._instances.pop("obsidian", None)
+        with KnowledgeStore() as store:
+            with SyncEngine(pipeline=IngestionPipeline(store=store)) as engine:
+                engine.reset_checkpoint("obsidian")
+
+
+def test_connect_generic_exception_is_sanitized(app):
+    from openjarvis.server import connectors_router as router_mod
+
+    marker = "RAW_CONNECT_EXCEPTION_MARKER /secret/path"
+
+    class FailingConnectConnector:
+        auth_type = "oauth"
+
+        def is_connected(self):
+            return False
+
+        def handle_callback(self, code):
+            raise RuntimeError(marker)
+
+    router_mod._instances["obsidian"] = FailingConnectConnector()
+    try:
+        resp = app.post(
+            "/v1/connectors/obsidian/connect", json={"token": "raw-token"}
+        )
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == (
+            "Could not connect the connector. "
+            "Check the server logs for details."
+        )
+        assert marker not in resp.text
+    finally:
+        router_mod._instances.pop("obsidian", None)
+
+
+def test_connect_value_error_keeps_curated_message_but_redacts_secret(app):
+    from openjarvis.server import connectors_router as router_mod
+
+    secret = "sk-SECRETSECRET123456"
+
+    class ValidationErrorConnector:
+        auth_type = "oauth"
+
+        def is_connected(self):
+            return False
+
+        def handle_callback(self, code):
+            raise ValueError(f"Invalid API key {secret} rejected")
+
+    router_mod._instances["obsidian"] = ValidationErrorConnector()
+    try:
+        resp = app.post(
+            "/v1/connectors/obsidian/connect", json={"token": "raw-token"}
+        )
+        assert resp.status_code == 400
+        detail = resp.json()["detail"]
+        assert detail.startswith("Invalid API key")
+        assert secret not in resp.text
+        assert "REDACTED" in detail
+    finally:
+        router_mod._instances.pop("obsidian", None)
+
+
+def test_disconnect_failure_is_sanitized(app):
+    from openjarvis.server import connectors_router as router_mod
+
+    marker = "RAW_DISCONNECT_MARKER_9012"
+
+    class FailingDisconnectConnector:
+        indexed_sources = ("obsidian",)
+
+        def is_connected(self):
+            return True
+
+        def disconnect(self):
+            raise RuntimeError(marker)
+
+    router_mod._instances["obsidian"] = FailingDisconnectConnector()
+    try:
+        resp = app.post("/v1/connectors/obsidian/disconnect")
+        assert resp.status_code == 500
+        assert resp.json()["detail"] == "Internal server error."
+        assert marker not in resp.text
+    finally:
+        router_mod._instances.pop("obsidian", None)
+
+
+def test_sync_status_failure_is_sanitized(app):
+    from openjarvis.server import connectors_router as router_mod
+
+    marker = "RAW_SYNC_STATUS_MARKER_3456"
+
+    class FailingSyncStatusConnector:
+        connector_id = "obsidian"
+        indexed_sources = ("obsidian",)
+
+        def is_connected(self):
+            return True
+
+        def sync_status(self):
+            raise RuntimeError(marker)
+
+    router_mod._instances["obsidian"] = FailingSyncStatusConnector()
+    try:
+        resp = app.get("/v1/connectors/obsidian/sync")
+        assert resp.status_code == 500
+        assert resp.json()["detail"] == "Internal server error."
+        assert marker not in resp.text
+    finally:
+        router_mod._instances.pop("obsidian", None)

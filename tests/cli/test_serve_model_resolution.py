@@ -48,6 +48,32 @@ def test_server_model_prefers_reachable_configured_model() -> None:
     assert model == "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
 
+def test_server_model_skips_embedding_models_in_auto_fallback() -> None:
+    cfg = JarvisConfig()
+    cfg.server.model = ""
+    cfg.intelligence.default_model = ""
+    cfg.intelligence.fallback_model = ""
+
+    model = _resolve_server_model(
+        None,
+        config=cfg,
+        engine_name="ollama",
+        engine=_FakeEngine(["nomic-embed-text:latest", "qwen3.5:4b"]),
+        all_models={"ollama": ["nomic-embed-text:latest", "qwen3.5:4b"]},
+    )
+
+    assert model == "qwen3.5:4b"
+
+    only_embedding = _resolve_server_model(
+        None,
+        config=cfg,
+        engine_name="ollama",
+        engine=_FakeEngine(["nomic-embed-text:latest"]),
+        all_models={"ollama": ["nomic-embed-text:latest"]},
+    )
+    assert only_embedding == ""
+
+
 def test_server_model_keeps_explicit_cli_model() -> None:
     cfg = JarvisConfig()
     cfg.server.model = "configured-model"

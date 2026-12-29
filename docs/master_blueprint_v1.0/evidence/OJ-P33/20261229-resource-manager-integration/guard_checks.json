@@ -1,0 +1,43 @@
+{
+  "mission": "OJ-P33",
+  "checked_at": "2026-12-29",
+  "live_config": {
+    "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+    "bytes": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "expected_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "unchanged": true
+  },
+  "git": {
+    "head": "ac90c996",
+    "branch": "main",
+    "staged_count": 0,
+    "dirty_or_untracked_entries_preserved": 192,
+    "commit_push_reset_clean_performed": false
+  },
+  "live_processes": {
+    "ollama_pids": [
+      36732,
+      13928
+    ],
+    "wake_related_pids": [
+      15880,
+      26680,
+      41132
+    ],
+    "matches_p32_baseline": true,
+    "note": "Read-only enumeration; live wake/Ollama processes untouched. Query filter also matched the inspecting PowerShell process and was excluded."
+  },
+  "guardrails": {
+    "live_config_edited": false,
+    "live_routing_gpu_offload_voice_startup_edited": false,
+    "credentials_or_credential_manager_touched": false,
+    "live_backups_touched": false,
+    "live_exe_replaced": false,
+    "live_services_restarted_or_mutated": false,
+    "live_mic_wake_session_run": false,
+    "user_data_touched": false,
+    "external_network_calls": false
+  },
+  "notes": "All tests ran isolated (temp OPENJARVIS_HOME, in-process TestClient, injected fake managers/engines, local assets only). Pre-existing dirty and untracked work preserved uncommitted/unstaged."
+}

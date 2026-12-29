@@ -16,6 +16,7 @@ from openjarvis.cli.digest_cmd import (
     _save_digest_schedule,
 )
 from openjarvis.core.config import load_config
+from openjarvis.server.error_utils import internal_error_detail
 
 
 class ScheduleUpdate(BaseModel):
@@ -75,7 +76,12 @@ def create_digest_router(*, db_path: str = "") -> APIRouter:
             result = await asyncio.to_thread(_generate_digest_sync)
             return {"status": "ok", "text": result}
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500, exc, context="Digest generation failed"
+                ),
+            ) from exc
 
     @router.get("/history")
     async def get_digest_history():
@@ -111,8 +117,16 @@ def create_digest_router(*, db_path: str = "") -> APIRouter:
         except Exception as exc:
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to save config: {exc}",
-            )
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context="Digest schedule save failed",
+                    message=(
+                        "Failed to save the digest schedule. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
         # Sync with the TaskScheduler
         if body.enabled:

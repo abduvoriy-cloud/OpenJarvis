@@ -1,0 +1,60 @@
+{
+  "mission": "OJ-P35",
+  "all_ok": true,
+  "scenarios": [
+    {
+      "ok": true,
+      "status_code": 503,
+      "detail_prefix": "Resource temporarily unavailable: RAM headroom is below the ",
+      "engine_calls": 0,
+      "active_slots": 0,
+      "name": "http_direct_low_memory"
+    },
+    {
+      "ok": true,
+      "status_code": 503,
+      "agent_calls": 0,
+      "active_slots": 0,
+      "name": "http_agent_low_memory"
+    },
+    {
+      "ok": true,
+      "first_status": 503,
+      "first_active_slots": 0,
+      "second_status": 200,
+      "engine_calls": 1,
+      "final_active_slots": 0,
+      "name": "http_recovery"
+    },
+    {
+      "ok": true,
+      "status_code": 200,
+      "stream_calls": 1,
+      "active_slots": 0,
+      "name": "http_streaming_success"
+    },
+    {
+      "ok": true,
+      "exit_code": 1,
+      "resource_error_visible": true,
+      "misleading_engine_hint": false,
+      "engine_calls": 0,
+      "active_slots": 0,
+      "name": "cli_direct_refusal"
+    },
+    {
+      "ok": true,
+      "exit_code": 1,
+      "agent_calls": 0,
+      "active_slots": 0,
+      "name": "cli_agent_refusal"
+    },
+    {
+      "ok": true,
+      "exit_code": 0,
+      "engine_calls": 1,
+      "active_slots": 0,
+      "name": "cli_recovery_success"
+    }
+  ]
+}

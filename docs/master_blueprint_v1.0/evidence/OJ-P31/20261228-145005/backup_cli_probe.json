@@ -1,0 +1,197 @@
+{
+  "home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home",
+  "commands": [
+    {
+      "label": "status_no_key",
+      "args": [
+        "backup",
+        "key",
+        "status"
+      ],
+      "rc": 0,
+      "output": "Key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key\nStatus: MISSING\nArchived rotated keys: 0"
+    },
+    {
+      "label": "create_encrypted_backup",
+      "args": [
+        "backup",
+        "create",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1",
+        "--yes"
+      ],
+      "rc": 0,
+      "output": "Backup written: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\nManifest: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\backup.mani\nfest.json\nEncryption: Fernet; key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key (kept \noutside the backup folder — back it up separately for off-site copies)\n  history.db.bak: 11020 bytes, sha256 4e82033f4cef…, integrity ok"
+    },
+    {
+      "label": "status_after_create",
+      "args": [
+        "backup",
+        "key",
+        "status"
+      ],
+      "rc": 0,
+      "output": "Key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key\nStatus: OK; key_id 539312a9f0f49296\nArchived rotated keys: 0"
+    },
+    {
+      "label": "export_kit",
+      "args": [
+        "backup",
+        "key",
+        "export",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\kit\\backup-key-kit.json",
+        "--passphrase-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\passphrase.txt"
+      ],
+      "rc": 0,
+      "output": "Recovery kit written: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\kit\\backup-key-kit.jso\nn\nkey_id: 539312a9f0f49296 (protect the passphrase separately)"
+    },
+    {
+      "label": "rotate",
+      "args": [
+        "backup",
+        "key",
+        "rotate",
+        "--yes"
+      ],
+      "rc": 0,
+      "output": "Old key archived: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.keys\\53931\n2a9f0f49296.key\nActive key: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key (new \nkey_id d5524ec45cd6d9a6)\nExisting backups were not modified."
+    },
+    {
+      "label": "status_after_rotate",
+      "args": [
+        "backup",
+        "key",
+        "status"
+      ],
+      "rc": 0,
+      "output": "Key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key\nStatus: OK; key_id d5524ec45cd6d9a6\nArchived rotated keys: 1"
+    },
+    {
+      "label": "verify_old_backup_with_archived_key",
+      "args": [
+        "backup",
+        "verify",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\manifest.json",
+        "--key-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.keys\\539312a9f0f49296.key"
+      ],
+      "rc": 1,
+      "output": "Backup verification failed safely: Backup manifest is unreadable: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\manifest.js\non"
+    },
+    {
+      "label": "verify_old_backup_default_resolution",
+      "args": [
+        "backup",
+        "verify",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1"
+      ],
+      "rc": 2,
+      "output": "Usage: python -m openjarvis.cli backup verify [OPTIONS] MANIFEST\nTry 'python -m openjarvis.cli backup verify --help' for help.\n\nError: Invalid value for 'MANIFEST': File 'C:\\\\Users\\\\i7\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\ojp31-backup-cli\\\\backups\\\\b1' is a directory."
+    },
+    {
+      "label": "list_old_backup",
+      "args": [
+        "backup",
+        "list",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1"
+      ],
+      "rc": 0,
+      "output": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\backup.mani\nfest.json: 2026-12-28T07:55:31Z, 1 file(s), encrypted\n  history.db.bak"
+    },
+    {
+      "label": "recover_wrong_passphrase",
+      "args": [
+        "backup",
+        "key",
+        "recover",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\kit\\backup-key-kit.json",
+        "--key-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\recovered.key",
+        "--passphrase-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\wrong-passphrase.txt"
+      ],
+      "rc": 1,
+      "output": "Backup key recovery failed safely: Recovery kit could not be decrypted (wrong \npassphrase or tampered kit)."
+    },
+    {
+      "label": "recover_correct_passphrase",
+      "args": [
+        "backup",
+        "key",
+        "recover",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\kit\\backup-key-kit.json",
+        "--key-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\recovered.key",
+        "--passphrase-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\passphrase.txt"
+      ],
+      "rc": 0,
+      "output": "Backup key recovered: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\recovered.key\nkey_id: 539312a9f0f49296"
+    },
+    {
+      "label": "recover_over_active_without_overwrite",
+      "args": [
+        "backup",
+        "key",
+        "recover",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\kit\\backup-key-kit.json",
+        "--passphrase-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\passphrase.txt"
+      ],
+      "rc": 1,
+      "output": "Backup key recovery failed safely: Refusing to overwrite an existing backup \nkey: C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.key \n(pass --overwrite to replace it)"
+    },
+    {
+      "label": "verify_old_backup_default_resolution_after_rotation",
+      "args": [
+        "backup",
+        "verify",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\backup.manifest.json"
+      ],
+      "rc": 0,
+      "output": "Encryption: Fernet (encrypted backup)\n  history.db.bak: OK\nBackup verified: all files match the manifest."
+    },
+    {
+      "label": "verify_old_backup_explicit_archived_key",
+      "args": [
+        "backup",
+        "verify",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1\\backup.manifest.json",
+        "--key-file",
+        "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\home\\backup.keys\\539312a9f0f49296.key"
+      ],
+      "rc": 0,
+      "output": "Encryption: Fernet (encrypted backup)\n  history.db.bak: OK\nBackup verified: all files match the manifest."
+    }
+  ],
+  "active_key_exists_after_create": true,
+  "active_key_length_after_create": 44,
+  "kit_exists": true,
+  "kit_format": "openjarvis-backup-key-kit",
+  "kit_version": 1,
+  "kit_keys": [
+    "ciphertext",
+    "created_at",
+    "format",
+    "kdf",
+    "kdf_params",
+    "key_id",
+    "salt",
+    "version"
+  ],
+  "kit_sha256": "4cfb991c31fa17e0b3178156300973454bb93b5d2e6f8d11b39c5bf6912c71fb",
+  "kit_has_encrypted_ciphertext": true,
+  "archived_keys": [
+    "539312a9f0f49296.key"
+  ],
+  "wrong_passphrase_refused": true,
+  "recover_ok": true,
+  "recovered_matches_archived_old_key": true,
+  "recovered_matches_kit_key_id": true,
+  "overwrite_refused": true,
+  "verify_after_rotation_rc": 0,
+  "verify_after_rotation_output": "Encryption: Fernet (encrypted backup)\n  history.db.bak: OK\nBackup verified: all files match the manifest.",
+  "verify_after_rotation_ok": true,
+  "verify_explicit_archive_rc": 0,
+  "verify_explicit_archive_ok": true
+}

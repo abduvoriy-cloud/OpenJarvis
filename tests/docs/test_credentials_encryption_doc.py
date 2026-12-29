@@ -49,6 +49,22 @@ def test_documented_status_keys_match_the_function() -> None:
     from openjarvis.core.credentials import credential_store_status
 
     status = credential_store_status(Path(__file__).resolve().parents[2] / "nope.toml")
-    for key in ("path", "encrypted", "crypto_available", "reason"):
+    for key in (
+        "path",
+        "encrypted",
+        "crypto_available",
+        "reason",
+        "backend",
+        "keyring_available",
+        "stored",
+    ):
         assert key in status
         assert key in DOC.read_text(encoding="utf-8")
+
+
+def test_documents_keyring_backend_and_override(section: str) -> None:
+    assert "OPENJARVIS_CREDENTIAL_BACKEND" in section
+    assert "jarvis credentials migrate" in section
+    assert "jarvis credentials backup" in section
+    assert "jarvis credentials restore" in section
+    assert "--include-keyring" in section

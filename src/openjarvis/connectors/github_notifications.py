@@ -50,8 +50,12 @@ class GitHubNotificationsConnector(BaseConnector):
         self._status = SyncStatus()
 
     def _load_token(self) -> str:
-        """Load the GitHub PAT from disk."""
-        data = json.loads(self._token_path.read_text(encoding="utf-8"))
+        """Load the GitHub PAT from the secure credential store."""
+        from openjarvis.core.credentials import load_secret_json
+
+        data = load_secret_json(self._token_path)
+        if not isinstance(data, dict):
+            raise OSError("Stored GitHub credentials are unavailable")
         return data["token"]
 
     def set_token(self, token: str) -> None:
@@ -59,22 +63,23 @@ class GitHubNotificationsConnector(BaseConnector):
         token = token.strip()
         if not token:
             raise ValueError("A GitHub personal access token is required")
-        # Do not create/overwrite a credential file until GitHub accepts the
-        # token for the exact API this connector consumes.
+        # Do not create/overwrite a credential until GitHub accepts the token
+        # for the exact API this connector consumes.
         _github_api_get(token, params={"per_page": "1"})
-        from openjarvis.security.file_utils import secure_write_json
+        from openjarvis.core.credentials import save_secret_json
 
-        secure_write_json(self._token_path, {"token": token})
+        save_secret_json(self._token_path, {"token": token})
 
     def is_connected(self) -> bool:
         try:
             return bool(self._load_token())
-        except (OSError, KeyError, json.JSONDecodeError):
+        except (OSError, KeyError, ValueError):
             return False
 
     def disconnect(self) -> None:
-        if self._token_path.exists():
-            self._token_path.unlink()
+        from openjarvis.core.credentials import delete_secret_json
+
+        delete_secret_json(self._token_path)
 
     def sync(
         self, *, since: Optional[datetime] = None, cursor: Optional[str] = None

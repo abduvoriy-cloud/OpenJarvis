@@ -18,6 +18,13 @@ from openjarvis.channels.turn import (
     fence_untrusted,
     publish_channel_exchange,
 )
+from openjarvis.server.resource_admission import (
+    RESOURCE_ADMISSION_TIMEOUT_S,
+    is_resource_admission_error,
+    resolve_resource_manager,
+    resource_admission_detail,
+    run_with_admission,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -282,8 +289,16 @@ def create_webhook_router(
                         )
 
                         fenced = fence_untrusted(body)
+                        resource_manager = resolve_resource_manager(
+                            request.app.state
+                        )
                         with operation_context(task_id=new_task_id()):
-                            result = agent.run(fenced.query)
+                            result = run_with_admission(
+                                resource_manager,
+                                RESOURCE_ADMISSION_TIMEOUT_S,
+                                agent.run,
+                                fenced.query,
+                            )
                         response = str(result.content or "").strip()
                         if not response:
                             raise ChannelTurnError(
@@ -298,11 +313,20 @@ def create_webhook_router(
                 except ChannelTurnError as _exc:
                     logger.warning("Twilio agent reply failed: %s", _exc)
                     response = channel_failure_reply("twilio", reason=str(_exc))
-                except Exception as _exc:
-                    logger.exception("Twilio agent reply failed")
-                    response = channel_failure_reply(
-                        "twilio", reason=type(_exc).__name__
-                    )
+                except Exception as exc:
+                    if is_resource_admission_error(exc):
+                        logger.warning(
+                            "Twilio agent reply refused by resource admission: %s",
+                            resource_admission_detail(exc),
+                        )
+                        response = channel_failure_reply(
+                            "twilio", reason="system resources are busy"
+                        )
+                    else:
+                        logger.exception("Twilio agent reply failed")
+                        response = channel_failure_reply(
+                            "twilio", reason="internal error"
+                        )
 
             # Send response via Twilio
             if response and twilio_client and twilio_from:

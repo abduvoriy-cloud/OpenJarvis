@@ -1,0 +1,28 @@
+{
+  "started_utc": "2026-12-28T06:20:19Z",
+  "duration_s": 480,
+  "model": "qwen3.5:2b",
+  "pids": {
+    "ollama": [
+      14244,
+      45180
+    ],
+    "wake": [
+      21012,
+      24928,
+      45752
+    ],
+    "server": [
+      20180,
+      20696,
+      24928
+    ]
+  },
+  "gpu_total_mb": null,
+  "ram_total_mb": 16087.7,
+  "ollama_ps_start": [
+    "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL",
+    "qwen3.5:2b    0689d44085e0    2.5 GB    100% GPU     16384      llamacpp    29 minutes from now"
+  ],
+  "cpu_count": 12
+}

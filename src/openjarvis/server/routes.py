@@ -26,6 +26,11 @@ from openjarvis.orchestration.summary import (
     memory_provenance,
     summarise_orchestration,
 )
+from openjarvis.server.error_utils import (
+    GENERIC_AGENT_STREAM_ERROR,
+    GENERIC_STREAM_ERROR,
+    internal_error_detail,
+)
 from openjarvis.server.model_capabilities import is_embed_only_model
 from openjarvis.server.models import (
     ChatCompletionChunk,
@@ -42,6 +47,14 @@ from openjarvis.server.models import (
     StreamChoice,
     ToolVerificationInfo,
     UsageInfo,
+)
+from openjarvis.server.resource_admission import (
+    AdmissionGatedStreamingResponse,
+    admit_streaming_response,
+    is_resource_admission_error,
+    resolve_resource_manager,
+    resource_admission_detail,
+    run_with_admission,
 )
 from openjarvis.skills.executor import _safe_skill_step_outcome
 from openjarvis.tools._stubs import ToolExecutor
@@ -251,12 +264,46 @@ def _ensure_identity_prompt(messages: list[Message], app_config) -> list[Message
     return [combined_system, *non_system_messages]
 
 
+_CHAT_RESOURCE_TIMEOUT_S = 5.0
+
+
+def _chat_resource_manager(request: Request):
+    """Resolve the chat route's optional resource manager."""
+    return resolve_resource_manager(request.app.state)
+
+
+# Private aliases kept for the existing P35 tests and call sites.
+_is_resource_admission_error = is_resource_admission_error
+_resource_admission_detail = resource_admission_detail
+_run_with_resource_admission = run_with_admission
+_AdmissionGatedStreamingResponse = AdmissionGatedStreamingResponse
+
+
+async def _admit_streaming_response(response, manager, timeout_s):
+    """Hold one admission slot for the lifetime of an SSE response."""
+    return await admit_streaming_response(
+        response,
+        manager,
+        timeout_s,
+        context="Chat resource admission failed",
+    )
+
+
 @router.post("/v1/chat/completions")
 async def chat_completions(request_body: ChatCompletionRequest, request: Request):
     """Handle chat completion requests (streaming and non-streaming)."""
     engine = request.app.state.engine
     agent = getattr(request.app.state, "agent", None)
-    model = request_body.model
+    # Match the WebSocket fallback: an omitted/blank model uses the server's
+    # active model instead of being rejected as an OpenAI-incompatible field.
+    model = (request_body.model or "").strip() or getattr(
+        request.app.state, "model", ""
+    )
+    if not model:
+        raise HTTPException(
+            status_code=400,
+            detail="No model specified and no default model is configured.",
+        )
     use_server_agent = (
         agent is not None
         and not request_body.tools
@@ -303,7 +350,17 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                 )
                 request_memory = provider.retrieve(query_text)
             except RequestProjectError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                logging.getLogger("openjarvis.server").warning(
+                    "Rejected request project scope: %s", exc
+                )
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "Invalid project slug. A project slug must be 1-64 "
+                        "characters of a-z, 0-9, '.', '_' or '-', and start "
+                        "alphanumeric."
+                    ),
+                ) from exc
             except Exception:
                 logging.getLogger("openjarvis.server").debug(
                     "Memory retrieval failed", exc_info=True
@@ -393,6 +450,7 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                 exc_info=True,
             )
 
+    resource_manager = _chat_resource_manager(request)
     if request_body.stream:
         # When the client passes `tools`, stream the model's raw
         # OpenAI-compat function-calling decision directly from the engine
@@ -406,7 +464,7 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
         # to the desktop UI and other stream:true clients (#735). Fall back to
         # direct token streaming when no tool-bearing agent is configured.
         if request_body.tools:
-            return await _handle_stream_tools(
+            streaming_response = await _handle_stream_tools(
                 engine,
                 model,
                 request_body,
@@ -415,8 +473,8 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                 bus=getattr(request.app.state, "bus", None),
                 memory_service=getattr(request.app.state, "memory_service", None),
             )
-        if use_server_agent:
-            return await _handle_agent_stream(
+        elif use_server_agent:
+            streaming_response = await _handle_agent_stream(
                 agent,
                 model,
                 request_body,
@@ -426,15 +484,19 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
                 memory_service=getattr(request.app.state, "memory_service", None),
                 request_memory=request_memory,
             )
-        return await _handle_stream(
-            engine,
-            model,
-            request_body,
-            complexity_info,
-            trace_store=getattr(request.app.state, "trace_store", None),
-            app_config=config,
-            bus=getattr(request.app.state, "bus", None),
-            memory_service=getattr(request.app.state, "memory_service", None),
+        else:
+            streaming_response = await _handle_stream(
+                engine,
+                model,
+                request_body,
+                complexity_info,
+                trace_store=getattr(request.app.state, "trace_store", None),
+                app_config=config,
+                bus=getattr(request.app.state, "bus", None),
+                memory_service=getattr(request.app.state, "memory_service", None),
+            )
+        return await _admit_streaming_response(
+            streaming_response, resource_manager, _CHAT_RESOURCE_TIMEOUT_S
         )
 
     # Non-streaming: use agent if available, otherwise direct engine call.
@@ -457,28 +519,49 @@ async def chat_completions(request_body: ChatCompletionRequest, request: Request
     # ``engine.generate()``) both make blocking upstream calls; run them in a
     # worker thread so a slow/wedged non-streaming request can't stall the
     # event loop and every other concurrent request with it.
-    if use_server_agent:
-        response = await asyncio.to_thread(
-            _handle_agent,
-            agent,
-            model,
-            request_body,
-            complexity_info,
-            trace_store=getattr(request.app.state, "trace_store", None),
-            bus=getattr(request.app.state, "bus", None),
-            request_memory=request_memory,
+    try:
+        if use_server_agent:
+            response = await asyncio.to_thread(
+                _run_with_resource_admission,
+                resource_manager,
+                _CHAT_RESOURCE_TIMEOUT_S,
+                _handle_agent,
+                agent,
+                model,
+                request_body,
+                complexity_info,
+                trace_store=getattr(request.app.state, "trace_store", None),
+                bus=getattr(request.app.state, "bus", None),
+                request_memory=request_memory,
+            )
+        else:
+            bus = getattr(request.app.state, "bus", None)
+            response = await asyncio.to_thread(
+                _run_with_resource_admission,
+                resource_manager,
+                _CHAT_RESOURCE_TIMEOUT_S,
+                _handle_direct,
+                engine,
+                model,
+                request_body,
+                bus=bus,
+                complexity_info=complexity_info,
+                app_config=config,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if _is_resource_admission_error(exc):
+            raise HTTPException(
+                status_code=503, detail=_resource_admission_detail(exc)
+            ) from exc
+        # Upstream engines and agents can fail in backend-specific ways. Keep
+        # the server alive, log the real error, and return a structured,
+        # credential-free JSON error instead of an unhandled plain-text 500.
+        detail = internal_error_detail(
+            500, exc, context="Chat completion failed"
         )
-    else:
-        bus = getattr(request.app.state, "bus", None)
-        response = await asyncio.to_thread(
-            _handle_direct,
-            engine,
-            model,
-            request_body,
-            bus=bus,
-            complexity_info=complexity_info,
-            app_config=config,
-        )
+        raise HTTPException(status_code=500, detail=detail) from exc
 
     # Hand the completed exchange to the background memory service.
     _remember_exchange(
@@ -1022,14 +1105,22 @@ async def _handle_agent_stream(
                 choices=[
                     StreamChoice(
                         delta=DeltaMessage(
-                            content=f"Sorry, an error occurred: {exc}",
+                            content=(
+                                "Sorry, an error occurred: "
+                                f"{GENERIC_AGENT_STREAM_ERROR}"
+                            ),
                         ),
                         finish_reason="stop",
                     )
                 ],
             )
             error_event = _json.dumps(
-                {"error": {"message": str(exc), "type": "server_error"}}
+                {
+                    "error": {
+                        "message": GENERIC_AGENT_STREAM_ERROR,
+                        "type": "server_error",
+                    }
+                }
             )
             yield f"event: error\ndata: {error_event}\n\n"
             yield f"data: {error_chunk.model_dump_json()}\n\n"
@@ -1188,7 +1279,10 @@ async def _handle_stream_tools(
                 choices=[
                     StreamChoice(
                         delta=DeltaMessage(
-                            content=f"\n\nError during generation: {exc}",
+                            content=(
+                                "\n\nError during generation: "
+                                f"{GENERIC_STREAM_ERROR}"
+                            ),
                         ),
                         finish_reason="stop",
                     )
@@ -1359,14 +1453,22 @@ async def _handle_stream(
                 choices=[
                     StreamChoice(
                         delta=DeltaMessage(
-                            content=f"\n\nError during generation: {exc}",
+                            content=(
+                                "\n\nError during generation: "
+                                f"{GENERIC_STREAM_ERROR}"
+                            ),
                         ),
                         finish_reason="stop",
                     )
                 ],
             )
             error_event = _json.dumps(
-                {"error": {"message": str(exc), "type": "server_error"}}
+                {
+                    "error": {
+                        "message": GENERIC_STREAM_ERROR,
+                        "type": "server_error",
+                    }
+                }
             )
             yield f"event: error\ndata: {error_event}\n\n"
             yield f"data: {error_chunk.model_dump_json()}\n\n"
@@ -1513,12 +1615,30 @@ async def pull_model(request: Request):
             )
         resp.raise_for_status()
     except (_httpx.ConnectError, _httpx.TimeoutException) as exc:
-        raise HTTPException(status_code=502, detail=f"Ollama unreachable: {exc}")
+        raise HTTPException(
+            status_code=502,
+            detail=internal_error_detail(
+                502,
+                exc,
+                context="Model pull: Ollama unreachable",
+                message=(
+                    "Ollama is unreachable. Check the server logs for details."
+                ),
+            ),
+        ) from exc
     except _httpx.HTTPStatusError as exc:
+        logging.getLogger("openjarvis.server").error(
+            "Model pull failed: Ollama returned %s: %s",
+            exc.response.status_code,
+            exc.response.text[:2000],
+            exc_info=True,
+        )
         raise HTTPException(
             status_code=exc.response.status_code,
-            detail=f"Ollama error: {exc.response.text[:300]}",
-        )
+            detail=(
+                "Ollama returned an error. Check the server logs for details."
+            ),
+        ) from exc
 
     return {"status": "ok", "model": model_name}
 
@@ -1544,12 +1664,30 @@ async def delete_model(model_name: str, request: Request):
             )
         resp.raise_for_status()
     except (_httpx.ConnectError, _httpx.TimeoutException) as exc:
-        raise HTTPException(status_code=502, detail=f"Ollama unreachable: {exc}")
+        raise HTTPException(
+            status_code=502,
+            detail=internal_error_detail(
+                502,
+                exc,
+                context="Model delete: Ollama unreachable",
+                message=(
+                    "Ollama is unreachable. Check the server logs for details."
+                ),
+            ),
+        ) from exc
     except _httpx.HTTPStatusError as exc:
+        logging.getLogger("openjarvis.server").error(
+            "Model delete failed: Ollama returned %s: %s",
+            exc.response.status_code,
+            exc.response.text[:2000],
+            exc_info=True,
+        )
         raise HTTPException(
             status_code=exc.response.status_code,
-            detail=f"Ollama error: {exc.response.text[:300]}",
-        )
+            detail=(
+                "Ollama returned an error. Check the server logs for details."
+            ),
+        ) from exc
 
     return {"status": "deleted", "model": model_name}
 
@@ -1610,7 +1748,18 @@ async def reload_cloud_engine(request: Request):
                 "message": "No cloud models available (check API keys)",
             }
     except Exception as exc:
-        return {"status": "error", "message": str(exc)}
+        return {
+            "status": "error",
+            "message": internal_error_detail(
+                500,
+                exc,
+                context="Cloud engine reload failed",
+                message=(
+                    "Failed to reload the cloud engine. "
+                    "Check the server logs for details."
+                ),
+            ),
+        }
 
     # Locate the innermost engine, working through InstrumentedEngine layers.
     outer = request.app.state.engine
@@ -1731,11 +1880,17 @@ async def server_info(request: Request):
     if agent_id is None:
         agent_id = getattr(request.app.state, "agent_name", None)
     model = getattr(request.app.state, "model", "")
+    from openjarvis import __version__ as _package_version
     info = {
         "model": model,
         "agent": agent_id,
         "engine": getattr(request.app.state, "engine_name", ""),
+        "version": _package_version,
     }
+    session_start = getattr(request.app.state, "session_start", None)
+    if isinstance(session_start, (int, float)):
+        import time as _time
+        info["uptime_seconds"] = max(0.0, _time.time() - float(session_start))
     engine = getattr(request.app.state, "engine", None)
     from openjarvis.engine.multi import MultiEngine
 
@@ -1840,6 +1995,20 @@ async def health(request: Request):
         raise HTTPException(status_code=503, detail="Engine unhealthy")
     return {"status": "ok"}
 
+@router.get("/healthz")
+async def healthz(request: Request):
+    """Liveness probe (no engine dependency) for orchestrators/monitors."""
+    engine = getattr(request.app.state, "engine", None)
+    healthy = bool(engine.health()) if engine is not None else False
+    from openjarvis import __version__ as _ver
+    return {"status": "ok" if healthy else "degraded", "version": _ver}
+
+@router.get("/api/version")
+async def api_version():
+    """Installed package version (single source: importlib.metadata)."""
+    from openjarvis import __version__ as _ver
+    return {"version": _ver, "name": "openjarvis"}
+
 
 # ---------------------------------------------------------------------------
 # Channel endpoints
@@ -1942,6 +2111,15 @@ async def channel_status(request: Request):
 # ---------------------------------------------------------------------------
 # Security scan endpoint
 # ---------------------------------------------------------------------------
+
+
+@router.get("/v1/resources")
+async def resources_snapshot(refresh: bool = False):
+    """Unified read-only CPU/RAM/VRAM/concurrency resource snapshot."""
+    from openjarvis.system.resource_manager import get_resource_manager
+
+    manager = get_resource_manager()
+    return await asyncio.to_thread(manager.snapshot, force=bool(refresh))
 
 
 @router.get("/v1/security/scan")

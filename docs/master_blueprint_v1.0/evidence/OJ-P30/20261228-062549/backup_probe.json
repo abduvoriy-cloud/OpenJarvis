@@ -1,0 +1,129 @@
+{
+  "probe_root": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048",
+  "steps": [
+    {
+      "name": "create_encrypted",
+      "exit": 0,
+      "output": "Backup written: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup1\nManifest: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup1\\backup.ma\nnifest.json\nEncryption: Fernet; key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\home\\backup.key \n(kept outside the backup folder — back it up separately for off-site copies)\n  memory.db.bak: 11020 bytes, sha256 6c30a4784725…, integrity ok\n  history.db.bak: 11020 bytes, sha256 8a86cde1a14d…, integrity ok\n"
+    },
+    {
+      "name": "verify_ok",
+      "exit": 0,
+      "output": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: OK\n  history.db.bak: OK\nBackup verified: all files match the manifest.\n"
+    },
+    {
+      "name": "restore_no_overwrite_fails",
+      "exit": 1,
+      "output": "Database restore failed safely: Refusing to overwrite an existing database \nwithout --overwrite: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\home\\memory.db\n"
+    },
+    {
+      "name": "restore_fresh_home",
+      "exit": 0,
+      "output": "Restored: memory.db\nRestored: history.db\nEncrypted backup decrypted and integrity-checked.\n"
+    },
+    {
+      "name": "verify_wrong_key",
+      "exit": 1,
+      "output": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: BAD (key does not match manifest key_id)\n  history.db.bak: BAD (key does not match manifest key_id)\nBackup verification FAILED: see above.\n"
+    },
+    {
+      "name": "verify_tampered",
+      "exit": 1,
+      "output": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: OK\n  history.db.bak: BAD (sha256 mismatch)\nBackup verification FAILED: see above.\n"
+    },
+    {
+      "name": "create_custom_key",
+      "exit": 0,
+      "output": "Backup written: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup3\nManifest: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup3\\backup.ma\nnifest.json\nEncryption: Fernet; key file: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\custom.key (kept \noutside the backup folder — back it up separately for off-site copies)\n  memory.db.bak: 11020 bytes, sha256 8fe473e5f9d2…, integrity ok\n  history.db.bak: 11020 bytes, sha256 cd71a566244d…, integrity ok\n"
+    },
+    {
+      "name": "verify_missing_key_fails",
+      "exit": 1,
+      "output": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: BAD (key file not found at the given path)\n  history.db.bak: BAD (key file not found at the given path)\nBackup verification FAILED: see above.\n"
+    },
+    {
+      "name": "create_plaintext",
+      "exit": 0,
+      "output": "Backup written: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup_plain\nManifest: \nC:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\backup_plain\\back\nup.manifest.json\nEncryption: NONE (legacy plaintext backup requested)\n  memory.db.bak: 8192 bytes, sha256 28d724ed6bb8…, integrity ok\n  history.db.bak: 8192 bytes, sha256 cd9404aa25bb…, integrity ok\n"
+    },
+    {
+      "name": "verify_plaintext",
+      "exit": 0,
+      "output": "Encryption: none (plaintext legacy backup)\n  memory.db.bak: OK\n  history.db.bak: OK\nBackup verified: all files match the manifest.\n"
+    }
+  ],
+  "key_exists": true,
+  "key_mode_oct": "0o666",
+  "key_in_backup_dir": false,
+  "home_files": [
+    "backup.key",
+    "history.db",
+    "memory.db"
+  ],
+  "backup_files": [
+    [
+      "backup.manifest.json",
+      1186
+    ],
+    [
+      "history.db.bak",
+      11020
+    ],
+    [
+      "memory.db.bak",
+      11020
+    ]
+  ],
+  "manifest_brief": {
+    "version": 2,
+    "encryption": "fernet",
+    "key_id": "96c10ef5499a4f38",
+    "created_at": "2026-12-28T06:10:51Z",
+    "files": [
+      {
+        "bytes": 11020,
+        "encrypted": true,
+        "file": "memory.db.bak",
+        "integrity_ok": true,
+        "plaintext_bytes": 8192,
+        "plaintext_sha256": "f5c14cb4dfd989424a586566aa202cc06812234826b319ecca32fca5c6723b97",
+        "sha256": "6c30a4784725b0838555df4e2584f0dd3c91df2338704896022db77aee88a61f",
+        "source": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\home\\memory.db"
+      },
+      {
+        "bytes": 11020,
+        "encrypted": true,
+        "file": "history.db.bak",
+        "integrity_ok": true,
+        "plaintext_bytes": 8192,
+        "plaintext_sha256": "cb7dfda4e32e73ad9369e9b001603568aeb6ab89f18f86484c06973068c93d30",
+        "sha256": "8a86cde1a14d2abd23f4b5a1bab6fde198b4af399842bb7be6145bea7825996b",
+        "source": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp30-20261228-061048\\home\\history.db"
+      }
+    ]
+  },
+  "manifest_key_id_len": 16,
+  "backup_headers": {
+    "history.db.bak": {
+      "starts_sqlite": false,
+      "head_ascii": "gAAAAABrMf1ry_Mu"
+    },
+    "memory.db.bak": {
+      "starts_sqlite": false,
+      "head_ascii": "gAAAAABrMf1rLw3L"
+    }
+  },
+  "restored_home2_files": [
+    "history.db",
+    "memory.db"
+  ],
+  "restored_rows": {
+    "history.db": 1,
+    "memory.db": 1
+  },
+  "plain_headers": {
+    "history.db.bak": "SQLite format 3\u0000",
+    "memory.db.bak": "SQLite format 3\u0000"
+  },
+  "key_sha256_prefix": "96c10ef5499a"
+}

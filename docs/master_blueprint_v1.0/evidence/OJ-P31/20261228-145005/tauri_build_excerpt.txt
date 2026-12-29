@@ -1,0 +1,2 @@
+Compiling openjarvis-desktop v1.0.1 (C:\Users\i7\AppData\Local\OpenJarvis\src\frontend\src-tauri)
+Finished `release` profile [optimized] target(s) in 3m 47s

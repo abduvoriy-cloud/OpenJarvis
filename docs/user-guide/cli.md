@@ -556,6 +556,42 @@ When an agent is configured (e.g., `--agent orchestrator`), non-streaming reques
 
 ---
 
+## `jarvis backup`
+
+Back up and restore the built-in SQLite databases. Backups are encrypted with
+Fernet by default; see [Security → Database backups](security.md#database-backups).
+
+```bash
+jarvis backup create OUTPUT_DIR [--db FILE ...] [--key-file PATH] [--no-encrypt] [--yes]
+jarvis backup verify MANIFEST [--key-file PATH]
+jarvis backup restore MANIFEST [--key-file PATH] [--overwrite] [--yes]
+jarvis backup list BACKUP_DIR
+jarvis backup key status [--key-file PATH]
+jarvis backup key export KIT_FILE [--key-file PATH] [--passphrase-file PATH]
+jarvis backup key recover KIT_FILE [--key-file PATH] [--passphrase-file PATH] [--overwrite]
+jarvis backup key rotate [--key-file PATH] [--yes]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--db FILE` | Specific database file to include (repeatable). Default: all known product stores that exist. |
+| `--key-file PATH` | Fernet key file to use/create/inspect, or archived/destination key for `key status/export/recover/rotate` (default: `<OPENJARVIS_HOME>/backup.key`, kept outside the backup folder). |
+| `--no-encrypt` | Write a legacy plaintext backup instead of the default encrypted backup. |
+| `--overwrite` | Replace existing databases on restore, or an existing different key on `key recover`, instead of refusing. |
+| `--passphrase-file PATH` | Read the recovery-kit passphrase from a file instead of the hidden interactive prompt (the passphrase is never taken on the command line). |
+| `--yes` | Skip the confirmation prompt. |
+
+`jarvis backup key` manages the backup encryption key: `status` reports the
+active `key_id` and archived keys without printing key material; `export`
+writes a passphrase-protected scrypt+Fernet recovery kit (minimum 12-character
+passphrase, owner-only, no overwrite); `recover` restores the key from a kit
+and refuses a wrong passphrase, malformed kit, or existing different key;
+`rotate` creates a new active key and archives the old one under
+`<OPENJARVIS_HOME>/backup.keys/<key_id>.key` so old backups still verify and
+restore. See [Security → Database backups](security.md#database-backups).
+
+---
+
 ## LLM-guided spec search (no CLI yet)
 
 LLM-guided spec search (the frontier-driven harness-learning subsystem)

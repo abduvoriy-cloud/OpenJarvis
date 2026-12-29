@@ -194,6 +194,40 @@ _CONSTRAINT_PATTERNS: Sequence[Tuple[str, str, str, bool]] = (
     ),
 )
 
+#: Secret-like material must never be routed to a cloud provider, even when
+#: the user explicitly asks for one. Only the label is recorded, never the
+#: matched value, so the audit trail cannot leak the secret itself.
+_SENSITIVE_PATTERNS: Sequence[Tuple[str, str]] = (
+    ("private_key_block", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    (
+        "api_key",
+        r"\b(?:sk|rk)-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}\b",
+    ),
+    (
+        "github_token",
+        r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b",
+    ),
+    ("aws_access_key", r"\bAKIA[0-9A-Z]{16}\b"),
+    ("slack_token", r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    ("google_api_key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    ("bearer_token", r"\bBearer\s+[A-Za-z0-9._-]{20,}\b"),
+    (
+        "secret_assignment",
+        r"\b(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|"
+        r"refresh[_-]?token|auth[_-]?token|private[_-]?key)\s*[:=]\s*"
+        r"[\"']?[^\s\"']{4,}",
+    ),
+)
+
+
+def _sensitive_labels(text: str) -> List[str]:
+    labels: List[str] = []
+    for label, pattern in _SENSITIVE_PATTERNS:
+        if label not in labels and re.search(pattern, text, re.IGNORECASE):
+            labels.append(label)
+    return labels
+
+
 _REFERENCE_PATTERNS: Sequence[Tuple[str, str, str]] = (
     # (surface pattern, kind, explanation)
     (r"\b(it|that|this|them|those)\b", "antecedent", "a pronoun"),
@@ -483,12 +517,18 @@ def _requirements_for(
             lowered,
         )
     )
+    # Privacy wins over an explicit cloud request: local-only wording, a
+    # no-network constraint, or secret-like material keeps the request local.
+    local_only = any(c.kind == "local_only" for c in constraints)
+    no_network = any(c.kind == "no_network" for c in constraints)
+    sensitive = any(c.kind == "sensitive_data" for c in constraints)
+    allow_cloud = explicit_cloud and not local_only and not no_network and not sensitive
     return TaskRequirements(
         needs_tools=needs_tools,
         needs_vision=needs_vision,
         min_context=min_context,
         min_parameters_b=None,
-        allow_cloud=explicit_cloud,
+        allow_cloud=allow_cloud,
         prefer="speed" if quick or simple_chat else "quality",
     )
 
@@ -506,6 +546,20 @@ def _constraints_for(text: str) -> List[Constraint]:
                     enforceable=enforceable,
                 )
             )
+    sensitive_labels = _sensitive_labels(text)
+    if sensitive_labels:
+        found.append(
+            Constraint(
+                kind="sensitive_data",
+                reason=(
+                    "the request contains secret-like material, so cloud "
+                    "routing was disabled"
+                ),
+                # Record labels only: never echo the suspected secret.
+                evidence=", ".join(sensitive_labels),
+                enforceable=False,
+            )
+        )
     return found
 
 
@@ -692,6 +746,9 @@ def understand(
     intent, secondary, signals = _score_intents(text)
     constraints = _constraints_for(text)
     requirements = _requirements_for(text, intent, constraints)
+    sensitive = next((c for c in constraints if c.kind == "sensitive_data"), None)
+    if sensitive is not None:
+        signals["sensitive_data"] = [sensitive.evidence]
     references, ambiguities = _references_for(text, history, project)
 
     # A read-only request that names no target and no history is a question for

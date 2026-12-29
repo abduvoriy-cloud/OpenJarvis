@@ -1,0 +1,115 @@
+{
+  "mission": "OJ-P31",
+  "title": "Critical Gap Closure & Real Acceptance Preparation",
+  "generated_at_utc": "2026-12-28T12:56:32Z",
+  "baseline": {
+    "branch": "main",
+    "head": "ac90c996",
+    "committed": false,
+    "pushed": false,
+    "preexisting_dirty_preserved": [
+      "frontend/tsconfig.tsbuildinfo",
+      "uploads/"
+    ],
+    "note": "P31 product/docs/test changes and prior OJ-P27..P30 work remain uncommitted and unstaged; only isolated temp homes used; live config/keys/backups/credentials untouched; stale live Tauri exe not replaced"
+  },
+  "live_config": {
+    "path": "C:/Users/i7/.openjarvis/config.toml",
+    "bytes": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "unchanged": true
+  },
+  "verdict": "NOT Personal Production-Ready; honest per-check PASS/PARTIAL/NOT VERIFIED evidence; no completion percentage invented",
+  "checks": [
+    {
+      "id": 1,
+      "name": "Backup key recovery / escrow / rotation",
+      "status": "PASS",
+      "summary": "Recovery kit openjarvis-backup-key-kit v1 (scrypt+Fernet, min 12-char passphrase, owner-only, no overwrite), key status, recover refusals (wrong passphrase/malformed/out-of-range KDF/existing different key unless overwrite), rotation archives old key to backup.keys/<key_id>.key and archived-key fallback verifies/restores old backups; isolated tests 30 passed (7 new key-recovery tests + existing backup/docs guards) and isolated CLI probe passed; live keys/backups untouched; live home still has no encrypted backup or recovery kit",
+      "evidence": [
+        "backup_cli_probe.json",
+        "backup_cli_transcript.txt",
+        "backup_tests.txt"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Voice performance root cause + STT concurrency/barge-in safety",
+      "status": "PARTIAL",
+      "summary": "Cold live TTS init ~104 s and first response ~34.5 s explained as cumulative cold-stage costs, not one hot loop: isolated fresh processes wake import 17,781.7 ms + load 5,110.6 ms; STT import 21,796.4 ms + load 8,455.7 ms + 1 s sine transcribe 84,853.5 ms (VAD-empty retry performs two decodes); LLM one-token qwen3.5:2b 612.4 ms; TTS import 17,142.5 ms + warm 24,574.0 ms + synth 2,386.0 ms; earlier first Kokoro import 55.73 s; no duplicate Kokoro load found; FasterWhisperBackend shared WhisperModel now serialized with per-instance RLock and concurrency test; pytest tests/speech 1381 passed, 1 skipped; real-microphone wake/barge-in NOT VERIFIED, live latency not re-measured, 84.9 s VAD-empty STT anomaly remains",
+      "evidence": [
+        "voice_probe.json",
+        "voice_stages.jsonl",
+        "voice_tests.txt"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Tauri isolated rebuild + GUI control acceptance",
+      "status": "PARTIAL",
+      "summary": "npm run build:tauri exit 0; isolated cargo release rebuild exit 0 in 3m47s to temp target: openjarvis-desktop.exe 22,927,872 bytes SHA-256 24440b517c94c827ed8b2beffd3c9afaec8a8a0c622d4ee7cee0d9ba21168ea0; live stale exe untouched 22,400,736 bytes SHA-256 ae72116d6b5c4bab962f6e931ffaaf865894c30f8862c8b80686e74ba0d01e9c; native exe launch/invoke NOT VERIFIED because run() calls secure_store_set(PENDING_INFERENCE_API_KEY, '') against Windows Credential Manager even with isolated HOME; browser-path acceptance on Vite+Playwright against isolated backend: 7/7 routes, 7/7 sidebar nav, 0 console/page/HTTP>=400 errors, 43 navigation-aborted fetches, theme/memory toggle/agents modal/system panel/Data Sources tabs/Settings sections, chat qwen3.5:2b preload 11.99 s and send total 14.44 s reply ok, 27 screenshots; mutating controls not clicked",
+      "evidence": [
+        "tauri_probe.json",
+        "tauri_build_excerpt.txt",
+        "gui_routes.json",
+        "gui_controls_a.json",
+        "gui_controls_b.json",
+        "gui_chat.json",
+        "gui_chat_modal_probe.json",
+        "gui_chat_preload_probe.json",
+        "screenshots/"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Gmail / iPhone evidence re-check",
+      "status": "PARTIAL",
+      "summary": "Gmail connector marker has storage os-keyring; live history.db has 14 digest_collect receipts succeeded/not_verified; prior iPhone OJ-P23-M01 evidence 10 files hashed, decision IPHONE_LAN_TLS_A2A_ACCEPTED, task 1292d4d67f6542eb, output echo:salom iphone, generated 2026-12-25; no live Gmail fetch or live iPhone handoff performed; credentials/auth/devices untouched",
+      "evidence": [
+        "integrations_probe.json"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Isolated stability soak (>=60 min)",
+      "status": "PARTIAL",
+      "summary": "v3 isolated soak 2026-12-28T11:54:05Z->2026-12-28T12:55:06Z (3660.2 s = 61 min), 363 samples, last t=3650 s, max gap 20 s, health 355/363, errors_n=8, server log errors=0, Modern Standby events=0; CPU mean 39.95% (max 92.7%), RAM used mean 13,294.77 MB (max 14,949.8 MB), avail min 1137.8 MB, GPU max 3161 MB, wake RSS 45.8–1867 MB CPU mean 35.01%, backend RSS 89.8–94.2 MB; chat 41/41 OK, response OK 41/41, latency min/mean/max/p95 3.34/7.31/16.25/14.49 s, first 14.489 s cold then warm 3.343–16.254 s; not a clean 60+ minute run; see report/aborted_runs",
+      "evidence": [
+        "soak_summary.json",
+        "soak_meta.json",
+        "soak_samples.jsonl",
+        "soak_chats.jsonl",
+        "soak_gpu.jsonl",
+        "aborted_runs/"
+      ]
+    }
+  ],
+  "counts": {
+    "PASS": 1,
+    "PARTIAL": 4,
+    "FAIL": 0,
+    "NOT VERIFIED (sub-items)": 3
+  },
+  "corrections": [
+    {
+      "claim": "OJ-P30 open blocker: backup key unrecoverable if lost, co-located, no escrow/rotation workflow",
+      "correction": "Product recovery kit, recovery validation/refusals, key status, rotation and archived-key fallback are implemented, documented and PASS in isolated tests/probe; live home still has no encrypted backup or recovery kit and was not touched"
+    },
+    {
+      "claim": "TTS init ~104 s / first response ~34.5 s is a single slow call",
+      "correction": "Isolated fresh-process measurements show cumulative cold imports/warm-up plus VAD-empty STT decode cost; no duplicate Kokoro load found in measured product path; concurrency around shared WhisperModel fixed with RLock"
+    },
+    {
+      "claim": "Any prior PASS contradicted by OJ-P31 evidence",
+      "correction": "None found"
+    }
+  ],
+  "blockers": [
+    "Native Tauri exe launch/native invoke path not verified (startup writes Windows Credential Manager PENDING_INFERENCE_API_KEY even with isolated HOME); isolated rebuilt exe not launched; stale live exe not replaced without permission",
+    "Real-microphone wake/barge-in hardware acceptance not performed (live wake listener owns microphone; separate owner session/permission needed); TTS cold init remains slow; 84.9 s VAD-empty STT decode anomaly remains",
+    "Live Gmail fetch/digest and live iPhone handoff not re-verified; existing auth/credentials/devices preserved untouched; live auth requires separate permission",
+    "Live home still has no encrypted backup or recovery kit; owner must create first live backup and store kit/passphrase separately from backups",
+    "Stability evidence is a 60+ minute isolated soak only; no multi-hour thermal/leak acceptance and no native Tauri WebView soak",
+    "Prior blockers remain: legal/licensing, signing/update channel, Supabase RLS, camera hardware (0 devices), public PKI, live config drift default_model=qwen3.5:2b vs blueprint 4b, live health overall unverified"
+  ]
+}

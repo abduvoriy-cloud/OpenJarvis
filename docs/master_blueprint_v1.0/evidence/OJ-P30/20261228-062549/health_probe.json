@@ -1,0 +1,90 @@
+{
+  "live_health_summary_file": "live_health_summary.json",
+  "db_total_receipts": 46,
+  "unknown_success_not_verified_total": 27,
+  "unknown_breakdown_by_responsible": [
+    {
+      "operation_type": "tool_call",
+      "responsible": "tool:digest_collect",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 14
+    },
+    {
+      "operation_type": "tool_call",
+      "responsible": "tool:text_to_speech",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 5
+    },
+    {
+      "operation_type": "research",
+      "responsible": "tool:web_search",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 3
+    },
+    {
+      "operation_type": "desktop",
+      "responsible": "tool:desktop_status",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 2
+    },
+    {
+      "operation_type": "tool_call",
+      "responsible": "tool:agent_list",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 2
+    },
+    {
+      "operation_type": "desktop",
+      "responsible": "tool:desktop_open_app",
+      "execution_status": "succeeded",
+      "verification_status": "not_verified",
+      "failure_category": "",
+      "count": 1
+    }
+  ],
+  "classification_rule": "observability/snapshot.py::_history_data lines 711-716: execution_status==succeeded AND verification_status not in {verified, failed} => unknown_outcomes",
+  "interpretation": "All 27 are successful executions of tools with no verification step (verification_status=not_verified), not lost/corrupted data. The health snapshot intentionally surfaces unverified successes as unknown outcomes.",
+  "live_home_model_health_dir_exists": false,
+  "isolated_model_health_probe": {
+    "dir": "ojp30-mh",
+    "ask_exit": 0,
+    "ask_elapsed_s": 55.31,
+    "model_health_files": [
+      "20704.json"
+    ],
+    "health_model_availability": {
+      "count": 1,
+      "status": "available",
+      "model_id": "qwen3.5:2b",
+      "engine": "ollama",
+      "successes": 1,
+      "failures": 0,
+      "avg_latency_ms": 13232.477
+    }
+  },
+  "prior_pass_corrections": [
+    {
+      "claim": "OJ-P28/P29 open-blocker wording ?keyring backend none? could suggest OS keyring is missing/broken",
+      "correction": "WinVaultKeyring (priority 5) is active and connector secrets are present in Windows Credential Manager; credential_store_status() reports backend=none only because it inspects credentials.toml/tool credential sections, none of which exist in the live home.",
+      "action": "clarified in P30; no credential migration performed"
+    },
+    {
+      "claim": "OJ-P28 model_health count 0 / model observations zero",
+      "correction": "Still zero in the live home because no direct-ask observation has been recorded there; this is truthful, not a broken collector. Isolated live direct-ask now wrote a snapshot and health reported the model available (1 success)."
+    },
+    {
+      "claim": "Any prior PASS contradicted by P30 evidence",
+      "correction": "None found; backup key owner-only claim verified via Windows DACL (i7:(F) only) and OJ-P29 restore/verify claims reproduced."
+    }
+  ]
+}

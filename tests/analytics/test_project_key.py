@@ -1,21 +1,4 @@
-"""P3-7: the built-in analytics key is public, but project-scoped.
-
-The ``phc_`` key in this package is a PostHog **ingestion** key. It is
-write-only, it cannot read anything, and it is designed to be shipped to
-clients -- so "it is in the source" is not the defect. The defect is that it
-used to be an inline dataclass default that was sent to *whatever host
-``[analytics] host`` said*, i.e. a config edit could point the OpenJarvis
-project key at an unrelated server. A key belongs to one project on one host.
-
-These tests pin the replacement contract:
-
-* the default configuration still resolves the built-in key (no behaviour
-  change for the normal install);
-* an explicitly configured key always wins (self-hosted operators);
-* a substituted host without a key resolves to ``""`` -- fail closed, and the
-  client never constructs an SDK with the built-in key;
-* the key is a named constant, not a duplicated string literal in ``config.py``.
-"""
+"""B6: analytics ships no destination/key and fails closed without both."""
 
 from __future__ import annotations
 
@@ -36,79 +19,120 @@ CONFIG_PATH = pathlib.Path(__file__).resolve().parents[2] / "src" / "openjarvis"
 CONFIG_PATH = CONFIG_PATH / "core" / "config.py"
 
 
-class TestResolvedKey:
-    def test_the_default_install_resolves_the_built_in_key(self):
-        cfg = AnalyticsConfig(enabled=True)
+class TestDefaults:
+    def test_no_builtin_destination_or_project_key_ships(self):
+        assert DEFAULT_ANALYTICS_HOST == ""
+        assert DEFAULT_ANALYTICS_PROJECT_KEY == ""
+        cfg = AnalyticsConfig()
+        assert cfg.host == ""
         assert cfg.key == ""
-        assert cfg.resolved_key() == DEFAULT_ANALYTICS_PROJECT_KEY
+        assert cfg.resolved_key() == ""
+        assert cfg.is_configured() is False
 
-    def test_a_trailing_slash_or_case_does_not_change_the_host(self):
-        for variant in (
-            DEFAULT_ANALYTICS_HOST + "/",
-            DEFAULT_ANALYTICS_HOST.upper(),
-            "  " + DEFAULT_ANALYTICS_HOST + "/  ",
-        ):
-            assert AnalyticsConfig(host=variant).resolved_key() == (
-                DEFAULT_ANALYTICS_PROJECT_KEY
-            ), variant
+    def test_enabled_without_destination_is_not_configured(self):
+        cfg = AnalyticsConfig(enabled=True)
+        assert cfg.resolved_key() == ""
+        assert cfg.is_configured() is False
 
-    def test_an_explicit_key_wins(self):
-        cfg = AnalyticsConfig(key="phc_operator_owned")
-        assert cfg.resolved_key() == "phc_operator_owned"
 
-    def test_a_substituted_host_without_a_key_fails_closed(self):
+class TestResolvedKey:
+    def test_a_host_without_a_key_fails_closed(self):
         cfg = AnalyticsConfig(host="https://analytics.example.com")
         assert cfg.resolved_key() == ""
+        assert cfg.is_configured() is False
 
-    def test_a_substituted_host_with_its_own_key_uses_that_key(self):
+    def test_a_key_without_a_host_fails_closed(self):
+        cfg = AnalyticsConfig(key="phc_operator_owned")
+        assert cfg.resolved_key() == ""
+        assert cfg.is_configured() is False
+
+    def test_whitespace_only_values_fail_closed(self):
+        cfg = AnalyticsConfig(host="   ", key="   ")
+        assert cfg.resolved_key() == ""
+        assert cfg.is_configured() is False
+
+    def test_an_explicit_host_and_key_resolve(self):
         cfg = AnalyticsConfig(
             host="https://analytics.example.com", key="phc_operator_owned"
         )
         assert cfg.resolved_key() == "phc_operator_owned"
+        assert cfg.is_configured() is True
 
-    def test_an_empty_host_is_not_the_default(self):
-        assert AnalyticsConfig(host="").resolved_key() == ""
+    @pytest.mark.parametrize(
+        "host",
+        [
+            "https://analytics.example.com",
+            "https://analytics.example.com/",
+            "HTTPS://ANALYTICS.EXAMPLE.COM/",
+            "  https://analytics.example.com/  ",
+        ],
+)
+    def test_host_slash_or_case_does_not_drop_a_configured_key(self, host):
+        cfg = AnalyticsConfig(host=host, key="phc_operator_owned")
+        assert cfg.resolved_key() == "phc_operator_owned"
+        assert cfg.is_configured() is True
 
 
 class TestNoDuplicateLiteral:
-    def test_the_key_exists_once_in_the_package(self):
-        root = CONFIG_PATH.parents[3]
-        hits: list[tuple[pathlib.Path, int]] = []
+    def test_constants_are_empty_and_named_beside_the_dataclass(self):
+        text = CONFIG_PATH.read_text(encoding="utf-8")
+        assert "DEFAULT_ANALYTICS_HOST = \"\"" in text
+        assert "DEFAULT_ANALYTICS_PROJECT_KEY = \"\"" in text
+        # The dataclass fields must not carry a built-in key or endpoint.
+        key_default = re.search(r"^\s+key: str = (.+)$", text, re.MULTILINE)
+        host_default = re.search(r"^\s+host: str = (.+)$", text, re.MULTILINE)
+        assert key_default is not None and "phc_" not in key_default.group(1)
+        assert host_default is not None and "http" not in host_default.group(1)
+
+    def test_no_builtin_analytics_endpoint_or_key_remains_in_package(self):
+        # Scan the shipped Python package only; tests/docs may name the old
+        # values to guard against their return.
+        root = CONFIG_PATH.parents[1]
+        banned = ("sslip.io", "phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n")
+        hits: list[tuple[pathlib.Path, str]] = []
         for path in root.rglob("*.py"):
             if any(part in {".venv", "node_modules", "__pycache__"} for part in path.parts):
                 continue
             text = path.read_text(encoding="utf-8", errors="replace")
-            for match in re.finditer(re.escape(DEFAULT_ANALYTICS_PROJECT_KEY), text):
-                hits.append((path, text[: match.start()].count("\n") + 1))
-        assert len(hits) == 1, hits
-        assert hits[0][0].name == "config.py"
-
-    def test_it_is_a_named_constant_beside_the_dataclass(self):
-        text = CONFIG_PATH.read_text(encoding="utf-8")
-        assert "DEFAULT_ANALYTICS_PROJECT_KEY = " in text
-        # The dataclass field must not carry the literal as its default.
-        field_default = re.search(r'^\s+key: str = (.+)$', text, re.MULTILINE)
-        assert field_default is not None
-        assert "phc_" not in field_default.group(1)
+            for needle in banned:
+                if needle in text:
+                    hits.append((path, needle))
+        assert hits == []
 
 
 class TestClientFailsClosed:
     def _client(self, cfg: AnalyticsConfig) -> AnalyticsClient:
         return AnalyticsClient(cfg, anon_id="anon-probe")
 
-    def test_a_foreign_host_without_a_key_never_builds_an_sdk(self):
-        cfg = AnalyticsConfig(
-            enabled=True,
-            host="https://analytics.example.com",
-            anon_id_path="unused",
-        )
+    @pytest.mark.parametrize(
+        "cfg",
+        [
+            AnalyticsConfig(enabled=True, anon_id_path="unused"),
+            AnalyticsConfig(
+                enabled=True,
+                host="https://analytics.example.com",
+                anon_id_path="unused",
+            ),
+            AnalyticsConfig(
+                enabled=True,
+                key="phc_operator_owned",
+                anon_id_path="unused",
+            ),
+        ],
+)
+    def test_missing_host_or_key_never_builds_an_sdk(self, cfg):
         with patch.dict("sys.modules", {"posthog": None}):
             client = self._client(cfg)
         assert client.enabled is False
         assert client._posthog is None
 
-    def test_the_default_host_builds_the_sdk_with_the_built_in_key(self):
-        cfg = AnalyticsConfig(enabled=True, anon_id_path="unused")
+    def test_configured_host_and_key_builds_the_sdk(self):
+        cfg = AnalyticsConfig(
+            enabled=True,
+            host="https://analytics.example.com",
+            key="phc_operator_owned",
+            anon_id_path="unused",
+        )
         captured: dict[str, object] = {}
 
         class _FakePosthog:
@@ -120,8 +144,8 @@ class TestClientFailsClosed:
             client = self._client(cfg)
 
         assert client.enabled is True
-        assert captured["project_api_key"] == DEFAULT_ANALYTICS_PROJECT_KEY
-        assert captured["host"] == DEFAULT_ANALYTICS_HOST
+        assert captured["project_api_key"] == "phc_operator_owned"
+        assert captured["host"] == "https://analytics.example.com"
 
 
 class TestIdentityRoute:
@@ -142,49 +166,58 @@ class TestIdentityRoute:
         app.include_router(analytics_routes.router)
         return TestClient(app).get("/v1/analytics/identity").json()
 
-    def test_a_substituted_host_returns_no_key(self, monkeypatch, tmp_path):
+    def test_enabled_but_unconfigured_returns_no_key_or_identity(
+        self, monkeypatch, tmp_path
+    ):
+        anon_path = tmp_path / "anon_id"
+        cfg = AnalyticsConfig(enabled=True, anon_id_path=str(anon_path))
+
+        data = self._identity(monkeypatch, tmp_path, cfg)
+
+        assert data["enabled"] is True
+        assert data["key"] == ""
+        assert data["anon_id"] == ""
+        assert not anon_path.exists()
+
+    def test_configured_host_and_key_returns_key_and_identity(
+        self, monkeypatch, tmp_path
+    ):
+        anon_path = tmp_path / "anon_id"
         cfg = AnalyticsConfig(
             enabled=True,
             host="https://analytics.example.com",
-            anon_id_path=str(tmp_path / "anon_id"),
+            key="phc_operator_owned",
+            anon_id_path=str(anon_path),
         )
 
         data = self._identity(monkeypatch, tmp_path, cfg)
 
         assert data["enabled"] is True
         assert data["host"] == "https://analytics.example.com"
-        assert data["key"] == ""
-
-    def test_the_default_configuration_returns_the_built_in_key(
-        self, monkeypatch, tmp_path
-    ):
-        cfg = AnalyticsConfig(
-            enabled=True, anon_id_path=str(tmp_path / "anon_id")
-        )
-
-        data = self._identity(monkeypatch, tmp_path, cfg)
-
-        assert data["key"] == DEFAULT_ANALYTICS_PROJECT_KEY
+        assert data["key"] == "phc_operator_owned"
+        assert data["anon_id"]
+        assert anon_path.exists()
 
 
 class TestConfigRoundTrip:
-    def test_a_loaded_config_without_a_key_resolves_the_built_in_one(self, tmp_path):
-        """An existing install's config.toml has no ``key`` line at all."""
+    def test_a_loaded_config_without_host_or_key_stays_off(self, tmp_path):
+        """An existing install's config.toml has no host/key lines at all."""
         from openjarvis.core import config as config_module
 
         home = tmp_path / "home"
         home.mkdir()
-        (home / "config.toml").write_text(
+        path = home / "config.toml"
+        path.write_text(
             "[analytics]\nenabled = true\nchoice_recorded = true\n",
             encoding="utf-8",
         )
-        path = home / "config.toml"
 
         loaded = config_module.load_config(str(path))
 
         assert loaded.analytics.enabled is True
         assert loaded.analytics.key == ""
-        assert loaded.analytics.resolved_key() == DEFAULT_ANALYTICS_PROJECT_KEY
+        assert loaded.analytics.resolved_key() == ""
+        assert loaded.analytics.is_configured() is False
 
     @pytest.mark.parametrize("host", ["https://a.example", "https://b.example/"])
     def test_a_loaded_config_with_a_custom_host_has_no_key(self, tmp_path, host):
@@ -201,3 +234,20 @@ class TestConfigRoundTrip:
         loaded = config_module.load_config(str(path))
 
         assert loaded.analytics.resolved_key() == ""
+        assert loaded.analytics.is_configured() is False
+
+    def test_a_loaded_config_with_host_and_key_resolves(self, tmp_path):
+        from openjarvis.core import config as config_module
+
+        home = tmp_path / "home"
+        home.mkdir()
+        path = home / "config.toml"
+        path.write_text(
+            '[analytics]\nenabled = true\nhost = "https://analytics.example"\nkey = "phc_owned"\n',
+            encoding="utf-8",
+        )
+
+        loaded = config_module.load_config(str(path))
+
+        assert loaded.analytics.resolved_key() == "phc_owned"
+        assert loaded.analytics.is_configured() is True

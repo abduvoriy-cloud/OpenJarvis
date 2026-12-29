@@ -311,6 +311,40 @@ class TestProbes:
         registry.reset_status_cache()
         assert registry.probe_vision()[0] == registry.UNKNOWN
 
+    def test_vision_probe_timeout_and_negative_cache_policy(self, monkeypatch):
+        calls = []
+        state = {"available": False, "languages": [], "reason": "cold timeout"}
+
+        def fake_ocr_languages(*, timeout=15.0):
+            calls.append(timeout)
+            return dict(state)
+
+        monkeypatch.setattr("openjarvis.vision.ocr.ocr_languages", fake_ocr_languages)
+        registry.reset_status_cache()
+        try:
+            # The probe must allow the real cold-start budget, not 4 s.
+            assert registry.probe_vision(now=1000.0)[0] == registry.DEGRADED
+            assert calls == [15.0]
+
+            # A failure is reused only briefly within one run...
+            assert registry.probe_vision(now=1010.0)[0] == registry.DEGRADED
+            assert len(calls) == 1
+
+            # ...and does not poison status for five minutes after recovery.
+            state.update(
+                {"available": True, "languages": [{"tag": "en-US"}], "reason": ""}
+            )
+            assert registry.probe_vision(now=1030.0)[0] == registry.READY
+            assert len(calls) == 2
+
+            # READY keeps the long cache TTL.
+            assert registry.probe_vision(now=1200.0)[0] == registry.READY
+            assert len(calls) == 2
+            assert registry.probe_vision(now=1400.0)[0] == registry.READY
+            assert len(calls) == 3
+        finally:
+            registry.reset_status_cache()
+
     def test_wake_probe_reads_session_state(self, tmp_path, monkeypatch):
         path = tmp_path / "wake-session.json"
         assert registry.probe_wake(state_path=path)[0] == registry.UNKNOWN

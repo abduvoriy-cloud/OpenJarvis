@@ -13,7 +13,7 @@
 #
 # Environment overrides:
 #   OPENJARVIS_HOME        Install dir (default: $HOME/.openjarvis)
-#   OPENJARVIS_REPO_URL    git repo URL (default: https://github.com/open-jarvis/OpenJarvis.git)
+#   OPENJARVIS_REPO_URL    git repo URL (default: https://github.com/abduvoriy-cloud/OpenJarvis.git)
 #   OPENJARVIS_FORCE_WSL   Set 1 to force WSL detection (testing)
 
 set -euo pipefail
@@ -230,12 +230,17 @@ fi
 # unset, $XDG_DATA_HOME/openjarvis if XDG_DATA_HOME is set). With nothing set
 # the root is ~/.openjarvis, so existing installs are untouched.
 OPENJARVIS_HOME="${OPENJARVIS_HOME:-$HOME/.openjarvis}"
-OPENJARVIS_REPO_URL="${OPENJARVIS_REPO_URL:-https://github.com/open-jarvis/OpenJarvis.git}"
+OPENJARVIS_REPO_URL="${OPENJARVIS_REPO_URL:-https://github.com/abduvoriy-cloud/OpenJarvis.git}"
 SRC_DIR="$OPENJARVIS_HOME/src"
 VENV_DIR="$OPENJARVIS_HOME/.venv"
 STATE_DIR="$OPENJARVIS_HOME/.state"
 SCRIPTS_DIR="$OPENJARVIS_HOME/.scripts"
 STATE_FILE="$STATE_DIR/install-state.json"
+
+# Pinned Ollama installer script. Verify SHA-256 before executing it.
+OLLAMA_VERSION="0.40.26"
+OLLAMA_INSTALL_SH_URL="https://github.com/ollama/ollama/releases/download/v${OLLAMA_VERSION}/install.sh"
+OLLAMA_INSTALL_SH_SHA256="7ff5d54b5291233de8b689500e1b4507b489abf5878f349211bbe2e0210f4ca7"
 
 mkdir -p "$OPENJARVIS_HOME" "$STATE_DIR" "$SCRIPTS_DIR"
 
@@ -249,13 +254,14 @@ fi
 
 # ---- analytics consent and install beacons ----
 #
-# Posts a small JSON event to PostHog at each install stage so the
-# OpenJarvis team can see where users drop off during install.
+# Posts a small JSON event at each install stage when the operator has
+# explicitly configured both a destination and a project key. No endpoint
+# or key ships with the installer: without both, analytics stays off.
 # Install payloads contain OS, arch, elapsed time, stage name, and a
 # random installation ID. Beacons are disabled until consent is given.
 #
-ANALYTICS_HOST="${OPENJARVIS_ANALYTICS_HOST:-https://34.231.106.201.sslip.io}"
-ANALYTICS_KEY="${OPENJARVIS_ANALYTICS_KEY:-phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n}"
+ANALYTICS_HOST="${OPENJARVIS_ANALYTICS_HOST:-}"
+ANALYTICS_KEY="${OPENJARVIS_ANALYTICS_KEY:-}"
 ANON_ID_FILE="$OPENJARVIS_HOME/anon_id"
 INSTALL_START_EPOCH="$(date +%s)"
 CURRENT_STAGE=""
@@ -265,6 +271,11 @@ analytics_enabled() {
 }
 
 choose_analytics() {
+    # Fail closed without an operator-configured endpoint and key.
+    if [[ -z "$ANALYTICS_HOST" || -z "$ANALYTICS_KEY" ]]; then
+        echo "Analytics are off (no analytics host/project key configured)." >&2
+        return
+    fi
     # The usual curl | bash entry point occupies stdin. Read a real
     # controlling terminal instead; EOF/unattended runs never consent.
     case "$ANALYTICS_CHOICE" in
@@ -272,7 +283,7 @@ choose_analytics() {
         --no-analytics) return ;;
     esac
     if [[ ! -t 2 ]] || ! { exec 3<> /dev/tty; } 2>/dev/null; then
-        echo "Analytics are off (no interactive terminal). Use --analytics to opt in." >&2
+        echo "Analytics are off (no interactive terminal). Configure host and key, then use --analytics to opt in." >&2
         return
     fi
 
@@ -281,7 +292,7 @@ choose_analytics() {
 Help improve OpenJarvis by sharing optional install and usage statistics.
 Data includes installation and feature usage, timings, token counts, error
 categories, environment metadata, and a random installation ID.
-Recipient: the OpenJarvis team's PostHog analytics endpoint.
+Recipient: the analytics endpoint configured by this installer/operator.
 Privacy details: https://open-jarvis.github.io/OpenJarvis/telemetry/
 You can disable sharing later: jarvis config set analytics.enabled false
 (then restart the server and reload the app).
@@ -410,6 +421,9 @@ beacon() {
     local exit_code="${4:-0}"
 
     if ! analytics_enabled; then
+        return 0
+    fi
+    if [[ -z "$ANALYTICS_HOST" || -z "$ANALYTICS_KEY" ]]; then
         return 0
     fi
 
@@ -634,12 +648,46 @@ editable_install() {
     uv pip install --python "$VENV_DIR/bin/python" -e .
 }
 
+sha256_file() {
+    local file="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$file" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$file" | awk '{print $1}'
+    else
+        return 1
+    fi
+}
+
 install_ollama() {
     if command -v ollama >/dev/null 2>&1; then
         echo "    ollama already installed"
         return 0
     fi
-    curl -fsSL https://ollama.com/install.sh | sh
+    local tmp installer actual
+    tmp="$(mktemp -d)"
+    installer="$tmp/ollama-install.sh"
+    if ! curl -fsSL "$OLLAMA_INSTALL_SH_URL" -o "$installer"; then
+        rm -rf "$tmp"
+        echo "    warning: failed to download Ollama installer from $OLLAMA_INSTALL_SH_URL" >&2
+        return 1
+    fi
+    if ! actual="$(sha256_file "$installer")"; then
+        rm -rf "$tmp"
+        echo "    warning: no sha256sum/shasum available to verify Ollama installer" >&2
+        return 1
+    fi
+    if [[ "$actual" != "$OLLAMA_INSTALL_SH_SHA256" ]]; then
+        rm -rf "$tmp"
+        echo "    warning: Ollama installer SHA-256 mismatch; refusing to run it" >&2
+        return 1
+    fi
+    echo "    Ollama installer SHA-256 verified"
+    # OLLAMA_VERSION makes the upstream script fetch the matching release.
+    OLLAMA_VERSION="$OLLAMA_VERSION" sh "$installer"
+    local rc=$?
+    rm -rf "$tmp"
+    return $rc
 }
 
 start_ollama() {

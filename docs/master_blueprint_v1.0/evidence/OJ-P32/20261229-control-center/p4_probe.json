@@ -1,0 +1,859 @@
+{
+  "mission": "OJ-P32-M04 Control Center isolated browser acceptance",
+  "started_at": "2026-12-29T11:03:20",
+  "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp32-p4-home-20261229",
+  "live_config_before": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "verdict": "PASS",
+  "base_url": "http://127.0.0.1:60674",
+  "server_pid": 24492,
+  "server_ready": true,
+  "api_before_browser": {
+    "liveStatus": {
+      "status": 200,
+      "generated_at": true,
+      "cpu_brand": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "cpu_percent": 0.0,
+      "memory_percent": 73.2,
+      "mic_resolved": true,
+      "mic_name": "Набор микрофонов (2- Технология",
+      "wake_state": "UNKNOWN",
+      "voice_ready": true,
+      "stt_backend": "auto",
+      "tts_backend": "kokoro",
+      "scheduler": {
+        "total": 0,
+        "active": 0,
+        "paused": 0,
+        "cancelled": 0
+      },
+      "agents": {
+        "total": 2,
+        "running": 0,
+        "names": []
+      },
+      "integrations": {
+        "total": 27,
+        "connected": 1
+      }
+    },
+    "runtimeStatus": {
+      "status": 200,
+      "overall": "UNKNOWN",
+      "summary": {
+        "READY": 4,
+        "STANDBY": 2,
+        "DEGRADED": 0,
+        "FAILED": 0,
+        "UNKNOWN": 1
+      },
+      "components": [
+        {
+          "name": "api",
+          "state": "READY",
+          "stale": false
+        },
+        {
+          "name": "ollama",
+          "state": "READY",
+          "stale": false
+        },
+        {
+          "name": "gui",
+          "state": "READY",
+          "stale": false
+        },
+        {
+          "name": "wake",
+          "state": "UNKNOWN",
+          "stale": false
+        },
+        {
+          "name": "memory",
+          "state": "STANDBY",
+          "stale": false
+        },
+        {
+          "name": "browser",
+          "state": "STANDBY",
+          "stale": false
+        },
+        {
+          "name": "vision",
+          "state": "READY",
+          "stale": false
+        }
+      ]
+    },
+    "tools": {
+      "status": 200,
+      "count": 94,
+      "names": [
+        "calculator",
+        "think",
+        "retrieval",
+        "llm",
+        "file_read",
+        "workspace_list",
+        "workspace_search",
+        "workspace_read",
+        "workspace_analyze",
+        "web_search",
+        "get_weather",
+        "fx_macro_data",
+        "code_interpreter",
+        "code_interpreter_docker",
+        "repl",
+        "memory_store",
+        "memory_retrieve",
+        "memory_search",
+        "memory_index",
+        "channel_send",
+        "channel_list",
+        "channel_status",
+        "http_request",
+        "docker_shell_exec",
+        "shell_exec",
+        "memory_manage",
+        "user_profile_manage",
+        "skill_manage",
+        "file_write",
+        "apply_patch",
+        "git_status",
+        "git_diff",
+        "git_commit",
+        "git_log",
+        "db_query",
+        "pdf_extract",
+        "image_generate",
+        "audio_transcribe",
+        "kg_add_entity",
+        "kg_add_relation",
+        "kg_query",
+        "kg_neighbors",
+        "text_to_speech",
+        "digest_collect",
+        "scan_chunks",
+        "knowledge_sql",
+        "calendar_upcoming",
+        "calendar_search",
+        "knowledge_search",
+        "vision_screen",
+        "check_permission",
+        "queue_action",
+        "get_pending_actions",
+        "record_decision",
+        "execute_pending_actions",
+        "reminder_create",
+        "reminder_list",
+        "reminder_cancel",
+        "reminder_due",
+        "alarm_create",
+        "alarm_list",
+        "alarm_cancel",
+        "browser",
+        "desktop",
+        "telegram",
+        "discord",
+        "slack",
+        "webhook",
+        "email",
+        "whatsapp",
+        "signal",
+        "google_chat",
+        "irc",
+        "webchat",
+        "teams",
+        "matrix",
+        "mattermost",
+        "feishu",
+        "bluebubbles",
+        "whatsapp_baileys",
+        "line",
+        "viber",
+        "messenger",
+        "reddit",
+        "mastodon",
+        "xmpp",
+        "rocketchat",
+        "zulip",
+        "twitch",
+        "twitter",
+        "nostr",
+        "twilio",
+        "sendblue",
+        "gmail"
+      ],
+      "unconfigured": [
+        "get_weather",
+        "fx_macro_data",
+        "image_generate",
+        "telegram",
+        "discord",
+        "slack",
+        "email",
+        "whatsapp",
+        "signal",
+        "google_chat",
+        "teams",
+        "matrix",
+        "mattermost",
+        "feishu",
+        "bluebubbles",
+        "line",
+        "viber",
+        "messenger",
+        "reddit",
+        "mastodon",
+        "xmpp",
+        "rocketchat",
+        "zulip",
+        "twitch",
+        "nostr"
+      ]
+    },
+    "connectors": {
+      "status": 200,
+      "connectors": [
+        "apple_calendar",
+        "apple_contacts",
+        "apple_health",
+        "apple_music",
+        "apple_notes",
+        "dropbox",
+        "gcalendar",
+        "gcontacts",
+        "gdrive",
+        "github_notifications",
+        "gmail",
+        "gmail_imap",
+        "google_tasks",
+        "granola",
+        "hackernews",
+        "imap",
+        "imessage",
+        "news_rss",
+        "notion",
+        "obsidian",
+        "oura",
+        "outlook",
+        "slack",
+        "spotify",
+        "strava",
+        "weather",
+        "whatsapp"
+      ]
+    },
+    "channelStatus": {
+      "status": 200,
+      "status_text": "not_configured",
+      "adapter_count": 0
+    },
+    "approvals": {
+      "status": 200,
+      "count": 0
+    },
+    "securityScan": {
+      "status": 200,
+      "has_warnings": true,
+      "has_failures": false,
+      "findings": [
+        {
+          "name": "Cloud Sync Agents",
+          "status": "warn"
+        },
+        {
+          "name": "Network Exposure",
+          "status": "ok"
+        },
+        {
+          "name": "Remote Access",
+          "status": "warn"
+        },
+        {
+          "name": "DNS Configuration",
+          "status": "ok"
+        }
+      ]
+    },
+    "hudMode": {
+      "status": 200,
+      "keys": [
+        "mode"
+      ],
+      "body": {
+        "mode": "wake"
+      }
+    },
+    "hudVoice": {
+      "status": 200,
+      "keys": [
+        "backend",
+        "choice",
+        "choices",
+        "voice_id"
+      ],
+      "body": {
+        "backend": "kokoro",
+        "voice_id": "bm_george",
+        "choice": "kokoro",
+        "choices": [
+          {
+            "id": "piper",
+            "backend": "piper",
+            "voice_id": "uz_UZ-cv30fd02-medium",
+            "label": "Piper · Uzbek"
+          },
+          {
+            "id": "kokoro",
+            "backend": "kokoro",
+            "voice_id": "bm_george",
+            "label": "Kokoro · English"
+          }
+        ]
+      }
+    },
+    "traces": {
+      "status": 200,
+      "trace_ids": [
+        "probe-generate-trace",
+        "probe-browser-trace"
+      ]
+    },
+    "agentsHealth": {
+      "status": 200,
+      "total": 2,
+      "by_status": {
+        "error": 1,
+        "idle": 1
+      }
+    },
+    "errorAgents": {
+      "status": 200,
+      "agents": [
+        {
+          "name": "Probe Failing Agent",
+          "status": "error"
+        }
+      ]
+    }
+  },
+  "spa_route_http_status": 200,
+  "spa_route_serves_index": true,
+  "sharing_dialog_seen": true,
+  "sharing_dialog_dismissed": true,
+  "page_title": "OpenJarvis",
+  "url_after_load": "http://127.0.0.1:60674/control-center",
+  "tab_labels": [
+    "System Monitoring",
+    "Voice Control",
+    "Computer Control",
+    "Vision Center",
+    "Browser & Research",
+    "Task Manager",
+    "Integrations",
+    "Security Center",
+    "Activity History"
+  ],
+  "tabs_expected_count": 9,
+  "tabs_actual_count": 9,
+  "sidebar_link_count": 1,
+  "sidebar_link_text": "Control Center",
+  "sections": [
+    {
+      "id": "system",
+      "label": "System Monitoring",
+      "aria_selected": "true",
+      "expected_found": [
+        "Runtime components",
+        "Host telemetry",
+        "never fabricates a ready indicator"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "system.png",
+      "screenshot_bytes": 471041,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "voice",
+      "label": "Voice Control",
+      "aria_selected": "true",
+      "expected_found": [
+        "Voice pipeline",
+        "HUD mode",
+        "HUD voice",
+        "wake"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "voice.png",
+      "screenshot_bytes": 547101,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "computer",
+      "label": "Computer Control",
+      "aria_selected": "true",
+      "expected_found": [
+        "Desktop & system tools",
+        "Pending approvals",
+        "never fabricates a ready indicator"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "computer.png",
+      "screenshot_bytes": 427522,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "vision",
+      "label": "Vision Center",
+      "aria_selected": "true",
+      "expected_found": [
+        "Vision runtime",
+        "Vision tools",
+        "never fabricates a ready indicator"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "vision.png",
+      "screenshot_bytes": 549485,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "research",
+      "label": "Browser & Research",
+      "aria_selected": "true",
+      "expected_found": [
+        "Deep research route",
+        "Browser tools",
+        "Recent browser & research traces",
+        "probe-browser-trace"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "research.png",
+      "screenshot_bytes": 597397,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "tasks",
+      "label": "Task Manager",
+      "aria_selected": "true",
+      "expected_found": [
+        "Scheduled jobs",
+        "Managed agents",
+        "0 running / 2 managed",
+        "Probe Failing Agent"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "tasks.png",
+      "screenshot_bytes": 637369,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "integrations",
+      "label": "Integrations",
+      "aria_selected": "true",
+      "expected_found": [
+        "Data-connected sources",
+        "Messaging channels",
+        "Live integrations snapshot"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "integrations.png",
+      "screenshot_bytes": 416910,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "security",
+      "label": "Security Center",
+      "aria_selected": "true",
+      "expected_found": [
+        "Environment security scan",
+        "Pending approvals",
+        "Degraded or failed components"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "security.png",
+      "screenshot_bytes": 543423,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    },
+    {
+      "id": "activity",
+      "label": "Activity History",
+      "aria_selected": "true",
+      "expected_found": [
+        "Recent traces",
+        "probe-browser-trace",
+        "probe-generate-trace"
+      ],
+      "expected_missing": [],
+      "ok": true,
+      "screenshot": "activity.png",
+      "screenshot_bytes": 693470,
+      "text_excerpt": "isolated-probe-model ⌘K No conversations yet Chat Dashboard Control Center Data Sources Agents Logs Settings Get Started Control Center Real backend-connected panels for voice, computer, vision, research, tasks, integrations, monitoring, security and activity. Values come from local API responses; missing data is shown as unavailable. updated 11:04:31 AM Refresh System Monitoring Voice Control Computer Control Vision"
+    }
+  ],
+  "placeholder_token_hits": [],
+  "contains_readonly_note": true,
+  "refresh_api_calls": 14,
+  "main_screenshot": "control-center.png",
+  "main_screenshot_bytes": 471666,
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": [],
+  "failed_requests": [],
+  "api_responses": [
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/analytics/identity",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/managed-agents",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/status",
+      "query": "source=gui",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/connectors",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/channels/status",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/hud/mode",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/hud/voice",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/traces",
+      "query": "limit=50",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/agents/health",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/models",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/agents/errors",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/info",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/savings",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/analytics/identity",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/managed-agents",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/tools",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/live-status",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "load_control_center",
+      "method": "GET",
+      "path": "/v1/security/scan",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "tab_voice",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "tab_voice",
+      "method": "GET",
+      "path": "/v1/savings",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "tab_computer",
+      "method": "GET",
+      "path": "/v1/managed-agents",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/status",
+      "query": "source=gui",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/connectors",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/channels/status",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/live-status",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/traces",
+      "query": "limit=50",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/hud/mode",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/agents/health",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/agents/errors",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/tools",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/hud/voice",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "refresh",
+      "method": "GET",
+      "path": "/v1/security/scan",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "final_screenshot",
+      "method": "GET",
+      "path": "/v1/approvals/pending",
+      "query": "",
+      "status": 200
+    },
+    {
+      "phase": "final_screenshot",
+      "method": "GET",
+      "path": "/v1/savings",
+      "query": "",
+      "status": 200
+    }
+  ],
+  "expected_api_paths": [
+    "/v1/live-status",
+    "/v1/status",
+    "/v1/tools",
+    "/v1/connectors",
+    "/v1/channels/status",
+    "/v1/approvals/pending",
+    "/v1/security/scan",
+    "/v1/hud/mode",
+    "/v1/hud/voice",
+    "/v1/traces",
+    "/v1/agents/health",
+    "/v1/agents/errors"
+  ],
+  "observed_api_paths": [
+    "/v1/agents/errors",
+    "/v1/agents/health",
+    "/v1/analytics/identity",
+    "/v1/approvals/pending",
+    "/v1/channels/status",
+    "/v1/connectors",
+    "/v1/hud/mode",
+    "/v1/hud/voice",
+    "/v1/info",
+    "/v1/live-status",
+    "/v1/managed-agents",
+    "/v1/models",
+    "/v1/savings",
+    "/v1/security/scan",
+    "/v1/status",
+    "/v1/tools",
+    "/v1/traces"
+  ],
+  "missing_api_paths": [],
+  "status_query_gui_observed": true,
+  "live_config_after": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "live_config_unchanged": true,
+  "checks": {
+    "tabs": true,
+    "all_sections_ok": true,
+    "all_api_ok": true,
+    "clean_browser": true,
+    "refresh_issued_calls": true,
+    "no_placeholder_tokens": true,
+    "readonly_note_present": true,
+    "live_config_unchanged": true,
+    "spa_route_ok": true,
+    "sidebar_link_ok": true,
+    "sharing_dialog_handled": true
+  },
+  "server_log_tail": "LISTENING http://127.0.0.1:60674 home=C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp32-p4-home-20261229\n",
+  "finished_at": "2026-12-29T11:05:06"
+}

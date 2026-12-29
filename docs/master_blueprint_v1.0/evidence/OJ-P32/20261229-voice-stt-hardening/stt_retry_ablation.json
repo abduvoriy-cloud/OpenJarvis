@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-29",
+  "input": "1.0 s 16 kHz mono 16-bit sine (220 Hz, amplitude 1200)",
+  "model": "faster-whisper small / cpu / int8 / beam_size=5 / language=uz / hotwords=Jarvis / vad_filter=True",
+  "raw_measurements_ms": {
+    "vad_filtered_decode": 2072,
+    "plain_decode_without_vad": 106746,
+    "full_transcribe_before_fix_including_retry": 112539,
+    "full_transcribe_after_fix": 1642.1,
+    "speech_input_transcribe_after_fix": 6927.1
+  },
+  "notes": [
+    "VAD-filtered decode returns empty in ~2 s.",
+    "Without the gate, the un-VAD retry on non-speech ran a second decode for 106.7 s (112.5 s total) and returned zero segments.",
+    "After the gate, non-speech 1 s sine returns empty in 1.64 s; Piper Uzbek speech input still decodes (6.93 s, 56 chars)."
+  ]
+}

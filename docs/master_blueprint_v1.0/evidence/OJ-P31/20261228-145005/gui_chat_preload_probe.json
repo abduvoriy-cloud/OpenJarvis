@@ -1,0 +1,17 @@
+{
+  "modal": {
+    "close_count": 1,
+    "dismissed": true
+  },
+  "chat": {
+    "model_before": "qwen3.5:4b ⌘K",
+    "picker_before_filter": "Installed Models (0) Download Cloud Models",
+    "option_count": 0,
+    "model_after": "qwen3.5:2b Loading model...",
+    "textarea_placeholder": "Message OpenJarvis...",
+    "textarea_disabled": true
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": []
+}

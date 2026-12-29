@@ -109,3 +109,31 @@ class TestStreamedAudioMetadata:
         )
         assert content == "hello"
         assert any("usage" in p for p in payloads)
+
+
+class TestStreamedAgentErrorSanitization:
+    def test_agent_stream_error_never_exposes_raw_exception(self, monkeypatch):
+        marker = "RAW_AGENT_STREAM_MARKER /secret/path"
+
+        def fail_agent(*args, **kwargs):
+            raise RuntimeError(marker)
+
+        monkeypatch.setattr("openjarvis.server.routes._handle_agent", fail_agent)
+        req = ChatCompletionRequest(
+            model="test-model",
+            messages=[ChatMessage(role="user", content="hi")],
+            stream=True,
+        )
+
+        async def run() -> str:
+            streaming = await _handle_agent_stream(object(), "test-model", req)
+            chunks = []
+            async for raw in streaming.body_iterator:
+                chunks.append(raw)
+            return "".join(chunks)
+
+        text = asyncio.run(run())
+        assert marker not in text
+        assert "The agent request failed. Check the server logs for details." in text
+        assert "event: error" in text
+        assert "data: [DONE]" in text

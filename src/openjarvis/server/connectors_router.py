@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as _html
 import logging
 import threading
 from functools import wraps
@@ -22,6 +23,11 @@ else:
         from starlette.requests import Request
     except ImportError:  # starlette ships with fastapi; absent only without it
         Request = Any  # type: ignore[assignment,misc]
+
+from openjarvis.server.error_utils import (
+    internal_error_detail,
+    safe_validation_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -329,7 +335,7 @@ def create_connectors_router():
             return "Permission denied — check API scopes."
         if "timeout" in raw.lower():
             return "Connection timed out."
-        return raw
+        return "Sync failed. Check the server logs for details."
 
     @_serialized_sync
     def _start_sync(connector_id: str, instance: Any) -> str:
@@ -409,7 +415,9 @@ def create_connectors_router():
                     )
                     return
                 error_msg = _translate_sync_error(str(exc))
-                logger.error("Sync failed for %s: %s", connector_id, error_msg)
+                logger.error(
+                    "Sync failed for %s: %s", connector_id, exc, exc_info=True
+                )
                 _publish_sync_state(
                     connector_id,
                     start_generation,
@@ -636,8 +644,31 @@ def create_connectors_router():
                 if req.password and hasattr(instance, "_password"):
                     instance._password = req.password
 
+        except HTTPException:
+            raise
+        except ValueError as exc:
+            logger.warning(
+                "Connector %s connect validation failed: %s",
+                connector_id,
+                exc,
+            )
+            raise HTTPException(
+                status_code=400,
+                detail=safe_validation_message(exc),
+            ) from exc
         except Exception as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+            raise HTTPException(
+                status_code=400,
+                detail=internal_error_detail(
+                    400,
+                    exc,
+                    context=f"Connector {connector_id} connect failed",
+                    message=(
+                        "Could not connect the connector. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
         # Auto-trigger a full backfill on a successful connect. Routed
         # through the same _start_sync helper that POST /sync uses so the
@@ -697,7 +728,14 @@ def create_connectors_router():
         try:
             instance.disconnect()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Connector {connector_id} disconnect failed",
+                ),
+            ) from exc
 
         # A source can be shared by multiple connector implementations
         # (Gmail OAuth and Gmail IMAP both write source='gmail'). Preserve it
@@ -738,8 +776,16 @@ def create_connectors_router():
             logger.exception("Disconnect cleanup failed for %s", connector_id)
             raise HTTPException(
                 status_code=500,
-                detail=f"Disconnected, but indexed-data cleanup failed: {exc}",
-            )
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Connector {connector_id} disconnect cleanup failed",
+                    message=(
+                        "Disconnected, but indexed-data cleanup failed. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
         with _sync_lock:
             _sync_cancel_events.pop(connector_id, None)
@@ -829,7 +875,7 @@ def create_connectors_router():
                 content=(
                     f"<html><body style='{_style}'>"
                     f"<h2 style='color:#ef4444'>Authorization Failed</h2>"
-                    f"<p>{error}</p>"
+                    f"<p>{_html.escape(error)}</p>"
                     "<script>setTimeout(()=>window.close(),3000)</script>"
                     "</body></html>"
                 ),
@@ -857,12 +903,19 @@ def create_connectors_router():
             )
             access_token = require_access_token(tokens)
         except Exception as exc:
+            logger.error(
+                "OAuth token exchange failed for %s: %s",
+                connector_id,
+                exc,
+                exc_info=True,
+            )
             _style = "font-family:system-ui;text-align:center;padding:60px"
             return HTMLResponse(
                 content=(
                     f"<html><body style='{_style}'>"
                     f"<h2 style='color:#ef4444'>Token Exchange Failed</h2>"
-                    f"<p>{exc}</p>"
+                    "<p>Token exchange failed. Check the server logs for "
+                    "details.</p>"
                     "</body></html>"
                 ),
                 status_code=500,
@@ -927,7 +980,14 @@ def create_connectors_router():
         try:
             status = instance.sync_status()
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Connector {connector_id} sync status failed",
+                ),
+            ) from exc
 
         # Override with router-level sync state (background thread tracking)
         bg = _sync_state.get(connector_id, {})
@@ -1001,9 +1061,18 @@ def create_connectors_router():
         else:
             effective_state = status.state
 
-        # Use the bg error if the connector doesn't have one
+        # Use the bg error if the connector doesn't have one. A checkpoint
+        # error is a raw exception string persisted by SyncEngine, so translate
+        # it before it reaches API clients instead of echoing it verbatim.
+        checkpoint_error = (checkpoint or {}).get("error")
         effective_error = (
-            status.error or bg.get("error") or (checkpoint or {}).get("error")
+            status.error
+            or bg.get("error")
+            or (
+                _translate_sync_error(str(checkpoint_error))
+                if checkpoint_error
+                else None
+            )
         )
 
         # Items processed during the *current* (or just-finished) run = total

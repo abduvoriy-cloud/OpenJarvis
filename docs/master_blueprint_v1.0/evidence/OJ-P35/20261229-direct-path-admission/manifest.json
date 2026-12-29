@@ -1,0 +1,46 @@
+﻿{
+    "mission":  "OJ-P35",
+    "generated_at":  "2026-12-29T11:27:15Z",
+    "files":  [
+                  {
+                      "name":  "acceptance_summary.json",
+                      "bytes":  9289,
+                      "sha256":  "44921c9ab7ab04a4c934c70a7de301410014bb85bf3c0908eb5da9ff436d76f8"
+                  },
+                  {
+                      "name":  "affected_tests.txt",
+                      "bytes":  9594,
+                      "sha256":  "52552315798aeab284d477bd18c1978cc9294f97f0bedb53d5c78b10e1db9893"
+                  },
+                  {
+                      "name":  "guard_checks.json",
+                      "bytes":  3268,
+                      "sha256":  "b5e5c830b2a2f3b47194d76da42d384b08c127c2f646be27f2238ea4c299fc65"
+                  },
+                  {
+                      "name":  "OJ_P35_REPORT.md",
+                      "bytes":  10923,
+                      "sha256":  "433aaf24afcd4a93918d5989210e8245863920bac826f76a9bf18abfd6790362"
+                  },
+                  {
+                      "name":  "p35_tests.txt",
+                      "bytes":  6868,
+                      "sha256":  "0e9208da5b725d30372e9c8ae2e58737a2417255c5b5306103d8a9a2f0f52a7b"
+                  },
+                  {
+                      "name":  "probe.py",
+                      "bytes":  11245,
+                      "sha256":  "47a5606b92bc8b8febc08a14a4a76be7c9cfa96b99076bb92bc962b04429c1f5"
+                  },
+                  {
+                      "name":  "probe_out.json",
+                      "bytes":  1342,
+                      "sha256":  "af43b3a86f0aace22bebb0e9b85a6e0efe6777b9aaa649a127bb37f1ce38e8da"
+                  },
+                  {
+                      "name":  "server_cli_tests.txt",
+                      "bytes":  16666,
+                      "sha256":  "dc23bd706dc70342d3e58016f1d19b4709c9a37f70020e5356b553a01b0dbcae"
+                  }
+              ]
+}

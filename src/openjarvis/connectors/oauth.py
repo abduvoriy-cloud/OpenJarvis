@@ -241,30 +241,31 @@ def resolve_google_credentials(connector_path: str) -> str:
     return connector_path
 
 
-def load_tokens(path: str) -> Optional[Dict[str, Any]]:
-    """Load OAuth tokens from a JSON file.
+def load_tokens(path: str | Path) -> Optional[Dict[str, Any]]:
+    """Load OAuth tokens from the credential store (OS keyring or encrypted file).
 
-    Returns ``None`` if the file is missing, unreadable, or contains
-    invalid JSON.
+    Returns ``None`` if the credential is missing, unreadable, or contains
+    invalid JSON. Legacy plaintext JSON files are read and migrated
+    opportunistically to the selected secure backend.
     """
-    p = Path(path)
-    if not p.exists():
-        return None
+    from openjarvis.core.credentials import load_secret_json
+
     try:
-        raw = p.read_text(encoding="utf-8")
-        return json.loads(raw)
-    except (OSError, json.JSONDecodeError):
+        data = load_secret_json(path)
+    except OSError:
         return None
+    return data if isinstance(data, dict) else None
 
 
-def save_tokens(path: str, tokens: Dict[str, Any]) -> None:
-    """Persist *tokens* to *path* as JSON with owner-only (0o600) permissions.
+def save_tokens(path: str | Path, tokens: Dict[str, Any]) -> None:
+    """Persist *tokens* to *path* through the selected secure credential backend.
 
-    Creates parent directories as needed.
+    Uses the OS keyring when available, otherwise a Fernet-encrypted file with
+    an adjacent owner-only key. Creates parent directories as needed.
     """
-    from openjarvis.security.file_utils import secure_write_json
+    from openjarvis.core.credentials import save_secret_json
 
-    secure_write_json(Path(path), tokens)
+    save_secret_json(path, tokens)
 
 
 def require_access_token(tokens: Any) -> str:
@@ -282,11 +283,11 @@ def require_access_token(tokens: Any) -> str:
     return access_token.strip()
 
 
-def delete_tokens(path: str) -> None:
-    """Delete the credentials file at *path* if it exists."""
-    p = Path(path)
-    if p.exists():
-        p.unlink()
+def delete_tokens(path: str | Path) -> None:
+    """Delete the credential at *path* from the active backend."""
+    from openjarvis.core.credentials import delete_secret_json
+
+    delete_secret_json(path)
 
 
 def refresh_google_token(path: str) -> Optional[str]:

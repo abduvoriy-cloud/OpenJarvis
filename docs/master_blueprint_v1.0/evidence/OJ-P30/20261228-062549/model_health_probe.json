@@ -1,0 +1,23 @@
+{
+  "exit": 0,
+  "elapsed_s": 55.31,
+  "model_health_exists": true,
+  "files": [
+    {
+      "name": "20704.json",
+      "keys": [
+        "models",
+        "pid",
+        "version",
+        "written_at"
+      ],
+      "size": 416,
+      "brief": {
+        "models": "len=1",
+        "pid": 20704,
+        "version": 1,
+        "written_at": 1798438763.9615788
+      }
+    }
+  ]
+}

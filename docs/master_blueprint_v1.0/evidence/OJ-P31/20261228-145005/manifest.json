@@ -1,0 +1,327 @@
+{
+  "mission": "OJ-P31",
+  "scope": "OJ-P31 critical gap closure: backup key recovery/escrow/rotation, voice performance root cause + STT concurrency fix, isolated Tauri rebuild + GUI controls acceptance, Gmail/iPhone evidence re-check, >=60-minute isolated stability soak; isolated temp homes only; live config/keys/backups/credentials untouched",
+  "generated_at": "2026-12-28T12:56:36Z",
+  "files": [
+    {
+      "name": "OJ_P31_REPORT.md",
+      "bytes": 19293,
+      "sha256": "f2d44180a3778424026c52968ca48045cdaafd008761997c720bfde618eda97f"
+    },
+    {
+      "name": "aborted_runs/power_events_modern_standby.txt",
+      "bytes": 1961,
+      "sha256": "fb883c1152709e4be408fc1665a7ccb4507b1c062dd29b736808c0c7c21dcc9a"
+    },
+    {
+      "name": "aborted_runs/soak_v1_modern_standby_chats.jsonl",
+      "bytes": 4461,
+      "sha256": "87a46df394818be4d8a6cb43a0168d42973ee56c16e5a920f8e3457964aac1ce"
+    },
+    {
+      "name": "aborted_runs/soak_v1_modern_standby_gpu.jsonl",
+      "bytes": 7197,
+      "sha256": "22b2b4770dc5663f7ba3cb3cee6fa24c7668123a76e39f723967e4d45f2cc63e"
+    },
+    {
+      "name": "aborted_runs/soak_v1_modern_standby_meta.json",
+      "bytes": 899,
+      "sha256": "929b3ce02740dd3c81973cd56ec531475839a63b5644ab9271b66a9c3355c11a"
+    },
+    {
+      "name": "aborted_runs/soak_v1_modern_standby_samples.jsonl",
+      "bytes": 180596,
+      "sha256": "3081aeef6171157097cad0774b45e6397f4519c356b217607d07f70c5408e30a"
+    },
+    {
+      "name": "aborted_runs/soak_v1_modern_standby_summary.json",
+      "bytes": 13967,
+      "sha256": "7a9ec025ba427571b311ccc748d6eadb41c69fd499824bedc2f43c90c54beeeb"
+    },
+    {
+      "name": "aborted_runs/soak_v2_modern_standby_partial_chats.jsonl",
+      "bytes": 8817,
+      "sha256": "ad75914616d2b6c8e1f37c6d8888d0d56c8bba2f8dece95ff6efe618dc488c23"
+    },
+    {
+      "name": "aborted_runs/soak_v2_modern_standby_partial_gpu.jsonl",
+      "bytes": 15534,
+      "sha256": "0ee058602e23763a4cd4b7920f7b7b4ea95a2ad480f53281cea86713348860a4"
+    },
+    {
+      "name": "aborted_runs/soak_v2_modern_standby_partial_meta.json",
+      "bytes": 785,
+      "sha256": "c45f6230dd9814f178dacf25d64925543eb93ae61f55afe417fa6c2fe756eecf"
+    },
+    {
+      "name": "aborted_runs/soak_v2_modern_standby_partial_samples.jsonl",
+      "bytes": 399261,
+      "sha256": "24caab848bbcaa4076fd2560a3fe2930543e7a4c88095e4dbcdbdbf3a56de9dc"
+    },
+    {
+      "name": "aborted_runs/soak_v2_modern_standby_partial_summary.json",
+      "bytes": 19080,
+      "sha256": "aa05385e991608ba65d140192c36bdaf14d0569e093b4a30d1119e15f1b29707"
+    },
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 7628,
+      "sha256": "d83e356a27b0cef920b22dec3b172bb43f448b77f6fd81479e9bf26ce33d5828"
+    },
+    {
+      "name": "backup_cli_probe.json",
+      "bytes": 8143,
+      "sha256": "ccbe8803f2ef625ff864fbef33b5a8b97088e50ce757036d60e27c546ce56504"
+    },
+    {
+      "name": "backup_cli_transcript.txt",
+      "bytes": 4670,
+      "sha256": "10869db0e0ab8b6ee5c4fc509a4ffc04a5261dcf7880887a2bf8b9db6e8e6792"
+    },
+    {
+      "name": "backup_tests.txt",
+      "bytes": 2652,
+      "sha256": "796237103c61571e9f0a08b7f0ea52d8bcda4f82c66bf89e7f9c5c635ec7e24d"
+    },
+    {
+      "name": "gui_chat.json",
+      "bytes": 1873,
+      "sha256": "6447dd00d9854330c8b4fce653c07461a9d2635dc15935514620113a3a9004f6"
+    },
+    {
+      "name": "gui_chat_modal_probe.json",
+      "bytes": 4081,
+      "sha256": "9395faee918d92067ce12c4246b2bbb42a8a9ab7991516327bca0e2576eda38c"
+    },
+    {
+      "name": "gui_chat_preload_probe.json",
+      "bytes": 432,
+      "sha256": "57e5db59a1dc800b91b26d25b9603f2dc0bc581d217dd4746f0d45e2b9248edc"
+    },
+    {
+      "name": "gui_controls_a.json",
+      "bytes": 4862,
+      "sha256": "77df9da7ab0f6bf2736641856977fe52cacf775864b5697f40f9ac60e8217aea"
+    },
+    {
+      "name": "gui_controls_b.json",
+      "bytes": 4560,
+      "sha256": "394d376cd4630577f0f40f9e6c01e83f45c848542326eb669e976d46d8d425b7"
+    },
+    {
+      "name": "gui_routes.json",
+      "bytes": 23520,
+      "sha256": "7354b9e71ea22d32a8e623c331e13ec16557b40a6399228903b30fc1f877790f"
+    },
+    {
+      "name": "integrations_probe.json",
+      "bytes": 4540,
+      "sha256": "1e3f4cff2cf0aa1ca4df4681c6bcd2a35193b0623eb5953c172ea2dea1bbc40b"
+    },
+    {
+      "name": "screenshots/agents.png",
+      "bytes": 753250,
+      "sha256": "1d32b0596bf9a845335c49036fd95254f16c3d475180db599bde1a488bc91e89"
+    },
+    {
+      "name": "screenshots/agents_new_modal.png",
+      "bytes": 447807,
+      "sha256": "07ead45afd3a749e6ba1548b2d0fdce0eaa0c1212da04e5da9094b86ef03db17"
+    },
+    {
+      "name": "screenshots/chat.png",
+      "bytes": 163155,
+      "sha256": "1ce43978f864f359e0545ebf430d5c745ec4bcb5e26f07be656698ef0a92cd9f"
+    },
+    {
+      "name": "screenshots/chat_initial.png",
+      "bytes": 646621,
+      "sha256": "8d547cf7e5cec6049c00140598c9a456a85c98b961bb6049a8aad50e69e0d9e8"
+    },
+    {
+      "name": "screenshots/chat_reply.png",
+      "bytes": 646268,
+      "sha256": "684f4a0a4f8aae065fbe645fe5f8e2815d925cf5a86db318d6b466dd13f230a4"
+    },
+    {
+      "name": "screenshots/dashboard.png",
+      "bytes": 388926,
+      "sha256": "4d431498fff73da2b94f841209481a51453961dc2bfc718eccb1c401fb87e5ba"
+    },
+    {
+      "name": "screenshots/dashboard_full.png",
+      "bytes": 341897,
+      "sha256": "b9fcdc356f1662499d18fb3fe35e6f84c9c67f222bb034cff11ce599321a6e84"
+    },
+    {
+      "name": "screenshots/data-sources.png",
+      "bytes": 546586,
+      "sha256": "9561241ac29850cf26499df880dc4df64ff054716344ccfc29a5fbdcd4824edf"
+    },
+    {
+      "name": "screenshots/data_sources_agents.png",
+      "bytes": 741404,
+      "sha256": "d1d3163c4d14c4493f413617f59e4f701b6195e5ebb7be1d1b98fa991404cf75"
+    },
+    {
+      "name": "screenshots/data_sources_data.png",
+      "bytes": 549143,
+      "sha256": "3ad93456348cc005f9d9c4850c87856404d613d8133f121bcdad1a48800f3455"
+    },
+    {
+      "name": "screenshots/data_sources_full.png",
+      "bytes": 552950,
+      "sha256": "685a140f8aea2f776c8bb31e33ffc62a9501fd6b446d60d6fa321145b41e63fe"
+    },
+    {
+      "name": "screenshots/data_sources_memory.png",
+      "bytes": 495895,
+      "sha256": "03d6f1a338b231086d1da2c779e37f70399fe855d7f990d05b7d18690350f37a"
+    },
+    {
+      "name": "screenshots/data_sources_messaging_channels.png",
+      "bytes": 509933,
+      "sha256": "bc6ddd60d9ca31f62438c3b014c5c16597b6677239a78c2a61ce3d08c933a14c"
+    },
+    {
+      "name": "screenshots/get-started.png",
+      "bytes": 568528,
+      "sha256": "5d8959e189d87f9da95802f68fe871fe7576e1cbca0758ba19c2cbe47b2355b9"
+    },
+    {
+      "name": "screenshots/logs.png",
+      "bytes": 328336,
+      "sha256": "257ea810e329d8b06a71ab70424a516b0950e141cd7328afdc36e2a9d8ab5c5f"
+    },
+    {
+      "name": "screenshots/model_picker.png",
+      "bytes": 359004,
+      "sha256": "06edafa99b62355f3c09637ea1d8072ed591f9dd1cfbb142d170db425d87da0b"
+    },
+    {
+      "name": "screenshots/model_picker_after.png",
+      "bytes": 355244,
+      "sha256": "b22e2b2713ee37ce11e6e14b4906083d2150a506fe4c0f8e90feeab9665dccf5"
+    },
+    {
+      "name": "screenshots/model_selected.png",
+      "bytes": 645175,
+      "sha256": "9445a5375c8638f618dca2b405d91f6fd3369681cfc4c0d295deb9e5f4b7a7d8"
+    },
+    {
+      "name": "screenshots/settings.png",
+      "bytes": 478033,
+      "sha256": "95753303815dc79200925807fb470543eebd897c1f6c9bdaad955c849d24ccc3"
+    },
+    {
+      "name": "screenshots/settings_dark.png",
+      "bytes": 513676,
+      "sha256": "16795225165435a6a06d2b31ac76ebe17f7a1be0a322ca0706f2f3afd41fc5a0"
+    },
+    {
+      "name": "screenshots/settings_full.png",
+      "bytes": 478878,
+      "sha256": "b8b81bba5b1c251e13df9e720e842166de7a4e62c3ccee156a6a946de278536f"
+    },
+    {
+      "name": "screenshots/settings_memory.png",
+      "bytes": 419735,
+      "sha256": "016d17e8012b1c0ae267526845e3f2d71941f025164d002cafc4432972c019bd"
+    },
+    {
+      "name": "screenshots/settings_models.png",
+      "bytes": 430054,
+      "sha256": "eea6e88e92d49bef51cfbbb043edff726fdb636cff34e56373f52fdc54e01b49"
+    },
+    {
+      "name": "screenshots/settings_speech.png",
+      "bytes": 417168,
+      "sha256": "7625042b3b5998233dd2c97001bd2e5e3e363e152b1d97e7a3e05dce8f30a76a"
+    },
+    {
+      "name": "screenshots/settings_speech_section.png",
+      "bytes": 420196,
+      "sha256": "276eaf1ce3fecc39cf91c27f510220b7252d587271c51288735b60c235faa011"
+    },
+    {
+      "name": "screenshots/system_panel.png",
+      "bytes": 735943,
+      "sha256": "0aa36f071b9d20526c62f75e38e0367b2d72715d435d8a3263a06577a7586849"
+    },
+    {
+      "name": "screenshots/system_panel_open.png",
+      "bytes": 163461,
+      "sha256": "6e9fdec398bc2b48f1ae690739953006e2c30dc6fc548a4aa8418df5c9c957f0"
+    },
+    {
+      "name": "soak_chats.jsonl",
+      "bytes": 10637,
+      "sha256": "ebfad1700092d7dd4b704cc6506a54323cafb624478ea744e7e6bce51efa1efa"
+    },
+    {
+      "name": "soak_gpu.jsonl",
+      "bytes": 18391,
+      "sha256": "07b1ad58cf86b0b89793f6dc927b724827e07fd9e97898b93cc3c5cb6934333a"
+    },
+    {
+      "name": "soak_meta.json",
+      "bytes": 785,
+      "sha256": "433a028b5700605fb1fef5a8760db1e7bd15a18f5cbd2268d7ebdf9156b724c3"
+    },
+    {
+      "name": "soak_samples.jsonl",
+      "bytes": 472180,
+      "sha256": "77005c50311b5e12ce24746d7c00a74a6a7d3846db032f481f21a6f312b5299a"
+    },
+    {
+      "name": "soak_summary.json",
+      "bytes": 22677,
+      "sha256": "74b2bd921c056600565f96abf8feef492371d27dc18d87ed8de16c71efe138a3"
+    },
+    {
+      "name": "tauri_build_excerpt.txt",
+      "bytes": 159,
+      "sha256": "c1afb4f5c1e9ea4bbd83c02daab8a9d6aeb43f879034c5777e45c2adfb07ea53"
+    },
+    {
+      "name": "tauri_probe.json",
+      "bytes": 1940,
+      "sha256": "37c61c198fbd80d7e1bf43cfa38ce2fc0c093b8cef81d3d194bc9ff2b31464aa"
+    },
+    {
+      "name": "voice_measure_earlier.py",
+      "bytes": 2660,
+      "sha256": "5571b0a2085aedfcda1dd63ac5e05c281a3e8b8bf1cff7a6aa2e48d0cf05a640"
+    },
+    {
+      "name": "voice_measure_earlier_run.json",
+      "bytes": 613,
+      "sha256": "e9278ce6c487a1f7387a6103053f1db49186a2b452e22c3c3216de8ad13a3b90"
+    },
+    {
+      "name": "voice_probe.json",
+      "bytes": 2721,
+      "sha256": "39fe9e78e9c9187bdd48476906fae28410c719f63ff2fc52ff1eba2fb18b3db3"
+    },
+    {
+      "name": "voice_stage_measure.py",
+      "bytes": 1981,
+      "sha256": "a007f9b249bb8c23fe57a6c9eb8cc6225b805cf2d1bb3e5872f430ff4c657647"
+    },
+    {
+      "name": "voice_stages.jsonl",
+      "bytes": 376,
+      "sha256": "a1b81fd948ea087656ecee87b6a44ee9feb7a0c8dd5246685a3f88370921429b"
+    },
+    {
+      "name": "voice_tests.txt",
+      "bytes": 5778,
+      "sha256": "968e908fb004047f44c9e608c099324e2623cab6f5a16c7d1fab960321bc834f"
+    },
+    {
+      "name": "voice_tts_timing.py",
+      "bytes": 1228,
+      "sha256": "efd01d19b5a95387127b46e582162146fe1ff47f7bd304caf34a460d215d6f71"
+    }
+  ]
+}

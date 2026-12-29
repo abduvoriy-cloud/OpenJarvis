@@ -26,6 +26,10 @@ class TestDockerCodeInterpreterTool:
         assert "code" in spec.parameters["properties"]
         assert spec.category == "code"
         assert spec.metadata["structured_allow_object_text"] is True
+        # Running model-authored code in a container still needs the user"s
+        # approval, exactly like the host `code_interpreter`.
+        assert spec.requires_confirmation is True
+        assert spec.required_capabilities == ["code:execute"]
 
     def test_empty_code(self):
         from openjarvis.tools.code_interpreter_docker import (

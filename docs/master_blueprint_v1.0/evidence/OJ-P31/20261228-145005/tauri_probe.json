@@ -1,0 +1,31 @@
+{
+  "live_preexisting_exe": {
+    "path": "C:\\Users\\i7\\AppData\\Local\\OpenJarvis\\src\\frontend\\src-tauri\\target\\release\\openjarvis-desktop.exe",
+    "exists": true,
+    "size_bytes": 22400736,
+    "mtime_local": "2026-12-25 11:30:08",
+    "sha256": "ae72116d6b5c4bab962f6e931ffaaf865894c30f8862c8b80686e74ba0d01e9c",
+    "replaced": false,
+    "note": "stale live/existing exe left untouched"
+  },
+  "isolated_rebuilt_exe": {
+    "path": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-tauri-target\\release\\openjarvis-desktop.exe",
+    "exists": true,
+    "size_bytes": 22927872,
+    "mtime_local": "2026-12-28 12:34:33",
+    "sha256": "24440b517c94c827ed8b2beffd3c9afaec8a8a0c622d4ee7cee0d9ba21168ea0",
+    "build_command": "npm run build:tauri (in frontend) then cargo clean -p openjarvis-desktop --release --target-dir <isolated> ; cargo build --release --target-dir <isolated>",
+    "build_exit_code": 0,
+    "build_wall_time": "~3m47s (cargo build; frontend build also succeeded)",
+    "target_dir": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-tauri-target"
+  },
+  "frontend_build": {
+    "command": "npm run build:tauri",
+    "exit_code": 0,
+    "warning": "large chunk size warning only"
+  },
+  "launch_decision": "not_launched_in_isolated_env",
+  "launch_risk_reason": "Tauri run() unconditionally calls secure_store_set(PENDING_INFERENCE_API_KEY, '') against Windows Credential Manager even when HOME/OPENJARVIS_HOME point at an isolated directory; launching would touch the live credential store without permission. Live config/wake/backend untouched.",
+  "gui_verification_mode": "Vite dev server (localhost:5174, proxy -> 127.0.0.1:8000 isolated backend with fresh OPENJARVIS_HOME) + Playwright Chromium; browser fallback path, NOT Tauri native invoke/WebView path",
+  "native_gui_acceptance": "NOT VERIFIED (rebuilt isolated exe exists; native controls not exercised)"
+}

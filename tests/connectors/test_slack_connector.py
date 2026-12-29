@@ -13,6 +13,7 @@ from unittest.mock import patch
 import pytest
 
 from openjarvis.connectors._stubs import Document
+from openjarvis.core.credentials import load_secret_json
 from openjarvis.core.registry import ConnectorRegistry
 
 # ---------------------------------------------------------------------------
@@ -577,7 +578,7 @@ def test_handle_callback_persists_after_auth_test_succeeds(
     connector.handle_callback("xoxp-valid-user-token")
 
     mock_auth.assert_called_once_with("xoxp-valid-user-token")
-    stored = json.loads(Path(connector._credentials_path).read_text())
+    stored = load_secret_json(connector._credentials_path)
     assert stored["token"] == "xoxp-valid-user-token"
 
 

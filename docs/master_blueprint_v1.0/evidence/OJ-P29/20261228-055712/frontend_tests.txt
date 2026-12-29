@@ -1,0 +1,19 @@
+=== npm test -- --run ===
+
+> openjarvis-chat@1.0.1 test
+> vitest run --run
+
+
+ RUN  v5.1.0 <HOME>/AppData/Local/OpenJarvis/src/frontend
+
+
+ Test Files  30 passed (30)
+      Tests  174 passed (174)
+   Start at  10:44:43
+   Duration  13.62s (import 71%, tests 19%, worker 5%, transform 5%)
+
+    Isolate  30 workers spawned ┬╖ ~2.10s startup each (spawn + environment, per file)
+             at least ~3.63s faster with isolate: false тАФ reuses workers across files instead of one per file
+
+=== npx tsc --noEmit ===
+VITEST_EXIT=0 TSC_EXIT=0

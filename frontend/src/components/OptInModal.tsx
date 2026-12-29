@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Trophy, X } from 'lucide-react';
+import { Share2, X } from 'lucide-react';
 import { useAppStore } from '../lib/store';
 import { isProfane } from '../lib/profanity';
 import { fetchAnalyticsIdentity, saveAnalyticsPreference } from '../lib/analytics';
+import { deleteSavings } from '../lib/api';
 
 interface OptInModalProps {
   onClose: () => void;
@@ -13,6 +14,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
   const optInDisplayName = useAppStore((s) => s.optInDisplayName);
   const optInEmail = useAppStore((s) => s.optInEmail);
   const optInEnabled = useAppStore((s) => s.optInEnabled);
+  const optInAnonId = useAppStore((s) => s.optInAnonId);
   const [name, setName] = useState(optInDisplayName);
   const [email, setEmail] = useState(optInEmail);
   const [joined, setJoined] = useState(optInEnabled);
@@ -81,6 +83,26 @@ export function OptInModal({ onClose }: OptInModalProps) {
     }
   };
 
+  const handleWithdraw = async () => {
+    if (saving || analyticsLoading) return;
+    setError('');
+    setSaving(true);
+    try {
+      const removed = await deleteSavings(optInAnonId);
+      if (!removed) {
+        setError('Could not delete your leaderboard entry. You can stop updates instead, or try again.');
+        return;
+      }
+      setOptIn(false, '', '');
+      setJoined(false);
+      setStatus('Leaderboard entry removed. Leaderboard updates stopped.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete your leaderboard entry.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const busy = saving || analyticsLoading;
   const primaryStyle = {
     background: 'var(--color-accent)',
@@ -141,13 +163,13 @@ export function OptInModal({ onClose }: OptInModalProps) {
           <div
             className="flex items-center justify-center w-9 h-9 rounded-xl shrink-0"
             style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
-          ><Trophy size={20} /></div>
+          ><Share2 size={20} /></div>
           <h2 id="sharing-modal-title" className="text-xl font-semibold" style={{ color: 'var(--color-text)' }}>
-            Win a Mac mini
+            Sharing choices
           </h2>
         </div>
         <p className="text-sm leading-relaxed mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-          Share your savings on the leaderboard for a chance to win a Mac mini.
+          Choose what to share: anonymous usage analytics, and optionally your savings on the public leaderboard.
         </p>
 
         {error && <p role="alert" className="text-xs mb-3" style={{ color: 'var(--color-error)' }}>{error}</p>}
@@ -233,6 +255,17 @@ export function OptInModal({ onClose }: OptInModalProps) {
                 style={{ color: 'var(--color-text-secondary)' }}
               >Stop leaderboard updates</button>
             </div>
+            <button
+              type="button"
+              onClick={() => void handleWithdraw()}
+              disabled={busy}
+              className={buttonClass + ' w-full border'}
+              style={{ color: 'var(--color-error)', borderColor: 'var(--color-border)' }}
+            >Delete leaderboard entry</button>
+            <p className="text-xs" style={{ color: 'var(--color-text-tertiary)' }}>
+              Stopping updates leaves the existing entry in place. Deleting removes your
+              entry from the leaderboard if the leaderboard service allows it.
+            </p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -242,10 +275,10 @@ export function OptInModal({ onClose }: OptInModalProps) {
               disabled={busy}
               className={buttonClass + ' w-full'}
               style={primaryStyle}
-            >{saving ? 'Saving…' : 'Enable analytics & enter giveaway'}</button>
+            >{saving ? 'Saving…' : 'Enable analytics & join leaderboard'}</button>
             <div className="grid grid-cols-2 gap-2">
               <button type="submit" form="sharing-entry-form" disabled={busy} className={buttonClass} style={{ color: 'var(--color-text)' }}>
-                Enter giveaway only
+                Join leaderboard only
               </button>
               <button type="button" onClick={() => void handleAnalytics(true, true)} disabled={busy} className={buttonClass} style={{ color: 'var(--color-text)' }}>
                 Enable analytics only

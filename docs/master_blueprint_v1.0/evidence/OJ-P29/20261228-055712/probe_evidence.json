@@ -1,0 +1,191 @@
+{
+  "mission": "OJ-P29",
+  "note": "Sanitized summaries copied from isolated-home live probes run outside the repo; absolute user paths replaced with <HOME>/<TEMP>. Raw outputs remain in the session temp directory.",
+  "probe_1_isolated_backup_and_observability": {
+    "date_utc": "2026-12-28",
+    "home": "isolated fresh OPENJARVIS_HOME, OPENJARVIS_CREDENTIAL_BACKEND=file",
+    "checks": {
+      "ask_created_model_health_snapshot": false,
+      "health_json_parsed": true,
+      "health_model_observations_visible": false,
+      "credentials_status_exit_0": true,
+      "probe_marker_seeded": true,
+      "encrypted_backup_created": true,
+      "backup_key_in_home_not_backup_dir": true,
+      "encrypted_bak_is_ciphertext": true,
+      "plaintext_marker_not_in_ciphertext": true,
+      "encrypted_verify_ok": true,
+      "list_backup_ok": true,
+      "marker_removed_before_restore": true,
+      "encrypted_restore_ok": true,
+      "wrong_key_verify_refused": true,
+      "wrong_key_restore_refused_and_marker_intact": true,
+      "tampered_verify_refused": true,
+      "tampered_restore_refused_and_marker_intact": true,
+      "fresh_home_restore_ok": true,
+      "plaintext_v1_verify_ok": true
+    },
+    "steps": [
+      {
+        "name": "ask",
+        "exit_code": 0,
+        "duration_s": 36.311,
+        "stdout_head": "pong\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "health_json",
+        "exit_code": 0,
+        "duration_s": 7.208,
+        "stdout_head": "{\n  \"active_components\": [],\n  \"active_tasks\": [],\n  \"components\": [\n    {\n      \"component_id\": \"supervisor\",\n      \"detail\": \"runtime status directory is not present (status unknown)\",\n      \"source\": \"runtime_status\",\n      \"status\": \"unknown\"\n    },\n    {\n      \"component_id\": \"recovery\",\n      \"detail\": \"no runtime status publisher is authorized for recovery in v1\",\n      \"source\": \"runtime_s",
+        "stderr_head": ""
+      },
+      {
+        "name": "credentials_status",
+        "exit_code": 0,
+        "duration_s": 9.482,
+        "stdout_head": "Storage backend: none\nStore path: \n<TEMP>\\oj-p29-live-20261228-053806\\home_ask\\cr\nedentials.toml\nCredentials stored: no\nEncrypted at rest: no\nOS keyring available: no\nEncryption package available: yes\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_create_enc",
+        "exit_code": 0,
+        "duration_s": 7.55,
+        "stdout_head": "Backup written: \n<TEMP>\\oj-p29-live-20261228-053806\\backup_enc\nManifest: \n<TEMP>\\oj-p29-live-20261228-053806\\backup_enc\\\nbackup.manifest.json\nEncryption: Fernet; key file: \n<TEMP>\\oj-p29-live-20261228-053806\\home_ask\\ba\nckup.key (kept outside the backup folder — back it up separately for off-site \nco",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_verify_enc",
+        "exit_code": 0,
+        "duration_s": 7.249,
+        "stdout_head": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: OK\n  telemetry.db.bak: OK\n  audit.db.bak: OK\nBackup verified: all files match the manifest.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_list_enc",
+        "exit_code": 0,
+        "duration_s": 8.797,
+        "stdout_head": "<TEMP>\\oj-p29-live-20261228-053806\\backup_enc\\\nbackup.manifest.json: 2026-12-28T05:39:08Z, 3 file(s), encrypted\n  memory.db.bak\n  telemetry.db.bak\n  audit.db.bak\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_restore_enc",
+        "exit_code": 0,
+        "duration_s": 7.451,
+        "stdout_head": "Restored: memory.db\nRestored: telemetry.db\nRestored: audit.db\nExisting databases were replaced as requested.\nEncrypted backup decrypted and integrity-checked.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_verify_wrong_key",
+        "exit_code": 1,
+        "duration_s": 7.751,
+        "stdout_head": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: BAD (key does not match manifest key_id)\n  telemetry.db.bak: BAD (key does not match manifest key_id)\n  audit.db.bak: BAD (key does not match manifest key_id)\nBackup verification FAILED: see above.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_restore_wrong_key",
+        "exit_code": 1,
+        "duration_s": 8.387,
+        "stdout_head": "Database restore failed safely: Cannot restore encrypted backup: key does not \nmatch manifest key_id.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_verify_tampered",
+        "exit_code": 1,
+        "duration_s": 6.457,
+        "stdout_head": "Encryption: Fernet (encrypted backup)\n  memory.db.bak: BAD (sha256 mismatch)\n  telemetry.db.bak: OK\n  audit.db.bak: OK\nBackup verification FAILED: see above.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_restore_tampered",
+        "exit_code": 1,
+        "duration_s": 5.688,
+        "stdout_head": "Database restore failed safely: Backup file memory.db.bak does not match its \nmanifest SHA-256; refusing to restore.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_restore_fresh_home",
+        "exit_code": 0,
+        "duration_s": 5.377,
+        "stdout_head": "Restored: memory.db\nRestored: telemetry.db\nRestored: audit.db\nExisting databases were replaced as requested.\nEncrypted backup decrypted and integrity-checked.\n",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_create_plain",
+        "exit_code": 0,
+        "duration_s": 5.733,
+        "stdout_head": "Backup written: \n<TEMP>\\oj-p29-live-20261228-053806\\backup_plai\nn\nManifest: \n<TEMP>\\oj-p29-live-20261228-053806\\backup_plai\nn\\backup.manifest.json\nEncryption: NONE (legacy plaintext backup requested)\n  memory.db.bak: 8192 bytes, sha256 260b7702151d…, integrity ok\n  telemetry.db.bak: 16384 bytes, sha256 d94427bb8307…, integrity ok\n  ",
+        "stderr_head": ""
+      },
+      {
+        "name": "backup_verify_plain",
+        "exit_code": 0,
+        "duration_s": 5.725,
+        "stdout_head": "Encryption: none (plaintext legacy backup)\n  memory.db.bak: OK\n  telemetry.db.bak: OK\n  audit.db.bak: OK\nBackup verified: all files match the manifest.\n",
+        "stderr_head": ""
+      }
+    ],
+    "health_summary_before_fix": {
+      "overall_status": "unverified",
+      "intervention_needed": false,
+      "jarvis_running": "unknown",
+      "model_availability_status": "unknown",
+      "model_availability_count": 0,
+      "model_availability_models": [],
+      "unknown_outcome_count": 0
+    },
+    "home_ask_files_after_ask": [
+      "audit.db",
+      "telemetry.db"
+    ]
+  },
+  "probe_2_direct_ask_then_health_after_fix": {
+    "date_utc": "2026-12-28",
+    "home": "isolated fresh OPENJARVIS_HOME, OPENJARVIS_CREDENTIAL_BACKEND=file",
+    "ask": {
+      "name": "ask2",
+      "exit_code": 0,
+      "duration_s": 18.825,
+      "stdout_head": "pong\n",
+      "stderr_head": ""
+    },
+    "snapshot_files": [
+      "32252.json"
+    ],
+    "snapshot_doc_models": [
+      {
+        "model_id": "qwen3.5:2b",
+        "engine_key": "ollama",
+        "successes": 1,
+        "failures": 0,
+        "avg_latency_ms": 2499.3824000121094,
+        "last_error": ""
+      }
+    ],
+    "health": {
+      "name": "health_json2",
+      "exit_code": 0,
+      "duration_s": 4.434,
+      "stdout_head": "{\n  \"active_components\": [\n    \"model_runtime\"\n  ],\n  \"active_tasks\": [],\n  \"components\": [\n    {\n      \"component_id\": \"supervisor\",\n      \"detail\": \"runtime status directory is not present (status unknown)\",\n      \"source\": \"runtime_status\",\n      \"status\": \"unknown\"\n    },\n    {\n      \"component_id\": \"recovery\",\n      \"detail\": \"no runtime status publisher is authorized for recovery in v1\",\n      \"source\": \"runtime_status\",\n      \"status\": \"unknown\"\n    },\n    {\n      \"component_id\": \"model_r",
+      "stderr_head": ""
+    },
+    "health_summary": {
+      "overall_status": "unverified",
+      "intervention_needed": false,
+      "model_availability_status": "available",
+      "model_availability_count": 1,
+      "model_availability_models": [
+        {
+          "available": true,
+          "avg_latency_ms": 2499.382,
+          "engine": "ollama",
+          "failures": 0,
+          "last_latency_ms": 2499.382,
+          "model_id": "qwen3.5:2b",
+          "successes": 1
+        }
+      ],
+      "unknown_outcome_count": 0
+    }
+  }
+}

@@ -442,7 +442,17 @@ def test_speech_section_exposes_configured_backends(monkeypatch):
     assert section["tts"]["active_backend"] == "piper"
 
 
-def test_speech_section_handles_missing_config():
+def test_speech_section_handles_missing_config(monkeypatch):
+    monkeypatch.setattr(
+        ls,
+        "_tts_probe",
+        lambda preferred="": {
+            "available": False,
+            "backend": preferred,
+            "default_voice": "",
+            "reason": "no usable text-to-speech backend found",
+        },
+    )
     section = ls._speech_section(None)
     assert section["stt"] == {"backend": "", "model": "", "language": ""}
     assert section["tts"]["available"] is False

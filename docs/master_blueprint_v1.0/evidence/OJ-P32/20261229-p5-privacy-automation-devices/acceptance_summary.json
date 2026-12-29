@@ -1,0 +1,168 @@
+{
+  "mission": "OJ-P32-M05 Privacy routing hardening + reminder delivery + A2A pairing/PWA handoff (isolated)",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated scope; in-process fake system and TestClient; live Gmail/iPhone/Android/cloud keys NOT VERIFIED)",
+  "scope": "Uncommitted changes on HEAD ac90c996, branch main. In-process probe with temp SQLite databases and FastAPI TestClient; no live services, no network listeners, no live config/credentials edits.",
+  "privacy_routing": {
+    "file": {
+      "path": "src/openjarvis/intelligence/understanding.py",
+      "bytes": 28661,
+      "sha256": "e8f9598a78095de14fa29445a1ea744514534b221ce299b5798d956fb48748ad"
+    },
+    "change": "TaskRequirements.allow_cloud now requires an explicit cloud request AND the absence of local_only, no_network, or sensitive_data constraints. Secret-like prompt material is detected (private key block, sk-/rk- API keys, GitHub tokens, AWS access keys, Slack tokens, Google API keys, Bearer tokens, secret assignments) and recorded as a sensitive_data constraint whose evidence contains only the label, never the secret.",
+    "secret_labels_detected": [
+      "api_key",
+      "github_token",
+      "aws_access_key",
+      "secret_assignment",
+      "private_key_block",
+      "bearer_token",
+      "slack_token",
+      "google_api_key"
+    ],
+    "probe_checks": {
+      "secret_cases_ok": true,
+      "secret_material_absent_from_allowed_evidence": true,
+      "plain_explicit_cloud_allowed": true,
+      "local_only_blocks_cloud": true,
+      "no_network_blocks_cloud": true,
+      "pipeline_secret_allow_cloud_false": true,
+      "pipeline_secret_model_local": "qwen3.5:2b",
+      "pipeline_secret_cloud_rejected": "cloud-big: cloud model while local-only",
+      "pipeline_plain_cloud_considered": true,
+      "pipeline_local_only_model_local": "qwen3.5:2b",
+      "pipeline_local_only_cloud_rejected": true
+    },
+    "tests_added": {
+      "test_understanding": 12,
+      "test_pipeline": 3
+    }
+  },
+  "reminders": {
+    "probe": {
+      "reminder_callback_delivered": [
+        [
+          "rem-p5",
+          "take the bins out"
+        ]
+      ],
+      "reminder_log_success": 1,
+      "reminder_status": "completed",
+      "reminder_persisted_after_reopen": true,
+      "ordinary_task_prompt_seen_by_system": [
+        "summarise the news"
+      ],
+      "ordinary_task_log_success": 1,
+      "ordinary_task_status": "completed",
+      "ordinary_task_did_not_trigger_reminder": true
+    }
+  },
+  "a2a_pairing_pwa_handoff": {
+    "device_pairing": {
+      "token_length": 43,
+      "auth_ok": true,
+      "wrong_token_rejected": true,
+      "stored_hash_present": true,
+      "plaintext_token_not_in_db_or_wal": true,
+      "revoked": true,
+      "auth_after_revoke_rejected": true,
+      "listed_device_revoked": true
+    },
+    "pwa_static": {
+      "root_status": 200,
+      "viewport_present": true,
+      "manifest_link_present": true,
+      "token_not_in_root_html": true,
+      "manifest_status": 200,
+      "manifest_name": "P5 Probe Node",
+      "manifest_display": "standalone",
+      "manifest_start_url": "/",
+      "manifest_icons": [
+        "192x192",
+        "512x512",
+        "any"
+      ],
+      "service_worker_status": 200,
+      "service_worker_caches_shell": true,
+      "service_worker_skips_a2a": true,
+      "service_worker_no_authorization_header": true,
+      "service_worker_no_token": true,
+      "icon_192_status": 200,
+      "icon_192_png_magic": true,
+      "icon_192_dimensions": [
+        192,
+        192
+      ],
+      "agent_card_status": 200,
+      "agent_card_name": "P5 Probe Node"
+    },
+    "handoff": {
+      "tasks_without_token_status": 401,
+      "tasks_with_token_status": 200,
+      "state": "completed",
+      "output": "echo:salom",
+      "note": "In-process echo handler through the real A2A HTTP route; not a live iPhone/Android handoff."
+    }
+  },
+  "probe": {
+    "script": "p5_probe.py",
+    "result": "p5_probe.json",
+    "verdict": "PASS",
+    "checks_total": 35,
+    "checks_true": 35,
+    "errors": [],
+    "live_config_before": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_after": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_unchanged": true
+  },
+  "tests": {
+    "focused": {
+      "command": "pytest tests/intelligence/test_understanding.py tests/intelligence/test_pipeline.py tests/intelligence/test_router.py tests/intelligence/test_routing_models.py tests/orchestration/test_capabilities_router.py tests/scheduler tests/a2a -q",
+      "passed": 232,
+      "failed": 0,
+      "warnings": 3,
+      "duration_seconds": 54.07,
+      "log": "p5_tests.txt"
+    },
+    "regression": {
+      "command": "pytest tests/intelligence tests/orchestration -q",
+      "passed": 656,
+      "failed": 0,
+      "warnings": 2,
+      "duration_seconds": 131.82,
+      "log": "p5_regression_tests.txt"
+    },
+    "modified_test_files": {
+      "tests/intelligence/test_understanding.py": {
+        "bytes": 11176,
+        "sha256": "5ed510842c72816f49815a3747b3646519f56cf3034e0ad403c2b3baa051b0c3"
+      },
+      "tests/intelligence/test_pipeline.py": {
+        "bytes": 16682,
+        "sha256": "86d85308ad16973fb5cd58e21f02b7d232573a0646211b49eba1f4dd87b1956e"
+      }
+    }
+  },
+  "guardrails": {
+    "no_live_exe_config_credentials_edits": true,
+    "no_live_network_listener": true,
+    "no_live_gmail_iphone_android_cloud_key_tests": true,
+    "no_commit_push_reset_clean": true,
+    "dirty_tree_preserved": true
+  },
+  "honest_limits": [
+    "Secret detection is heuristic regex matching; it is conservative and can over-block cloud routing when a prompt looks like it contains a credential, and it cannot prove an arbitrary prompt is free of sensitive data.",
+    "Reminder probe uses a fake system object and direct _execute_task execution; it does not prove OS-level notification delivery or live scheduler daemon/tick behavior.",
+    "A2A pairing/handoff probe uses an in-process TestClient and echo handler; live iPhone/Android/tablet LAN pairing, TLS, and shared memory/task handoff across real devices are NOT VERIFIED.",
+    "Cloud provider fallback/latency/quality with real API keys is NOT VERIFIED; no external provider was called.",
+    "Live Gmail/calendar, live encrypted backup/recovery kit, signing/update channel, live health unknown-outcome reduction, and unified resource manager remain not implemented/not verified."
+  ]
+}

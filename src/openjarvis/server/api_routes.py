@@ -17,7 +17,18 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from openjarvis.server.error_utils import (
+    client_error_message,
+    internal_error_detail,
+)
+from openjarvis.server.resource_admission import (
+    admit_slot,
+    is_resource_admission_error,
+    resolve_resource_manager,
+    resource_admission_detail,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +88,19 @@ class OptimizeRunRequest(BaseModel):
     max_trials: int = 20
     optimizer_model: str = "claude-sonnet-4-6"
     max_samples: int = 50
+
+
+class SkillStepRequest(BaseModel):
+    tool_name: str = Field(..., min_length=1, max_length=128)
+    arguments_template: str = Field(default="{}", max_length=4000)
+    output_key: str = Field(default="", max_length=128)
+
+
+class SkillCreateRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=64)
+    description: str = Field(default="", max_length=500)
+    steps: List[SkillStepRequest] = Field(default_factory=list, max_length=64)
+    tags: List[str] = Field(default_factory=list, max_length=32)
 
 
 # ---- Agent routes ----
@@ -256,7 +280,12 @@ def memory_store(req: MemoryStoreRequest, request: Request):
         backend.store(req.content, metadata=metadata)
         return {"status": "stored"}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Memory store failed"
+            ),
+        ) from exc
 
 
 @memory_router.post("/search")
@@ -277,7 +306,12 @@ def memory_search(req: MemorySearchRequest, request: Request):
         ]
         return {"results": items}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Memory search failed"
+            ),
+        ) from exc
 
 
 @memory_router.get("/stats")
@@ -292,7 +326,12 @@ def memory_stats(request: Request):
             "backend": getattr(backend, "backend_id", "unknown"),
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Memory stats failed"
+            ),
+        ) from exc
 
 
 @memory_router.get("/config")
@@ -341,7 +380,12 @@ async def memory_config(request: Request):
             "context_from_memory": config.agent.context_from_memory,
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Memory config failed"
+            ),
+        ) from exc
 
 
 @memory_router.post("/index")
@@ -405,7 +449,12 @@ def memory_index(req: MemoryIndexRequest, request: Request):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Memory index failed"
+            ),
+        ) from exc
 
 
 # ---- Traces routes ----
@@ -454,7 +503,8 @@ async def list_traces(request: Request, limit: int = 20):
         items = [_serialise_trace(t) for t in traces]
         return {"traces": items}
     except Exception as exc:
-        return {"traces": [], "error": str(exc)}
+        logger.error("Failed to list traces: %s", exc, exc_info=True)
+        return {"traces": [], "error": client_error_message(500)}
 
 
 @traces_router.get("/{trace_id}")
@@ -471,7 +521,12 @@ async def get_trace(trace_id: str, request: Request):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context=f"Failed to get trace {trace_id}"
+            ),
+        ) from exc
 
 
 # ---- Telemetry routes ----
@@ -522,7 +577,8 @@ async def telemetry_stats(request: Request):
         finally:
             agg.close()
     except Exception as exc:
-        return {"error": str(exc)}
+        logger.error("Telemetry stats failed: %s", exc, exc_info=True)
+        return {"error": client_error_message(500)}
 
 
 @telemetry_router.get("/energy")
@@ -562,7 +618,8 @@ async def telemetry_energy(request: Request):
         finally:
             agg.close()
     except Exception as exc:
-        return {"error": str(exc)}
+        logger.error("Telemetry energy failed: %s", exc, exc_info=True)
+        return {"error": client_error_message(500)}
 
 
 # ---- Skills routes ----
@@ -570,37 +627,138 @@ async def telemetry_energy(request: Request):
 skills_router = APIRouter(prefix="/v1/skills", tags=["skills"])
 
 
+def _skills_directory(request: Request) -> Path:
+    """Resolve the managed skills directory from config, with a safe default."""
+    from openjarvis.core.config import get_config_dir
+
+    state = getattr(getattr(request, "app", None), "state", None)
+    config = getattr(state, "config", None)
+    skills_cfg = getattr(config, "skills", None)
+    configured = getattr(skills_cfg, "skills_dir", None)
+    return Path(configured).expanduser() if configured else get_config_dir() / "skills"
+
+
+def _safe_skill_path(root: Path, name: object) -> Path | None:
+    """Return a portable flat skill path inside *root*, or None when unsafe."""
+    from pathlib import PureWindowsPath
+
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or name in (".", "..")
+        or name != name.strip()
+        or name.endswith((".", " "))
+        or any(ord(char) < 32 or char in '/\\:*?"<>|' for char in name)
+        or PureWindowsPath(f"{name}.toml").is_reserved()
+    ):
+        return None
+    try:
+        resolved_root = root.resolve()
+        path = resolved_root / f"{name}.toml"
+        if path.is_symlink() or path.resolve().parent != resolved_root:
+            return None
+    except (OSError, RuntimeError):
+        return None
+    return path
+
+
+def _skill_names(request: Request) -> list[str]:
+    from openjarvis.core.registry import SkillRegistry
+    from openjarvis.skills.loader import discover_skills
+
+    names = set(SkillRegistry.keys())
+    try:
+        for manifest in discover_skills(_skills_directory(request)):
+            names.add(manifest.name)
+    except Exception as exc:
+        logger.warning("Failed to scan skills directory: %s", exc)
+    return sorted(names)
+
+
 @skills_router.get("")
 async def list_skills(request: Request):
-    """List installed skills."""
+    """List installed skills from the registry and managed skills directory."""
     try:
-        from openjarvis.core.registry import SkillRegistry
-
-        skills = []
-        for key in sorted(SkillRegistry.keys()):
-            skills.append({"name": key})
-        return {"skills": skills}
+        return {"skills": [{"name": name} for name in _skill_names(request)]}
     except Exception as exc:
         logger.warning("Failed to list skills: %s", exc)
         return {"skills": []}
 
 
-@skills_router.post("")
-async def install_skill(request: Request):
-    """Install a skill (placeholder)."""
+@skills_router.post("", status_code=201)
+async def install_skill(req: SkillCreateRequest, request: Request):
+    """Create a TOML skill in the managed skills directory."""
+    import tomlkit
+
+    root = _skills_directory(request)
+    path = _safe_skill_path(root, req.name)
+    if path is None:
+        raise HTTPException(status_code=400, detail="Invalid skill name.")
+    if path.exists():
+        raise HTTPException(status_code=409, detail="Skill already exists.")
+    if not req.steps:
+        raise HTTPException(status_code=400, detail="A skill needs at least one step.")
+
+    doc = tomlkit.document()
+    skill = tomlkit.table()
+    skill.add("name", req.name)
+    skill.add("description", req.description)
+    if req.tags:
+        skill.add("tags", [tag for tag in req.tags if tag.strip()])
+    steps = tomlkit.aot()
+    for step in req.steps:
+        step_table = tomlkit.table()
+        step_table.add("tool_name", step.tool_name)
+        step_table.add("arguments_template", step.arguments_template or "{}")
+        if step.output_key:
+            step_table.add("output_key", step.output_key)
+        steps.append(step_table)
+    skill.add("steps", steps)
+    doc.add("skill", skill)
+    payload = tomlkit.dumps(doc)
+
+    try:
+        from openjarvis.skills.loader import load_skill
+
+        root.mkdir(parents=True, exist_ok=True)
+        # Re-check the resolved target after creating the directory.
+        if _safe_skill_path(root, req.name) != path:
+            raise HTTPException(status_code=400, detail="Invalid skill name.")
+        path.write_text(payload, encoding="utf-8", newline="")
+        try:
+            manifest = load_skill(path)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="Skill manifest is invalid.")
+    except HTTPException:
+        raise
+    except OSError as exc:
+        logger.warning("Failed to write skill: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not save the skill.") from exc
+
     return {
-        "status": "not_implemented",
-        "message": "Use TOML files in ~/.openjarvis/skills/",
+        "status": "created",
+        "name": manifest.name,
+        "description": manifest.description,
+        "steps": len(manifest.steps),
     }
 
 
 @skills_router.delete("/{skill_name}")
 async def remove_skill(skill_name: str, request: Request):
-    """Remove a skill (placeholder)."""
-    return {
-        "status": "not_implemented",
-        "message": "Skill removal not yet supported via API",
-    }
+    """Remove a flat skill TOML from the managed skills directory."""
+    root = _skills_directory(request)
+    path = _safe_skill_path(root, skill_name)
+    if path is None:
+        raise HTTPException(status_code=400, detail="Invalid skill name.")
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Skill not found.")
+    try:
+        path.unlink()
+    except OSError as exc:
+        logger.warning("Failed to delete skill: %s", exc)
+        raise HTTPException(status_code=500, detail="Could not delete the skill.") from exc
+    return {"status": "deleted", "name": skill_name}
 
 
 # ---- Sessions routes ----
@@ -642,10 +800,14 @@ def _open_session_store(request: Request):
 
 
 def _session_store_error(exc: Exception) -> HTTPException:
-    """Build a structured 5xx error without leaking a stack trace."""
+    """Build a structured 5xx error without leaking internal details."""
+    logger.error("Session store error: %s", exc, exc_info=True)
     return HTTPException(
         status_code=500,
-        detail={"code": "session_store_error", "message": str(exc)},
+        detail={
+            "code": "session_store_error",
+            "message": "Failed to access the session store.",
+        },
     )
 
 
@@ -881,6 +1043,9 @@ def _record_ws_trace(
     )
 
 
+WS_CHAT_RESOURCE_TIMEOUT_S = 5.0
+
+
 @websocket_router.websocket("/v1/chat/stream")
 async def websocket_chat_stream(websocket: WebSocket):
     """Stream chat responses over a WebSocket connection.
@@ -943,6 +1108,30 @@ async def websocket_chat_stream(websocket: WebSocket):
 
             trace_store = getattr(websocket.app.state, "trace_store", None)
             _ws_started_at = _time.time()
+
+            resource_manager = resolve_resource_manager(websocket.app.state)
+            try:
+                release = await admit_slot(
+                    resource_manager, WS_CHAT_RESOURCE_TIMEOUT_S
+                )
+            except Exception as exc:
+                if is_resource_admission_error(exc):
+                    await websocket.send_json(
+                        {
+                            "type": "error",
+                            "detail": resource_admission_detail(exc),
+                        }
+                    )
+                else:
+                    logger.error(
+                        "WebSocket chat resource admission failed: %s",
+                        exc,
+                        exc_info=True,
+                    )
+                    await websocket.send_json(
+                        {"type": "error", "detail": client_error_message(500)},
+                    )
+                continue
 
             try:
                 # Prefer streaming if the engine supports it
@@ -1029,9 +1218,12 @@ async def websocket_chat_stream(websocket: WebSocket):
             except WebSocketDisconnect:
                 raise
             except Exception as exc:
+                logger.error("WebSocket chat error: %s", exc, exc_info=True)
                 await websocket.send_json(
-                    {"type": "error", "detail": str(exc)},
+                    {"type": "error", "detail": client_error_message(500)},
                 )
+            finally:
+                release()
     except WebSocketDisconnect:
         pass  # Client disconnected — nothing to clean up
 
@@ -1148,7 +1340,10 @@ async def transcribe_speech(request: Request):
         logger.exception("Speech transcription failed")
         raise HTTPException(
             status_code=500,
-            detail=f"Speech transcription failed: {exc}",
+            detail=(
+                "Speech transcription failed. "
+                "Check the server logs for details."
+            ),
         ) from exc
 
     return {
@@ -1171,7 +1366,10 @@ async def speech_health(request: Request):
     except Exception as exc:
         logger.exception("Speech health check failed")
         available = False
-        reason = str(exc)
+        reason = (
+            "Speech health check failed. "
+            "Check the server logs for details."
+        )
 
     if not available and reason is None:
         last_error = getattr(backend, "last_error", None)
@@ -1365,7 +1563,12 @@ async def submit_feedback(req: FeedbackScoreRequest, request: Request):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(
+                500, exc, context="Feedback submission failed"
+            ),
+        ) from exc
 
 
 @feedback_router.get("/stats")
@@ -1452,14 +1655,14 @@ async def get_optimize_run(run_id: str, request: Request):
 
 @optimize_router.post("/runs")
 async def start_optimize_run(req: OptimizeRunRequest, request: Request):
-    """Start a new optimization run (not wired to a runner yet)."""
-    return {
-        "status": "not_implemented",
-        "detail": (
-            "Optimization runs are not started by the server yet; use the CLI. "
-            f"benchmark: {req.benchmark}"
+    """Start a new optimization run (CLI-only; API returns 501)."""
+    raise HTTPException(
+        status_code=501,
+        detail=(
+            "Optimization runs are not available over the API yet; "
+            "use `jarvis optimize run` from the CLI."
         ),
-    }
+    )
 
 
 def include_all_routes(app) -> None:

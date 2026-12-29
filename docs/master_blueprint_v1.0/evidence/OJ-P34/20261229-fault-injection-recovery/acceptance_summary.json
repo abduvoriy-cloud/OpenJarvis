@@ -1,0 +1,129 @@
+{
+  "mission": "OJ-P34 Error recovery / fault-injection verification (scenario 16)",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated/injected fault-injection and error-recovery scope; live fault conditions, live admission/policy tuning, and owner-permission items NOT VERIFIED)",
+  "scope": "Uncommitted working tree on HEAD ac90c99636d58c8103efd45b4e0274fc5a835dd7, branch main, staged count 0. Isolated temp OPENJARVIS_HOME, in-process FastAPI TestClient, deterministic workflow/computer stores, fake engines/agents and fixture desktop backends. No live config/credential/backup/user-data edits, no live Ollama/wake/Gmail/EXE sessions, no external network calls.",
+  "defects_found_and_fixed": [
+    {
+      "id": "P34-D1",
+      "area": "HTTP non-streaming chat",
+      "symptom": "Unexpected direct-engine or agent exceptions returned plain-text 500 Internal Server Error instead of a structured JSON error.",
+      "fix": "src/openjarvis/server/routes.py wraps asyncio.to_thread calls for _handle_direct and _handle_agent; HTTPException is re-raised; generic exceptions are logged server-side via internal_error_detail(500, exc, context='Chat completion failed') and returned as HTTPException(500, detail='Internal server error.').",
+      "verified": "Probe: direct and agent first request 500 JSON {detail: Internal server error.}, no secret leak; second request 200. Regression tests cover both paths."
+    },
+    {
+      "id": "P34-D2",
+      "area": "CLI jarvis ask",
+      "symptom": "Generic engine/agent exceptions escaped as RuntimeError/traceback in both direct and agent paths.",
+      "fix": "src/openjarvis/cli/ask.py adds generic except Exception handlers in agent and direct paths (after existing ClickException / EngineConnectionError / EngineContextLengthError handling), prints sanitized 'Agent error:' or 'Engine error:' via redact_text(max_length=400), records sanitized error in direct model health, exits 1.",
+      "verified": "Probe: connection, context, and generic cases exit 1 with SystemExit, no secret leak, credential_redacted=true; regression tests cover direct and agent generic errors."
+    },
+    {
+      "id": "P34-D3",
+      "area": "Computer execution receipts",
+      "symptom": "Backend/handler exceptions propagated into receipt failure_reason/verification/result text while preserving credential-shaped values (e.g. api_key=sk-...).",
+      "fix": "src/openjarvis/computer/engine.py applies redact_text credential-pattern redaction plus existing redact_text_occurrences secret redaction in _execute_step to failure_reason, verification.reason, and result message/error/reason, and applies redact_text to plan-level failure_reason and the generic outer action-exception branch.",
+      "verified": "Probe: backend exception yields FAILED action/plan with failure_reason 'action a1 ended FAILED: RuntimeError: backend exploded api_key=[REDACTED]', leaks_secret=false, credential_redacted=true; regression test covers receipt payload."
+    }
+  ],
+  "existing_behavior_confirmed": [
+    "Workflow stale RUNNING condition is safely retried: success=true, status SUCCEEDED, attempts=2, recovery_count=1.",
+    "Workflow stale RUNNING agent step blocks as NEEDS_REVIEW with 0 calls; blank approval refused; explicit approval resumes once (attempts=2).",
+    "Workflow VERIFYING crash is finalized from persisted result without replay (0 calls, final output 'public', SUCCEEDED).",
+    "Cancelled workflow resume is refused without re-execution.",
+    "Computer interrupted EXECUTING plan becomes UNVERIFIED with honest failure_reason, not auto-resumed, 0 actions; duplicate run refused.",
+    "HTTP streaming failure emits generic error event and [DONE] without secret leak, next request succeeds; memory submit failure does not fail reply.",
+    "Backup tampered ciphertext refused with 'sha256 mismatch' and restore refused while live DB bytes remain intact; wrong/invalid key refused.",
+    "P33 resource admission tests and dependency scheduler tests remain green in targeted suite."
+  ],
+  "changes": {
+    "src/openjarvis/server/routes.py": {
+      "bytes": 82031,
+      "sha256": "48c86f8992988780f92e3d8184ac1b314d556c18a87b1324fa6cab633a0297b7",
+      "summary": "Structured sanitized JSON 500 for unexpected non-streaming chat failures in direct and agent paths; HTTPException passthrough."
+    },
+    "src/openjarvis/cli/ask.py": {
+      "bytes": 92271,
+      "sha256": "3f26848a9aac7b867951fcca0d5daa04a2ff9bf8295b1a4d6696be1a1bc45f57",
+      "summary": "Generic exception handling in agent and direct ask paths with credential-redacted, length-bounded output and exit code 1."
+    },
+    "src/openjarvis/computer/engine.py": {
+      "bytes": 152833,
+      "sha256": "ef9c80ed8971299ac7a00994ab73ae393f29018427d5678595ff590378e8a13c",
+      "summary": "Credential-pattern redaction for action/plan failure reasons, verification reasons and result messages derived from backend exceptions."
+    },
+    "tests/integration/test_error_recovery_fault_injection.py": {
+      "bytes": 18578,
+      "sha256": "0afe486778258abcd3301d1d06f17d5bff52a821a01e24753dcdd9be86c43a31",
+      "summary": "New 13-test isolated fault-injection and recovery suite (workflow, computer, HTTP, CLI, backup)."
+    }
+  },
+  "unchanged_verified": [
+    "src/openjarvis/workflow/engine.py",
+    "src/openjarvis/workflow/state.py",
+    "src/openjarvis/core/backup.py",
+    "src/openjarvis/observability/redaction.py",
+    "OJ-P33 evidence manifest: 8/8 files hash-verified intact"
+  ],
+  "tests": {
+    "p34_focused": {
+      "command": "pytest tests/integration/test_error_recovery_fault_injection.py -q",
+      "result": "13 passed, 29 warnings in 13.67s",
+      "log": "p34_tests.txt"
+    },
+    "fault_injection_probe": {
+      "command": "python oj_p34_probe.py <out.json>",
+      "result": "8/8 scenarios ok=true",
+      "artifacts": [
+        "probe.py",
+        "probe_out.json"
+      ]
+    },
+    "affected_targeted": {
+      "command": "pytest tests/integration/test_error_recovery_fault_injection.py tests/workflow tests/computer tests/channels/test_registry_recovery.py tests/speech/test_recovery_mission7.py tests/server/test_routes.py tests/server/test_resource_routes.py tests/server/test_team_resource_route.py tests/orchestration/test_dependency_scheduler.py tests/orchestration/test_resource_admission.py tests/core/test_backup.py tests/core/test_backup_key_recovery.py tests/cli/test_ask_agent.py tests/cli/test_ask_model_health.py tests/cli/test_ask_context.py tests/cli/test_ask_memory_write.py tests/agents/test_executor_resource_admission.py tests/agents/test_team_resource_admission.py tests/system/test_resource_manager.py -q",
+      "result": "626 passed, 2 skipped, 581 warnings in 97.64s",
+      "log": "affected_tests.txt"
+    },
+    "lint": "ruff check tests/integration/test_error_recovery_fault_injection.py passed (10 import/unused fixes applied); changed source regions introduced no new ruff findings."
+  },
+  "guardrails": {
+    "live_config_unchanged": true,
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_ollama_pids": [
+      13928,
+      36732
+    ],
+    "live_wake_related_pids": [
+      15880,
+      26680,
+      41132
+    ],
+    "git_head": "ac90c99636d58c8103efd45b4e0274fc5a835dd7",
+    "git_branch": "main",
+    "staged_count": 0,
+    "dirty_or_untracked_count": 195,
+    "p33_evidence_intact": true,
+    "no_commit_push_stage_reset_clean": true
+  },
+  "limitations": [
+    "Live crash/kill/network/disk-full/host-pressure fault injection NOT performed; tests use isolated temp dirs, in-process TestClient, fakes and injected fixture backends.",
+    "Live resource admission enforcement and live resource policy tuning remain NOT VERIFIED.",
+    "Live backup/recovery kit creation, live Tauri EXE replacement/native visual acceptance, real mic/wake/barge-in, live Gmail/iPhone/cloud keys, signing/update channel, legal/licensing, Supabase RLS, camera hardware (0 devices), public PKI, default_model=qwen3.5:2b drift, and live health unknown-outcome reduction remain NOT VERIFIED / owner-permission items.",
+    "Full backend suite not re-run end-to-end after P34; P33 full-suite baseline before P34 fixes was 16,533 passed / 6 failed / 211 skipped, with 5 stale tests/doc fixed in P33 and the environment-sensitive desktop live pointer test left unchanged.",
+    "Direct chat/CLI resource admission extension remains outside P34 scope."
+  ],
+  "evidence": {
+    "directory": "docs/master_blueprint_v1.0/evidence/OJ-P34/20261229-fault-injection-recovery/",
+    "files": [
+      "OJ_P34_REPORT.md",
+      "acceptance_summary.json",
+      "guard_checks.json",
+      "probe.py",
+      "probe_out.json",
+      "p34_tests.txt",
+      "affected_tests.txt",
+      "manifest.json"
+    ]
+  }
+}

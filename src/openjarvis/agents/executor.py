@@ -6,6 +6,7 @@ import json
 import logging
 import threading
 import time
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
 from openjarvis.agents._stubs import AgentResult
@@ -34,6 +35,21 @@ _MAX_RETRIES = 3
 # actually invokes web_search / memory_retrieve. Explicit ``config["model"]``
 # on an agent still wins.
 _AGENT_TICK_DEFAULT_MODEL = "gemma4:31b"
+
+
+def _resolve_executor_resource_manager(value: Any) -> Any:
+    """Return an injected manager, the process manager, or None when disabled."""
+    if value is False:
+        return None
+    if value is not None:
+        return value
+    try:
+        from openjarvis.system.resource_manager import get_resource_manager
+
+        return get_resource_manager()
+    except Exception as exc:  # noqa: BLE001 - admission is best effort
+        logger.debug("resource manager unavailable for executor: %s", exc)
+        return None
 
 
 def _should_retry_empty_result(result: AgentResult) -> bool:
@@ -68,10 +84,18 @@ def _available_tick_models(engine: Any, resolved_model: str) -> list[str]:
         return [resolved_model] if resolved_model else []
 
     candidates = [listed] if isinstance(listed, str) else listed or []
+    from openjarvis.orchestration.capabilities import (
+        is_embedding_model_name,
+    )
+
     available: list[str] = []
     for candidate in candidates:
         normalized = candidate.strip() if isinstance(candidate, str) else ""
-        if normalized and normalized not in available:
+        if (
+            normalized
+            and not is_embedding_model_name(normalized)
+            and normalized not in available
+        ):
             available.append(normalized)
 
     if not available:
@@ -121,12 +145,22 @@ class AgentExecutor:
         event_bus: EventBus,
         system: Any = None,
         trace_store: Any = None,
+        resource_manager: Any = None,
+        resource_timeout_s: float | None = 5.0,
     ) -> None:
         self._system = system
         self._manager = manager
         self._bus = event_bus
         self._trace_store = trace_store
         self._toolkit_local = threading.local()
+        self._resource_manager = _resolve_executor_resource_manager(resource_manager)
+        self._resource_timeout_s = resource_timeout_s
+
+    def _admission(self):
+        """Return a resource admission context for one agent execution."""
+        if self._resource_manager is None:
+            return nullcontext()
+        return self._resource_manager.admit(timeout=self._resource_timeout_s)
 
     def set_system(self, system: Any) -> None:
         """Deferred system injection — called after JarvisSystem is constructed."""
@@ -147,6 +181,22 @@ class AgentExecutor:
         tools: list[str] | None = None,
     ) -> Any:
         """Run a one-shot agent turn with no lifecycle tracking."""
+        with self._admission():
+            return self._run_ephemeral_impl(
+                agent_type,
+                system_prompt,
+                input_text,
+                tools=tools,
+            )
+
+    def _run_ephemeral_impl(
+        self,
+        agent_type: str,
+        system_prompt: str,
+        input_text: str,
+        tools: list[str] | None = None,
+    ) -> Any:
+        """Run a one-shot agent turn once admission has been granted."""
         from openjarvis.core.registry import AgentRegistry
 
         agent_cls = AgentRegistry.get(agent_type)
@@ -362,15 +412,16 @@ class AgentExecutor:
     def _invoke_agent(self, agent: dict) -> AgentResult:
         """Invoke one agent while owning every resource its resolver opens."""
 
-        previous = getattr(self._toolkit_local, "current", None)
-        self._toolkit_local.current = None
-        try:
-            return self._invoke_agent_impl(agent)
-        finally:
-            current = getattr(self._toolkit_local, "current", None)
-            if current is not None:
-                current.close()
-            self._toolkit_local.current = previous
+        with self._admission():
+            previous = getattr(self._toolkit_local, "current", None)
+            self._toolkit_local.current = None
+            try:
+                return self._invoke_agent_impl(agent)
+            finally:
+                current = getattr(self._toolkit_local, "current", None)
+                if current is not None:
+                    current.close()
+                self._toolkit_local.current = previous
 
     def _invoke_agent_impl(self, agent: dict) -> AgentResult:
         """Implementation split out so the wrapper owns resolver lifetime."""

@@ -149,3 +149,9 @@ oj-debug.*.json
 # Stray empty file from an early config experiment. The versioned
 # configuration examples live in configs/openjarvis/.
 /configs/default.toml
+
+# Local user uploads (blueprints/screenshots) — never versioned
+uploads/
+
+# Pytest temp artefacts accidentally created inside the tree
+Usersi7AppDataLocalTempopenjarvis-final-*/

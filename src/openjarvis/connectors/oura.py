@@ -48,8 +48,12 @@ class OuraConnector(BaseConnector):
         self._status = SyncStatus()
 
     def _load_token(self) -> str:
-        """Load the Oura PAT from disk."""
-        data = json.loads(self._token_path.read_text(encoding="utf-8"))
+        """Load the Oura PAT from the secure credential store."""
+        from openjarvis.core.credentials import load_secret_json
+
+        data = load_secret_json(self._token_path)
+        if not isinstance(data, dict):
+            raise OSError("Stored Oura credentials are unavailable")
         return data["token"]
 
     def set_token(self, token: str) -> None:
@@ -58,19 +62,20 @@ class OuraConnector(BaseConnector):
         if not token:
             raise ValueError("An Oura personal access token is required")
         _oura_api_get(token, "personal_info")
-        from openjarvis.security.file_utils import secure_write_json
+        from openjarvis.core.credentials import save_secret_json
 
-        secure_write_json(self._token_path, {"token": token})
+        save_secret_json(self._token_path, {"token": token})
 
     def is_connected(self) -> bool:
         try:
             return bool(self._load_token())
-        except (OSError, KeyError, json.JSONDecodeError):
+        except (OSError, KeyError, ValueError):
             return False
 
     def disconnect(self) -> None:
-        if self._token_path.exists():
-            self._token_path.unlink()
+        from openjarvis.core.credentials import delete_secret_json
+
+        delete_secret_json(self._token_path)
 
     def sync(
         self, *, since: Optional[datetime] = None, cursor: Optional[str] = None

@@ -255,3 +255,56 @@ def test_to_dict_reports_every_decision():
     assert payload["constraints"]
     assert "requirements" in payload
     assert payload["requires_clarification"] is False
+
+
+# ---------------------------------------------------------------------------
+# Privacy routing
+# ---------------------------------------------------------------------------
+
+
+def test_explicit_cloud_is_allowed_for_a_plain_request():
+    reading = understand("Summarise this, use the cloud")
+    assert reading.requirements.allow_cloud is True
+    assert reading.constraint("sensitive_data") is None
+
+
+def test_local_only_overrides_an_explicit_cloud_request():
+    reading = understand("Use the cloud but local only")
+    assert reading.constraint("local_only") is not None
+    assert reading.requirements.allow_cloud is False
+
+
+def test_no_network_overrides_an_explicit_cloud_request():
+    reading = understand("Use openai with no network access")
+    assert reading.constraint("no_network") is not None
+    assert reading.requirements.allow_cloud is False
+
+
+@pytest.mark.parametrize(
+    ("secret", "label"),
+    [
+        ("sk-proj-ABCDEFGHIJKLMNOP123456", "api_key"),
+        ("ghp_ABCDEFGHIJKLMNOPQRSTUVWX1234567890", "github_token"),
+        ("AKIAABCDEFGHIJKLMNOP", "aws_access_key"),
+        ("password=hunter2", "secret_assignment"),
+        ("-----BEGIN RSA PRIVATE KEY-----", "private_key_block"),
+        ("Bearer abcdefghijklmnopqrstuvwxyz123456", "bearer_token"),
+        ("xoxb-1234567890-abcdef", "slack_token"),
+        ("AIza" + "A" * 35, "google_api_key"),
+    ],
+)
+def test_secret_like_material_disables_cloud_and_is_redacted(secret: str, label: str):
+    reading = understand("Use the cloud to check this: " + secret)
+    assert reading.requirements.allow_cloud is False
+    constraint = reading.constraint("sensitive_data")
+    assert constraint is not None
+    assert constraint.evidence == label
+    assert secret not in constraint.evidence
+    assert secret not in str(reading.to_dict()["constraints"])
+    assert reading.to_dict()["requirements"]["allow_cloud"] is False
+
+
+def test_sensitive_material_is_reported_when_cloud_was_not_requested():
+    reading = understand("Summarise this text: password=hunter2")
+    assert reading.requirements.allow_cloud is False
+    assert reading.constraint("sensitive_data") is not None

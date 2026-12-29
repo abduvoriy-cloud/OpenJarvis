@@ -1,0 +1,90 @@
+{
+  "nav_clicks": [
+    {
+      "dismissed_optin_modal": true
+    },
+    {
+      "label": "Dashboard",
+      "url": "http://127.0.0.1:5174/dashboard",
+      "expected_path": "/dashboard",
+      "ok": true,
+      "headings": [
+        "System Overview"
+      ]
+    },
+    {
+      "label": "Data Sources",
+      "url": "http://127.0.0.1:5174/data-sources",
+      "expected_path": "/data-sources",
+      "ok": true,
+      "headings": [
+        "Data Sources, Channels & Memory"
+      ]
+    },
+    {
+      "label": "Agents",
+      "url": "http://127.0.0.1:5174/agents",
+      "expected_path": "/agents",
+      "ok": true,
+      "headings": [
+        "Agents"
+      ]
+    },
+    {
+      "label": "Logs",
+      "url": "http://127.0.0.1:5174/logs",
+      "expected_path": "/logs",
+      "ok": true,
+      "headings": [
+        "Logs"
+      ]
+    },
+    {
+      "label": "Settings",
+      "url": "http://127.0.0.1:5174/settings",
+      "expected_path": "/settings",
+      "ok": true,
+      "headings": [
+        "Settings"
+      ]
+    },
+    {
+      "label": "Get Started",
+      "url": "http://127.0.0.1:5174/get-started",
+      "expected_path": "/get-started",
+      "ok": true,
+      "headings": [
+        "OpenJarvis",
+        "Desktop App"
+      ]
+    },
+    {
+      "label": "Chat",
+      "url": "http://127.0.0.1:5174/",
+      "expected_path": "/",
+      "ok": true,
+      "headings": [
+        "Good morning"
+      ]
+    }
+  ],
+  "theme_toggle": {
+    "before": {
+      "cls": "",
+      "theme": null
+    },
+    "dark_class": true,
+    "light_class": true,
+    "after": {
+      "cls": "",
+      "theme": null
+    },
+    "restored_system": true
+  },
+  "chat": {
+    "model_button_found": false
+  },
+  "http_errors": [],
+  "page_errors": [],
+  "console_errors": []
+}

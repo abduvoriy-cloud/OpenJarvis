@@ -1,0 +1,191 @@
+{
+  "verdict": "PASS",
+  "scope": "isolated OPENJARVIS_HOME, in-process TestClient, read-only psutil/VRAM probes; live services/config untouched",
+  "errors": [],
+  "checks": {
+    "inventory_components_present": true,
+    "snapshot_schema": true,
+    "snapshot_pressure_valid": true,
+    "snapshot_sections": true,
+    "policy_bounds": true,
+    "real_memory_probed": true,
+    "concurrency_bounded": true,
+    "concurrency_released": true,
+    "timeout_busy": true,
+    "low_memory_rejected": true,
+    "probe_failure_safe": true,
+    "api_200": true,
+    "api_schema": true,
+    "api_refresh_200": true,
+    "live_config_unchanged": true
+  },
+  "inventory": [
+    {
+      "path": "src/openjarvis/security/rate_limiter.py",
+      "bytes": 4030,
+      "sha256": "7955ee513ef907e896f91081a78132cc4ea535740500f7dc271a55db6b1ada81",
+      "symbols_present": {
+        "RateLimiter": true,
+        "TokenBucket": true
+      }
+    },
+    {
+      "path": "src/openjarvis/orchestration/residency.py",
+      "bytes": 13057,
+      "sha256": "e0c3e09861b7f6f20e52dae7bbf697df97dd17d2d96e969072e7c7f3bdacfcb0",
+      "symbols_present": {
+        "ResidencyProbe": true,
+        "read_vram": true
+      }
+    },
+    {
+      "path": "src/openjarvis/observability/performance.py",
+      "bytes": 14358,
+      "sha256": "3edea1950950eabaa7f0b79d172e603e245cef1a93203e388a4321b038bd4bb5",
+      "symbols_present": {
+        "build_performance_summary": true
+      }
+    },
+    {
+      "path": "src/openjarvis/server/request_guards.py",
+      "bytes": 11229,
+      "sha256": "a019131826e160f23d986969865202bb047d67c9461ee27b42caa4eb5fdfccaf",
+      "symbols_present": {
+        "HttpRateLimitMiddleware": true,
+        "RequestSizeLimitMiddleware": true
+      }
+    },
+    {
+      "path": "src/openjarvis/orchestration/coordinator.py",
+      "bytes": 176057,
+      "sha256": "7689eb4388af66b9ec67e3498889b3d642ce5e02d91b392084878f6c70e2cbfe",
+      "symbols_present": {
+        "max_parallel": true
+      }
+    },
+    {
+      "path": "src/openjarvis/agents/team_presets.py",
+      "bytes": 40998,
+      "sha256": "bb48b8b27d6ecc7026145186e5322ee372554aa6cd82d7b080de4201ed81d72c",
+      "symbols_present": {
+        "max_parallel": true
+      }
+    },
+    {
+      "path": "src/openjarvis/system/resource_manager.py",
+      "bytes": 16229,
+      "sha256": "02ef0e7e394935a9095711abeb447059be7209bea8dcfa72f36d0161e3b6e480",
+      "symbols_present": {
+        "ResourceManager": true,
+        "ResourcePolicy": true
+      }
+    }
+  ],
+  "real_snapshot": {
+    "schema_version": 1,
+    "generated_at": 1798534870.1338372,
+    "pressure": "low",
+    "cpu": {
+      "percent": 35.4,
+      "count": 12,
+      "source": "psutil"
+    },
+    "memory": {
+      "total_mb": 16087.7,
+      "available_mb": 2641.2,
+      "used_mb": 13446.5,
+      "percent": 83.6,
+      "headroom": "ok",
+      "source": "psutil"
+    },
+    "vram": {
+      "total_mb": 4096.0,
+      "used_mb": null,
+      "free_mb": 4096.0,
+      "used_fraction": null,
+      "pressure": "unknown",
+      "source": "nvidia-smi"
+    },
+    "concurrency": {
+      "active": 0,
+      "waiting": 0,
+      "limit": 2,
+      "peak": 0
+    },
+    "policy": {
+      "max_parallel": 2,
+      "min_free_ram_mb": 1024,
+      "target_free_ram_mb": 2048,
+      "max_vram_used_fraction": 0.9,
+      "moderate_vram_used_fraction": 0.7
+    }
+  },
+  "policy": {
+    "max_parallel": 2,
+    "min_free_ram_mb": 1024,
+    "target_free_ram_mb": 2048,
+    "max_vram_used_fraction": 0.9,
+    "moderate_vram_used_fraction": 0.7
+  },
+  "admission": {
+    "observed_max_concurrent": 2,
+    "peak": 2,
+    "active_after": 0,
+    "timeout_busy": true,
+    "low_memory_rejected": true,
+    "probe_failure_safe": true
+  },
+  "api": {
+    "status": 200,
+    "payload": {
+      "schema_version": 1,
+      "generated_at": 1798534875.5337636,
+      "pressure": "low",
+      "cpu": {
+        "percent": 0.0,
+        "count": 12,
+        "source": "psutil"
+      },
+      "memory": {
+        "total_mb": 16087.7,
+        "available_mb": 2597.7,
+        "used_mb": 13489.9,
+        "percent": 83.9,
+        "headroom": "ok",
+        "source": "psutil"
+      },
+      "vram": {
+        "total_mb": 4096.0,
+        "used_mb": null,
+        "free_mb": 4096.0,
+        "used_fraction": null,
+        "pressure": "unknown",
+        "source": "nvidia-smi"
+      },
+      "concurrency": {
+        "active": 0,
+        "waiting": 0,
+        "limit": 2,
+        "peak": 0
+      },
+      "policy": {
+        "max_parallel": 2,
+        "min_free_ram_mb": 1024,
+        "target_free_ram_mb": 2048,
+        "max_vram_used_fraction": 0.9,
+        "moderate_vram_used_fraction": 0.7
+      }
+    }
+  },
+  "live_config_before": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "live_config_after": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "live_config_unchanged": true
+}

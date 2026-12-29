@@ -45,5 +45,5 @@ def reset_anon_id(path: Path | str) -> str:
 
 
 def is_analytics_enabled(cfg: AnalyticsConfig) -> bool:
-    """Return True if analytics is enabled in config."""
+    """Return True if the user enabled external analytics in config."""
     return cfg.enabled

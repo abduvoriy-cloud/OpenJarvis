@@ -51,6 +51,23 @@ def test_digest_displays_cached(tmp_path):
     assert "3 emails" in result.output
 
 
+def test_cli_import_does_not_eagerly_import_openai():
+    """Unrelated CLI commands must not pay the ~6s OpenAI SDK import."""
+    script = (
+        "import sys, openjarvis.cli.digest_cmd; "
+        "print(int('openai' in sys.modules), int('openjarvis.agents' in sys.modules))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "0 0"
+
+
 def test_digest_no_cache(tmp_path):
     from openjarvis.cli import cli
 

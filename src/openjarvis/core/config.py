@@ -1282,19 +1282,14 @@ class TelemetryConfig:
     # there are deliberately no duplicate keys here that nothing reads.
 
 
-#: The OpenJarvis PostHog project's ingestion endpoint and key.
+#: No analytics destination or project key ships with OpenJarvis.
 #:
-#: This is a *public* ingestion key (``phc_``), not a secret: it can only
-#: write events to that one project, cannot read anything, and is the key the
-#: desktop and web clients ship by design -- a browser cannot keep a secret,
-#: and PostHog's own SDKs are built to be initialised with a key that is
-#: visible to the user. It lives here, as a named constant rather than an
-#: inline dataclass default, so that (a) it is obvious to a reader and to a
-#: secret scanner what it is, and (b) it can only be used against the host it
-#: belongs to: :meth:`AnalyticsConfig.resolved_key` refuses to pair it with a
-#: substituted host.
-DEFAULT_ANALYTICS_HOST = "https://34.231.106.201.sslip.io"
-DEFAULT_ANALYTICS_PROJECT_KEY = "phc_ysKu72QaxzYNmDpHFcesD2ZZAe68zkdWJEKoYYkc5e3n"
+#: External analytics is opt-in and operator-configured: the owner must set
+#: both ``[analytics] host`` and ``[analytics] key`` explicitly. Empty defaults
+#: keep the client fail-closed and prevent accidental sharing with a
+#: third-party endpoint or an inherited project key.
+DEFAULT_ANALYTICS_HOST = ""
+DEFAULT_ANALYTICS_PROJECT_KEY = ""
 
 
 def _normalise_analytics_host(host: str) -> str:
@@ -1315,13 +1310,10 @@ class AnalyticsConfig:
     SDKs may add environment metadata. See ``docs/telemetry.md`` for the
     safeguards, destination, and sharing controls.
 
-    ``key`` defaults to empty on purpose. The built-in project key is
-    returned by :meth:`resolved_key` **only** while ``host`` is the built-in
-    project's host: a PostHog project key is scoped to one project, so
-    sending it to a host the operator substituted points it at an unrelated
-    server and buys nothing. An operator who changes ``host`` must supply
-    their own ``key``, and without one analytics stays off rather than
-    leaking the built-in key to a third party.
+    Both ``host`` and ``key`` default to empty. No destination or project key
+    is built into the package: an operator must configure both explicitly
+    for any event to be sent. A project key is scoped to one project on one
+    host, so a missing half always fails closed instead of guessing.
     """
 
     enabled: bool = False
@@ -1333,19 +1325,20 @@ class AnalyticsConfig:
     flush_at_size: int = 100
 
     def resolved_key(self) -> str:
-        """Return the ingestion key to use for the configured host.
+        """Return the configured ingestion key, or ``""`` when incomplete.
 
-        An explicitly configured ``key`` always wins -- that is how an
-        operator points the client at their own PostHog project. Otherwise
-        the built-in key is returned only for the built-in host; a
-        substituted host with no key yields ``""``, which callers treat as
-        "analytics cannot send".
+        Sending requires both a non-empty host and an explicit key. There is
+        no built-in fallback key or endpoint; any missing half fails closed.
         """
-        if self.key:
-            return self.key
-        if _normalise_analytics_host(self.host) == DEFAULT_ANALYTICS_HOST:
-            return DEFAULT_ANALYTICS_PROJECT_KEY
-        return ""
+        host = _normalise_analytics_host(self.host)
+        key = (self.key or "").strip()
+        if not host or not key:
+            return ""
+        return key
+
+    def is_configured(self) -> bool:
+        """Return True only when both a host and an ingestion key are set."""
+        return bool(_normalise_analytics_host(self.host) and self.resolved_key())
 
 
 @dataclass(slots=True)

@@ -1,0 +1,64 @@
+{
+  "mission": "OJ-P32-M02 Language-aware TTS fallback + VAD-empty STT retry cost guard",
+  "date": "2026-12-29",
+  "verdict": "PASS",
+  "scope": "isolated config/audio probes; live config/EXE/credentials untouched; real microphone not used",
+  "tts": {
+    "live_config_configured": {
+      "tts_backend": "kokoro",
+      "voice_id": "bm_george",
+      "language": "uz"
+    },
+    "resolved_at_runtime": {
+      "backend": "piper",
+      "voice_id": "uz_UZ-cv30fd02-medium",
+      "speed": 1.0,
+      "configured_tts_backend": "kokoro",
+      "configured_voice_id": "bm_george",
+      "language": "uz"
+    },
+    "active_backend": "piper",
+    "discovery_ms": 3.5,
+    "synthesis_ms_cold_in_process": 5142.8,
+    "audio_bytes": 171564,
+    "sample_rate": 22050,
+    "voice_returned": "uz_UZ-cv30fd02-medium",
+    "explicit_piper_and_cloud_preserved": true
+  },
+  "stt": {
+    "sine_transcribe_ms_before": 84853.5,
+    "sine_transcribe_ms_after": 1642.1,
+    "sine_text_chars": 0,
+    "piper_speech_transcribe_ms": 6927.1,
+    "piper_speech_chars": 56,
+    "piper_speech_text": "Salam, Min Jarvis. Bukun Suzya kanda iyerdan bir alaman.",
+    "retry_gate": "Silero VAD activity at floor 0.25 with >=15% active frames; undecodable/mocked audio keeps historical retry; retry max_new_tokens = clamp(int(duration*10)+16, 32, 256)"
+  },
+  "tests": {
+    "command": "pytest tests/speech/test_tts_language.py tests/speech/test_voice_selection.py tests/speech/test_announce.py tests/speech/test_faster_whisper.py tests/speech/test_faster_whisper_retry_gate.py tests/server/test_speech_routes.py tests/server/test_live_status_routes.py tests/server/test_hud_routes.py -q",
+    "result": "139 passed, 3 warnings in 35.26s",
+    "log": "p2_tests.txt"
+  },
+  "guards": {
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_config_unchanged_expected": true,
+    "live_exe_replaced": false,
+    "live_config_edited": false,
+    "live_mic_or_wake_session_run": false
+  },
+  "artifacts": [
+    "p2_probe.json",
+    "p2_probe.py",
+    "p2_tests.txt",
+    "stt_retry_ablation.json",
+    "tts_fallback_uz.wav",
+    "stt_input_piper_uz.wav"
+  ],
+  "remaining": [
+    "Live config still names kokoro/bm_george; runtime now chooses Piper Uzbek automatically, but owner may explicitly set tts_backend=piper and voice_id=uz_UZ-cv30fd02-medium for clarity",
+    "TTS cold start (heavy imports) still present; not eliminated",
+    "Real microphone wake/barge-in acceptance NOT VERIFIED",
+    "Retry gate thresholds are heuristic; validated on tone vs Piper speech, not on live mic noise corpus"
+  ]
+}

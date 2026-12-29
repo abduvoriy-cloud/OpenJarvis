@@ -14,6 +14,7 @@ from unittest.mock import patch
 import pytest
 
 from openjarvis.connectors._stubs import Document
+from openjarvis.core.credentials import load_secret_json
 from openjarvis.core.registry import ConnectorRegistry
 
 # ---------------------------------------------------------------------------
@@ -441,7 +442,7 @@ def test_handle_callback_persists_after_validation(mock_validate, connector) -> 
     connector.handle_callback("grl_good_key")
 
     mock_validate.assert_called_once_with("grl_good_key")
-    stored = json.loads(Path(connector._credentials_path).read_text())
+    stored = load_secret_json(connector._credentials_path)
     assert stored["token"] == "grl_good_key"
 
 
@@ -460,5 +461,5 @@ def test_handle_callback_invalid_key_does_not_overwrite_existing(connector) -> N
             connector.handle_callback("fake-key-12345")
 
     # The pre-existing credential must be untouched.
-    stored = json.loads(creds_path.read_text())
+    stored = load_secret_json(creds_path)
     assert stored["token"] == "grl_real_existing_key"

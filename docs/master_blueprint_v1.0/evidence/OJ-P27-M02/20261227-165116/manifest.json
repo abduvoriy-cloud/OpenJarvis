@@ -1,0 +1,12 @@
+{
+  "mission": "OJ-P27-M02",
+  "scope": "B4 licensing/attribution + B5 distribution/supply-chain/durability + B6 privacy/analytics/leaderboard withdrawal",
+  "generated_at": "2026-12-27T11:52:16.869588+00:00",
+  "files": [
+    {
+      "name": "B4_B6_COMMERCIAL_HARDENING_REPORT.md",
+      "bytes": 8310,
+      "sha256": "fe267b0e3d00e20df3659cbffd677cc46839190b4eb6668bc0fe04d2410f74ac"
+    }
+  ]
+}

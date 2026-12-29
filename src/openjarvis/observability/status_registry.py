@@ -89,6 +89,11 @@ MAX_DETAIL_ITEMS = 8
 FUTURE_SKEW_SECONDS = 5.0
 REFRESH_MIN_INTERVAL = 5.0
 _VISION_CACHE_SECONDS = 300.0
+#: Failures are transient (cold PowerShell/WinRT under load), so only a
+#: short reuse window prevents repeated slow probes in one doctor run.
+_VISION_NEGATIVE_CACHE_SECONDS = 15.0
+#: Match openjarvis.vision.ocr.ocr_languages' 15 s cold-start budget.
+_VISION_TIMEOUT = 15.0
 _OLLAMA_TIMEOUT = 0.8
 _WAKE_STATE_TTL = 300.0
 
@@ -586,7 +591,7 @@ def probe_vision(
     config: Any = None,
     *,
     now: Optional[float] = None,
-    timeout: float = 4.0,
+    timeout: float = _VISION_TIMEOUT,
     use_cache: bool = True,
 ) -> tuple[str, str, dict[str, Any]]:
     """Report Windows OCR availability (cached: PowerShell probe is slow)."""
@@ -595,9 +600,15 @@ def probe_vision(
     if use_cache:
         with _vision_lock:
             cached = _vision_cache
-            if cached is not None and (timestamp - cached[0]) < _VISION_CACHE_SECONDS:
-                state, reason, details = cached[1]
-                return state, reason, dict(details)
+            if cached is not None:
+                ttl = (
+                    _VISION_CACHE_SECONDS
+                    if cached[1][0] == READY
+                    else _VISION_NEGATIVE_CACHE_SECONDS
+                )
+                if (timestamp - cached[0]) < ttl:
+                    state, reason, details = cached[1]
+                    return state, reason, dict(details)
     try:
         from openjarvis.vision.ocr import ocr_languages
 

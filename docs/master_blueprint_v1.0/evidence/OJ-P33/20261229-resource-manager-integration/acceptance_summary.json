@@ -1,0 +1,185 @@
+{
+  "mission": "OJ-P33 Resource Manager integration into execution paths",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated/injected admission scope; live enforcement and live policy tuning NOT VERIFIED)",
+  "scope": "Uncommitted changes on HEAD ac90c996, branch main, staged count 0. Isolated temp OPENJARVIS_HOME / in-process TestClient / injected fake resource managers and fake engines. No live Ollama/wake/Gmail/backup/EXE sessions, no live config/credential edits, no external network calls.",
+  "integration_design": {
+    "coordinator": "Optional/injectable ResourceManager; defaults to process-managed get_resource_manager() unless resource_manager=False; effective max_parallel clamped by manager policy; admission rejection yields blocked step, no retry/reassignment/timeout fallback, structured resource_exhausted failure.",
+    "executor": "Optional/injectable ResourceManager; defaults to global manager unless resource_manager=False; wraps run_ephemeral and _invoke_agent; resource admission failures classify as non-retryable FatalError.",
+    "team_presets": "Direct run_team(..., resource_manager=None, resource_timeout_s=5.0) is opt-in to preserve existing parallel barrier tests; supplied manager clamps workers and wraps role/verifier execution; failed roles carry failure_category=resource_exhausted and retryable=False.",
+    "http_route": "POST /v1/agents/team/presets/{preset_id}/run passes app.state.resource_manager or global manager with 5.0 s admission timeout."
+  },
+  "changes": {
+    "src/openjarvis/core/failures.py": {
+      "bytes": 14787,
+      "sha256": "fd18e7337352385966b1de3d1bb27f2fc38a655f936e991b61e3197c7db44fb1",
+      "summary": "Added CATEGORY_RESOURCE_EXHAUSTED, resource admission error patterns, human message, and retry classification (no-effect / non-retryable)."
+    },
+    "src/openjarvis/orchestration/coordinator.py": {
+      "bytes": 180738,
+      "sha256": "fe8244d4c5cbbcd6923383c57716c55bb2741c99e8b7b84df43dabee11ad334f",
+      "summary": "Added _resolve_resource_manager, _admission, policy-clamped _max_parallel; wrapped step/role/verifier execution with ResourceManager.admit(timeout=...); admission rejection produces blocked step with structured resource_exhausted failure, no retry/reassignment/timeout fallback; failure category mapping."
+    },
+    "src/openjarvis/agents/executor.py": {
+      "bytes": 43670,
+      "sha256": "567c313d10cb1bdf747f12d16e6c96a719250929a7cae64826ad1c03088ba77b",
+      "summary": "Added executor resource manager resolution and _admission; wrapped run_ephemeral (via _run_ephemeral_impl) and _invoke_agent execution."
+    },
+    "src/openjarvis/agents/errors.py": {
+      "bytes": 4368,
+      "sha256": "ae1a84415181f5ee44514b243c073aa8d6cf7a0fe24d9996846ba0e79d774f9e",
+      "summary": "classify_error maps resource admission failures to non-retryable FatalError; suggests waiting/retrying later."
+    },
+    "src/openjarvis/agents/team_presets.py": {
+      "bytes": 42399,
+      "sha256": "cfb7f1727d05cfcbb60f5a269e835f54d0d322a136220a850813ab0574b73f13",
+      "summary": "run_team(resource_manager=None, resource_timeout_s=5.0) opt-in resource admission; worker count clamped by resource policy; role and verifier calls wrapped; failed roles carry metadata failure_category=resource_exhausted, retryable=False."
+    },
+    "src/openjarvis/server/agent_manager_routes.py": {
+      "bytes": 121368,
+      "sha256": "33dc79897f1863c1a471c62cd14076fb94f07f28487f623108859742acae14a3",
+      "summary": "Team run route passes app.state.resource_manager or global get_resource_manager() with resource_timeout_s=5.0."
+    },
+    "src/openjarvis/system/resource_manager.py": {
+      "bytes": 16229,
+      "sha256": "02ef0e7e394935a9095711abeb447059be7209bea8dcfa72f36d0161e3b6e480",
+      "summary": "Pre-existing P32 M07 primitive (unchanged in P33); used by admission paths."
+    },
+    "tests/orchestration/test_resource_admission.py": {
+      "bytes": 7760,
+      "sha256": "3d9187fd24d7c4be9807027868830d2f34e8dd0127f82bee7a51c94acaa8ca13",
+      "summary": "New P33 coordinator admission tests (5)."
+    },
+    "tests/agents/test_executor_resource_admission.py": {
+      "bytes": 5630,
+      "sha256": "92634248d04b326dc7257b04e3dc7d396958c7229237c48ddb1745f9fc0fec85",
+      "summary": "New P33 executor admission tests (6, parametrized)."
+    },
+    "tests/agents/test_team_resource_admission.py": {
+      "bytes": 4311,
+      "sha256": "a716d1f85593391f47360f4b93d5d2eb79574f7f44c1d9432122f1e993c7f1fc",
+      "summary": "New P33 team preset admission tests (3)."
+    },
+    "tests/server/test_team_resource_route.py": {
+      "bytes": 3917,
+      "sha256": "9caf1709794e9ec8080e277af2afbd15108630e058cb95edac4febb586fb6c58",
+      "summary": "New P33 team HTTP route admission tests (2)."
+    },
+    "tests/tools/test_optional_import_logging.py": {
+      "bytes": 4759,
+      "sha256": "c1e72291903e1b6b8abbfbc918229624b73a81eba32f1f35e28a48b1f817ffde",
+      "summary": "Fixed stale eager speech backend import expectations after P32 M06 lazy loading; added lazy speech failure logging and lazy package reload tests."
+    },
+    "tests/vision/test_execution_paths.py": {
+      "bytes": 21150,
+      "sha256": "4626a5463ef0a4d8b7cf5361f564e754bdaddcfd0bd285c16aa5df6293f88fe7",
+      "summary": "Updated stale TaskRequirements.describe expectation to include 'chat, ' prefix."
+    },
+    "tests/vision/test_provider.py": {
+      "bytes": 9449,
+      "sha256": "8a332f0a1d2dde76a1f6f678aee0dd38ff0c13572ad2b178f0d069006d5d8102",
+      "summary": "Updated stale TaskRequirements.describe expectation to include 'chat, ' prefix."
+    },
+    "docs/master_blueprint_v1.0/OPENJARVIS_TOOL_CAPABILITY_MATRIX.md": {
+      "bytes": 22758,
+      "sha256": "0de349909937ed676bb0eaac2ddb3bedaf94be17093059ffb7c3dea8a87a858e",
+      "summary": "Regenerated generated doc to sync code_interpreter_docker approval row (drift from earlier dirty-tree changes)."
+    }
+  },
+  "tests": {
+    "p33_focused": {
+      "command": "pytest tests/orchestration/test_resource_admission.py tests/agents/test_executor_resource_admission.py tests/agents/test_team_resource_admission.py tests/server/test_team_resource_route.py -q",
+      "result": "16 passed, 3 warnings in 11.22 s",
+      "exit_code": 0,
+      "log": "p33_tests.txt"
+    },
+    "post_fix_affected_and_p33": {
+      "result": "25 passed, 3 warnings in 4.72 s",
+      "note": "5 fixed stale failures + P33 tests re-run after fixes"
+    },
+    "targeted_regression_pre_full": {
+      "result": "82 passed in 97.63 s",
+      "suites": [
+        "tests/system/test_resource_manager.py",
+        "tests/orchestration/test_dependency_scheduler.py",
+        "tests/agents/test_executor.py",
+        "tests/agents/test_executor_ephemeral.py",
+        "tests/agents/test_team_presets.py",
+        "tests/server/test_agent_team_routes.py"
+      ]
+    },
+    "full_backend_regression": {
+      "command": "pytest tests -q",
+      "initial_result": "16533 passed, 6 failed, 211 skipped, 42 deselected, 1167 warnings in 5058.54 s (1:24:18)",
+      "log": "backend_regression.txt"
+    },
+    "full_suite_failure_triage": [
+      {
+        "test": "tests/tools/test_desktop_live.py::TestLivePointerReadback::test_cursor_position_and_same_point_move_verify",
+        "disposition": "left unchanged",
+        "reason": "Environment-sensitive live pointer; external pointer movement/desktop clamping. Standalone probe: cursor changed externally between reads ((1919,3)->(1913,0)). Not a P33 regression."
+      },
+      {
+        "test": "tests/tools/test_optional_import_logging.py x2 (speech faster_whisper/cartesia_tts)",
+        "disposition": "fixed test",
+        "reason": "Stale eager import expectation after P32 M06 lazy speech backend loading; added lazy failure logging and lazy package reload tests."
+      },
+      {
+        "test": "tests/tools/test_tool_contract_matrix.py::test_generated_matrix_document_is_in_sync",
+        "disposition": "regenerated doc",
+        "reason": "Generated matrix doc drift from earlier dirty-tree change (code_interpreter_docker approval row no->yes, approval-required rows 6->7); regenerated via scripts/tool_contract_matrix.py --markdown --output."
+      },
+      {
+        "test": "tests/vision/test_execution_paths.py::test_pipeline_passes_validated_image_to_coordinator and tests/vision/test_provider.py::test_local_provider_routes_and_records_provider_reported_model",
+        "disposition": "fixed tests",
+        "reason": "Stale TaskRequirements.describe expectations missing 'chat, ' prefix (needs_chat defaults True)."
+      }
+    ],
+    "cross_module_integration": {
+      "command": "pytest tests/speech/test_voice_integration.py tests/speech/test_voice_pipeline.py tests/server/test_speech_routes.py tests/memory/test_request_context.py tests/memory/test_memory_service.py tests/core/test_project_memory_integration.py tests/test_vision.py tests/vision/test_execution_paths.py tests/vision/test_provider.py tests/computer/test_integrations.py tests/computer/test_engine.py tests/computer/test_safety.py tests/orchestration/test_computer_tasks.py tests/tools/test_browser.py tests/tools/test_browser_intelligence.py tests/integration/test_phase6_browser_workflow.py tests/integration/test_browser_intelligence_workflow.py tests/agents/test_team_presets.py tests/agents/test_team_resource_admission.py tests/server/test_agent_team_routes.py tests/server/test_team_resource_route.py tests/integration/test_agent_manager_e2e.py tests/orchestration/test_mission91_integration.py -q",
+      "result": "713 passed, 1 skipped, 9 warnings in 63.62 s",
+      "exit_code": 0,
+      "log": "integration_tests.txt"
+    },
+    "frontend_tests": {
+      "command": "npm test (frontend)",
+      "result": "31 files / 186 tests passed in 6.89 s",
+      "exit_code": 0,
+      "log": "frontend_tests.txt"
+    },
+    "frontend_typescript": {
+      "command": "npx tsc -b --pretty false (frontend)",
+      "result": "exit 0, no output",
+      "exit_code": 0,
+      "log": "frontend_tsc.txt"
+    }
+  },
+  "guard_checks": {
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_config_unchanged": true,
+    "git_head": "ac90c996",
+    "branch": "main",
+    "staged_count": 0,
+    "live_ollama_pids": [
+      36732,
+      13928
+    ],
+    "live_wake_related_pids": [
+      15880,
+      26680,
+      41132
+    ],
+    "no_commit_push_reset_clean": true,
+    "live_services_config_exe_credentials_data_untouched": true,
+    "details": "guard_checks.json"
+  },
+  "limitations": [
+    "Admission enforcement is verified via injected fake resource managers and isolated paths; live admission enforcement under real host pressure and live resource policy tuning are NOT VERIFIED.",
+    "Direct chat/CLI ask paths and other non-coordinator/executor/team paths are not wrapped by ResourceManager admission in P33.",
+    "Full backend regression was not re-run end-to-end after fixing 5 pre-existing stale failures; only the 25 affected/P33 tests were re-run (all passed). Remaining desktop live pointer test is environment-sensitive.",
+    "No live Tauri EXE, microphone/wake/barge-in, Gmail/calendar, iPhone/Android/tablet LAN/TLS handoff, cloud keys, or real-LLM multi-role residency/latency verification in this mission."
+  ],
+  "security_implications": "No new network listeners or external calls; admission checks are local read-only resource probes plus bounded concurrency. Rejections fail fast as non-retryable resource_exhausted/FatalError without holding agent locks for retries. ResourceManager.admit can block indefinitely when timeout=None; P33 callers use finite timeouts (5.0 s default, 0.05 s in tests). One live-desktop pointer test remains flaky due to external pointer control; no security impact. Live config/credentials/user data untouched.",
+  "evidence_dir": "docs/master_blueprint_v1.0/evidence/OJ-P33/20261229-resource-manager-integration/"
+}

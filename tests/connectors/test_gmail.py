@@ -14,6 +14,7 @@ from unittest.mock import patch
 import pytest
 
 from openjarvis.connectors._stubs import Document
+from openjarvis.core.credentials import load_secret_json
 from openjarvis.core.registry import ConnectorRegistry
 
 # ---------------------------------------------------------------------------
@@ -704,7 +705,7 @@ def test_401_triggers_refresh_and_retries_with_new_token(tmp_path: Path) -> None
     }
 
     # The new access_token is persisted to the credentials file.
-    on_disk = json.loads(Path(creds_path).read_text(encoding="utf-8"))
+    on_disk = load_secret_json(creds_path)
     assert on_disk["access_token"] == "fresh-access-token"
     assert on_disk["token"] == "fresh-access-token"  # legacy key kept in sync
     assert on_disk["refresh_token"] == "stored-refresh-token"
@@ -822,5 +823,5 @@ def test_sync_recovers_when_list_returns_401(tmp_path: Path) -> None:
     # First list call carried the stale token; second carried the fresh one.
     assert list_calls == ["Bearer old-access-token", "Bearer fresh-token-after-401"]
     # Creds file persisted the new token.
-    on_disk = json.loads(Path(creds_path).read_text(encoding="utf-8"))
+    on_disk = load_secret_json(creds_path)
     assert on_disk["access_token"] == "fresh-token-after-401"

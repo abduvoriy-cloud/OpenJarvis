@@ -1,0 +1,238 @@
+{
+  "mission": "OJ-P32-M07 Isolated soak, resource audit and unified resource manager",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated soak, read-only probes and in-process TestClient; live enforcement/policy tuning NOT VERIFIED)",
+  "scope": "Uncommitted changes on HEAD ac90c996, branch main. Temp OPENJARVIS_HOME, real create_app with stub inference engine, read-only psutil/VRAM/host probes, in-process TestClient. No live Ollama/wake/Gmail/backup/EXE session, no live config/credential edits, no external network calls.",
+  "changes": {
+    "src/openjarvis/system/resource_manager.py": {
+      "bytes": 16229,
+      "sha256": "02ef0e7e394935a9095711abeb447059be7209bea8dcfa72f36d0161e3b6e480",
+      "summary": "New unified resource manager: CPU/RAM/VRAM snapshot aggregation with cache and safe unknown degradation, bounded admission with RAM floor and timeout, env-overridable policy, process-wide singleton."
+    },
+    "src/openjarvis/server/routes.py": {
+      "bytes": 81452,
+      "sha256": "d3eb0dcc08d59b11dc1dd7af1b429f2ea8f208ebf71c4e39510cf30e79e15e00",
+      "summary": "Added read-only GET /v1/resources?refresh=false route returning snapshot via asyncio.to_thread; no existing execution path is wired to admission."
+    },
+    "src/openjarvis/cli/scan_cmd.py": {
+      "bytes": 32914,
+      "sha256": "3cd5b6b2df380494f83007ff48e9d1a04c8989c7742daac4fbbe0eaf433c8f91",
+      "summary": "Windows process checks use one psutil.process_iter snapshot with tasklist fallback; non-elevated Windows skips BitLocker immediately; run_all stays sequential after parallel-subprocess attempt was reverted."
+    },
+    "tests/system/test_resource_manager.py": {
+      "bytes": 7175,
+      "sha256": "7e9a5d8df968f63fe53e50cd9d0fe8ee8c16da8650b255f7ce7108bd5fbe3f2a",
+      "summary": "New tests for policy bounds/env, snapshot schema and pressure bands, VRAM pressure, probe-failure safety, admission bound/timeout/low-RAM, cache refresh and singleton."
+    },
+    "tests/server/test_resource_routes.py": {
+      "bytes": 1828,
+      "sha256": "d1faa6d6b81633e1565084ea2f2a49458d43584771ff0e766352e987b25a8f8d",
+      "summary": "New route tests for GET /v1/resources and refresh behavior, including disabled GPU probe."
+    },
+    "tests/cli/test_scan.py": {
+      "bytes": 29827,
+      "sha256": "a0a500d97c2ee78c80c0dbdac7f026c5fbd3e03df21dc7d07254b991786be9cc",
+      "summary": "Updated tests for psutil process snapshot, tasklist fallback and non-admin BitLocker skip; platform patches keep Unix checks deterministic."
+    }
+  },
+  "soak": {
+    "probe_script": "m7_soak_probe.py",
+    "result": "m7_soak.json",
+    "samples_file": "m7_soak.samples.jsonl",
+    "server_log": "m7_soak.server.log",
+    "verdict": "PASS",
+    "checks_total": 14,
+    "checks_true": 14,
+    "errors": [],
+    "duration_requested_s": 300,
+    "duration_actual_s": 302.18,
+    "interval_s": 2,
+    "samples": 151,
+    "health_total": 151,
+    "health_ok": 151,
+    "health_failures": [],
+    "chat_attempts": 16,
+    "chat_ok": 16,
+    "chat_failures": [],
+    "rotating_endpoint_calls_total": 151,
+    "rotating_endpoint_calls_ok": 151,
+    "endpoint_failures": [],
+    "security_scan_endpoint": {
+      "count": 9,
+      "ok": 9,
+      "statuses": {
+        "200": 9
+      },
+      "max_ms": 995.45,
+      "errors": []
+    },
+    "main_rss_mb": {
+      "first": 134.83,
+      "min": 125.2,
+      "median": 169.37,
+      "max": 170.58,
+      "last": 125.68,
+      "delta_last_minus_first": -9.15
+    },
+    "process_tree_rss_mb": {
+      "first": 145.75,
+      "min": 135.79,
+      "median": 180.22,
+      "max": 181.45,
+      "last": 136.4,
+      "delta_last_minus_first": -9.35
+    },
+    "main_threads": {
+      "first": 9,
+      "max": 12,
+      "last": 10
+    },
+    "process_tree_threads": {
+      "first": 16,
+      "max": 19,
+      "last": 13
+    },
+    "main_open_files": {
+      "first": 15,
+      "max": 22,
+      "last": 22
+    },
+    "server_exit_code": 1,
+    "server_exited": true,
+    "isolated_home_db_files": [
+      "agents.db",
+      "approvals.db",
+      "audit.db",
+      "digest.db",
+      "history.db",
+      "knowledge.db",
+      "scheduler.db",
+      "traces.db"
+    ],
+    "live_config_before": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_after": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_unchanged": true,
+    "live_related_pids_before": {
+      "ollama": [
+        13928,
+        36732
+      ],
+      "wake": [
+        15880,
+        26680,
+        41132
+      ]
+    },
+    "live_related_pids_after": {
+      "ollama": [
+        13928,
+        36732
+      ],
+      "wake": [
+        15880,
+        26680,
+        41132
+      ]
+    },
+    "live_related_pids_unchanged": true
+  },
+  "resource_manager": {
+    "probe_script": "m7_resource_probe.py",
+    "result": "m7_resource_probe.json",
+    "verdict": "PASS",
+    "checks_total": 15,
+    "checks_true": 15,
+    "errors": [],
+    "policy": {
+      "max_parallel": 2,
+      "min_free_ram_mb": 1024,
+      "target_free_ram_mb": 2048,
+      "max_vram_used_fraction": 0.9,
+      "moderate_vram_used_fraction": 0.7
+    },
+    "env_overrides": [
+      "OPENJARVIS_RESOURCE_MAX_PARALLEL",
+      "OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB",
+      "OPENJARVIS_RESOURCE_TARGET_FREE_RAM_MB"
+    ],
+    "real_snapshot": {
+      "pressure": "low",
+      "cpu_percent": 35.4,
+      "cpu_count": 12,
+      "memory_total_mb": 16087.7,
+      "memory_available_mb": 2641.2,
+      "memory_headroom": "ok",
+      "vram_total_mb": 4096,
+      "vram_free_mb": 4096,
+      "vram_used_mb": null,
+      "vram_pressure": "unknown",
+      "vram_source": "nvidia-smi"
+    },
+    "admission": {
+      "observed_max_concurrent": 2,
+      "peak": 2,
+      "active_after": 0,
+      "timeout_busy": true,
+      "low_memory_rejected": true,
+      "probe_failure_safe": true
+    },
+    "api": {
+      "status": 200,
+      "schema_version": 1,
+      "sections": [
+        "cpu",
+        "memory",
+        "vram",
+        "concurrency",
+        "policy"
+      ],
+      "refresh_status": 200
+    },
+    "wiring_status": "Isolated primitive only; coordinator/team/HTTP execution paths are not wired to admission by default and live enforcement/policy tuning are NOT VERIFIED."
+  },
+  "security_scan": {
+    "baseline_observed_ms_range": [
+      17679,
+      18900
+    ],
+    "warm_run_all_ms": [
+      1006.4,
+      737.4,
+      780.9
+    ],
+    "soak_endpoint_max_ms": 995.45,
+    "notes": "Non-elevated Windows now skips BitLocker immediately and uses one psutil process snapshot; tasklist fallback remains. Elevated Windows BitLocker still invokes PowerShell and can take several seconds; parallel-subprocess experiment caused a 214 s stall and was not kept."
+  },
+  "tests": {
+    "command": "pytest tests/cli/test_scan.py tests/system/test_resource_manager.py tests/server/test_resource_routes.py tests/server/test_routes.py tests/observability/test_performance.py tests/orchestration/test_phase11_performance.py tests/server/test_nonblocking_routes.py -q",
+    "passed": 192,
+    "skipped": 0,
+    "failed": 0,
+    "warnings": 555,
+    "duration_seconds": 24.92,
+    "log": "m7_tests.txt"
+  },
+  "guardrails": {
+    "no_live_exe_config_credentials_edits": true,
+    "no_live_services_touched": true,
+    "no_external_network_calls": true,
+    "isolated_server_terminated": true,
+    "no_commit_push_reset_clean": true,
+    "dirty_tree_preserved": true
+  },
+  "honest_limits": [
+    "The soak is a 5-minute isolated stub-engine run, not a 24-hour soak and not live Ollama/real-LLM inference.",
+    "The unified resource manager exists and is verified in isolation, but live enforcement (coordinator/team/HTTP admission) and policy tuning are NOT VERIFIED.",
+    "VRAM pressure is unknown on this host because the read-only probe returned used_mb=null despite nvidia-smi; probe failure never blocks admission.",
+    "The security-scan speedup on this non-elevated host partly relies on skipping BitLocker immediately; on an elevated Windows host BitLocker still invokes PowerShell and can take several seconds.",
+    "Live Tauri visual click-through, real microphone/wake, live Gmail/iPhone/cloud keys, backup/recovery kit, OS notifications/scheduler daemon, legal/licensing, signing/update channel, Supabase RLS, camera hardware, public PKI, config drift and stale live EXE remain NOT VERIFIED / owner-permission-gated."
+  ]
+}

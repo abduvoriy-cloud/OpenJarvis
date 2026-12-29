@@ -1,0 +1,83 @@
+{
+  "system_panel": {
+    "visible_initially": true,
+    "initial_excerpt": "Select model ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Good afternoon Ask anything. Your AI runs locally — private, fast, and always available. Connect Data Sources Set Up Messaging Channels Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS No runtime status available COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard Sharing choices Choose what to share: anonymous usage analytics, and optionally your savings on the public leaderboard. Display name (public) Email (not displayed) Optional analytics sends usage counts, timings, errors, environment metadata, and a random ID to PostHog. Leaderboard entries send your name, email, and savings to Supabase. Your name and",
+    "initial_buttons": [
+      "Hide system panel (Ctrl+I)",
+      "Close panel"
+    ],
+    "ctrl_i_toggle": {
+      "after_first": false,
+      "after_second": true
+    }
+  },
+  "chat": {
+    "model_button_count": 1,
+    "model_before": "qwen3.5:4b ⌘K",
+    "error": "Locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator(\"button\").filter(has_text=\"qwen3.5\").first\n    - locator resolved to <button class=\"mx-3 mb-2 flex items-center gap-2 px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer\">…</button>\n  - attempting click action\n    2"
+  },
+  "data_sources_tabs": {
+    "initial_excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Data Sources, Channels & Memory Connect personal data so the assistant can search across everything, and set up messaging channels to chat from your phone. Data Sources Messaging Channels Memory Connected · 1 Hacker News Connected — not synced yet Sync Now Disconnect Available · 26 Apple Calendar Not connected + Add Apple Contacts macOS Contacts app + Add Apple Health Not connected + Add Apple Music Not connected + Add Apple Notes macOS Notes app + Add Dropbox Cloud file storage + Add Google Calendar Events and meetings + Add Google Contacts People and contact info + Add Google Drive Docs, Sheets, and files + Add GitHub Notifications Not connected + Add Gmail Email messages and threads + Add Goo",
+    "Agents": {
+      "excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started Loading agents...",
+      "buttons": [
+        "Agent approvals",
+        "Theme: system (click for light)",
+        "New chat",
+        "qwen3.5:4b ⌘K",
+        "Chat",
+        "Dashboard",
+        "Data Sources",
+        "Agents",
+        "Logs",
+        "Settings",
+        "Get Started"
+      ]
+    },
+    "Messaging Channels": {
+      "found": false
+    },
+    "Memory": {
+      "found": false
+    }
+  },
+  "dashboard": {
+    "excerpt": "qwen3.5:4b ⌘K No conversations yet Chat Dashboard Data Sources Agents Logs Settings Get Started System Overview 2026-12-28 07:46:07 UTC Live telemetry for the on-device inference engine — power draw, token throughput, and cost savings versus cloud APIs. Live Status Connecting to local runtime… Energy Monitoring Total Energy 0.0kJ Energy / Token 0.000J Avg Power 0.0W Total Requests 0 Thermal Cool Tokens Processed 0 Cost Comparison awaiting first inference… Trace Debugger Reply with only: ok 3 steps · 986ms · 11:17:38 AM Reply with only: ok 3 steps · 30101ms · 11:17:08 AM Select a trace to view details",
+    "buttons": [
+      "Agent approvals",
+      "Theme: system (click for light)",
+      "New chat",
+      "qwen3.5:4b ⌘K",
+      "Chat",
+      "Dashboard",
+      "Data Sources",
+      "Agents",
+      "Logs",
+      "Settings",
+      "Get Started",
+      "Reply with only: ok 3 steps · 986ms · 11:17:38 AM",
+      "Reply with only: ok 3 steps · 30101ms · 11:17:08 AM"
+    ],
+    "has_microphone_voice": false,
+    "has_energy": true,
+    "has_live_status": true
+  },
+  "settings_views": {
+    "Speech": {
+      "found": true,
+      "title": "Speech"
+    },
+    "Models": {
+      "found": true,
+      "title": "Models"
+    },
+    "Memory": {
+      "found": true,
+      "title": "Memory"
+    },
+    "speech_text": "Speech Speech-to-Text Enable microphone input for voice dictation Text-to-Speech Show a read-aloud button on assistant replies Speak replies automatically Read every assistant reply aloud as soon as it finishes Voice Backend and voice used for spoken replies kokoro / bm_george Backend status Requires Whisper, Deepgram, or another speech backend Available"
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": []
+}

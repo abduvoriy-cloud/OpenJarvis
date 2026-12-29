@@ -1,0 +1,273 @@
+{
+  "mission": "OJ-P32-M04 Control Center read-only operations view + CSP data-URI fix",
+  "date": "2026-12-29",
+  "verdict": "PASS",
+  "scope": "isolated scope; direct create_app with temp OPENJARVIS_HOME, stub engine (isolated-probe-model), seeded real AgentManager/TraceStore; headless Chromium via Playwright; no live services mutated; native WebView visual verification NOT VERIFIED",
+  "route": {
+    "path": "/control-center",
+    "sidebar_item": "Control Center",
+    "sidebar_kind": "nav <button> (router Link rendered as button)",
+    "tabs": [
+      "System Monitoring",
+      "Voice Control",
+      "Computer Control",
+      "Vision Center",
+      "Browser & Research",
+      "Task Manager",
+      "Integrations",
+      "Security Center",
+      "Activity History"
+    ],
+    "read_only_note": true,
+    "no_fake_indicators": true
+  },
+  "capabilities": {
+    "real_backend_endpoints_only": true,
+    "manual_refresh": true,
+    "auto_poll": false,
+    "honest_empty_and_error_states": true,
+    "placeholder_tokens_found": []
+  },
+  "probe": {
+    "script": "p4_probe.py",
+    "result": "p4_probe.json",
+    "server": "p4_server.py",
+    "started_at": "2026-12-29T11:03:20",
+    "finished_at": "2026-12-29T11:05:06",
+    "checks": {
+      "tabs": true,
+      "all_sections_ok": true,
+      "all_api_ok": true,
+      "clean_browser": true,
+      "refresh_issued_calls": true,
+      "no_placeholder_tokens": true,
+      "readonly_note_present": true,
+      "live_config_unchanged": true,
+      "spa_route_ok": true,
+      "sidebar_link_ok": true,
+      "sharing_dialog_handled": true
+    },
+    "sections_passed": 9,
+    "sections_total": 9,
+    "section_screenshots_bytes": {
+      "system": 471041,
+      "voice": 547101,
+      "computer": 427522,
+      "vision": 549485,
+      "research": 597397,
+      "tasks": 637369,
+      "integrations": 416910,
+      "security": 543423,
+      "activity": 693470
+    },
+    "main_screenshot_bytes": 471666,
+    "console_errors": 0,
+    "page_errors": 0,
+    "http_errors": 0,
+    "failed_requests": 0,
+    "api_responses": 41,
+    "expected_api_paths": 12,
+    "missing_api_paths": [],
+    "observed_api_paths": [
+      "/v1/agents/errors",
+      "/v1/agents/health",
+      "/v1/analytics/identity",
+      "/v1/approvals/pending",
+      "/v1/channels/status",
+      "/v1/connectors",
+      "/v1/hud/mode",
+      "/v1/hud/voice",
+      "/v1/info",
+      "/v1/live-status",
+      "/v1/managed-agents",
+      "/v1/models",
+      "/v1/savings",
+      "/v1/security/scan",
+      "/v1/status",
+      "/v1/tools",
+      "/v1/traces"
+    ],
+    "status_query_gui_observed": true,
+    "refresh_api_calls": 14,
+    "spa_route_http_status": 200,
+    "spa_route_serves_index": true,
+    "sidebar_link_count": 1,
+    "sharing_dialog_seen": true,
+    "sharing_dialog_dismissed": true,
+    "sharing_dialog_note": "Fresh headless profile shows the optional analytics 'Sharing choices' dialog; probe closes it without enabling analytics.",
+    "api_snapshot_before_browser": {
+      "statuses_all_200": true,
+      "runtime_overall": "UNKNOWN",
+      "runtime_summary": {
+        "READY": 4,
+        "STANDBY": 2,
+        "DEGRADED": 0,
+        "FAILED": 0,
+        "UNKNOWN": 1
+      },
+      "runtime_components": [
+        {
+          "name": "api",
+          "state": "READY"
+        },
+        {
+          "name": "ollama",
+          "state": "READY"
+        },
+        {
+          "name": "gui",
+          "state": "READY"
+        },
+        {
+          "name": "wake",
+          "state": "UNKNOWN"
+        },
+        {
+          "name": "memory",
+          "state": "STANDBY"
+        },
+        {
+          "name": "browser",
+          "state": "STANDBY"
+        },
+        {
+          "name": "vision",
+          "state": "READY"
+        }
+      ],
+      "live_status_cpu_brand": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "live_status_mic_resolved": true,
+      "live_status_wake_state": "UNKNOWN",
+      "live_status_voice_ready": true,
+      "live_status_stt_backend": "auto",
+      "live_status_tts_backend": "kokoro",
+      "seeded_agents": 2,
+      "running_agents": 0,
+      "seeded_traces": [
+        "probe-generate-trace",
+        "probe-browser-trace"
+      ],
+      "security_scan": {
+        "has_warnings": true,
+        "has_failures": false,
+        "findings": 4
+      }
+    }
+  },
+  "csp_fix": {
+    "bug": "Frontend console CSP errors for bundled data:font/woff2 and data:image/svg+xml noise texture on initial load.",
+    "fix": "Extended Content-Security-Policy with img-src 'self' data: blob:; font-src 'self' data: in both runtime middleware header and SECURITY_HEADERS.",
+    "files": [
+      {
+        "path": "src/openjarvis/server/middleware.py",
+        "bytes": 3388,
+        "sha256": "a55b284d5dba80598d0b3a7d5c37317dc3b77d0411cfac44d8d287dd40bb7e73"
+      },
+      {
+        "path": "tests/server/test_middleware.py",
+        "bytes": 5408,
+        "sha256": "fa373554025862ac466c84a0edfd807855c634d23c0dd55cbaa18cc1e9b3e750"
+      }
+    ],
+    "regression_test": "tests/server/test_middleware.py::TestSpeechHeaders::test_csp_allows_inline_data_images_and_fonts",
+    "script_src_stays_same_origin": true
+  },
+  "frontend": {
+    "page": {
+      "path": "frontend/src/pages/ControlCenterPage.tsx",
+      "bytes": 50362,
+      "sha256": "8e3bbc3e7e9c29161fb293c2367421ca128a3b18a763eba7f4d4f04d9603d146"
+    },
+    "tests": {
+      "path": "frontend/src/pages/ControlCenterPage.test.tsx",
+      "bytes": 13694,
+      "sha256": "b121069310d1f8d0df556904d9df623378633a332916119970a9bfe6deb59318",
+      "test_count": 12
+    },
+    "related": {
+      "app_routes": {
+        "path": "frontend/src/App.tsx",
+        "bytes": 8554,
+        "sha256": "4000e3fd9638b201aab14532c07e5a54401ecc4c9491067c90569147cb742b55"
+      },
+      "sidebar": {
+        "path": "frontend/src/components/Sidebar/Sidebar.tsx",
+        "bytes": 9808,
+        "sha256": "d6f8ebad9bf1181b2b6d14b070c054b7b59c26cb05ee17ab1c3ff2f457468402"
+      },
+      "api_helpers": {
+        "path": "frontend/src/lib/api.ts",
+        "bytes": 53756,
+        "sha256": "14ffc7ca5cb3579b107e054786047732faf7e2db14a41e6f2f627395fd9906ab"
+      }
+    },
+    "tsc_no_emit": {
+      "exit_code": 0
+    },
+    "build": {
+      "exit_code": 0,
+      "duration_seconds": 3.24,
+      "log": "p4_frontend_build.txt",
+      "bundle": {
+        "path": "src/openjarvis/server/static/assets/index-7ltWKB26.js",
+        "bytes": 1242238,
+        "sha256": "00e4cf32e16f412a7e075d8ca1f991d3149451948480d5d2d9da44966235077b",
+        "contains": [
+          "Control Center",
+          "System Monitoring",
+          "Activity History"
+        ]
+      },
+      "index_html": {
+        "path": "src/openjarvis/server/static/index.html",
+        "bytes": 1129,
+        "sha256": "37ed94a4b758f57e161a175e9aa602f9520763c4d06e4f767dc0974d4a5cbc26"
+      },
+      "pwa_precache_entries": 20,
+      "pwa_precache_kib": 2797.48
+    },
+    "vitest": {
+      "command": "npx vitest run src/pages/ControlCenterPage.test.tsx src/components/Dashboard/LiveStatusPanel.test.tsx",
+      "files": [
+        "src/pages/ControlCenterPage.test.tsx",
+        "src/components/Dashboard/LiveStatusPanel.test.tsx"
+      ],
+      "num_total_tests": 17,
+      "num_passed_tests": 17,
+      "num_failed_tests": 0,
+      "success": true,
+      "json": "p4_vitest.json",
+      "console": "p4_vitest_console.txt"
+    }
+  },
+  "backend_tests": {
+    "command": ".venv\\Scripts\\python.exe -m pytest tests/server/test_middleware.py -q",
+    "passed": 9,
+    "failed": 0,
+    "warnings": 3,
+    "duration_seconds": 3.23,
+    "log": "p4_middleware_tests.txt"
+  },
+  "guardrails": {
+    "live_config": {
+      "path": "C:\\Users\\i7\\.openjarvis\\config.toml",
+      "exists": true,
+      "bytes": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+      "unchanged_during_probe": true
+    },
+    "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp32-p4-home-20261229",
+    "no_live_exe_replacement": true,
+    "no_live_wake_ollama_gmail_iphone_actions": true,
+    "no_live_config_credential_edits": true,
+    "no_commit_push_reset_clean": true,
+    "dirty_tree_preserved": true
+  },
+  "honest_limits": [
+    "Probe uses a stub engine (isolated-probe-model) and seeded AgentManager/TraceStore; real local-LLM chat latency and live service behavior are NOT VERIFIED here.",
+    "Runtime status snapshot showed ollama READY via read-only status probe against live port 11434; no Ollama control action was taken.",
+    "Runtime overall status remained UNKNOWN because wake state was UNKNOWN in isolated home (no wake session started).",
+    "Native Tauri/WebView visual click-through of Control Center is NOT VERIFIED; browser probe ran on headless Chromium against the real FastAPI app serving the rebuilt bundle.",
+    "Control Center is read-only by design; no control actions (start/stop/restart, approvals, wake, backup) are offered in this milestone."
+  ]
+}

@@ -1,0 +1,46 @@
+{
+    "mission":  "OJ-P33",
+    "generated_at":  "2026-12-29T10:50:12Z",
+    "files":  [
+                  {
+                      "name":  "acceptance_summary.json",
+                      "bytes":  12009,
+                      "sha256":  "f7720d4d14e1068bf29e45b538b1e3f3c2b6ff49e453c26e4a502aaab50f9a20"
+                  },
+                  {
+                      "name":  "backend_regression.txt",
+                      "bytes":  78440,
+                      "sha256":  "10babc971dfd75f23714d24bcf6b4a6b5654dfb1ed19dd58ea6d3e680784dd11"
+                  },
+                  {
+                      "name":  "frontend_tests.txt",
+                      "bytes":  952,
+                      "sha256":  "58f86881182f6896cb26bba34495184efaf68c657ac3da9cd44fb2dc7cb264ef"
+                  },
+                  {
+                      "name":  "frontend_tsc.txt",
+                      "bytes":  0,
+                      "sha256":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+                  },
+                  {
+                      "name":  "guard_checks.json",
+                      "bytes":  1470,
+                      "sha256":  "ba1c159dbbc6b7cd51f77e9d6bb9af1936e93fbeb5bc7924c6aa8d31e7e76ea1"
+                  },
+                  {
+                      "name":  "integration_tests.txt",
+                      "bytes":  9016,
+                      "sha256":  "aa06f7d3ca8a88ecec5729ad95de693d1b85b5fe2498969afffcbecb5d6abebb"
+                  },
+                  {
+                      "name":  "OJ_P33_REPORT.md",
+                      "bytes":  9751,
+                      "sha256":  "8d484d371ef51112af9a013dd2662ba563f9ca2ab8c490df21123d10dff78193"
+                  },
+                  {
+                      "name":  "p33_tests.txt",
+                      "bytes":  3362,
+                      "sha256":  "57180d6a8595cc22a9b15462fb3ae740a10f051b11424301f9cc224d24a07c34"
+                  }
+              ]
+}

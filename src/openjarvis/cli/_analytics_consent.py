@@ -17,14 +17,14 @@ def ask_analytics_consent(host: str | None = None) -> bool:
         "\nHelp improve OpenJarvis by sharing optional usage statistics.\n"
         "Data includes feature usage, timings, token counts, error categories,\n"
         "environment metadata, and a random installation ID.\n"
-        "Recipient: the OpenJarvis team's PostHog analytics endpoint.\n"
+        "Recipient: the analytics endpoint configured in [analytics] host.\n"
         "Privacy details: https://open-jarvis.github.io/OpenJarvis/telemetry/\n"
         "You can disable sharing later: jarvis config set analytics.enabled false\n"
         "(then restart the server and reload the app).\n"
         "Declining does not change OpenJarvis functionality.",
         err=True,
     )
-    click.echo(f"Analytics destination: {host or AnalyticsConfig().host}", err=True)
+    click.echo(f"Analytics destination: {host or AnalyticsConfig().host or '(not configured; nothing will be sent)'}", err=True)
     while True:
         click.echo("Press Enter or Y to consent, or N to decline: ", nl=False, err=True)
         try:

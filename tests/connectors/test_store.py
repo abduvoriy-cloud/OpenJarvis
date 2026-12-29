@@ -364,6 +364,26 @@ def test_store_quarantines_scanner_exception(ks: KnowledgeStore, monkeypatch):
     assert results[0].metadata["trust"] == "untrusted"
 
 
+def test_store_downgrades_caller_asserted_trusted_to_auto(
+    ks: KnowledgeStore,
+) -> None:
+    """`trusted` means the user vouched for the record.
+
+    A generic store caller (connector pipeline, upload handling) must not
+    be able to self-assert it in metadata; scanner-clean content is
+    recomputed as `auto`, and flagged content is quarantined regardless.
+    """
+    _store(
+        ks,
+        content="Caller asserted trusted knowledge content",
+        metadata={"trust": "trusted"},
+    )
+
+    results = ks.retrieve("asserted trusted knowledge")
+
+    assert results[0].metadata["trust"] == "auto"
+
+
 def test_store_preserves_url(ks: KnowledgeStore) -> None:
     """URL field survives the store/retrieve round-trip."""
     url = "https://mail.google.com/mail/u/0/#inbox/abc123"

@@ -25,7 +25,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import copy_context
 from dataclasses import dataclass, field
 from typing import (
@@ -50,6 +50,7 @@ from openjarvis.core.execution import (
 from openjarvis.core.failures import (
     CATEGORIES,
     CATEGORY_PERMISSION_DENIED,
+    CATEGORY_RESOURCE_EXHAUSTED,
     CATEGORY_TIMEOUT,
     Failure,
     classify_failure,
@@ -759,6 +760,26 @@ def _declared_failure_category(outcome: "StepOutcome") -> str:
     return ""
 
 
+def _is_resource_admission_error(exc: BaseException) -> bool:
+    """True when an exception came from resource admission, not agent work."""
+    return type(exc).__name__ in {"ResourceExhausted", "ResourceBusy"}
+
+
+def _resolve_resource_manager(value: Any) -> Any:
+    """Return an injected manager, the process manager, or None when disabled."""
+    if value is False:
+        return None
+    if value is not None:
+        return value
+    try:
+        from openjarvis.system.resource_manager import get_resource_manager
+
+        return get_resource_manager()
+    except Exception as exc:  # noqa: BLE001 - resource bounds are best effort
+        logger.debug("resource manager unavailable for coordinator: %s", exc)
+        return None
+
+
 def _verification_failed(outcome: "StepOutcome") -> bool:
     """True when a trusted verifier checked an effect and disagreed.
 
@@ -790,6 +811,11 @@ def _failure_for_outcome(
         # dependency; the hint keeps the actionable message correct.
         blocked = False
         hint = CATEGORY_PERMISSION_DENIED
+    elif blocked and outcome.error.lower().startswith("resource exhausted"):
+        # Admission refusal is also "never ran", but the category is resource
+        # exhaustion so callers can distinguish capacity from a broken plan.
+        blocked = False
+        hint = CATEGORY_RESOURCE_EXHAUSTED
     if not hint:
         # The tool declared why it failed; that outranks guessing from prose and
         # decides whether a corrective retry could duplicate an effect.
@@ -924,6 +950,8 @@ class OrchestrationCoordinator:
         pin_configured_model: bool = True,
         fast_lane_enabled: bool = False,
         state_store: Any = None,
+        resource_manager: Any = None,
+        resource_timeout_s: Optional[float] = 5.0,
     ) -> None:
         self._engine = engine
         self._model = model
@@ -975,7 +1003,16 @@ class OrchestrationCoordinator:
         # Concurrency is capped deliberately: this host has 4 GB of VRAM and a
         # single resident model, so "parallel" means a handful of in-flight
         # requests, not unconstrained fan-out. 1 disables concurrency entirely.
-        self._max_parallel = max(1, int(max_parallel))
+        # The process resource manager can tighten this limit further so the
+        # coordinator never schedules more steps than the host can admit.
+        self._resource_manager = _resolve_resource_manager(resource_manager)
+        self._resource_timeout_s = resource_timeout_s
+        parallel = max(1, int(max_parallel))
+        policy = getattr(self._resource_manager, "policy", None)
+        policy_parallel = getattr(policy, "max_parallel", None)
+        if isinstance(policy_parallel, int) and policy_parallel > 0:
+            parallel = min(parallel, policy_parallel)
+        self._max_parallel = parallel
         self._permission_check = permission_check
         #: One persona for the whole assistant. Every specialist gets the same
         #: SOUL.md / MEMORY.md / USER.md sections the direct chat path injects;
@@ -1242,6 +1279,7 @@ class OrchestrationCoordinator:
             if model.model_id != self._model:
                 continue
             ok, reasons = model.supports_requirement(
+                needs_chat=requirements.needs_chat,
                 needs_tools=requirements.needs_tools,
                 needs_vision=requirements.needs_vision,
                 min_context=requirements.min_context,
@@ -1322,6 +1360,12 @@ class OrchestrationCoordinator:
             return [message], {"used": True, "results": len(results)}, results
 
         return [], {"used": False, "error": "memory provider returned no usable value"}, []
+
+    def _admission(self):
+        """Return a resource admission context for one agent execution."""
+        if self._resource_manager is None:
+            return nullcontext()
+        return self._resource_manager.admit(timeout=self._resource_timeout_s)
 
     def _run_step(
         self,
@@ -1420,24 +1464,38 @@ class OrchestrationCoordinator:
         outer = current_operation_context()
         agent = None
         try:
-            agent = self._build_agent(agent_key, model_id)
-            # Re-bind so receipts from this attempt carry the attempt history.
-            # ``retry_history`` is empty on a first attempt, in which case the
-            # ambient record (if any) is kept rather than erased.
-            with _capture_step_usage() as usage_records:
-                with operation_context(
-                    task_id=outer.task_id,
-                    project=outer.project,
-                    retry_history=retry_history or outer.retry_history,
-                ):
-                    result = agent.run(goal, context)
+            with self._admission():
+                agent = self._build_agent(agent_key, model_id)
+                # Re-bind so receipts from this attempt carry the attempt history.
+                # ``retry_history`` is empty on a first attempt, in which case the
+                # ambient record (if any) is kept rather than erased.
+                with _capture_step_usage() as usage_records:
+                    with operation_context(
+                        task_id=outer.task_id,
+                        project=outer.project,
+                        retry_history=retry_history or outer.retry_history,
+                    ):
+                        result = agent.run(goal, context)
             _record_step_usage(outcome, usage_records)
         except Exception as exc:  # noqa: BLE001 - report, never crash the run
-            logger.exception("Specialist %s failed on step %s", agent_key, step.index)
+            resource_blocked = _is_resource_admission_error(exc)
+            if resource_blocked:
+                logger.warning(
+                    "Step %s blocked by resource admission: %s", step.index, exc
+                )
+            else:
+                logger.exception(
+                    "Specialist %s failed on step %s", agent_key, step.index
+                )
             outcome.actual_models = list(
                 getattr(agent, "_actual_model_ids", []) or []
             )
             outcome.error = f"{type(exc).__name__}: {exc}"
+            if resource_blocked:
+                outcome.blocked = True
+                outcome.error = (
+                    f"resource exhausted: {type(exc).__name__}: {exc}"
+                )
             return _annotate_failure(outcome)
         outcome.actual_models = list(getattr(agent, "_actual_model_ids", []) or [])
         outcome.vision_inference_succeeded = bool(
@@ -1880,6 +1938,19 @@ class OrchestrationCoordinator:
             return outcome
         if (
             failure is not None
+            and failure.category == CATEGORY_RESOURCE_EXHAUSTED
+        ):
+            # Capacity refused the step before any agent work started. Retrying
+            # or reassigning would just wait for the same exhausted resource;
+            # report the blocked step so the run stays honest and bounded.
+            outcome.recovery = {
+                "attempts": 1,
+                "recovered": False,
+                "retry_blocked": failure.to_dict(),
+            }
+            return outcome
+        if (
+            failure is not None
             and failure.category == CATEGORY_TIMEOUT
             and not outcome.tool_results
             and not outcome.tool_error
@@ -1945,6 +2016,21 @@ class OrchestrationCoordinator:
                         request_memory=request_memory,
                         first_attempt=outcome,
                     )
+                retry_failure = _failure_for_outcome(
+                    retry, verification_failed=_verification_failed(retry)
+                )
+                if (
+                    retry_failure is not None
+                    and retry_failure.category == CATEGORY_RESOURCE_EXHAUSTED
+                ):
+                    retry.recovery = {
+                        "attempts": 2,
+                        "recovered": False,
+                        "initial_failure": dict(outcome.failure),
+                        "timeout_fallback": fallback_note,
+                        "retry_blocked": retry_failure.to_dict(),
+                    }
+                    return retry
                 retry.recovery = {
                     "attempts": 2,
                     "recovered": False,
@@ -2048,6 +2134,21 @@ class OrchestrationCoordinator:
                 first_attempt=outcome,
             )
 
+        retry_failure = _failure_for_outcome(
+            retry, verification_failed=_verification_failed(retry)
+        )
+        if (
+            retry_failure is not None
+            and retry_failure.category == CATEGORY_RESOURCE_EXHAUSTED
+        ):
+            retry.recovery = {
+                "attempts": 2,
+                "recovered": False,
+                "initial_failure": dict(outcome.failure),
+                "retry_blocked": retry_failure.to_dict(),
+            }
+            return retry
+
         # Still broken. Reassigning to a different specialist is the honest
         # meaning of "reassign when a model or agent is unsuitable": with one
         # local model installed there is no other *model* to switch to, but
@@ -2109,6 +2210,9 @@ class OrchestrationCoordinator:
                     request_memory=request_memory,
                     first_attempt=outcome,
                 )
+            reassigned_failure = _failure_for_outcome(
+                reassigned, verification_failed=_verification_failed(reassigned)
+            )
             reassigned.prior_failure = prior
             reassigned.recovery = {
                 "attempts": 3,
@@ -2116,6 +2220,11 @@ class OrchestrationCoordinator:
                 "reassigned_from": agent_key,
                 "initial_failure": dict(outcome.failure),
             }
+            if (
+                reassigned_failure is not None
+                and reassigned_failure.category == CATEGORY_RESOURCE_EXHAUSTED
+            ):
+                reassigned.recovery["retry_blocked"] = reassigned_failure.to_dict()
             return reassigned
         if retry.error or retry.failed:
             retry.recovery = {

@@ -55,6 +55,11 @@ class DockerCodeInterpreterTool(BaseTool):
                 "required": ["code"],
             },
             category="code",
+            # Spawning a container to run model-authored code is still
+            # code execution on this machine, so it is approved by the
+            # user like `code_interpreter` and `shell_exec`. The sandbox
+            # limits the blast radius; confirmation decides who may start it.
+            requires_confirmation=True,
             timeout_seconds=60.0,
             metadata={"structured_allow_object_text": True},
         )

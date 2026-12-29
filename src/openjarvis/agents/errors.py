@@ -66,6 +66,17 @@ def classify_error(exc: Exception) -> AgentTickError:
 
     msg = str(exc).lower()
 
+    # Resource admission refusals are capacity signals, not transient model
+    # failures: retrying in the same tick would hold the agent lock while the
+    # host is still exhausted. Surface them immediately for the next tick.
+    if type(exc).__name__ in {"ResourceExhausted", "ResourceBusy"} or (
+        "resource exhausted" in msg
+        or "resource busy" in msg
+        or "ram headroom is below" in msg
+        or "no resource concurrency slot" in msg
+    ):
+        return FatalError(str(exc))
+
     # A context-window overflow is deterministic: retrying the identical
     # over-length request can never succeed, so fail fast instead of burning
     # the retry budget on it.
@@ -107,6 +118,16 @@ def suggest_action(error: AgentTickError) -> str:
         )
     if any(p in msg for p in ("rate limit", "rate_limit", "429", "too many requests")):
         return "Rate limited \u2014 agent will auto-retry on next tick"
+    if any(
+        p in msg
+        for p in (
+            "resource exhausted",
+            "resource busy",
+            "ram headroom is below",
+            "no resource concurrency slot",
+        )
+    ):
+        return "System resources are busy \u2014 wait for active work to finish or free RAM"
     if any(p in msg for p in ("timeout", "timed out", "connection", "unavailable")):
         return "Engine not reachable \u2014 check that your inference engine is running"
     if any(p in msg for p in ("401", "403", "permission", "unauthorized", "api key")):

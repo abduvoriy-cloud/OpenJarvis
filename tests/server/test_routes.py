@@ -1072,8 +1072,35 @@ class TestChatCompletions:
         with TestClient(app) as client:
             info = client.get("/v1/info").json()
 
-        assert set(info) == {"model", "agent", "engine"}
+        assert set(info) == {"model", "agent", "engine", "version", "uptime_seconds"}
         assert info["model"] == "m"
+        assert isinstance(info["version"], str) and info["version"]
+        assert info["uptime_seconds"] >= 0
+
+    def test_healthz_and_version_expose_package_version(self):
+        engine = MagicMock()
+        engine.health.return_value = True
+        app = create_app(engine, "m", config=_test_config())
+
+        with TestClient(app) as client:
+            healthz = client.get("/healthz")
+            version = client.get("/api/version")
+
+        assert healthz.status_code == 200
+        assert healthz.json()["status"] == "ok"
+        assert healthz.json()["version"] == version.json()["version"]
+        assert version.json()["name"] == "openjarvis"
+
+    def test_healthz_reports_degraded_when_engine_is_unhealthy(self):
+        engine = MagicMock()
+        engine.health.return_value = False
+        app = create_app(engine, "m", config=_test_config())
+
+        with TestClient(app) as client:
+            healthz = client.get("/healthz")
+
+        assert healthz.status_code == 200
+        assert healthz.json()["status"] == "degraded"
 
     def test_multi_engine_local_fallback_reports_actual_ollama_route(self):
         """Finish telemetry follows the backend that produced the tokens."""
@@ -2665,6 +2692,39 @@ async def test_slow_local_discovery_keeps_health_endpoint_responsive(with_tools)
 
     assert response.status_code == 200
     assert "Hello" in response.text
+
+
+class TestChatCompletionDefaultModel:
+    def test_omitted_model_uses_server_default(self):
+        engine = _make_engine(content="fallback reply")
+        app = create_app(engine, "test-model", config=_test_config())
+        client = TestClient(app)
+
+        resp = client.post(
+            "/v1/chat/completions",
+            json={"messages": [{"role": "user", "content": "hello"}]},
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["model"] == "test-model"
+        assert resp.json()["choices"][0]["message"]["content"] == "fallback reply"
+        assert engine.generate.call_args.kwargs.get("model") == "test-model"
+
+    def test_blank_model_uses_server_default(self):
+        engine = _make_engine(content="blank reply")
+        app = create_app(engine, "test-model", config=_test_config())
+        client = TestClient(app)
+
+        resp = client.post(
+            "/v1/chat/completions",
+            json={
+                "model": "   ",
+                "messages": [{"role": "user", "content": "hello"}],
+            },
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["model"] == "test-model"
 
 
 class TestConfiguredModelOrdering:

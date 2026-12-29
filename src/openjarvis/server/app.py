@@ -9,7 +9,8 @@ import threading
 import time
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from openjarvis.server.analytics_routes import (
@@ -24,8 +25,14 @@ from openjarvis.server.comparison import comparison_router
 from openjarvis.server.connectors_router import create_connectors_router
 from openjarvis.server.dashboard import dashboard_router
 from openjarvis.server.digest_routes import create_digest_router
+from openjarvis.server.error_utils import safe_validation_message
 from openjarvis.server.hud_routes import router as hud_router
 from openjarvis.server.live_status_routes import router as live_status_router
+from openjarvis.server.request_guards import (
+    HttpRateLimitMiddleware,
+    RequestSizeLimitMiddleware,
+    load_request_guard_settings,
+)
 from openjarvis.server.research_router import router as research_router
 from openjarvis.server.routes import router
 from openjarvis.server.upload_router import router as upload_router
@@ -124,6 +131,9 @@ def _restore_sendblue_bindings(app: FastAPI) -> None:
                         system=getattr(app.state, "system", None),
                         agent_manager=mgr,
                         deep_research_agent=dr_agent,
+                        resource_manager=getattr(
+                            app.state, "resource_manager", None
+                        ),
                     )
 
                 logger.info(
@@ -283,8 +293,37 @@ def create_app(
     app = FastAPI(
         title="OpenJarvis API",
         description="OpenAI-compatible API server for OpenJarvis",
-        version="0.1.0",
+        version=__import__("openjarvis").__version__,
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def _sanitized_validation_exception_handler(
+        request, exc: RequestValidationError
+    ) -> JSONResponse:
+        sanitized_errors: list[dict[str, object]] = []
+        for error in exc.errors():
+            loc: list[object] = []
+            for part in error.get("loc", ()): 
+                if isinstance(part, int):
+                    loc.append(part)
+                else:
+                    loc.append(safe_validation_message(str(part), max_length=64))
+            sanitized_errors.append(
+                {
+                    "type": safe_validation_message(
+                        str(error.get("type", "validation_error")),
+                        max_length=64,
+                    ),
+                    "loc": loc,
+                    "msg": safe_validation_message(
+                        str(error.get("msg", "Invalid value")),
+                    ),
+                }
+            )
+        return JSONResponse(
+            status_code=422,
+            content={"detail": sanitized_errors},
+        )
 
     from fastapi.middleware.cors import CORSMiddleware
 
@@ -602,6 +641,23 @@ def create_app(
             app.add_middleware(AuthMiddleware, api_key=effective_api_key)
         except Exception as exc:
             logger.debug("Auth middleware init skipped: %s", exc)
+
+    # Ingress guards sit inside CORS (so browsers can read 413/429 responses)
+    # and outside Auth (so oversized bodies and floods are rejected early).
+    # Starlette wraps middleware in reverse add order: CORS -> RateLimit ->
+    # BodyLimit -> Auth -> Timezone -> SecurityHeaders -> app.
+    guard_settings = load_request_guard_settings()
+    app.state.request_guard_settings = guard_settings
+    app.add_middleware(
+        RequestSizeLimitMiddleware,
+        max_body_bytes=guard_settings.max_request_body_bytes,
+    )
+    app.add_middleware(
+        HttpRateLimitMiddleware,
+        enabled=guard_settings.rate_limit_enabled,
+        requests_per_minute=guard_settings.rate_limit_rpm,
+        burst_size=guard_settings.rate_limit_burst,
+    )
 
     # Register CORS last so it is the outermost middleware. In addition to
     # handling preflights, this ensures browser clients can read 401 responses

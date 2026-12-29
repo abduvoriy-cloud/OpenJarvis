@@ -30,8 +30,11 @@ import {
   sendblueRegisterWebhook,
   sendblueTest,
   sendblueHealth,
+  fetchAgentTeamCatalog,
+  instantiateAgentTeam,
+  runAgentTeam,
 } from '../lib/api';
-import type { AgentTask, ChannelBinding, AgentTemplate, ManagedAgent, LearningLogEntry, AgentTrace, AgentTraceDetail, ToolInfo } from '../lib/api';
+import type { AgentTask, ChannelBinding, AgentTemplate, ManagedAgent, LearningLogEntry, AgentTrace, AgentTraceDetail, ToolInfo, TeamCatalog, TeamRunReceipt, InstantiatedTeam } from '../lib/api';
 import { useAgentEvents } from '../lib/useAgentEvents';
 import type { AgentEvent } from '../lib/useAgentEvents';
 import {
@@ -61,6 +64,7 @@ import {
   Check,
   Pencil,
   Loader2,
+  Users,
 } from 'lucide-react';
 import { SOURCE_CATALOG } from '../types/connectors';
 import type { ConnectRequest } from '../types/connectors';
@@ -3444,6 +3448,12 @@ export function AgentsPage() {
   const [templates, setTemplates] = useState<AgentTemplate[]>([]);
   const [showWizard, setShowWizard] = useState(false);
   const [detailTab, setDetailTab] = useState<'overview' | 'interact' | 'channels' | 'messaging' | 'tasks' | 'memory' | 'learning' | 'logs'>('interact');
+  const [teamCatalog, setTeamCatalog] = useState<TeamCatalog | null>(null);
+  const [teamPresetId, setTeamPresetId] = useState('full-ecosystem');
+  const [teamTask, setTeamTask] = useState('');
+  const [teamBusy, setTeamBusy] = useState<'run' | 'instantiate' | null>(null);
+  const [teamReceipt, setTeamReceipt] = useState<TeamRunReceipt | null>(null);
+  const [teamInstantiated, setTeamInstantiated] = useState<InstantiatedTeam | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -3463,9 +3473,66 @@ export function AgentsPage() {
   useEffect(() => {
     refresh();
     fetchTemplates().then(setTemplates).catch(() => {});
+    fetchAgentTeamCatalog()
+      .then((catalog) => {
+        setTeamCatalog(catalog);
+        setTeamPresetId((current) =>
+          catalog.presets.some((preset) => preset.id === current)
+            ? current
+            : catalog.presets[0]?.id || '',
+        );
+      })
+      .catch(() => {});
   }, [refresh]);
 
   const selectedAgent = managedAgents.find((a) => a.id === selectedAgentId);
+  const selectedTeamPreset = teamCatalog?.presets.find((preset) => preset.id === teamPresetId) || null;
+
+  const handleInstantiateTeam = async () => {
+    if (!selectedTeamPreset || teamBusy) return;
+    setTeamBusy('instantiate');
+    setTeamInstantiated(null);
+    try {
+      const created = await instantiateAgentTeam(selectedTeamPreset.id, {
+        name_prefix: selectedTeamPreset.name,
+        task: teamTask.trim(),
+      });
+      setTeamInstantiated(created);
+      toast.success(`${created.agents.length} team agents created`);
+      await refresh();
+    } catch (err: any) {
+      toast.error('Failed to create team agents', {
+        description: err.message || 'Unknown error',
+      });
+    } finally {
+      setTeamBusy(null);
+    }
+  };
+
+  const handleRunTeam = async () => {
+    if (!selectedTeamPreset || teamBusy) return;
+    if (!teamTask.trim()) {
+      toast.error('Enter a task for the team first');
+      return;
+    }
+    setTeamBusy('run');
+    setTeamReceipt(null);
+    try {
+      const receipt = await runAgentTeam(selectedTeamPreset.id, { task: teamTask.trim() });
+      setTeamReceipt(receipt);
+      if (receipt.status === 'passed') {
+        toast.success(`Team ${selectedTeamPreset.name} passed cross-check`);
+      } else {
+        toast.warning(`Team finished with status: ${receipt.status}`);
+      }
+    } catch (err: any) {
+      toast.error('Team run failed', {
+        description: err.message || 'Unknown error',
+      });
+    } finally {
+      setTeamBusy(null);
+    }
+  };
 
   useEffect(() => {
     if (selectedAgentId) {
@@ -3966,6 +4033,161 @@ export function AgentsPage() {
           <AlertTriangle size={16} />
           <span>Agent manager is not enabled. Set <code className="font-mono text-xs">agent_manager.enabled = true</code> in your config.</span>
         </div>
+      )}
+
+      {teamCatalog && selectedTeamPreset && (
+        <section
+          className="mb-6 p-4 rounded-xl"
+          style={{ background: 'var(--color-bg-secondary)', border: '1px solid var(--color-border)' }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Users size={16} style={{ color: 'var(--color-accent)' }} />
+                <h2 className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>Agent Teams</h2>
+                <span
+                  className="text-xs px-2 py-0.5 rounded-full"
+                  style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
+                >
+                  {teamCatalog.roles.length} roles
+                </span>
+              </div>
+              <p className="text-xs mt-1" style={{ color: 'var(--color-text-tertiary)' }}>
+                Run specialist roles in parallel and cross-check their output with a verifier receipt.
+              </p>
+            </div>
+            <select
+              aria-label="Team preset"
+              value={selectedTeamPreset.id}
+              onChange={(e) => {
+                setTeamPresetId(e.target.value);
+                setTeamReceipt(null);
+                setTeamInstantiated(null);
+              }}
+              className="text-xs px-2 py-1.5 rounded-lg"
+              style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+            >
+              {teamCatalog.presets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name} ({preset.role_count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p className="text-xs mb-2" style={{ color: 'var(--color-text-secondary)' }}>
+            {selectedTeamPreset.description}
+          </p>
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {teamCatalog.roles
+              .filter((role) => selectedTeamPreset.role_ids.includes(role.id))
+              .map((role) => (
+                <span
+                  key={role.id}
+                  title={role.description}
+                  className="text-[11px] px-2 py-0.5 rounded-full"
+                  style={{
+                    background: 'var(--color-bg)',
+                    border: '1px solid var(--color-border)',
+                    color: role.id === selectedTeamPreset.verifier_role_id ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                  }}
+                >
+                  {role.name}{role.id === selectedTeamPreset.verifier_role_id ? ' · verifier' : ''}
+                </span>
+              ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              value={teamTask}
+              onChange={(e) => setTeamTask(e.target.value)}
+              placeholder="What should the team work on?"
+              aria-label="Team task"
+              className="flex-1 text-sm px-3 py-2 rounded-lg outline-none"
+              style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={handleRunTeam}
+                disabled={teamBusy !== null || agentManagerAvailable === false}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: 'var(--color-accent)', color: 'var(--color-on-accent)' }}
+              >
+                {teamBusy === 'run' ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />} Run check
+              </button>
+              <button
+                onClick={handleInstantiateTeam}
+                disabled={teamBusy !== null || agentManagerAvailable === false}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}
+              >
+                {teamBusy === 'instantiate' ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Create agents
+              </button>
+            </div>
+          </div>
+
+          {teamInstantiated && (
+            <div className="mt-3 text-xs flex flex-wrap items-center gap-2" style={{ color: 'var(--color-success)' }}>
+              <Check size={13} />
+              Created {teamInstantiated.agents.length} managed agents for team {teamInstantiated.team_id}.
+            </div>
+          )}
+
+          {teamReceipt && (
+            <div
+              className="mt-3 p-3 rounded-lg"
+              style={{ background: 'var(--color-bg)', border: '1px solid var(--color-border)' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-medium" style={{ color: 'var(--color-text)' }}>Latest team receipt</span>
+                <span
+                  className="text-[11px]"
+                  style={{ color: teamReceipt.status === 'passed' ? 'var(--color-success)' : 'var(--color-warning)' }}
+                >
+                  {teamReceipt.status} · verifier {teamReceipt.verification.status} · {teamReceipt.wall_ms.toFixed(0)} ms
+                  {teamReceipt.overlap_observed ? ' (parallel)' : ''}
+                </span>
+              </div>
+              <p className="text-xs mb-2" style={{ color: 'var(--color-text-secondary)' }}>
+                {teamReceipt.verification.summary}
+              </p>
+              {teamReceipt.verification.issues.length > 0 && (
+                <ul className="text-[11px] mb-2 list-disc pl-4" style={{ color: 'var(--color-warning)' }}>
+                  {teamReceipt.verification.issues.map((issue, index) => (
+                    <li key={index}>{issue}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {teamReceipt.roles.map((role) => (
+                  <div
+                    key={role.role_id}
+                    className="text-xs px-2 py-1.5 rounded"
+                    style={{ background: 'var(--color-bg-secondary)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: 'var(--color-text)' }}>{role.role_name}</span>
+                      <span
+                        style={{
+                          color: role.status === 'completed'
+                            ? 'var(--color-success)'
+                            : role.status === 'failed'
+                              ? 'var(--color-error)'
+                              : 'var(--color-warning)',
+                        }}
+                      >
+                        {role.status} · {role.duration_ms.toFixed(0)} ms
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] whitespace-pre-wrap" style={{ color: 'var(--color-text-secondary)' }}>
+                      {role.text || role.error || '(no output)'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Agent cards grid */}

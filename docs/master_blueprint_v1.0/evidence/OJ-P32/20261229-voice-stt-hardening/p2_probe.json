@@ -1,0 +1,23 @@
+{
+  "stt_health_ms": 3860.9,
+  "stt_sine_transcribe_ms": 1642.1,
+  "stt_sine_chars": 0,
+  "stt_sine_text": "",
+  "stt_piper_speech_transcribe_ms": 6927.1,
+  "stt_piper_speech_chars": 56,
+  "stt_piper_speech_text": "Salam, Min Jarvis. Bukun Suzya kanda iyerdan bir alaman.",
+  "tts_resolved": {
+    "backend": "piper",
+    "voice_id": "uz_UZ-cv30fd02-medium",
+    "speed": 1.0,
+    "configured_tts_backend": "kokoro",
+    "configured_voice_id": "bm_george",
+    "language": "uz"
+  },
+  "tts_discovery_ms": 3.5,
+  "tts_active_backend": "piper",
+  "tts_synth_ms": 5142.8,
+  "tts_audio_bytes": 171564,
+  "tts_sample_rate": 22050,
+  "tts_voice_returned": "uz_UZ-cv30fd02-medium"
+}

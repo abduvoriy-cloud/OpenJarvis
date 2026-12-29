@@ -336,6 +336,14 @@ def _observed_records() -> Dict[str, List[Dict[str, Any]]]:
         }
     for verifier_id, history in local.items():
         merged[verifier_id] = history
+    # Merging per-process snapshots by filename (pid) order would make the
+    # "latest outcome" an artefact of pid numbering: an old mismatch from
+    # a high-pid process could shadow a newer recovery written by a
+    # low-pid one, keeping doctor at FAILING long after the verifier
+    # recovered. Health classification follows history[-1], so the merge
+    # must be chronological.
+    for history in merged.values():
+        history.sort(key=lambda record: record["t"])
     return merged
 
 

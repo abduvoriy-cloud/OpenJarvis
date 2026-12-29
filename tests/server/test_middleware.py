@@ -138,3 +138,12 @@ class TestSpeechHeaders:
         policy = SECURITY_HEADERS["Permissions-Policy"]
         assert "camera=()" in policy
         assert "geolocation=()" in policy
+
+    def test_csp_allows_inline_data_images_and_fonts(self):
+        """Bundled SVG data-URI noise and data-URI fonts must not log CSP errors."""
+        csp = SECURITY_HEADERS["Content-Security-Policy"]
+        assert "img-src 'self' data: blob:" in csp
+        assert "font-src 'self' data:" in csp
+        # The relaxation is limited to images/fonts; scripts stay same-origin.
+        assert "script-src" not in csp
+        assert "default-src 'self'" in csp

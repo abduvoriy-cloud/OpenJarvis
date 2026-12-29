@@ -1,0 +1,24 @@
+{
+  "chat": {
+    "model_before": "qwen3.5:4b ⌘K",
+    "picker_label": "Installed Models (3) Download Cloud Models",
+    "option_count": 1,
+    "model_after_pick": "qwen3.5:2b Loading model...",
+    "preload_wait_s": 11.99,
+    "preload_loaded": true,
+    "textarea_disabled": false,
+    "model_ready": "qwen3.5:2b ⌘K",
+    "send": {
+      "elapsed_s": 14.44,
+      "saw_generating": true,
+      "finished": true,
+      "excerpt": "qwen3.5:2b ⌘K Reply with only: ok Just now Chat Dashboard Data Sources Agents Logs Settings Get Started Reply with only: ok ok ollama - qwen3.5:2b - trivial - 1 step - 14.1s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 2 Output Tokens 4 DEVICE Power 3.6W Energy 0.1kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0034 $0.0034 Claude Fable 5 $0.0067 $0.0067 Gemini 3.1 Pro $0.0013 $0.0013 LEADERBOARD Share Your Savings OFF View Leaderboard",
+      "assistant_tail": "ok ollama - qwen3.5:2b - trivial - 1 step - 14.1s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 2 Output Tokens 4 DEVICE Power 3.6W Energy 0.1kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service dis",
+      "model_after_send": "qwen3.5:2b ⌘K",
+      "alerts": []
+    }
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": []
+}

@@ -397,3 +397,69 @@ def test_execute_lets_coordinator_failures_propagate_for_the_agent_to_degrade():
             prepared,
             coordinator=_Coordinator(raises=RuntimeError("planner stack down")),
         )
+
+
+# ---------------------------------------------------------------------------
+# Privacy routing: cloud only when requested and never with secret material
+# ---------------------------------------------------------------------------
+
+
+def _privacy_candidates():
+    return [
+        ModelCapabilities(
+            model_id="qwen3.5:2b",
+            engine_key="ollama",
+            local=True,
+            context_length=8192,
+            parameter_count_b=2.0,
+            supports_tools=True,
+            source="probe",
+        ),
+        ModelCapabilities(
+            model_id="cloud-big",
+            engine_key="cloud",
+            local=False,
+            context_length=128000,
+            parameter_count_b=100.0,
+            supports_tools=True,
+            source="probe",
+        ),
+    ]
+
+
+def test_secret_request_never_routes_to_cloud_even_when_cloud_is_requested(monkeypatch):
+    monkeypatch.setattr(
+        pipeline_module, "available_models", lambda engine, key="": _privacy_candidates()
+    )
+    prepared = _pipeline().prepare(
+        "Use the cloud to summarise this: sk-proj-ABCDEFGHIJKLMNOP123456"
+    )
+    assert prepared.understanding.requirements.allow_cloud is False
+    assert prepared.understanding.constraint("sensitive_data") is not None
+    decision = prepared.routing["decision"]
+    assert decision["model"] == "qwen3.5:2b"
+    rejected = [(item["model"], item["reason"]) for item in decision["rejected"]]
+    assert ("cloud-big", "cloud model while local-only") in rejected
+
+
+def test_cloud_request_without_secrets_can_consider_cloud(monkeypatch):
+    monkeypatch.setattr(
+        pipeline_module, "available_models", lambda engine, key="": _privacy_candidates()
+    )
+    prepared = _pipeline().prepare("Use the cloud to summarise this text")
+    assert prepared.understanding.requirements.allow_cloud is True
+    decision = prepared.routing["decision"]
+    rejected_ids = [item["model"] for item in decision["rejected"]]
+    assert "cloud-big" not in rejected_ids
+
+
+def test_local_only_request_rejects_cloud_and_falls_back_to_local(monkeypatch):
+    monkeypatch.setattr(
+        pipeline_module, "available_models", lambda engine, key="": _privacy_candidates()
+    )
+    prepared = _pipeline().prepare("Use the cloud, local only please")
+    assert prepared.understanding.requirements.allow_cloud is False
+    decision = prepared.routing["decision"]
+    assert decision["model"] == "qwen3.5:2b"
+    rejected = [(item["model"], item["reason"]) for item in decision["rejected"]]
+    assert ("cloud-big", "cloud model while local-only") in rejected

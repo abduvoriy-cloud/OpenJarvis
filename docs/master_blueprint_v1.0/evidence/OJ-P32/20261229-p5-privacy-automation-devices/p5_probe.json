@@ -1,0 +1,182 @@
+{
+  "mission": "OJ-P32-M05",
+  "started_at": "2026-12-29T11:11:59",
+  "finished_at": "2026-12-29T11:11:59",
+  "live_config_before": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "live_config_after": {
+    "exists": true,
+    "size": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+  },
+  "live_config_unchanged": true,
+  "privacy": {
+    "secret_cases": [
+      {
+        "label": "api_key",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "api_key",
+        "secret_redacted": true
+      },
+      {
+        "label": "github_token",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "github_token",
+        "secret_redacted": true
+      },
+      {
+        "label": "aws_access_key",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "aws_access_key",
+        "secret_redacted": true
+      },
+      {
+        "label": "secret_assignment",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "secret_assignment",
+        "secret_redacted": true
+      },
+      {
+        "label": "private_key_block",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "private_key_block",
+        "secret_redacted": true
+      },
+      {
+        "label": "bearer_token",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "bearer_token",
+        "secret_redacted": true
+      },
+      {
+        "label": "slack_token",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "slack_token",
+        "secret_redacted": true
+      },
+      {
+        "label": "google_api_key",
+        "allow_cloud": false,
+        "constraint_found": true,
+        "evidence": "google_api_key",
+        "secret_redacted": true
+      }
+    ],
+    "plain_explicit_cloud_allowed": true,
+    "local_only_blocks_cloud": true,
+    "no_network_blocks_cloud": true,
+    "pipeline_secret_allow_cloud": false,
+    "pipeline_secret_model": "qwen3.5:2b",
+    "pipeline_secret_cloud_rejected": true,
+    "pipeline_plain_allow_cloud": true,
+    "pipeline_plain_cloud_considered": true,
+    "pipeline_local_only_model": "qwen3.5:2b",
+    "pipeline_local_only_cloud_rejected": true
+  },
+  "scheduler": {
+    "reminder_callback": [
+      [
+        "rem-p5",
+        "take the bins out"
+      ]
+    ],
+    "reminder_log_success": 1,
+    "reminder_status": "completed",
+    "reminder_persisted_after_reopen": true,
+    "ordinary_prompt": [
+      "summarise the news"
+    ],
+    "ordinary_log_success": 1,
+    "ordinary_status": "completed",
+    "ordinary_did_not_trigger_reminder": true
+  },
+  "a2a": {
+    "paired_device_name": "iPhone PWA",
+    "token_length": 43,
+    "auth_ok": true,
+    "auth_wrong_rejected": true,
+    "stored_plaintext_token": false,
+    "stored_hash_present": true,
+    "devices_before_count": 1,
+    "revoked": true,
+    "auth_after_revoke_rejected": true,
+    "devices_after_revoked": true,
+    "pwa_root_status": 200,
+    "pwa_root_viewport": true,
+    "pwa_root_manifest_link": true,
+    "pwa_root_leaks_token": false,
+    "pwa_manifest_status": 200,
+    "pwa_manifest_name": "P5 Probe Node",
+    "pwa_manifest_display": "standalone",
+    "pwa_manifest_start_url": "/",
+    "pwa_manifest_icons": [
+      "192x192",
+      "512x512",
+      "any"
+    ],
+    "pwa_sw_status": 200,
+    "pwa_sw_caches_shell": true,
+    "pwa_sw_skips_a2a": true,
+    "pwa_sw_leaks_authorization": false,
+    "pwa_sw_leaks_token": false,
+    "pwa_icon_status": 200,
+    "pwa_icon_png_magic": true,
+    "pwa_icon_width": 192,
+    "pwa_icon_height": 192,
+    "agent_card_status": 200,
+    "agent_card_name": "P5 Probe Node",
+    "tasks_without_token_status": 401,
+    "tasks_with_token_status": 200,
+    "handoff_state": "completed",
+    "handoff_output": "echo:salom"
+  },
+  "errors": [],
+  "checks": {
+    "privacy_secret_cases_ok": true,
+    "privacy_plain_explicit_cloud_allowed": true,
+    "privacy_local_only_blocks_cloud": true,
+    "privacy_no_network_blocks_cloud": true,
+    "privacy_pipeline_secret_allow_cloud": true,
+    "privacy_pipeline_secret_model_local": true,
+    "privacy_pipeline_secret_cloud_rejected": true,
+    "privacy_pipeline_plain_allow_cloud": true,
+    "privacy_pipeline_plain_cloud_considered": true,
+    "privacy_pipeline_local_only_model_local": true,
+    "privacy_pipeline_local_only_cloud_rejected": true,
+    "scheduler_reminder_callback_delivered": true,
+    "scheduler_reminder_logged_completed": true,
+    "scheduler_reminder_persisted": true,
+    "scheduler_ordinary_task_ran_via_system": true,
+    "scheduler_ordinary_no_reminder_callback": true,
+    "a2a_auth_ok": true,
+    "a2a_auth_wrong_rejected": true,
+    "a2a_stored_hash_present": true,
+    "a2a_revoked": true,
+    "a2a_auth_after_revoke_rejected": true,
+    "a2a_pwa_root_viewport": true,
+    "a2a_pwa_root_manifest_link": true,
+    "a2a_pwa_sw_caches_shell": true,
+    "a2a_pwa_sw_skips_a2a": true,
+    "a2a_pwa_icon_png_magic": true,
+    "a2a_token_not_stored_plaintext": true,
+    "a2a_token_not_leaked_in_pwa": true,
+    "a2a_pwa_assets_served": true,
+    "a2a_manifest_installable": true,
+    "a2a_agent_card_ok": true,
+    "a2a_tasks_require_token": true,
+    "a2a_handoff_round_trip": true,
+    "a2a_device_revoked_and_listed": true,
+    "no_probe_errors": true
+  },
+  "verdict": "PASS"
+}

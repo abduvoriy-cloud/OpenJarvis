@@ -191,7 +191,9 @@ def test_pipeline_passes_validated_image_to_coordinator():
     )
     prepared = pipeline.prepare("Describe the attached image", images=[IMAGE])
     assert prepared.to_dict()["image_count"] == 1
-    assert prepared.routing["decision"]["requirements"].startswith("vision, local only")
+    assert prepared.routing["decision"]["requirements"].startswith(
+        "chat, vision, local only"
+    )
 
     class CapturingCoordinator:
         def run(self, goal, **kwargs):

@@ -580,47 +580,170 @@ for the operator workflow.
 ## Credentials at rest
 
 Tool and channel credentials saved by the app (Settings UI, `jarvis config`, or
-the Python API) live in `~/.openjarvis/credentials.toml` with owner-only
-permissions: a real DACL on Windows, `0o600` elsewhere.
+the Python API) are encrypted at rest by default. `cryptography` and `keyring`
+are core dependencies, installed by `uv sync`; the older
+`security-signing` extra still works for compatibility.
 
-When the optional `cryptography` package is installed, the file is written as a
-Fernet token rather than plaintext TOML, and the key sits beside it at
-`~/.openjarvis/credentials.toml.key` — also owner-only. The store keeps the same
-path, so enabling encryption replaces the plaintext instead of leaving a second
-copy of your secrets on disk.
+### Where secrets live
 
-Reading is format-agnostic:
+With the default `auto` backend, credentials are stored in the operating
+system keyring when one is available:
 
-- a Fernet token is decrypted with the key file;
-- anything else is parsed as plaintext TOML, so a hand-edited or legacy store
-  keeps working and is encrypted on the next save.
+- Windows Credential Manager
+- macOS Keychain
+- Secret Service / KWallet on Linux desktops
 
-Two failure modes are deliberately silent-free:
+If no OS keyring is available, the app falls back to owner-only Fernet-encrypted
+files. Tool credentials use `~/.openjarvis/credentials.toml` with the key at
+`~/.openjarvis/credentials.toml.key`; both have owner-only permissions (a real
+DACL on Windows, `0o600` elsewhere). Connector and OAuth token files under
+`~/.openjarvis/connectors/` use the same backend. When an OS keyring is used,
+the connector file becomes a non-secret marker (`{"storage": "os-keyring"}`),
+so existing paths and connection checks keep working without leaving a token
+copy on disk.
 
-- **No `cryptography`.** The store stays plaintext. `jarvis doctor` reports
-  *Credential storage: Stored in plaintext*, and `credential_store_status()`
-  returns `encrypted: False` — nothing claims a protection that is not real.
-  Install it with `uv sync --extra security-signing`.
-- **A store that cannot be decrypted** (wrong or missing key, or the crypto
-  package was uninstalled while an encrypted store exists). Loading returns an
-  empty mapping and logs the reason, but the file is **not** renamed as
-  "corrupt" and saving refuses with an error. Either would destroy the only copy
-  of your credentials. `jarvis doctor` reports *Credential storage: Unreadable*.
+Legacy plaintext files are still read for compatibility and move to the
+selected secure backend on first use or when you run `jarvis credentials
+migrate`. Migration verifies the destination by reading it back before retiring
+the old file; a conflict or error leaves the existing file untouched and rolls
+back any newly written keyring entries.
+
+Choose the backend explicitly with `OPENJARVIS_CREDENTIAL_BACKEND`:
+
+| Value | Behaviour |
+|---|---|
+| `auto` (default) | Use the OS keyring when available, otherwise encrypted files. |
+| `file` | Always use Fernet-encrypted files; never probe the OS keyring. |
+| `keyring` | Prefer the OS keyring, falling back to encrypted files if unavailable. |
+
+Unknown values fall back safely to `file`.
+
+### Commands
+
+```bash
+jarvis credentials status    # backend, store path, stored/encrypted flags
+jarvis credentials migrate   # move legacy plaintext to OS keyring / encrypted files
+jarvis credentials backup ~/backup/openjarvis-credentials.enc
+jarvis credentials backup ~/backup/openjarvis-credentials.enc --include-keyring
+jarvis credentials restore ~/backup/openjarvis-credentials.enc
+jarvis credentials restore ~/backup/openjarvis-credentials.enc --overwrite
+```
+
+`migrate`, `backup` and `restore` ask for confirmation unless `--yes` is given,
+and never print secret values. Backups are encrypted with a freshly generated
+key saved beside the backup as `<output>.key`; existing backup or key files are
+never overwritten. OS keyring entries are skipped unless `--include-keyring` is
+passed, and the command lists what was skipped. Restore validates the whole
+backup before writing anything, refuses to replace existing credentials unless
+`--overwrite` is passed, and verifies restored values by reading them back.
+
+### Failure modes are never silent
+
+- **Plaintext fallback.** If encryption is genuinely unavailable, the store
+  stays plaintext. `jarvis doctor` reports *Credential storage: Stored in
+  plaintext*, and `credential_store_status()` returns `encrypted: False` —
+  nothing claims a protection that is not real. Install the core dependencies
+  with `uv sync` (or `uv sync --extra security-signing`).
+- **A store that cannot be decrypted** (wrong or missing key, or an encrypted
+  store with the crypto package unavailable). Loading returns an empty mapping
+  and logs the reason, but the file is **not** renamed as "corrupt" and saving
+  refuses with an error. Either would destroy the only copy of your credentials.
+  `jarvis doctor` reports *Credential storage: Unreadable*. A legacy malformed
+  plaintext file is still preserved with a `.corrupt-<timestamp>` suffix before
+  recovery, and a keyring marker whose keyring entry is missing is reported
+  rather than treated as empty data.
 
 ```python
 from openjarvis.core.credentials import credential_store_status
 
 status = credential_store_status()
 # {"path": ".../credentials.toml", "encrypted": True,
-#  "crypto_available": True, "reason": None}
-if not status["encrypted"]:
-    print("credentials are stored in plaintext:", status["reason"] or "")
+#  "crypto_available": True, "reason": None,
+#  "backend": "keyring", "keyring_available": True, "stored": True}
+if status["reason"]:
+    print("credential store unreadable:", status["reason"])
+elif not status["encrypted"]:
+    print("credentials are stored in plaintext")
 ```
+
+Status keys are `path`, `encrypted`, `crypto_available`, `reason`, `backend`,
+`keyring_available`, and `stored`. `backend` is one of `keyring`,
+`encrypted_file`, `plaintext_file`, or `none`.
 
 !!! note "This is not the vault"
     `jarvis vault` (`vault.enc` / `.vault_key`) is a separate encrypted store for
     ad-hoc secrets. The tool-credential store described here is what the Settings
     UI and `inject_credentials()` read at startup, so it has its own key file.
+
+---
+
+## Database backups
+
+`jarvis backup` protects the built-in SQLite databases (`memory.db`,
+`telemetry.db`, `traces.db`, `history.db`, `audit.db`, `sessions.db`,
+`optimize.db`, `agents.db`). Credentials are separate — use
+`jarvis credentials backup` for those.
+
+Database backups are encrypted with Fernet by default:
+
+```bash
+jarvis backup create ~/backup/openjarvis-2026-12-28
+jarvis backup verify ~/backup/openjarvis-2026-12-28/backup.manifest.json
+jarvis backup restore ~/backup/openjarvis-2026-12-28/backup.manifest.json --overwrite
+jarvis backup list ~/backup
+```
+
+- The default key lives at `<OPENJARVIS_HOME>/backup.key` with owner-only
+  permissions, **not** inside the backup directory. Copy it separately when
+  moving a backup off-site; without the key the encrypted `.bak` files cannot
+  be restored. Pass `--key-file PATH` to create, verify, or restore with another
+  key location.
+- `create` uses SQLite's online backup API, checks each snapshot with
+  `PRAGMA quick_check`, and refuses to overwrite existing backup files or a
+  manifest. Existing keys are never overwritten; an invalid key file is a hard
+  error.
+- `verify` checks every file's SHA-256 against the manifest, decrypts encrypted
+  backups, and re-checks that the plaintext is a healthy SQLite database.
+- `restore` performs all checks (hashes, decryption, key id, SQLite sanity)
+  before staging anything. A wrong or missing key, tampered ciphertext, or
+  failing integrity check refuses to restore and leaves existing databases
+  untouched. Files are restored into the active `OPENJARVIS_HOME` (or an
+  explicit `config_dir` in the Python API); existing databases are only
+  replaced with `--overwrite`.
+- `--no-encrypt` writes a legacy plaintext backup (manifest version 1) for
+  compatibility. Pre-existing plaintext v1 backups remain verify/restore
+  compatible, and new backups default to encrypted version 2.
+- The manifest stores the non-secret `key_id` and hashes, never the key.
+
+### Key recovery, escrow and rotation
+
+`backup.key` is the only secret needed to decrypt encrypted backups. Keep a
+recovery copy somewhere safe but separate from the backups:
+
+```bash
+jarvis backup key status
+jarvis backup key export ~/backup/openjarvis-recovery.kit
+jarvis backup key recover ~/backup/openjarvis-recovery.kit --yes
+jarvis backup key rotate --yes
+```
+
+- `key status` reports whether a key exists, its `key_id`, and how many
+  archived keys are present. It never prints key material.
+- `key export` writes a passphrase-protected recovery kit (format
+  `openjarvis-backup-key-kit`, version 1) using scrypt key derivation and
+  Fernet ciphertext. The passphrase must be at least 12 characters; it is
+  prompted for interactively (hidden) or read from a file with
+  `--passphrase-file`, never passed on the command line. The kit is written
+  with owner-only permissions and an existing kit is never overwritten.
+- `key recover` restores the key from a kit. A wrong passphrase, malformed
+  kit, out-of-range KDF parameters, or an existing different key without
+  `--overwrite` is refused without writing anything. Recovering the same key
+  is a no-op.
+- `key rotate` creates a new active key and archives the previous key as
+  `<OPENJARVIS_HOME>/backup.keys/<key_id>.key` (owner-only). Old backups stay
+  verifiable and restorable because `verify`/`restore` resolve archived keys
+  by the manifest's `key_id`. Existing backups and archived keys are never
+  deleted or rewritten.
 
 ---
 

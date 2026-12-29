@@ -1,0 +1,61 @@
+{
+  "mission": "OJ-P32-M01",
+  "generated_at": "2026-12-29T05:19:09Z",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 2386,
+      "sha256": "20da374de0eff2a4862cfe4cb52cc50e7b3dbce793d71e5ad2dadbfdca7362b8"
+    },
+    {
+      "name": "isolated_cloud_keys_after.json",
+      "bytes": 2,
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "name": "isolated_config_after.toml",
+      "bytes": 101,
+      "sha256": "a4d109c451ac0a6e7c1c80a348f7f4a9a68ee6c477fe417907242eaa6470e4b7"
+    },
+    {
+      "name": "isolated_inference.json",
+      "bytes": 133,
+      "sha256": "1a5fd5ee82568b2529f03c468b223e8fb896af3e3c5c4eea21f5bbe5380cb26e"
+    },
+    {
+      "name": "native_ui.json",
+      "bytes": 5548,
+      "sha256": "9fbc9ef45ef193affd16da2c89e307f055b52951dc549161fbbce5f6ad0300b2"
+    },
+    {
+      "name": "OJ_P32_M01_REPORT.md",
+      "bytes": 3506,
+      "sha256": "c41c2c5032c0d1d6fb46490c7d458132042bd436da1f0c2ed34ad16e6e5a3c77"
+    },
+    {
+      "name": "rust_unit_tests.txt",
+      "bytes": 9232,
+      "sha256": "e62d187c6a18803c39f2ffb2421f3d0fca6e9e82a1415856298157ef4b4655d2"
+    },
+    {
+      "name": "screenshots/native_01_start.png",
+      "bytes": 696813,
+      "sha256": "c633fe6a69b6e765c380e447b8bc6660873c50f7aec156a3fde465c971779171"
+    },
+    {
+      "name": "screenshots/native_02_after_wait.png",
+      "bytes": 694079,
+      "sha256": "c85e1a310ca360e0959c4e51126ee343f45952f2eff62ccb54606acc0a0e56cb"
+    },
+    {
+      "name": "screenshots/native_03_sent.png",
+      "bytes": 695530,
+      "sha256": "f7ad812882b77c4ae54b3236d06c356c2a6114fc1201f52a0e01dd0e29fd149a"
+    },
+    {
+      "name": "screenshots/native_04_reply.png",
+      "bytes": 698344,
+      "sha256": "78e3f4baa7a94a3683768c86347a132811c24dfdfb9f586eaf1b0a07a7c4c08c"
+    }
+  ]
+}

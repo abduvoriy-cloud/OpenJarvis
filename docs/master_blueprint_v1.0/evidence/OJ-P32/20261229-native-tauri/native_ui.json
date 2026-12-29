@@ -1,0 +1,80 @@
+{
+  "pages": [
+    {
+      "url": "http://tauri.localhost/",
+      "title": "OpenJarvis"
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "console_all": [],
+  "checks": {
+    "body_excerpt": "qwen3.5:2b ⌘K Check the kitchen light and turn it on 2d ago ekranni ko`ryapsanmi 3d ago Chat Dashboard Data Sources Agents Logs Settings Get Started Check the kitchen light and turn it on (Generation stopped) multi - qwen3.5:2b - 182.7s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard",
+    "has_choose_prompt": false,
+    "buttons": [
+      "Agent approvals",
+      "Theme: system (click for light)",
+      "New chat",
+      "qwen3.5:2b ⌘K",
+      "Check the kitchen light and turn it on 2d ago",
+      "Delete conversation",
+      "ekranni ko`ryapsanmi 3d ago",
+      "Delete conversation",
+      "Chat",
+      "Dashboard",
+      "Data Sources",
+      "Agents",
+      "Logs",
+      "Settings",
+      "Get Started",
+      "Hide system panel (Ctrl+I)",
+      "Copy message",
+      "Read message aloud",
+      "multi - qwen3.5:2b - 182.7s",
+      "Deep Research",
+      "Send message",
+      "Close panel",
+      "Share Your Savings OFF"
+    ],
+    "after_wait_excerpt": "qwen3.5:2b ⌘K Check the kitchen light and turn it on 2d ago ekranni ko`ryapsanmi 3d ago Chat Dashboard Data Sources Agents Logs Settings Get Started Check the kitchen light and turn it on (Generation stopped) multi - qwen3.5:2b - 182.7s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard",
+    "after_wait_buttons": [
+      "Agent approvals",
+      "Theme: system (click for light)",
+      "New chat",
+      "qwen3.5:2b ⌘K",
+      "Check the kitchen light and turn it on 2d ago",
+      "Delete conversation",
+      "ekranni ko`ryapsanmi 3d ago",
+      "Delete conversation",
+      "Chat",
+      "Dashboard",
+      "Data Sources",
+      "Agents",
+      "Logs",
+      "Settings",
+      "Get Started",
+      "Hide system panel (Ctrl+I)",
+      "Copy message",
+      "Read message aloud",
+      "multi - qwen3.5:2b - 182.7s",
+      "Deep Research",
+      "Send message",
+      "Close panel",
+      "Share Your Savings OFF"
+    ],
+    "inputs": [
+      {
+        "tag": "INPUT",
+        "ph": "Search chats...",
+        "type": "text"
+      },
+      {
+        "tag": "TEXTAREA",
+        "ph": "Message OpenJarvis...",
+        "type": ""
+      }
+    ],
+    "after_send_excerpt": "qwen3.5:2b ⌘K Check the kitchen light and turn it on Just now ekranni ko`ryapsanmi 3d ago Chat Dashboard Data Sources Agents Logs Settings Get Started Check the kitchen light and turn it on (Generation stopped) multi - qwen3.5:2b - 182.7s Reply with exactly: ok Generating... Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard",
+    "reply_excerpt": "qwen3.5:2b ⌘K Check the kitchen light and turn it on Just now ekranni ko`ryapsanmi 3d ago Chat Dashboard Data Sources Agents Logs Settings Get Started Check the kitchen light and turn it on (Generation stopped) multi - qwen3.5:2b - 182.7s Reply with exactly: ok ok ollama - qwen3.5:2b - trivial - 1 step - 17.5s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 1 Output Tokens 2 DEVICE Power 5.3W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0018 $0.0018 Claude Fable 5 $0.0036 $0.0036 Gemini 3.1 Pro $0.0007 $0.0007 LEADERBOARD Share Your Savings OFF View Leaderboard"
+  }
+}

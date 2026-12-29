@@ -184,6 +184,7 @@ def build_channel_bridge(
     pairing_enabled: Optional[bool] = None,
     approvals_enabled: Optional[bool] = None,
     require_pairing_for_confirmation: Optional[bool] = None,
+    resource_manager: Any = None,
 ) -> ChannelBridge:
     """Build a bridge with the same wiring on every entry point.
 
@@ -239,6 +240,7 @@ def build_channel_bridge(
         pairing_enabled=pairing_enabled,
         approvals_enabled=approvals_enabled,
         require_pairing_for_confirmation=require_pairing,
+        resource_manager=resource_manager,
     )
 
 

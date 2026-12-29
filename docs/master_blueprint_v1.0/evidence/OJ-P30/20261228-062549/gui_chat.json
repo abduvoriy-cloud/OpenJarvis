@@ -1,0 +1,13 @@
+{
+  "chat": {
+    "disabled": false,
+    "placeholder": "Message OpenJarvis...",
+    "send": {
+      "elapsed_s": 12.53,
+      "first_ok_seen_s": 1.15,
+      "finished": true,
+      "excerpt": "qwen3.5:4b ⌘K Reply with only: ok Just now Chat Dashboard Data Sources Agents Logs Settings Get Started Reply with only: ok ok ollama - qwen3.5:4b - trivial - 1 step - 11.8s Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 1 Output Tokens 2 DEVICE Power 7.4W Energy 0.1kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0017 $0.0017 Claude Fable 5 $0.0033 $0.0033 Gemini 3.1 Pro $0.0007 $0.0007 LEADERBOARD Share Your Savings OFF View Leaderboard",
+      "page_errors": []
+    }
+  }
+}

@@ -23,6 +23,9 @@ import pytest
 _MISSING = object()
 _ORIGINAL_OPENJARVIS_HOME = os.environ.get("OPENJARVIS_HOME", _MISSING)
 _ORIGINAL_OPENJARVIS_CONFIG = os.environ.get("OPENJARVIS_CONFIG", _MISSING)
+_ORIGINAL_CREDENTIAL_BACKEND = os.environ.get(
+    "OPENJARVIS_CREDENTIAL_BACKEND", _MISSING
+)
 # Never pop a real browser window when a test drives `jarvis wake assist`
 # through a wake event. Tests that exercise the HUD launcher set it to "1".
 os.environ["OPENJARVIS_HUD_ON_WAKE"] = "0"
@@ -33,6 +36,9 @@ os.environ["OPENJARVIS_HOME"] = str(_TEST_HOME)
 # at a developer's real file even when OPENJARVIS_HOME is isolated, so remove
 # it before config.py and its import-time constants are initialized.
 os.environ.pop("OPENJARVIS_CONFIG", None)
+# Never touch the developer's real OS keyring from the test suite. Tests that
+# exercise the keyring backend inject a synthetic in-memory backend.
+os.environ["OPENJARVIS_CREDENTIAL_BACKEND"] = "file"
 
 from openjarvis.core.config import GpuInfo, HardwareInfo, load_config  # noqa: E402
 from openjarvis.core.events import EventBus, reset_event_bus  # noqa: E402
@@ -80,6 +86,12 @@ def _cleanup_test_home() -> None:
         os.environ.pop("OPENJARVIS_CONFIG", None)
     else:
         os.environ["OPENJARVIS_CONFIG"] = str(_ORIGINAL_OPENJARVIS_CONFIG)
+    if _ORIGINAL_CREDENTIAL_BACKEND is _MISSING:
+        os.environ.pop("OPENJARVIS_CREDENTIAL_BACKEND", None)
+    else:
+        os.environ["OPENJARVIS_CREDENTIAL_BACKEND"] = str(
+            _ORIGINAL_CREDENTIAL_BACKEND
+        )
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
@@ -209,6 +221,7 @@ def _isolated_openjarvis_home(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     monkeypatch.setenv("OPENJARVIS_HOME", str(_TEST_HOME))
     monkeypatch.delenv("OPENJARVIS_CONFIG", raising=False)
+    monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
     load_config.cache_clear()
     yield
     load_config.cache_clear()
@@ -247,7 +260,7 @@ def _clean_registries() -> None:
     # dependent.
     from openjarvis.intelligence.model_health import reset_default_registry
 
-    reset_default_registry()
+    reset_default_registry(remove_snapshots=True)
 
 
 @pytest.fixture(autouse=True)

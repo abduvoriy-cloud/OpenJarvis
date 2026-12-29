@@ -1,0 +1,20 @@
+{
+  "model_availability": {
+    "count": 1,
+    "detail": "1 observed model(s) available",
+    "models": [
+      {
+        "available": true,
+        "avg_latency_ms": 13232.477,
+        "engine": "ollama",
+        "failures": 0,
+        "last_latency_ms": 13232.477,
+        "model_id": "qwen3.5:2b",
+        "successes": 1
+      }
+    ],
+    "status": "available"
+  },
+  "overall_status": "unverified",
+  "unknown_outcome_count": 0
+}

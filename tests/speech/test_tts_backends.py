@@ -41,7 +41,10 @@ def test_tts_result_save(tmp_path):
 def test_cartesia_registered():
     from openjarvis.speech.cartesia_tts import CartesiaTTSBackend
 
-    TTSRegistry.register_value("cartesia", CartesiaTTSBackend)
+    # Importing the module registers the backend; the autouse registry-cleaning
+    # fixture may run before/after, so register explicitly if it is absent.
+    if not TTSRegistry.contains("cartesia"):
+        TTSRegistry.register_value("cartesia", CartesiaTTSBackend)
     assert TTSRegistry.contains("cartesia")
 
 
@@ -118,7 +121,8 @@ def test_cartesia_request_sends_current_model_and_api_version(speed):
 def test_kokoro_registered():
     from openjarvis.speech.kokoro_tts import KokoroTTSBackend
 
-    TTSRegistry.register_value("kokoro", KokoroTTSBackend)
+    if not TTSRegistry.contains("kokoro"):
+        TTSRegistry.register_value("kokoro", KokoroTTSBackend)
     assert TTSRegistry.contains("kokoro")
 
 
@@ -885,7 +889,8 @@ def test_kokoro_health_does_not_build_english_pipeline(monkeypatch):
 def test_openai_tts_registered():
     from openjarvis.speech.openai_tts import OpenAITTSBackend
 
-    TTSRegistry.register_value("openai_tts", OpenAITTSBackend)
+    if not TTSRegistry.contains("openai_tts"):
+        TTSRegistry.register_value("openai_tts", OpenAITTSBackend)
     assert TTSRegistry.contains("openai_tts")
 
 
@@ -912,7 +917,8 @@ def test_openai_tts_synthesize():
 def test_elevenlabs_registered():
     from openjarvis.speech.elevenlabs_tts import ElevenLabsTTSBackend
 
-    TTSRegistry.register_value("elevenlabs", ElevenLabsTTSBackend)
+    if not TTSRegistry.contains("elevenlabs"):
+        TTSRegistry.register_value("elevenlabs", ElevenLabsTTSBackend)
     assert TTSRegistry.contains("elevenlabs")
 
 

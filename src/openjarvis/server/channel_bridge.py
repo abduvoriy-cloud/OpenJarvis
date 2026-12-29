@@ -32,6 +32,20 @@ logger = logging.getLogger(__name__)
 _DEFAULT_MAX_LENGTH = 4000
 _SMS_MAX_LENGTH = 1600
 
+
+def _resolve_channel_resource_manager(resource_manager: Any):
+    """Resolve an explicit, global, or opted-out (False) manager."""
+    if resource_manager is False:
+        return None
+    if resource_manager is not None:
+        return resource_manager
+    try:
+        from openjarvis.system.resource_manager import get_resource_manager
+
+        return get_resource_manager()
+    except Exception:
+        return None
+
 _HELP_TEXT = """\
 Available commands:
 /agents — list running agents
@@ -74,6 +88,7 @@ class ChannelBridge:
         pairing_enabled: bool = True,
         approvals_enabled: bool = True,
         require_pairing_for_confirmation: bool = True,
+        resource_manager: Any = None,
     ) -> None:
         self._channels = channels
         self._session_store = session_store
@@ -81,6 +96,9 @@ class ChannelBridge:
         self._system = system
         self._agent_manager = agent_manager
         self._deep_research_agent = deep_research_agent
+        self._resource_manager = _resolve_channel_resource_manager(
+            resource_manager
+        )
         self._pairing_store = (
             pairing_store if pairing_store is not None else PairingStore()
         )
@@ -433,6 +451,13 @@ class ChannelBridge:
         # sees it; the same helper protects the raw-adapter path.
         fenced = fence_untrusted(content)
 
+        from openjarvis.server.resource_admission import (
+            RESOURCE_ADMISSION_TIMEOUT_S,
+            is_resource_admission_error,
+            resource_admission_detail,
+            run_with_admission,
+        )
+
         # Consequential tools block here and ask the sender for a one-time
         # approval code instead of running. The handler is installed only on
         # the real-system path; there is no answer without an agent.
@@ -466,12 +491,20 @@ class ChannelBridge:
                 )
 
                 with operation_context(task_id=new_task_id()):
-                    result = self._deep_research_agent.run(fenced.query)
+                    result = run_with_admission(
+                        self._resource_manager,
+                        RESOURCE_ADMISSION_TIMEOUT_S,
+                        self._deep_research_agent.run,
+                        fenced.query,
+                    )
                 response_text = str(getattr(result, "content", "") or "").strip()
                 if not response_text:
                     raise ChannelTurnError("the research agent returned no reply")
             elif self._system is not None:
-                response_text = run_channel_turn(
+                response_text = run_with_admission(
+                    self._resource_manager,
+                    RESOURCE_ADMISSION_TIMEOUT_S,
+                    run_channel_turn,
                     self._system,
                     fenced,
                     agent=self._channel_agent_name(),
@@ -488,8 +521,18 @@ class ChannelBridge:
                 failure_reason,
             )
         except Exception as exc:  # noqa: BLE001 - answer the sender honestly
-            failure_reason = type(exc).__name__
-            logger.exception("Channel chat error on %s", channel_type)
+            if is_resource_admission_error(exc):
+                logger.warning(
+                    "Channel chat refused on %s by resource admission: %s",
+                    channel_type,
+                    resource_admission_detail(exc),
+                )
+                failure_reason = "system resources are busy"
+            else:
+                # Never echo raw exception text/type to an external sender; the
+                # full trace stays server-side for the operator.
+                failure_reason = "internal error"
+                logger.exception("Channel chat error on %s", channel_type)
 
         if not response_text:
             # No fabricated conversational reply: say the request failed.

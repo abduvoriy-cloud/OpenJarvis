@@ -177,3 +177,217 @@ def test_the_default_registry_can_be_reset():
     assert get_default_registry().status("temp") is True
     reset_default_registry()
     assert get_default_registry().status("temp") is None
+
+
+def _foreign_snapshot(home, pid: int, models: list[dict]) -> None:
+    import json
+    import time
+
+    directory = home / "model_health"
+    directory.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1,
+        "pid": pid,
+        "written_at": time.time(),
+        "models": models,
+    }
+    (directory / f"{pid}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_observations_persist_across_processes(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+
+    from openjarvis.intelligence.model_health import get_default_registry
+
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("OPENJARVIS_HOME", str(home))
+    env = dict(os.environ)
+    env["OPENJARVIS_HOME"] = str(home)
+    script = (
+        "from openjarvis.intelligence.model_health import ModelHealthRegistry\n"
+        "r = ModelHealthRegistry(persist=True)\n"
+        "r.observe('qwen3.5:4b', engine_key='ollama', latency_ms=123.0, ok=True)\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script], env=env, capture_output=True, text=True
+    )
+    assert proc.returncode == 0, proc.stderr
+    snapshot = get_default_registry().snapshot()
+    entry = next(m for m in snapshot["models"] if m["model"] == "qwen3.5:4b")
+    assert entry["available"] is True
+    assert entry["successes"] == 1
+    assert entry["engine"] == "ollama"
+    assert entry["avg_latency_ms"] == pytest.approx(123.0)
+
+
+def test_default_registry_writes_own_snapshot_and_reset_removes_it(tmp_path, monkeypatch):
+    import json
+    import os
+
+    from openjarvis.intelligence.model_health import get_default_registry
+
+    monkeypatch.setenv("OPENJARVIS_HOME", str(tmp_path))
+    registry = get_default_registry()
+    registry.observe("persisted-model", engine_key="ollama", latency_ms=50.0, ok=True)
+    path = tmp_path / "model_health" / f"{os.getpid()}.json"
+    assert path.is_file()
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert document["version"] == 1
+    assert document["models"][0]["model_id"] == "persisted-model"
+    reset_default_registry(remove_snapshots=True)
+    assert not path.exists()
+    assert get_default_registry().status("persisted-model") is None
+
+
+def test_snapshots_merge_latest_state_and_ignore_malformed_records(
+    tmp_path, monkeypatch
+):
+    import time
+
+    from openjarvis.intelligence.model_health import get_default_registry
+
+    monkeypatch.setenv("OPENJARVIS_HOME", str(tmp_path))
+    now = time.time()
+    _foreign_snapshot(
+        tmp_path,
+        424242,
+        [
+            {
+                "model_id": "shared",
+                "engine_key": "ollama",
+                "successes": 2,
+                "failures": 0,
+                "last_ok_at": now - 60.0,
+                "last_failure_at": 0.0,
+                "last_error": "",
+                "last_latency_ms": 100.0,
+                "avg_latency_ms": 90.0,
+                "last_load_ms": 0.0,
+                "avg_load_ms": 0.0,
+                "last_decode_ms_per_token": 0.0,
+                "avg_decode_ms_per_token": 0.0,
+            }
+        ],
+    )
+    _foreign_snapshot(
+        tmp_path,
+        515151,
+        [
+            {
+                "model_id": "shared",
+                "engine_key": "ollama",
+                "successes": 0,
+                "failures": 1,
+                "last_ok_at": 0.0,
+                "last_failure_at": now - 10.0,
+                "last_error": "connection refused",
+                "last_latency_ms": 30.0,
+                "avg_latency_ms": 30.0,
+                "last_load_ms": 0.0,
+                "avg_load_ms": 0.0,
+                "last_decode_ms_per_token": 0.0,
+                "avg_decode_ms_per_token": 0.0,
+            }
+        ],
+    )
+    # A malformed file and a forged future timestamp must add no evidence.
+    directory = tmp_path / "model_health"
+    (directory / "777777.json").write_text("{not json", encoding="utf-8")
+    _foreign_snapshot(
+        tmp_path,
+        888888,
+        [
+            {
+                "model_id": "forged",
+                "engine_key": "ollama",
+                "successes": 9,
+                "failures": 0,
+                "last_ok_at": now + 99999.0,
+                "last_failure_at": 0.0,
+                "last_error": "",
+                "last_latency_ms": 1.0,
+                "avg_latency_ms": 1.0,
+                "last_load_ms": 0.0,
+                "avg_load_ms": 0.0,
+                "last_decode_ms_per_token": 0.0,
+                "avg_decode_ms_per_token": 0.0,
+            }
+        ],
+    )
+    registry = get_default_registry()
+    snapshot = registry.snapshot()
+    by_model = {entry["model"]: entry for entry in snapshot["models"]}
+    assert "forged" not in by_model
+    shared = by_model["shared"]
+    assert shared["successes"] == 2
+    assert shared["failures"] == 1
+    assert shared["available"] is False
+    assert shared["last_error"] == "connection refused"
+    assert registry.status("shared", "ollama") is False
+    filtered = registry.filter([_model("shared"), _model("fresh")])
+    assert [m.model_id for m in filtered.candidates] == ["fresh"]
+
+
+def test_persisted_observations_reach_performance_summary(tmp_path, monkeypatch):
+    import time
+
+    from openjarvis.intelligence.model_health import get_default_registry
+    from openjarvis.observability.performance import build_performance_summary
+
+    monkeypatch.setenv("OPENJARVIS_HOME", str(tmp_path))
+    now = time.time()
+    _foreign_snapshot(
+        tmp_path,
+        424243,
+        [
+            {
+                "model_id": "qwen3.5:4b",
+                "engine_key": "ollama",
+                "successes": 2,
+                "failures": 0,
+                "last_ok_at": now - 5.0,
+                "last_failure_at": 0.0,
+                "last_error": "",
+                "last_latency_ms": 1000.0,
+                "avg_latency_ms": 1000.0,
+                "last_load_ms": 0.0,
+                "avg_load_ms": 0.0,
+                "last_decode_ms_per_token": 0.0,
+                "avg_decode_ms_per_token": 0.0,
+            }
+        ],
+    )
+    summary = build_performance_summary(
+        tmp_path / "telemetry.db",
+        model_health_registry=get_default_registry(),
+    )
+    assert summary.model_availability == "available"
+    assert summary.models[0]["model_id"] == "qwen3.5:4b"
+
+
+def test_persisted_failure_errors_are_redacted(tmp_path, monkeypatch):
+    import os
+
+    from openjarvis.intelligence.model_health import get_default_registry
+
+    monkeypatch.setenv("OPENJARVIS_HOME", str(tmp_path))
+    registry = get_default_registry()
+    registry.observe(
+        "noisy",
+        engine_key="ollama",
+        latency_ms=5.0,
+        ok=False,
+        error="request failed: api_key=sk-live-SUPERSECRETSECRET123456 password=hunter2",
+    )
+    snapshot = registry.snapshot()
+    entry = next(m for m in snapshot["models"] if m["model"] == "noisy")
+    assert "SUPERSECRET" not in entry["last_error"]
+    assert "hunter2" not in entry["last_error"]
+    raw = (
+        tmp_path / "model_health" / f"{os.getpid()}.json"
+    ).read_text(encoding="utf-8")
+    assert "SUPERSECRET" not in raw
+    assert "hunter2" not in raw

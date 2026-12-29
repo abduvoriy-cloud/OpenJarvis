@@ -21,14 +21,31 @@ purpose:
   reported when it is true, not because a filter was too eager.
 
 Nothing here performs network I/O, downloads a model, or invents a sample.
+
+Durability
+----------
+``jarvis health --json`` runs in a different process from the assistant, so
+in-memory counters alone always read as "no model observations recorded".
+The default registry therefore mirrors its observations into a small
+per-process snapshot under ``<OPENJARVIS_HOME>/model_health/<pid>.json``
+(atomic replace, bounded retention) and merges readable snapshots from other
+processes on every read. Nothing is fabricated: a snapshot only ever contains
+outcomes this module was actually given through ``observe`` / ``observe_outcomes``.
 """
 
 from __future__ import annotations
 
+import json
+import logging
+import math
+import os
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_COOLDOWN_SECONDS = 120.0
 #: Keep the registry bounded: a long-lived process should not grow it forever.
@@ -37,9 +54,39 @@ MAX_TRACKED_MODELS = 64
 #: survive one cold-start outlier, high enough to follow a real slowdown.
 LATENCY_EWMA_ALPHA = 0.3
 
+#: Snapshot bookkeeping (mirrors ``core.verifier_health``).
+_SNAPSHOT_VERSION = 1
+_SNAPSHOT_RETENTION_SECONDS = 7 * 24 * 60 * 60
+_MAX_SNAPSHOT_FILES = 64
+_SNAPSHOT_DIR_NAME = "model_health"
+_NUMERIC_FIELDS = (
+    "last_ok_at",
+    "last_failure_at",
+    "last_latency_ms",
+    "avg_latency_ms",
+    "last_load_ms",
+    "avg_load_ms",
+    "last_decode_ms_per_token",
+    "avg_decode_ms_per_token",
+)
+_COUNT_FIELDS = ("successes", "failures")
+
 
 def _key(model_id: str, engine_key: str) -> Tuple[str, str]:
     return (str(model_id or ""), str(engine_key or ""))
+
+
+def _safe_error(error: Any) -> str:
+    """Bound and credential-redact an error string before storing/persisting it."""
+    if not error:
+        return ""
+    text = str(error)
+    try:
+        from openjarvis.observability.redaction import redact_text
+
+        return redact_text(text, max_length=300)
+    except Exception:  # pragma: no cover - redaction must not break health
+        return text[:300]
 
 
 @dataclass
@@ -105,6 +152,24 @@ class ModelHealth:
             "last_error": self.last_error,
         }
 
+    def to_record(self) -> Dict[str, Any]:
+        """Raw counters/timestamps for the per-process snapshot file."""
+        return {
+            "model_id": self.model_id,
+            "engine_key": self.engine_key,
+            "successes": self.successes,
+            "failures": self.failures,
+            "last_ok_at": self.last_ok_at,
+            "last_failure_at": self.last_failure_at,
+            "last_error": self.last_error,
+            "last_latency_ms": self.last_latency_ms,
+            "avg_latency_ms": self.avg_latency_ms,
+            "last_load_ms": self.last_load_ms,
+            "avg_load_ms": self.avg_load_ms,
+            "last_decode_ms_per_token": self.last_decode_ms_per_token,
+            "avg_decode_ms_per_token": self.avg_decode_ms_per_token,
+        }
+
 
 @dataclass
 class HealthFilterResult:
@@ -121,6 +186,203 @@ class HealthFilterResult:
         }
 
 
+def _snapshot_dir() -> Path:
+    # Imported lazily: ``OPENJARVIS_HOME`` may change between tests, and
+    # ``core.paths`` must be asked at call time, not bound at import time.
+    from openjarvis.core.paths import get_config_dir
+
+    return get_config_dir() / _SNAPSHOT_DIR_NAME
+
+
+def _prune_snapshots(directory: Path) -> None:
+    """Bound the snapshot directory. Best effort; never raises."""
+    try:
+        candidates = [
+            path for path in directory.glob("*.json") if path.stem.isdigit()
+        ]
+    except OSError:
+        return
+    cutoff = time.time() - _SNAPSHOT_RETENTION_SECONDS
+    alive: List[Tuple[float, Path]] = []
+    for path in candidates:
+        try:
+            modified = path.stat().st_mtime
+        except OSError:
+            continue
+        if modified < cutoff:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            continue
+        alive.append((modified, path))
+    if len(alive) > _MAX_SNAPSHOT_FILES:
+        alive.sort()
+        for _modified, path in alive[: len(alive) - _MAX_SNAPSHOT_FILES]:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
+def _clean_entry(raw: Any, *, now: float) -> Optional[ModelHealth]:
+    """Validate one persisted record; malformed records are dropped."""
+    if not isinstance(raw, Mapping):
+        return None
+    model_id = raw.get("model_id")
+    if not isinstance(model_id, str) or not model_id.strip():
+        return None
+    engine_key = raw.get("engine_key", "")
+    if not isinstance(engine_key, str):
+        engine_key = ""
+    values: Dict[str, float] = {}
+    for name in _NUMERIC_FIELDS:
+        value = raw.get(name, 0.0)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+        ):
+            value = 0.0
+        values[name] = max(0.0, float(value))
+    # A future timestamp is not evidence; it is a broken or forged file.
+    if (
+        values["last_ok_at"] > now + 300
+        or values["last_failure_at"] > now + 300
+    ):
+        return None
+    counts: Dict[str, int] = {}
+    for name in _COUNT_FIELDS:
+        value = raw.get(name, 0)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(float(value))
+        ):
+            value = 0
+        counts[name] = max(0, int(value))
+    error = raw.get("last_error", "")
+    if not isinstance(error, str):
+        error = ""
+    error = _safe_error(error)
+    return ModelHealth(
+        model_id=model_id,
+        engine_key=engine_key,
+        successes=counts["successes"],
+        failures=counts["failures"],
+        last_ok_at=values["last_ok_at"],
+        last_failure_at=values["last_failure_at"],
+        last_error=error,
+        last_latency_ms=values["last_latency_ms"],
+        avg_latency_ms=values["avg_latency_ms"],
+        last_load_ms=values["last_load_ms"],
+        avg_load_ms=values["avg_load_ms"],
+        last_decode_ms_per_token=values["last_decode_ms_per_token"],
+        avg_decode_ms_per_token=values["avg_decode_ms_per_token"],
+    )
+
+
+def _read_snapshot_entries(*, exclude_pid: Optional[int] = None) -> List[ModelHealth]:
+    """Read every readable snapshot except this process's own file.
+
+    This process's in-memory registry is authoritative for its own
+    observations, so skipping its file avoids counting them twice.
+    """
+    entries: List[ModelHealth] = []
+    try:
+        directory = _snapshot_dir()
+    except Exception:  # pragma: no cover - a bad home must not break health
+        return entries
+    if not directory.is_dir():
+        return entries
+    now = time.time()
+    limit = _MAX_SNAPSHOT_FILES * MAX_TRACKED_MODELS
+    for path in sorted(directory.glob("*.json")):
+        if not path.stem.isdigit():
+            continue
+        if exclude_pid is not None and int(path.stem) == exclude_pid:
+            continue
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (
+            not isinstance(document, dict)
+            or document.get("version") != _SNAPSHOT_VERSION
+        ):
+            continue
+        raw_models = document.get("models")
+        if not isinstance(raw_models, list):
+            continue
+        for raw in raw_models[: MAX_TRACKED_MODELS * 4]:
+            entry = _clean_entry(raw, now=now)
+            if entry is not None:
+                entries.append(entry)
+        if len(entries) >= limit:
+            break
+    return entries[:limit]
+
+
+def _merge_group(entries: Sequence[ModelHealth]) -> ModelHealth:
+    """Combine observations for one (model, engine) key from several processes."""
+    first = entries[0]
+    merged = ModelHealth(model_id=first.model_id, engine_key=first.engine_key)
+    merged.successes = sum(entry.successes for entry in entries)
+    merged.failures = sum(entry.failures for entry in entries)
+    merged.last_ok_at = max(entry.last_ok_at for entry in entries)
+    merged.last_failure_at = max(entry.last_failure_at for entry in entries)
+    latest = max(
+        entries, key=lambda entry: max(entry.last_ok_at, entry.last_failure_at)
+    )
+    merged.last_latency_ms = latest.last_latency_ms
+    merged.last_load_ms = latest.last_load_ms
+    merged.last_decode_ms_per_token = latest.last_decode_ms_per_token
+    success_weight = sum(entry.successes for entry in entries)
+    if success_weight > 0:
+        successful = [entry for entry in entries if entry.successes > 0]
+        merged.avg_latency_ms = (
+            sum(entry.avg_latency_ms * entry.successes for entry in successful)
+            / success_weight
+        )
+        load_weight = sum(entry.successes for entry in successful)
+        merged.avg_load_ms = (
+            sum(entry.avg_load_ms * entry.successes for entry in successful)
+            / load_weight
+        )
+        merged.avg_decode_ms_per_token = (
+            sum(
+                entry.avg_decode_ms_per_token * entry.successes
+                for entry in successful
+            )
+            / load_weight
+        )
+    else:
+        merged.avg_latency_ms = latest.avg_latency_ms
+        merged.avg_load_ms = latest.avg_load_ms
+        merged.avg_decode_ms_per_token = latest.avg_decode_ms_per_token
+    if merged.last_ok_at >= merged.last_failure_at:
+        merged.last_error = ""
+    else:
+        failed = max(entries, key=lambda entry: entry.last_failure_at)
+        merged.last_error = failed.last_error
+    return merged
+
+
+def _merge_entries(
+    local: Mapping[Tuple[str, str], ModelHealth],
+    remote: Sequence[ModelHealth],
+) -> Dict[Tuple[str, str], ModelHealth]:
+    if not remote:
+        return dict(local)
+    grouped: Dict[Tuple[str, str], List[ModelHealth]] = {}
+    for entry in list(local.values()) + list(remote):
+        grouped.setdefault(_key(entry.model_id, entry.engine_key), []).append(entry)
+    merged: Dict[Tuple[str, str], ModelHealth] = {}
+    for key, group in grouped.items():
+        merged[key] = group[0] if len(group) == 1 else _merge_group(group)
+    return merged
+
+
 class ModelHealthRegistry:
     """Thread-safe, bounded store of real model observations."""
 
@@ -129,11 +391,59 @@ class ModelHealthRegistry:
         *,
         cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
         clock: Any = None,
+        persist: bool = False,
     ) -> None:
         self._cooldown = max(1.0, float(cooldown_seconds))
         self._clock = clock or time.time
+        #: ``True`` mirrors observations into this process's snapshot file and
+        #: reads other processes' snapshots on every read. Explicitly injected
+        #: registries stay in-memory (pure) unless the caller opts in.
+        self._persist = bool(persist)
         self._lock = threading.Lock()
         self._models: Dict[Tuple[str, str], ModelHealth] = {}
+
+    # -- persistence -------------------------------------------------------
+
+    def _records_locked(self) -> List[Dict[str, Any]]:
+        return [entry.to_record() for entry in self._models.values()]
+
+    def _write_snapshot(self, payload: List[Dict[str, Any]]) -> None:
+        try:
+            target = _snapshot_dir() / f"{os.getpid()}.json"
+            if not payload:
+                target.unlink(missing_ok=True)
+                return
+            directory = target.parent
+            directory.mkdir(parents=True, exist_ok=True)
+            temporary = directory / f".{os.getpid()}.tmp"
+            document = {
+                "version": _SNAPSHOT_VERSION,
+                "pid": os.getpid(),
+                "written_at": time.time(),
+                "models": payload,
+            }
+            temporary.write_text(
+                json.dumps(document, sort_keys=True), encoding="utf-8"
+            )
+            os.replace(temporary, target)
+            _prune_snapshots(directory)
+        except Exception:  # pragma: no cover - a read-only home must stay usable
+            logger.debug("Model health snapshot write failed", exc_info=True)
+
+    def remove_snapshot(self) -> None:
+        """Delete this process's snapshot file (best effort)."""
+        try:
+            (_snapshot_dir() / f"{os.getpid()}.json").unlink(missing_ok=True)
+        except Exception:  # pragma: no cover - best effort
+            logger.debug("Could not remove model health snapshot", exc_info=True)
+
+    def _view(self) -> Dict[Tuple[str, str], ModelHealth]:
+        with self._lock:
+            local = {key: replace(entry) for key, entry in self._models.items()}
+        if not self._persist:
+            return local
+        remote = _read_snapshot_entries(exclude_pid=os.getpid())
+        return _merge_entries(local, remote)
 
     # -- writes ------------------------------------------------------------
 
@@ -222,26 +532,32 @@ class ModelHealthRegistry:
             else:
                 entry.failures += 1
                 entry.last_failure_at = stamp
-                entry.last_error = str(error or "")[:300]
-            return entry
+                entry.last_error = _safe_error(error)
+            if self._persist:
+                # Written under the lock so concurrent observations cannot
+                # land in the snapshot file out of order.
+                self._write_snapshot(self._records_locked())
+        return entry
 
     def clear(self, model_id: str = "", engine_key: str = "") -> None:
         with self._lock:
             if not model_id:
                 self._models.clear()
-                return
-            self._models.pop(_key(model_id, engine_key), None)
+            else:
+                self._models.pop(_key(model_id, engine_key), None)
+            if self._persist:
+                self._write_snapshot(self._records_locked())
 
     # -- reads -------------------------------------------------------------
 
     def health(self, model_id: str, engine_key: str = "") -> Optional[ModelHealth]:
-        with self._lock:
-            entry = self._models.get(_key(model_id, engine_key))
-            if entry is None and engine_key:
-                # An observation made without an engine key (a caller that only
-                # knows the model id) still applies to that model on any engine.
-                entry = self._models.get(_key(model_id, ""))
-            return entry
+        view = self._view()
+        entry = view.get(_key(model_id, engine_key))
+        if entry is None and engine_key:
+            # An observation made without an engine key (a caller that only
+            # knows the model id) still applies to that model on any engine.
+            entry = view.get(_key(model_id, ""))
+        return entry
 
     def status(self, model_id: str, engine_key: str = "") -> Optional[bool]:
         entry = self.health(model_id, engine_key)
@@ -251,20 +567,19 @@ class ModelHealthRegistry:
 
     def latencies(self) -> Dict[Tuple[str, str], float]:
         """Measured average latency per model, for speed-aware routing."""
-        with self._lock:
-            return {
-                key: entry.avg_latency_ms
-                for key, entry in self._models.items()
-                if entry.avg_latency_ms > 0.0
-            }
+        return {
+            key: entry.avg_latency_ms
+            for key, entry in self._view().items()
+            if entry.avg_latency_ms > 0.0
+        }
 
     def snapshot(self) -> Dict[str, Any]:
         now = self._clock()
-        with self._lock:
-            entries = [
-                entry.to_dict(now=now, cooldown=self._cooldown)
-                for entry in self._models.values()
-            ]
+        view = self._view()
+        entries = [
+            entry.to_dict(now=now, cooldown=self._cooldown)
+            for entry in view.values()
+        ]
         return {
             "cooldown_seconds": self._cooldown,
             "models": sorted(entries, key=lambda item: item["model"]),
@@ -277,12 +592,15 @@ class ModelHealthRegistry:
         candidate: absence of evidence is not evidence of failure.
         """
         now = self._clock()
+        view = self._view()
         kept: List[Any] = []
         dropped: List[Dict[str, Any]] = []
         for model in candidates:
             model_id = str(getattr(model, "model_id", "") or "")
             engine_key = str(getattr(model, "engine_key", "") or "")
-            entry = self.health(model_id, engine_key)
+            entry = view.get(_key(model_id, engine_key))
+            if entry is None and engine_key:
+                entry = view.get(_key(model_id, ""))
             if (
                 entry is not None
                 and entry.availability(now=now, cooldown=self._cooldown) is False
@@ -365,13 +683,21 @@ def get_default_registry() -> ModelHealthRegistry:
     global _DEFAULT
     with _DEFAULT_LOCK:
         if _DEFAULT is None:
-            _DEFAULT = ModelHealthRegistry()
+            _DEFAULT = ModelHealthRegistry(persist=True)
         return _DEFAULT
 
 
-def reset_default_registry() -> None:
-    """Clear observations (tests and explicit operator resets)."""
-    get_default_registry().clear()
+def reset_default_registry(*, remove_snapshots: bool = False) -> None:
+    """Clear observations (tests and explicit operator resets).
+
+    ``remove_snapshots`` also deletes this process's snapshot file. It never
+    touches another process's snapshot; tests run against a throwaway
+    ``OPENJARVIS_HOME`` so this process's file is the only one.
+    """
+    registry = get_default_registry()
+    registry.clear()
+    if remove_snapshots:
+        registry.remove_snapshot()
 
 
 __all__ = [

@@ -21,6 +21,7 @@ from openjarvis.connectors._stubs import Attachment, Document
 from openjarvis.connectors.chunker import SemanticChunker
 from openjarvis.connectors.embeddings import OllamaEmbedder
 from openjarvis.connectors.store import KnowledgeStore
+from openjarvis.memory.store import classify_document_trust
 
 
 def _namespace_thread_id(source: str, thread_id: Optional[str]) -> Optional[str]:
@@ -186,6 +187,16 @@ class IngestionPipeline:
             # the standard provenance fields set above).
             parent_meta.update(doc.metadata)
 
+            # Connector content is external data, never a user-vouched
+            # record: a connector (or a forged Document) must not be able
+            # to self-label its chunks `trusted`. Stamp the tier from the
+            # content scan exactly like the CLI/tool write paths do, so
+            # scanner-clean text is recallable (`auto`) under strict
+            # recall instead of silently dropped as untagged, and flagged
+            # text stays quarantined. KnowledgeStore.store re-scans per
+            # chunk and can only downgrade further.
+            parent_meta["trust"] = classify_document_trust(doc.content)
+
             # Normalise the timestamp to a string once.
             if hasattr(doc.timestamp, "isoformat"):
                 timestamp_str = doc.timestamp.isoformat()
@@ -276,6 +287,10 @@ class IngestionPipeline:
                                 **parent_meta,
                                 "attachment": att.filename,
                                 "sha256": sha,
+                                # Attachment text is a different payload
+                                # than the parent body, so it gets its own
+                                # tier rather than inheriting the body's.
+                                "trust": classify_document_trust(extracted),
                             },
                         )
                         # Synthetic source_id keeps attachment chunks distinct

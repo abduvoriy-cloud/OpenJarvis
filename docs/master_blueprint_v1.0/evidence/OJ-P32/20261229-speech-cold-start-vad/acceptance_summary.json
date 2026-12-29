@@ -1,0 +1,182 @@
+{
+  "mission": "OJ-P32-M06 Lazy speech backend loading + VAD retry-gate synthetic corpus validation (isolated)",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated scope; fresh-interpreter import probes, synthetic audio corpus; live mic/TTS session NOT VERIFIED)",
+  "scope": "Uncommitted changes on HEAD ac90c996, branch main. Fresh subprocess import timing, in-memory synthetic WAV corpus, read-only live config hash; no live services/network/listeners/mic, no live config/credentials edits.",
+  "changes": {
+    "src/openjarvis/speech/__init__.py": {
+      "bytes": 2676,
+      "sha256": "e1d4f10bc085ed7ede010bf31db340e08f371e2d1a214f09b3ed8a94960ff2b5",
+      "summary": "Replaced eager 8-backend import loop with lazy STT/TTS key->module maps and ensure_stt_backend()/ensure_tts_backend() on-demand loaders; importing openjarvis.speech registers nothing and loads no backend."
+    },
+    "src/openjarvis/speech/_tts_discovery.py": {
+      "bytes": 6596,
+      "sha256": "c242c53b2eb555ec54559789d682f8e9557edd246861626a2e01f21b74d1a48b",
+      "summary": "Removed top-level elevenlabs_tts import (and its httpx dependency) by using the literal default voice ID; get_tts_backend() calls ensure_tts_backend(key) only for each key it tries."
+    },
+    "src/openjarvis/speech/_discovery.py": {
+      "bytes": 4196,
+      "sha256": "7ca4d8523debb6e333924a99bc5781531a1466d4e89890852b5b47788f9611db",
+      "summary": "_create_backend() and get_local_speech_backend() call ensure_stt_backend(key) on demand instead of importing the package for eager registration."
+    },
+    "src/openjarvis/speech/faster_whisper.py": {
+      "bytes": 19117,
+      "sha256": "5be63eed46ac02c87ef3e290186f4cc35da69149cff4e3bf54a9def775bcab07",
+      "summary": "Deferred faster_whisper/ctranslate2 runtime imports (and their numpy/PIL deps) to first model load via _get_whisper_model()/_get_ctranslate2() while keeping module attributes patchable; VAD retry gate threshold/arithmetic unchanged."
+    },
+    "src/openjarvis/tools/text_to_speech.py": {
+      "bytes": 6045,
+      "sha256": "ee7a29d09ee938cc570f6fd487c9962e97c3f412c96c30be024f4399e749d34b",
+      "summary": "Tool loads only the resolved backend module via ensure_tts_backend(backend_key) before checking TTSRegistry."
+    },
+    "tests/speech/test_lazy_backend_loading.py": {
+      "bytes": 8642,
+      "sha256": "4d68b40c176e20066c834fec7ed555a42b4f55096d9536b49f6fced2a3f46f93",
+      "summary": "New fresh-subprocess tests: lazy package/tts discovery imports, single-backend ensure for TTS/STT, unknown key no-op, discovery/tool on-demand ensure, ElevenLabs default-voice parity."
+    },
+    "tests/speech/test_faster_whisper_retry_gate.py": {
+      "bytes": 6459,
+      "sha256": "7038146f510c1310348439c2202302ae5499e8627ac96c4793b40f31016ef72c",
+      "summary": "Added threshold-corpus parametrized test (10 profiles incl. exact 15% boundary and 0.25 floor), too-short audio, empty probs, None decoded audio."
+    },
+    "tests/speech/test_wake_word.py": {
+      "bytes": 18460,
+      "sha256": "a29d9d29efc1f578edd6d4f60774acec42d2f2ab6842a9e715522a395230c3fe",
+      "summary": "Import-purity probe now asserts openjarvis.speech package import pulls no backends/heavy modules, then checks _wake_word adds only allowed stdlib/shared modules."
+    },
+    "tests/speech/test_tts_backends.py": {
+      "bytes": 36846,
+      "sha256": "21f57bf6bbe0d30ea862da50830ea21bc984726cf7491a39e5eae1fe0d968337",
+      "summary": "Made four backend registration tests registry-clear safe (register only if absent) now that module import is on demand."
+    }
+  },
+  "cold_start": {
+    "metric": "median of 3 fresh subprocess runs, perf_counter around imports, ms",
+    "eager_all_modules_emulation": {
+      "median_ms": 2255.4,
+      "runs_ms": [
+        2710.33,
+        1756.37,
+        2255.4
+      ],
+      "heavy_loaded": [
+        "httpx",
+        "openai"
+      ],
+      "backends_loaded": 8
+    },
+    "lazy_package_import": {
+      "median_ms": 99.71,
+      "runs_ms": [
+        114.18,
+        94.44,
+        99.71
+      ],
+      "heavy_loaded": [],
+      "backends_loaded": 0
+    },
+    "lazy_tts_discovery_import": {
+      "median_ms": 97.44,
+      "runs_ms": [
+        103.68,
+        92.9,
+        97.44
+      ],
+      "heavy_loaded": [],
+      "backends_loaded": 0
+    },
+    "lazy_stt_discovery_import": {
+      "median_ms": 109.12,
+      "runs_ms": [
+        124.4,
+        109.12,
+        100.58
+      ],
+      "heavy_loaded": [],
+      "backends_loaded": 0
+    },
+    "lazy_ensure_piper": {
+      "median_ms": 181.78,
+      "runs_ms": [
+        181.78,
+        217.6,
+        166.46
+      ],
+      "heavy_loaded": [],
+      "backends_loaded": [
+        "openjarvis.speech.piper_tts"
+      ]
+    },
+    "lazy_ensure_faster_whisper": {
+      "median_ms": 143.56,
+      "runs_ms": [
+        145.93,
+        143.56,
+        129
+      ],
+      "heavy_loaded": [],
+      "backends_loaded": [
+        "openjarvis.speech.faster_whisper"
+      ]
+    },
+    "note": "The eager emulation imports all 8 backend modules on current code; because faster_whisper runtime imports are now deferred it understates the pre-fix eager cost (which also loaded faster_whisper/ctranslate2/numpy/PIL)."
+  },
+  "vad_gate": {
+    "thresholds": {
+      "probability_floor": 0.25,
+      "active_fraction": 0.15
+    },
+    "corpus_total": 28,
+    "corpus_passed": 28,
+    "non_speech_cases": 21,
+    "speech_cases": 7,
+    "corpus_mix": "silence 1s/3s; 440Hz tones 1s/3s; impulse click; 12 white-noise cases (amp 0.02/0.1/0.3 x 0.5/1/2/4s); Piper-generated Uzbek speech original, padded with 0.2/0.5/1/2s silence, with noise amp 0.01/0.05/0.15, and 0.5/1/2s lead slices",
+    "real_vad_model": "faster-whisper 1.2.1 bundled Silero VAD v6 ONNX (local asset, no network)",
+    "boundary_profiles_total": 8,
+    "boundary_profiles_passed": 8,
+    "undecodable_returns": null,
+    "note": "Undecodable audio returns None so historical retry behavior is kept."
+  },
+  "probe": {
+    "script": "m6_probe.py",
+    "result": "m6_probe.json",
+    "verdict": "PASS",
+    "checks_total": 22,
+    "checks_true": 22,
+    "errors": [],
+    "live_config_before": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_after": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_unchanged": true
+  },
+  "tests": {
+    "command": "pytest tests/speech tests/tools/test_text_to_speech.py tests/tools/test_audio_tool.py tests/cli/test_wake_cmd.py tests/cli/test_chat_cmd.py tests/server/test_speech_routes.py tests/server/test_live_status_routes.py -q",
+    "passed": 1608,
+    "skipped": 1,
+    "failed": 0,
+    "warnings": 3,
+    "duration_seconds": 90.67,
+    "log": "m6_regression_tests.txt"
+  },
+  "guardrails": {
+    "no_live_exe_config_credentials_edits": true,
+    "no_live_network_listener": true,
+    "no_live_mic_tts_session": true,
+    "no_commit_push_reset_clean": true,
+    "dirty_tree_preserved": true
+  },
+  "honest_limits": [
+    "Import timing is an isolated fresh-interpreter measurement, not a live voice-session cold-start measurement; live TTS/STT latency and real-mic behavior are NOT VERIFIED.",
+    "Cloud TTS backend modules still import httpx when that specific backend module is requested; only unrequested backends are avoided.",
+    "VAD corpus uses synthetic silence/noise/tone/click signals plus Piper-generated synthetic Uzbek speech; real microphone background noise/accents/languages were not recorded or tested.",
+    "The active-fraction gate is conservative for clips consisting mostly of silence or very brief speech; very short speech onsets may skip the un-VAD retry to avoid 85-112 s decode spins (unit boundary tests pin the 0.25 floor and 0.15 fraction).",
+    "No live config/keys/backups/credentials/live services were touched."
+  ]
+}

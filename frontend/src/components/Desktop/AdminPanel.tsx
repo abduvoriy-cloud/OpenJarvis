@@ -354,7 +354,7 @@ export function AdminPanel({ apiUrl }: { apiUrl: string }) {
           <div style={styles.cardTitle}>System Info</div>
           <div style={styles.row}>
             <span style={styles.label}>Version</span>
-            <span style={styles.value}>{serverInfo?.version || '0.1.0'}</span>
+            <span style={styles.value}>{serverInfo?.version || __APP_VERSION__}</span>
           </div>
           <div style={styles.row}>
             <span style={styles.label}>Uptime</span>

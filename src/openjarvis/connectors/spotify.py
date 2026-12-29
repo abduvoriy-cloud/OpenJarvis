@@ -48,7 +48,12 @@ class SpotifyConnector(BaseConnector):
         self._status = SyncStatus()
 
     def _load_tokens(self) -> Dict[str, str]:
-        return json.loads(self._token_path.read_text(encoding="utf-8"))
+        from openjarvis.core.credentials import load_secret_json
+
+        data = load_secret_json(self._token_path)
+        if not isinstance(data, dict):
+            raise OSError("Stored Spotify credentials are unavailable")
+        return data
 
     def _get_access_token(self) -> str:
         return self._load_tokens()["access_token"]
@@ -56,13 +61,14 @@ class SpotifyConnector(BaseConnector):
     def is_connected(self) -> bool:
         try:
             access_token = self._load_tokens().get("access_token")
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return False
         return isinstance(access_token, str) and bool(access_token.strip())
 
     def disconnect(self) -> None:
-        if self._token_path.exists():
-            self._token_path.unlink()
+        from openjarvis.core.credentials import delete_secret_json
+
+        delete_secret_json(self._token_path)
 
     def auth_url(self) -> str:
         """Return Spotify OAuth authorization URL."""

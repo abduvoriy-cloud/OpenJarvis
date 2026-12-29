@@ -1,0 +1,6 @@
+backup.key DACL (icacls; path replaced with <probe>): <probe>\home\backup.key DESKTOP-7FD5FBN\i7:(F)
+key_owner_only_ace_verified: True
+probe home dir retains inherited SYSTEM/Administrators/i7 ACLs (pre-existing dir not re-hardened): True
+live home backup.key exists: False
+live home backup dirs: []
+live home credentials.toml exists: False

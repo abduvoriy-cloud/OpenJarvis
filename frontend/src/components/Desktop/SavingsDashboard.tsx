@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type React from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { LEADERBOARD_ENABLED, SUPABASE_ANON_KEY, SUPABASE_URL } from '../../lib/supabase';
+import { deleteSavings } from '../../lib/api';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -375,6 +376,19 @@ export function SavingsDashboard({ apiUrl }: { apiUrl: string }) {
     setShowOptIn(false);
   };
 
+  const handleWithdraw = async () => {
+    if (!LEADERBOARD_ENABLED) {
+      handleOptOut();
+      return;
+    }
+    const removed = await deleteSavings(anonId);
+    if (!removed) {
+      setNameError('Could not delete your leaderboard entry. You can still opt out to stop updates.');
+      return;
+    }
+    handleOptOut();
+  };
+
   if (!loading && !data && !error) {
     return (
       <div style={styles.container}>
@@ -510,14 +524,30 @@ export function SavingsDashboard({ apiUrl }: { apiUrl: string }) {
                   padding: '8px 14px',
                   borderRadius: 8,
                   background: 'transparent',
-                  color: colors.red,
+                  color: colors.textMuted,
                   fontSize: 13,
                   border: `1px solid ${colors.border}`,
                   cursor: 'pointer',
                   marginLeft: 'auto',
                 }}
               >
-                Opt Out
+                Stop Updates
+              </button>
+            )}
+            {optInEnabled && (
+              <button
+                onClick={() => void handleWithdraw()}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 8,
+                  background: 'transparent',
+                  color: colors.red,
+                  fontSize: 13,
+                  border: `1px solid ${colors.border}`,
+                  cursor: 'pointer',
+                }}
+              >
+                Delete Entry
               </button>
             )}
           </div>

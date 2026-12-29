@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -226,6 +227,7 @@ def test_research_route_passes_live_engine_and_selected_model(
                 engine=active_engine,
                 engine_name="lmstudio",
                 model="server-model",
+                resource_manager=False,
             )
         )
     )
@@ -283,3 +285,95 @@ def test_build_planner_engine_rejects_unavailable_engine(
 
     with pytest.raises(RuntimeError, match="local-model"):
         research_router._build_planner_engine(cfg)
+
+
+def _collect_research_frames(monkeypatch) -> tuple[str, list[dict]]:
+    async def collect():
+        frames = []
+        async for frame in research_router._stream_research("test query"):
+            frames.append(frame)
+        return frames
+
+    frames = asyncio.run(collect())
+    payloads = [
+        json.loads(frame.removeprefix("data: ").strip())
+        for frame in frames
+        if frame.startswith("data: ")
+    ]
+    return "".join(frames), payloads
+
+
+def test_research_setup_failure_is_sanitized(monkeypatch) -> None:
+    marker = "RAW_RESEARCH_SETUP_MARKER"
+
+    def fail_build(*args, **kwargs):
+        raise RuntimeError(marker)
+
+    monkeypatch.setattr(research_router, "_build_planner_engine", fail_build)
+
+    text, payloads = _collect_research_frames(monkeypatch)
+    assert marker not in text
+    assert payloads[0] == {
+        "type": "error",
+        "message": research_router.GENERIC_RESEARCH_ERROR,
+    }
+    assert payloads[-1]["type"] == "done"
+
+
+def test_research_worker_crash_is_sanitized(monkeypatch) -> None:
+    marker = "RAW_RESEARCH_WORKER_MARKER"
+
+    class FakeKnowledgeStore:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class FakeEmbedder:
+        def is_available(self):
+            return False
+
+    class CrashingResearchAgent:
+        def __init__(self, **kwargs):
+            pass
+
+        def run(self, query):
+            raise RuntimeError(marker)
+
+    class FakeSampler:
+        available = False
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            pass
+
+        def stop(self):
+            return {
+                "energy_j": 0.0,
+                "mean_power_w": 0.0,
+                "peak_power_w": 0.0,
+            }
+
+    monkeypatch.setattr(research_router, "load_config", JarvisConfig)
+    monkeypatch.setattr(
+        research_router,
+        "_build_planner_engine",
+        lambda *args, **kwargs: ("ollama", _DummyEngine(), "planner-model"),
+    )
+    monkeypatch.setattr(research_router, "KnowledgeStore", FakeKnowledgeStore)
+    monkeypatch.setattr(research_router, "OllamaEmbedder", FakeEmbedder)
+    monkeypatch.setattr(
+        research_router, "HybridSearch", lambda store, embedder: object()
+    )
+    monkeypatch.setattr(research_router, "ResearchAgent", CrashingResearchAgent)
+    monkeypatch.setattr(research_router, "_LiveGPUSampler", FakeSampler)
+
+    text, payloads = _collect_research_frames(monkeypatch)
+    assert marker not in text
+    errors = [p for p in payloads if p.get("type") == "error"]
+    assert errors
+    assert all(p["message"] == research_router.GENERIC_RESEARCH_ERROR for p in errors)
+    assert payloads[-1]["type"] == "done"

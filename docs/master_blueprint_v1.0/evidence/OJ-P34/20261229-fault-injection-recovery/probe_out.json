@@ -1,0 +1,136 @@
+{
+  "workdir": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\oj-p34-probe-pystj9uv",
+  "results": [
+    {
+      "scenario": "workflow_stale_condition_retry",
+      "ok": true,
+      "detail": {
+        "success": true,
+        "step_status": "SUCCEEDED",
+        "attempts": 2,
+        "recovery_count": 1
+      }
+    },
+    {
+      "scenario": "workflow_stale_agent_block_then_approve",
+      "ok": true,
+      "detail": {
+        "blocked": true,
+        "after_block": {
+          "run": "NEEDS_REVIEW",
+          "step": "NEEDS_REVIEW",
+          "calls": 0
+        },
+        "resumed_success": true,
+        "calls_after": 1,
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": "workflow_verifying_finalize_without_replay",
+      "ok": true,
+      "detail": {
+        "crashed_mid_verify": true,
+        "mid_status": "VERIFYING",
+        "replay_calls": 0,
+        "success": true,
+        "final_output": "public",
+        "final_step": "SUCCEEDED"
+      }
+    },
+    {
+      "scenario": "computer_interrupted_executing_unverified",
+      "ok": true,
+      "detail": {
+        "first_error": "plan plan_crash was left EXECUTING by an interrupted run; marked UNVERIFIED and not auto-resumed",
+        "status_after": "UNVERIFIED",
+        "failure_reason": "previous execution was interrupted before completion; the outcome is unverified and the plan was not auto-resumed",
+        "second_error": "plan plan_crash is already UNVERIFIED; refusing a duplicate run",
+        "actions": []
+      }
+    },
+    {
+      "scenario": "computer_backend_exception_honest_receipt",
+      "ok": true,
+      "detail": {
+        "status": "FAILED",
+        "action_status": "FAILED",
+        "failure_reason": "action a1 ended FAILED: RuntimeError: backend exploded api_key=[REDACTED]",
+        "leaks_secret": false,
+        "credential_redacted": true
+      }
+    },
+    {
+      "scenario": "http_direct_agent_stream_memory_failures",
+      "ok": true,
+      "detail": {
+        "direct": {
+          "first_status": 500,
+          "first_body": "{\"detail\":\"Internal server error.\"}",
+          "first_is_json": true,
+          "leaks_secret": false,
+          "second_status": 200,
+          "second_content": "recovered"
+        },
+        "agent": {
+          "first_status": 500,
+          "first_body": "{\"detail\":\"Internal server error.\"}",
+          "leaks_secret": false,
+          "second_status": 200,
+          "second_content": "agent recovered"
+        },
+        "stream": {
+          "first_status": 200,
+          "has_generic": true,
+          "leaks_secret": false,
+          "second_status": 200,
+          "second_has_ok": true
+        },
+        "memory": {
+          "status": 200,
+          "content": "reply despite memory"
+        }
+      }
+    },
+    {
+      "scenario": "cli_ask_error_paths",
+      "ok": true,
+      "detail": {
+        "connection": {
+          "exit_code": 1,
+          "output": "  ___                       _                  _     \n / _ \\ _ __   ___ _ __     | | __ _ _ ____   _(_)___ \n| | | | '_ \\ / _ \\ '_ \\ _  | |/ _` | '__\\ \\ / / / __|\n| |_| | |_) |  __/ | | | |_| | (_| | |   \\ V /| \\__ \\\n \\___/| .__/ \\___|_| |_|\\___/ \\__,_|_|    \\_/ |_|___/\n      |_|                     ",
+          "exception": "SystemExit",
+          "leaks_secret": false,
+          "credential_redacted": false
+        },
+        "context": {
+          "exit_code": 1,
+          "output": "  ___                       _                  _     \n / _ \\ _ __   ___ _ __     | | __ _ _ ____   _(_)___ \n| | | | '_ \\ / _ \\ '_ \\ _  | |/ _` | '__\\ \\ / / / __|\n| |_| | |_) |  __/ | | | |_| | (_| | |   \\ V /| \\__ \\\n \\___/| .__/ \\___|_| |_|\\___/ \\__,_|_|    \\_/ |_|___/\n      |_|                     ",
+          "exception": "SystemExit",
+          "leaks_secret": false,
+          "credential_redacted": false
+        },
+        "generic": {
+          "exit_code": 1,
+          "output": "  ___                       _                  _     \n / _ \\ _ __   ___ _ __     | | __ _ _ ____   _(_)___ \n| | | | '_ \\ / _ \\ '_ \\ _  | |/ _` | '__\\ \\ / / / __|\n| |_| | |_) |  __/ | | | |_| | (_| | |   \\ V /| \\__ \\\n \\___/| .__/ \\___|_| |_|\\___/ \\__,_|_|    \\_/ |_|___/\n      |_|                     ",
+          "exception": "SystemExit",
+          "leaks_secret": false,
+          "credential_redacted": true
+        }
+      }
+    },
+    {
+      "scenario": "backup_tamper_wrong_key",
+      "ok": true,
+      "detail": {
+        "good_ok": true,
+        "tampered_ok": false,
+        "tampered_reason": "sha256 mismatch",
+        "restore_refused": "RuntimeError: Backup file memory.db.bak does not match its manifest SHA-256; refusing to restore.",
+        "live_db_intact": true,
+        "wrong_key_ok": false,
+        "wrong_key_reason": "key file is not a valid Fernet key"
+      }
+    }
+  ]
+}

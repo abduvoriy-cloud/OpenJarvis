@@ -42,6 +42,11 @@ from openjarvis.core.config import DEFAULT_CONFIG_DIR, JarvisConfig, load_config
 from openjarvis.core.types import TelemetryRecord
 from openjarvis.engine._base import InferenceEngine
 from openjarvis.engine._discovery import get_engine
+from openjarvis.server.error_utils import GENERIC_RESEARCH_ERROR
+from openjarvis.server.resource_admission import (
+    admit_streaming_response,
+    resolve_resource_manager,
+)
 from openjarvis.telemetry.store import TelemetryStore
 
 logger = logging.getLogger(__name__)
@@ -50,6 +55,7 @@ router = APIRouter(prefix="/api", tags=["research"])
 
 _WEB_CLARIFY_RESPONSE = "no clarification available in web session"
 _LEGACY_PLANNER_ENGINE = "ollama"
+RESOURCE_ADMISSION_TIMEOUT_S = 5.0
 
 # Sentinel placed on the queue when the agent thread terminates.
 _DONE = object()
@@ -433,7 +439,7 @@ async def _stream_research(
         yield _sse(
             {
                 "type": "error",
-                "message": f"Research failed: {type(exc).__name__}: {exc}",
+                "message": GENERIC_RESEARCH_ERROR,
             }
         )
         yield _sse({"type": "done", "usage": {}})
@@ -493,7 +499,7 @@ async def _stream_research(
                 pass
             loop.call_soon_threadsafe(
                 queue.put_nowait,
-                {"type": "error", "message": f"{type(exc).__name__}: {exc}"},
+                {"type": "error", "message": GENERIC_RESEARCH_ERROR},
             )
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, _DONE)
@@ -545,7 +551,7 @@ async def _stream_research(
         yield _sse(
             {
                 "type": "error",
-                "message": f"Research failed: {type(exc).__name__}: {exc}",
+                "message": GENERIC_RESEARCH_ERROR,
             }
         )
         yield _sse({"type": "done", "usage": final_usage, "sources": final_sources})
@@ -580,7 +586,7 @@ async def research(req: ResearchRequest, request: Request) -> StreamingResponse:
     active_engine_key = str(getattr(request.app.state, "engine_name", "") or "")
     if active_engine is not None and not active_engine_key:
         active_engine_key = str(getattr(active_engine, "engine_id", "") or "")
-    return StreamingResponse(
+    response = StreamingResponse(
         _stream_research(
             req.query,
             active_engine=active_engine,
@@ -594,6 +600,12 @@ async def research(req: ResearchRequest, request: Request) -> StreamingResponse:
             "Connection": "keep-alive",
             "X-Accel-Buffering": "no",
         },
+    )
+    return await admit_streaming_response(
+        response,
+        resolve_resource_manager(request.app.state),
+        RESOURCE_ADMISSION_TIMEOUT_S,
+        context="Research resource admission failed",
     )
 
 

@@ -473,8 +473,8 @@ def _check_credential_storage() -> CheckResult:
     """Report whether saved tool credentials are encrypted at rest.
 
     Saying nothing would let a plaintext store pass as secure. The status is
-    derived from the file on disk, never from an assumption about the
-    environment.
+    derived from the active backend (OS keyring or file on disk), never from
+    an assumption about the environment.
     """
     try:
         from pathlib import Path
@@ -492,13 +492,21 @@ def _check_credential_storage() -> CheckResult:
             "Credential storage",
             "fail",
             f"Unreadable: {status['reason']}",
-            details="The file was left untouched. Fix the key or restore it before saving.",
+            details="The existing credential store was left untouched. Fix the key or restore it before saving.",
         )
-    if not Path(status["path"]).exists():
+    stored = status.get("stored", Path(status["path"]).exists())
+    if not stored:
         return CheckResult(
             "Credential storage",
             "ok",
             "No stored credentials yet",
+        )
+    if status.get("backend") == "keyring":
+        return CheckResult(
+            "Credential storage",
+            "ok",
+            "Encrypted at rest (OS keyring)",
+            details="Stored in the operating system credential store.",
         )
     if status["encrypted"]:
         return CheckResult(
@@ -507,13 +515,23 @@ def _check_credential_storage() -> CheckResult:
             "Encrypted at rest",
             details=status["path"],
         )
-    if status["crypto_available"]:
-        details = "This store predates encryption. Revise a credential to encrypt it."
+    if status.get("keyring_available"):
+        details = (
+            "Stored in plaintext. Run `jarvis credentials migrate` to move "
+            "credentials to the OS keyring."
+        )
+    elif status["crypto_available"]:
+        details = (
+            "This store predates encryption. Run `jarvis credentials migrate` "
+            "or revise a credential to encrypt it."
+        )
     else:
         details = (
-            "The 'cryptography' package is not installed. Install it with "
-            "`uv sync --extra security-signing`, then save a credential to "
-            "encrypt the store."
+            "The 'cryptography' package is not installed. Install core "
+            "dependencies with `uv sync` (the legacy `security-signing` "
+            "extra is a compatibility alias), then run "
+            "`jarvis credentials migrate` or save a credential to encrypt "
+            "the store."
         )
     return CheckResult(
         "Credential storage",

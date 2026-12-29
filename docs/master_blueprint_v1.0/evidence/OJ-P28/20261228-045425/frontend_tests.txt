@@ -1,0 +1,16 @@
+﻿
+> openjarvis-chat@1.0.1 test
+> vitest run --run
+
+
+ RUN  v5.1.0 C:/Users/i7/AppData/Local/OpenJarvis/src/frontend
+
+
+ Test Files  30 passed (30)
+      Tests  174 passed (174)
+   Start at  09:48:41
+   Duration  4.86s (import 77%, tests 14%, transform 7%, worker 2%)
+
+    Isolate  30 workers spawned ┬╖ ~406ms startup each (spawn + environment, per file)
+             at least ~702ms faster with isolate: false тАФ reuses workers across files instead of one per file
+

@@ -1,0 +1,528 @@
+{
+  "meta": {
+    "started_utc": "2026-12-28T07:53:56Z",
+    "duration_s": 3900,
+    "model": "qwen3.5:2b",
+    "endpoint": "http://127.0.0.1:8000/v1/chat/completions",
+    "pids": {
+      "ollama": [
+        14244,
+        45180
+      ],
+      "wake": [
+        45752,
+        21012
+      ],
+      "server": [
+        25084,
+        26400,
+        31652
+      ]
+    },
+    "server_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-gui\\home",
+    "gpu_total_mb": 4096,
+    "ram_total_mb": 16087.7,
+    "cpu_count": 12,
+    "ollama_ps_start": [
+      "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL               ",
+      "qwen3.5:2b    0689d44085e0    2.5 GB    100% GPU     16384      llamacpp    28 minutes from now"
+    ],
+    "nvidia_smi_start": "3155, 4096, 0",
+    "sample_interval_s": 10,
+    "chat_interval_s": 90,
+    "server_pids_at_start": [
+      25084,
+      26400,
+      31652
+    ]
+  },
+  "ended_utc": "2026-12-28T09:25:12Z",
+  "elapsed_s": 5475.2,
+  "samples_n": 143,
+  "health_ok_n": 136,
+  "health_latency_ms": {
+    "n": 143,
+    "min": 215.5,
+    "mean": 13336.92,
+    "max": 782225.2,
+    "p95": 2677.7
+  },
+  "sys_cpu_pct": {
+    "n": 143,
+    "min": 26.0,
+    "mean": 41.61,
+    "max": 67.9,
+    "p95": 54.3
+  },
+  "ram_used_mb": {
+    "n": 143,
+    "min": 11769.4,
+    "mean": 12382.64,
+    "max": 12977.0,
+    "p95": 12847.0
+  },
+  "ram_avail_mb": {
+    "n": 143,
+    "min": 3110.7,
+    "mean": 3705.03,
+    "max": 4318.3,
+    "p95": 4263.2
+  },
+  "gpu_mem_used_mb": {
+    "n": 143,
+    "min": 0,
+    "mean": 3138.31,
+    "max": 3162,
+    "p95": 3161
+  },
+  "gpu_util_pct": {
+    "n": 143,
+    "min": 0,
+    "mean": 0,
+    "max": 0,
+    "p95": 0
+  },
+  "proc_rss_mb": {
+    "ollama:14244": {
+      "n": 143,
+      "min": 29.8,
+      "mean": 36.02,
+      "max": 37.0,
+      "p95": 36.9
+    },
+    "ollama:45180": {
+      "n": 143,
+      "min": 8.2,
+      "mean": 11.69,
+      "max": 12.6,
+      "p95": 12.6
+    },
+    "wake:45752": {
+      "n": 143,
+      "min": 10.7,
+      "mean": 10.91,
+      "max": 11.1,
+      "p95": 11.1
+    },
+    "wake:21012": {
+      "n": 143,
+      "min": 38.0,
+      "mean": 53.52,
+      "max": 67.6,
+      "p95": 67.1
+    },
+    "server:25084": {
+      "n": 143,
+      "min": 6.5,
+      "mean": 6.73,
+      "max": 7.0,
+      "p95": 7.0
+    },
+    "server:26400": {
+      "n": 143,
+      "min": 6.2,
+      "mean": 6.54,
+      "max": 6.7,
+      "p95": 6.6
+    },
+    "server:31652": {
+      "n": 143,
+      "min": 90.8,
+      "mean": 94.45,
+      "max": 104.4,
+      "p95": 103.6
+    }
+  },
+  "proc_cpu_pct": {
+    "ollama:14244": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 5.42,
+      "max": 21.5,
+      "p95": 10.8
+    },
+    "ollama:45180": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 0.01,
+      "max": 0.9,
+      "p95": 0.0
+    },
+    "wake:45752": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p95": 0.0
+    },
+    "wake:21012": {
+      "n": 142,
+      "min": 0.1,
+      "mean": 25.3,
+      "max": 34.7,
+      "p95": 32.9
+    },
+    "server:25084": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p95": 0.0
+    },
+    "server:26400": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 0.0,
+      "max": 0.2,
+      "p95": 0.0
+    },
+    "server:31652": {
+      "n": 142,
+      "min": 0.0,
+      "mean": 2.95,
+      "max": 22.5,
+      "p95": 18.5
+    }
+  },
+  "chats": [
+    {
+      "t": 30.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.841,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 35.9
+    },
+    {
+      "t": 120.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 12.498,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 132.5
+    },
+    {
+      "t": 210.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.324,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 216.3
+    },
+    {
+      "t": 386.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 7.756,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 393.8
+    },
+    {
+      "t": 403.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.067,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 408.8
+    },
+    {
+      "t": 493.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.066,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 499.8
+    },
+    {
+      "t": 583.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.978,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 590.8
+    },
+    {
+      "t": 673.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.874,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 679.6
+    },
+    {
+      "t": 763.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.712,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 769.5
+    },
+    {
+      "t": 853.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.914,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 860.7
+    },
+    {
+      "t": 943.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.758,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 950.5
+    },
+    {
+      "t": 1033.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.449,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 1040.2
+    },
+    {
+      "t": 1123.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.872,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 1129.6
+    },
+    {
+      "t": 1213.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.532,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 1219.3
+    },
+    {
+      "t": 2044.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 64.432,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 2108.4
+    },
+    {
+      "t": 2118.5,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 10.028,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 2128.5
+    },
+    {
+      "t": 2208.4,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 6.37,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 2214.8
+    },
+    {
+      "t": 2298.5,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 10.871,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 2309.3
+    },
+    {
+      "t": 2388.4,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 5.803,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 2394.2
+    },
+    {
+      "t": 3192.3,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "http_status": 200,
+      "elapsed_s": 355.228,
+      "error": null,
+      "response_ok": true,
+      "content": "ok",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "done_t": 3547.6
+    }
+  ],
+  "chat_latency_s": {
+    "n": 20,
+    "min": 5.07,
+    "mean": 27.32,
+    "max": 355.23,
+    "p95": 64.43
+  },
+  "chat_errors": [],
+  "chat_count": 20,
+  "chat_ok_n": 20,
+  "chat_response_ok_n": 20,
+  "errors": [
+    {
+      "t": 125.5,
+      "kind": "health",
+      "error": "None HTTPError:HTTP Error 503: Service Unavailable"
+    },
+    {
+      "t": 393.5,
+      "kind": "health",
+      "error": "None HTTPError:HTTP Error 503: Service Unavailable"
+    },
+    {
+      "t": 820.7,
+      "kind": "health",
+      "error": "None TimeoutError:timed out"
+    },
+    {
+      "t": 1144.2,
+      "kind": "health",
+      "error": "None HTTPError:HTTP Error 503: Service Unavailable"
+    },
+    {
+      "t": 2043.6,
+      "kind": "health",
+      "error": "None TimeoutError:timed out"
+    },
+    {
+      "t": 2101.3,
+      "kind": "health",
+      "error": "None TimeoutError:timed out"
+    },
+    {
+      "t": 3191.4,
+      "kind": "health",
+      "error": "None TimeoutError:timed out"
+    }
+  ],
+  "errors_n": 7,
+  "server_errors_in_log": 0,
+  "server_log_new_tail": "FO:     127.0.0.1:60833 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:60833 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:60869 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:60923 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:60979 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61012 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61012 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61045 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61115 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61171 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61201 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61201 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61221 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61290 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61264 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61368 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61406 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61406 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61427 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61480 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61544 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61614 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61618 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61614 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61668 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61825 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61889 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61914 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61914 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61966 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:61941 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62023 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62081 - \"GET /health HTTP/1.1\" 503 Service Unavailable\r\nINFO:     127.0.0.1:62086 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62086 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62169 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62183 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62169 - \"GET /v1/models HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62087 - \"POST /v1/chat/completions HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62251 - \"GET /health HTTP/1.1\" 200 OK\r\nINFO:     127.0.0.1:62285 - \"GET /health HTTP/1.1\" 200 OK\r\n",
+  "ollama_ps_end": [
+    "NAME    ID    SIZE    PROCESSOR    CONTEXT    RUNNER    UNTIL"
+  ],
+  "server_pids_end": [
+    25084,
+    26400,
+    31652
+  ]
+}

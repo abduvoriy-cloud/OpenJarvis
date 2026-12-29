@@ -7,7 +7,6 @@ interactive Deep Research chat session with Qwen3.5 via Ollama.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -22,6 +21,7 @@ from openjarvis.connectors.pipeline import IngestionPipeline
 from openjarvis.connectors.store import KnowledgeStore
 from openjarvis.connectors.sync_engine import SyncEngine
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
+from openjarvis.core.credentials import load_secret_json
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -127,6 +127,19 @@ _TOKEN_SOURCES = [
 ]
 
 
+def _has_token_credentials(creds_file: Path) -> bool:
+    """Return whether *creds_file* resolves to a non-empty credential payload.
+
+    Uses the credential helper so encrypted files and OS-keyring markers
+    (including keyring entries without a marker file) are recognized.
+    """
+    try:
+        data = load_secret_json(creds_file)
+    except Exception:
+        return False
+    return isinstance(data, dict) and any(v for v in data.values() if v)
+
+
 def detect_token_sources(
     *,
     connectors_dir: Optional[Path] = None,
@@ -136,14 +149,7 @@ def detect_token_sources(
     sources: List[Dict[str, Any]] = []
 
     for ts in _TOKEN_SOURCES:
-        creds_file = cdir / ts["creds_file"]
-        if not creds_file.exists():
-            continue
-        try:
-            data = json.loads(creds_file.read_text(encoding="utf-8"))
-        except (json.JSONDecodeError, OSError):
-            continue
-        if not data or not any(v for v in data.values() if v):
+        if not _has_token_credentials(cdir / ts["creds_file"]):
             continue
         sources.append(
             {
@@ -164,7 +170,9 @@ def _prompt_connect_sources(console: Console) -> List[Dict[str, Any]]:
 
     while True:
         unconnected = [
-            ts for ts in _TOKEN_SOURCES if not (cdir / ts["creds_file"]).exists()
+            ts
+            for ts in _TOKEN_SOURCES
+            if not _has_token_credentials(cdir / ts["creds_file"])
         ]
         if not unconnected:
             console.print("[dim]All token sources already connected.[/dim]")

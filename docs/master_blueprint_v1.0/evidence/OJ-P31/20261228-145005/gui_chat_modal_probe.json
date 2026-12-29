@@ -1,0 +1,140 @@
+{
+  "modal": {
+    "buttons_before": [
+      {
+        "txt": "",
+        "aria": "Agent approvals",
+        "title": "Agent approvals"
+      },
+      {
+        "txt": "",
+        "aria": null,
+        "title": "Theme: system (click for light)"
+      },
+      {
+        "txt": "",
+        "aria": null,
+        "title": "New chat"
+      },
+      {
+        "txt": "Select model\n⌘K",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Chat",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Dashboard",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Data Sources",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Agents",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Logs",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Settings",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Get Started",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "",
+        "aria": null,
+        "title": "Hide system panel (Ctrl+I)"
+      },
+      {
+        "txt": "Connect Data Sources",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Set Up Messaging Channels",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Deep Research",
+        "aria": null,
+        "title": "Deep Research: off"
+      },
+      {
+        "txt": "",
+        "aria": null,
+        "title": "Pick a model first (⌘K)"
+      },
+      {
+        "txt": "",
+        "aria": null,
+        "title": "Close panel"
+      },
+      {
+        "txt": "Share Your Savings\nOFF",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "",
+        "aria": "Close sharing choices",
+        "title": ""
+      },
+      {
+        "txt": "Enable analytics & join leaderboard",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Join leaderboard only",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Enable analytics only",
+        "aria": null,
+        "title": ""
+      },
+      {
+        "txt": "Continue without sharing",
+        "aria": null,
+        "title": ""
+      }
+    ],
+    "close_count": 1,
+    "dismissed": true
+  },
+  "chat": {
+    "model_before": "qwen3.5:4b ⌘K",
+    "model_picker_options": [],
+    "model_after": "qwen3.5:4b ⌘K",
+    "textarea_placeholder": "Message OpenJarvis...",
+    "textarea_disabled": false,
+    "send": {
+      "elapsed_s": 1.12,
+      "reply_seen": true,
+      "excerpt": "qwen3.5:4b ⌘K No matching chats Chat Dashboard Data Sources Agents Logs Settings Get Started Reply with only: ok Generating... Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake session record found memory STANDBY automatic memory service disabled in configuration browser STANDBY Playwright installed; no browser session initialized vision READY Windows OCR available (2 language(s)) COST COMPARISON Local $0.0000 GPT-5.6 Sol $0.0000 Claude Fable 5 $0.0000 Gemini 3.1 Pro $0.0000 LEADERBOARD Share Your Savings OFF View Leaderboard Installed Models (3) Download Cloud Models qwen3.5:4b Active qwen3.5:9b qwen3.5:2b ↑↓ Navigate Enter Select Esc Close",
+      "assistant_tail": "Generating... Deep Research Enter to send · Shift+Enter for new line SYSTEM SESSION Requests 0 Output Tokens 0 DEVICE Power 0.0W Energy 0.0kJ COMPONENTS UNKNOWN api READY server is responding ollama READY Ollama responded to a live probe gui READY GUI requested status heartbeat wake UNKNOWN no wake ",
+      "model_after_send": "qwen3.5:4b ⌘K"
+    }
+  },
+  "console_errors": [],
+  "page_errors": [],
+  "http_errors": []
+}

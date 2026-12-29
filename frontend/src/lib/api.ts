@@ -890,6 +890,125 @@ export async function fetchTemplates(): Promise<AgentTemplate[]> {
   return data.templates || [];
 }
 
+// ---------------------------------------------------------------------------
+// Agent Center team presets
+// ---------------------------------------------------------------------------
+
+export interface TeamRole {
+  id: string;
+  name: string;
+  description: string;
+  primary_template: string;
+  supporting_templates: string[];
+  lane: string;
+  capabilities: string[];
+  extra_tools: string[];
+  tools?: string[];
+  agent_type?: string;
+}
+
+export interface TeamPreset {
+  id: string;
+  name: string;
+  description: string;
+  role_ids: string[];
+  verifier_role_id: string | null;
+  max_parallel: number;
+  role_count: number;
+}
+
+export interface TeamCatalog {
+  roles: TeamRole[];
+  presets: TeamPreset[];
+}
+
+export interface TeamRoleResult {
+  role_id: string;
+  role_name: string;
+  status: 'completed' | 'empty' | 'failed' | string;
+  output?: unknown;
+  text: string;
+  error?: string | null;
+  duration_ms: number;
+  started_at_ms?: number;
+  finished_at_ms?: number;
+  metadata?: Record<string, unknown>;
+}
+
+export interface TeamVerification {
+  status: 'passed' | 'failed' | 'partial' | string;
+  kind: 'structural' | 'executor' | string;
+  independent: boolean;
+  summary: string;
+  issues: string[];
+  checks?: Array<{ name: string; ok: boolean; detail?: string }>;
+}
+
+export interface TeamRunReceipt {
+  schema_version: number;
+  receipt_id: string;
+  team_id: string;
+  preset: TeamPreset;
+  task: string;
+  started_at: string;
+  finished_at: string;
+  wall_ms: number;
+  sum_role_ms: number;
+  max_parallel: number;
+  parallel_groups: string[][];
+  overlap_observed: boolean;
+  status: 'passed' | 'partial' | 'failed' | string;
+  roles: TeamRoleResult[];
+  verification: TeamVerification;
+  summary: Record<string, unknown>;
+}
+
+export interface InstantiatedTeam {
+  team_id: string;
+  preset: TeamPreset;
+  task: string;
+  agents: ManagedAgent[];
+  summary: Record<string, unknown>;
+}
+
+export async function fetchAgentTeamCatalog(): Promise<TeamCatalog> {
+  const res = await apiFetch(`/v1/agents/team/catalog`);
+  if (!res.ok) throw new Error(`Failed: ${res.status}`);
+  return res.json();
+}
+
+export async function instantiateAgentTeam(
+  presetId: string,
+  body: { name_prefix?: string; task?: string; role_ids?: string[]; overrides?: Record<string, unknown> } = {},
+): Promise<InstantiatedTeam> {
+  const res = await apiFetch(`/v1/agents/team/presets/${encodeURIComponent(presetId)}/instantiate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(data.detail || `Failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function runAgentTeam(
+  presetId: string,
+  body: { task: string; role_ids?: string[]; max_parallel?: number; max_tokens?: number },
+): Promise<TeamRunReceipt> {
+  const res = await apiFetch(`/v1/agents/team/presets/${encodeURIComponent(presetId)}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(data.detail || `Failed: ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function runManagedAgent(agentId: string): Promise<void> {
   const res = await apiFetch(`/v1/managed-agents/${agentId}/run`, {
     method: 'POST',
@@ -1233,6 +1352,26 @@ export async function submitSavings(data: SavingsSubmission): Promise<boolean> {
   }
 }
 
+export async function deleteSavings(anonId: string): Promise<boolean> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !anonId) return false;
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/savings_entries?anon_id=eq.${encodeURIComponent(anonId)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Prefer: 'return=minimal',
+        },
+      },
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Memory
 // ---------------------------------------------------------------------------
@@ -1408,3 +1547,121 @@ export async function setInferenceSource(
 export const stageInferenceSource = (
   src: InferenceSource & { apiKey?: string },
 ): Promise<void> => setInferenceSource(src, { pending: true });
+
+// ---------------------------------------------------------------------------
+// Control Center (runtime status, HUD, channels, security, health)
+// ---------------------------------------------------------------------------
+
+export interface RuntimeComponentStatus {
+  name: string;
+  state: string;
+  reason: string;
+  updated_at: number | null;
+  ttl: number;
+  age_seconds: number | null;
+  stale: boolean;
+  details: Record<string, string>;
+}
+
+export interface RuntimeStatus {
+  schema_version: number;
+  generated_at: number | null;
+  publisher_enabled: boolean;
+  overall: string;
+  summary: Record<string, number>;
+  components: RuntimeComponentStatus[];
+  error?: string;
+}
+
+export async function fetchRuntimeStatus(): Promise<RuntimeStatus> {
+  const res = await apiFetch(`/v1/status?source=gui`);
+  if (!res.ok) throw new Error(`Failed to fetch runtime status: ${res.status}`);
+  return res.json();
+}
+
+export interface HudModeState {
+  mode: string;
+}
+
+export async function fetchHudMode(): Promise<HudModeState> {
+  const res = await apiFetch(`/v1/hud/mode`);
+  if (!res.ok) throw new Error(`Failed to fetch HUD mode: ${res.status}`);
+  return res.json();
+}
+
+export interface HudVoiceState {
+  backend?: string;
+  voice_id?: string;
+  choice?: string;
+  label?: string;
+  [key: string]: unknown;
+}
+
+export async function fetchHudVoice(): Promise<HudVoiceState> {
+  const res = await apiFetch(`/v1/hud/voice`);
+  if (!res.ok) throw new Error(`Failed to fetch HUD voice: ${res.status}`);
+  return res.json();
+}
+
+export interface ChannelStatus {
+  status: string;
+  adapters: Array<Record<string, unknown>>;
+}
+
+export async function fetchChannelStatus(): Promise<ChannelStatus> {
+  const res = await apiFetch(`/v1/channels/status`);
+  if (!res.ok) throw new Error(`Failed to fetch channel status: ${res.status}`);
+  return res.json();
+}
+
+export interface SecurityFinding {
+  name: string;
+  status: string;
+  message: string;
+  platform?: string;
+}
+
+export interface SecurityScan {
+  has_warnings: boolean;
+  has_failures: boolean;
+  findings: SecurityFinding[];
+}
+
+export async function fetchSecurityScan(): Promise<SecurityScan> {
+  const res = await apiFetch(`/v1/security/scan`);
+  if (!res.ok) throw new Error(`Failed to fetch security scan: ${res.status}`);
+  return res.json();
+}
+
+export interface AgentsHealth {
+  total: number;
+  by_status: Record<string, number>;
+}
+
+export async function fetchAgentsHealth(): Promise<AgentsHealth> {
+  const res = await apiFetch(`/v1/agents/health`);
+  if (!res.ok) throw new Error(`Failed to fetch agent health: ${res.status}`);
+  return res.json();
+}
+
+export interface ActivityTraceStep {
+  step_type?: string;
+  duration_ms?: number;
+  data?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface ActivityTrace {
+  id: string;
+  created_at: string | null;
+  duration_ms: number;
+  steps?: ActivityTraceStep[];
+  [key: string]: unknown;
+}
+
+export async function fetchActivityTraces(limit: number = 50): Promise<ActivityTrace[]> {
+  const res = await apiFetch(`/v1/traces?limit=${limit}`);
+  if (!res.ok) throw new Error(`Failed to fetch activity traces: ${res.status}`);
+  const data = await res.json();
+  return data.traces || [];
+}

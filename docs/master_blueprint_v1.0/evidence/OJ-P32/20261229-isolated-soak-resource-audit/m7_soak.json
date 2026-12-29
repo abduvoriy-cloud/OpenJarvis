@@ -1,0 +1,267 @@
+{
+  "verdict": "PASS",
+  "scope": "isolated temp OPENJARVIS_HOME, real create_app, stub inference engine; live services/config untouched",
+  "errors": [],
+  "checks": {
+    "server_ready": true,
+    "health_all_ok": true,
+    "chat_all_ok": true,
+    "endpoints_all_ok": true,
+    "duration_covered": true,
+    "duration_not_excessive": true,
+    "samples_cover_duration": true,
+    "rss_samples_present": true,
+    "threads_bounded": true,
+    "threads_tail_stable": true,
+    "no_errors": true,
+    "live_config_unchanged": true,
+    "live_related_pids_unchanged": true,
+    "server_exited": true
+  },
+  "summary": {
+    "duration_requested_s": 300.0,
+    "duration_actual_s": 302.18,
+    "interval_s": 2.0,
+    "samples": 151,
+    "health_total": 151,
+    "health_ok": 151,
+    "health_failures": [],
+    "chat_attempts": 16,
+    "chat_ok": 16,
+    "chat_failures": [],
+    "endpoints": {
+      "/healthz": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 26.46,
+        "errors": []
+      },
+      "/v1/status?source=gui": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 1582.06,
+        "errors": []
+      },
+      "/v1/live-status": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 1450.18,
+        "errors": []
+      },
+      "/v1/hud/mode": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 23.44,
+        "errors": []
+      },
+      "/v1/hud/voice": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 808.21,
+        "errors": []
+      },
+      "/v1/tools": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 885.73,
+        "errors": []
+      },
+      "/v1/approvals/pending": {
+        "count": 10,
+        "ok": 10,
+        "statuses": {
+          "200": 10
+        },
+        "max_ms": 36.89,
+        "errors": []
+      },
+      "/v1/agents/health": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 20.3,
+        "errors": []
+      },
+      "/v1/agents/errors": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 20.14,
+        "errors": []
+      },
+      "/v1/traces?limit=10": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 20.95,
+        "errors": []
+      },
+      "/v1/connectors": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 210.47,
+        "errors": []
+      },
+      "/v1/channels/status": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 24.69,
+        "errors": []
+      },
+      "/v1/security/scan": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 995.45,
+        "errors": []
+      },
+      "/v1/info": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 35.1,
+        "errors": []
+      },
+      "/v1/models": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 38.15,
+        "errors": []
+      },
+      "/api/version": {
+        "count": 9,
+        "ok": 9,
+        "statuses": {
+          "200": 9
+        },
+        "max_ms": 29.01,
+        "errors": []
+      }
+    },
+    "rss_mb": {
+      "first": 145.75,
+      "min": 135.79,
+      "median": 180.22,
+      "max": 181.45,
+      "last": 136.4,
+      "delta_last_minus_first": -9.35
+    },
+    "cpu_percent": {
+      "median": 0.0,
+      "max": 0.0
+    },
+    "main_rss_mb": {
+      "first": 134.83,
+      "min": 125.2,
+      "median": 169.37,
+      "max": 170.58,
+      "last": 125.68,
+      "delta_last_minus_first": -9.15
+    },
+    "threads": {
+      "first": 16,
+      "max": 19,
+      "last": 13
+    },
+    "main_threads": {
+      "first": 9,
+      "max": 12,
+      "last": 10
+    },
+    "open_files": {
+      "first": 16,
+      "max": 23,
+      "last": 23
+    },
+    "main_open_files": {
+      "first": 15,
+      "max": 22,
+      "last": 22
+    },
+    "server_exit_code": 1,
+    "server_log_bytes": 208,
+    "isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\ojp32_m7_soak_home__ak6wzcd",
+    "isolated_home_db_files": [
+      "agents.db",
+      "approvals.db",
+      "audit.db",
+      "digest.db",
+      "history.db",
+      "knowledge.db",
+      "scheduler.db",
+      "traces.db"
+    ],
+    "live_config_before": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_after": {
+      "exists": true,
+      "size": 3358,
+      "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee"
+    },
+    "live_config_unchanged": true,
+    "live_related_pids_before": {
+      "ollama": [
+        13928,
+        36732
+      ],
+      "wake": [
+        15880,
+        26680,
+        41132
+      ]
+    },
+    "live_related_pids_after": {
+      "ollama": [
+        13928,
+        36732
+      ],
+      "wake": [
+        15880,
+        26680,
+        41132
+      ]
+    },
+    "live_related_pids_unchanged": true,
+    "endpoint_failures": []
+  }
+}

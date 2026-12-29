@@ -152,3 +152,68 @@ describe('analytics sharing choice', () => {
     expect(analytics.isAnalyticsEnabled()).toBe(false);
   });
 });
+
+describe('analytics property sanitizer', () => {
+  it('keeps only declared safe property names and values', async () => {
+    const analytics = await import('./analytics');
+    expect(
+      analytics.sanitizeProperties('app_opened', {
+        platform: 'web',
+        version: '1.0.1',
+        email: 'user@example.com',
+        injected: 'ignored',
+        nested: { a: 1 },
+      }),
+    ).toEqual({ platform: 'web', version: '1.0.1' });
+  });
+
+  it('drops PII values, invalid enums, bad hashes, and overlong strings', async () => {
+    const analytics = await import('./analytics');
+    expect(
+      analytics.sanitizeProperties('app_opened', {
+        platform: 'not-a-platform',
+        version: '/home/alice/secret',
+      }),
+    ).toEqual({});
+    expect(
+      analytics.sanitizeProperties('app_opened', {
+        platform: 'web',
+        version: 'a'.repeat(65),
+      }),
+    ).toEqual({ platform: 'web' });
+    expect(
+      analytics.sanitizeProperties('settings_changed', {
+        setting_key: 'safe_key',
+      }),
+    ).toEqual({ setting_key: 'safe_key' });
+    expect(
+      analytics.sanitizeProperties('model_changed', {
+        to_model_hash: 'nothex',
+        from_model_hash: '0123456789abcdef',
+        engine: 'ollama',
+      }),
+    ).toEqual({ from_model_hash: '0123456789abcdef', engine: 'ollama' });
+    expect(
+      analytics.sanitizeProperties('feedback_submitted', {
+        rating: 5,
+        has_comment: 'yes',
+      }),
+    ).toEqual({ rating: 5 });
+  });
+
+  it('sends only sanitized properties from track()', async () => {
+    mocks.apiFetch.mockResolvedValue(response(true));
+    const analytics = await import('./analytics');
+    await analytics.saveAnalyticsPreference(true);
+    analytics.track('app_opened', {
+      platform: 'web',
+      version: '1.0.1',
+      email: 'user@example.com',
+      injected: 'ignored',
+    });
+    expect(mocks.capture).toHaveBeenCalledWith('app_opened', {
+      platform: 'web',
+      version: '1.0.1',
+    });
+  });
+});

@@ -1,0 +1,433 @@
+{
+  "mission": "OJ-P32-M03 Agent Center 10-role team presets + parallel cross-check",
+  "probe_isolated_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp32-p3-home",
+  "live_config_bytes": 3358,
+  "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+  "live_config_unchanged_expected": true,
+  "roles_count": 10,
+  "role_ids": [
+    "main",
+    "research",
+    "coding",
+    "browser",
+    "computer",
+    "memory",
+    "planning",
+    "security",
+    "monitoring",
+    "knowledge"
+  ],
+  "preset_ids": [
+    "full-ecosystem",
+    "research-squad",
+    "engineering-squad",
+    "operations-squad",
+    "personal-assistant"
+  ],
+  "discovered_templates": [
+    "architect",
+    "assistant",
+    "code-reviewer",
+    "data-analyst",
+    "debugger",
+    "deep-researcher",
+    "fact-checker",
+    "inbox-triager",
+    "meeting-prep",
+    "monitor",
+    "note-taker",
+    "security-auditor",
+    "summarizer",
+    "translator",
+    "tutor",
+    "writer"
+  ],
+  "all_builtin_templates_mapped": true,
+  "unmapped_templates": [],
+  "parallel_receipt": {
+    "status": "passed",
+    "wall_ms": 82.91,
+    "sum_role_ms": 244.23,
+    "max_parallel": 3,
+    "overlap_observed": true,
+    "parallel_groups": [
+      [
+        "main",
+        "planning",
+        "browser"
+      ]
+    ],
+    "worker_threads": 3,
+    "role_durations_ms": [
+      {
+        "role_id": "main",
+        "duration_ms": 82.03,
+        "status": "completed"
+      },
+      {
+        "role_id": "planning",
+        "duration_ms": 80.97,
+        "status": "completed"
+      },
+      {
+        "role_id": "browser",
+        "duration_ms": 81.23,
+        "status": "completed"
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "kind": "structural",
+      "independent": false
+    }
+  },
+  "independent_verifier_receipt": {
+    "status": "passed",
+    "verifier_calls": [
+      {
+        "team_id": "team-probe-verifier",
+        "has_task": true,
+        "roles": [
+          "main",
+          "knowledge"
+        ],
+        "prompt_chars": 315
+      }
+    ],
+    "verification": {
+      "status": "passed",
+      "kind": "executor",
+      "independent": true,
+      "summary": "two role outputs align",
+      "issues": [],
+      "duration_ms": 0.05
+    }
+  },
+  "api": {
+    "catalog_status": 200,
+    "catalog_roles": 10,
+    "plan_status": 200,
+    "plan_role_count": 2,
+    "instantiate_status": 200,
+    "instantiate_agents": 3,
+    "managed_agents_total": 3,
+    "run_status": 200,
+    "run_receipt_status": "passed",
+    "run_verification": {
+      "status": "passed",
+      "kind": "executor",
+      "independent": true,
+      "summary": "API roles agree",
+      "issues": [],
+      "duration_ms": 0.06
+    },
+    "run_roles": [
+      "main",
+      "research",
+      "knowledge"
+    ],
+    "fake_engine_calls": 4
+  },
+  "frontend_build": {
+    "dist_dir_exists": true,
+    "js_assets": 1,
+    "bundle_has_agent_teams": true,
+    "bundle_has_run_check": true,
+    "bundle_has_team_api": true,
+    "bundle_files": [
+      "index-qzTh_Fg_.js"
+    ]
+  },
+  "receipts": {
+    "parallel": {
+      "schema_version": 1,
+      "receipt_id": "team-receipt-be4ccb472f4943ba",
+      "team_id": "team-probe-parallel",
+      "preset": {
+        "id": "personal-assistant",
+        "name": "Personal Assistant Team",
+        "description": "A lean daily-planning team for goals, schedule, browsing, notes, and concise answers.",
+        "role_ids": [
+          "main",
+          "planning",
+          "browser",
+          "memory",
+          "knowledge"
+        ],
+        "verifier_role_id": "knowledge",
+        "max_parallel": 2,
+        "role_count": 5
+      },
+      "task": "Probe parallel team execution",
+      "started_at": "2026-12-29T05:46:45.797381Z",
+      "finished_at": "2026-12-29T05:46:45.880076Z",
+      "wall_ms": 82.91,
+      "sum_role_ms": 244.23,
+      "max_parallel": 3,
+      "parallel_groups": [
+        [
+          "main",
+          "planning",
+          "browser"
+        ]
+      ],
+      "overlap_observed": true,
+      "status": "passed",
+      "roles": [
+        {
+          "role_id": "main",
+          "role_name": "Main Orchestrator",
+          "status": "completed",
+          "output": "team contribution from main",
+          "text": "team contribution from main",
+          "error": null,
+          "duration_ms": 82.03,
+          "started_at_ms": 1798523205798,
+          "finished_at_ms": 1798523205880,
+          "metadata": {
+            "sources": [
+              "probe"
+            ]
+          }
+        },
+        {
+          "role_id": "planning",
+          "role_name": "Planning Architect",
+          "status": "completed",
+          "output": "team contribution from planning",
+          "text": "team contribution from planning",
+          "error": null,
+          "duration_ms": 80.97,
+          "started_at_ms": 1798523205798,
+          "finished_at_ms": 1798523205880,
+          "metadata": {
+            "sources": [
+              "probe"
+            ]
+          }
+        },
+        {
+          "role_id": "browser",
+          "role_name": "Browser Operator",
+          "status": "completed",
+          "output": "team contribution from browser",
+          "text": "team contribution from browser",
+          "error": null,
+          "duration_ms": 81.23,
+          "started_at_ms": 1798523205799,
+          "finished_at_ms": 1798523205880,
+          "metadata": {
+            "sources": [
+              "probe"
+            ]
+          }
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "kind": "structural",
+        "independent": false,
+        "checks": [
+          {
+            "name": "all_roles_completed",
+            "ok": true,
+            "detail": "3/3 roles completed"
+          },
+          {
+            "name": "non_empty_outputs",
+            "ok": true,
+            "detail": "0 empty outputs"
+          }
+        ],
+        "issues": [],
+        "summary": "Structural cross-check passed (3/3 roles)"
+      },
+      "summary": {
+        "roles_total": 3,
+        "roles_completed": 3,
+        "roles_failed": 0,
+        "roles_empty": 0,
+        "verification_status": "passed",
+        "verification_kind": "structural",
+        "overall_status": "passed"
+      }
+    },
+    "verifier": {
+      "schema_version": 1,
+      "receipt_id": "team-receipt-4eb01439d8614e28",
+      "team_id": "team-probe-verifier",
+      "preset": {
+        "id": "personal-assistant",
+        "name": "Personal Assistant Team",
+        "description": "A lean daily-planning team for goals, schedule, browsing, notes, and concise answers.",
+        "role_ids": [
+          "main",
+          "planning",
+          "browser",
+          "memory",
+          "knowledge"
+        ],
+        "verifier_role_id": "knowledge",
+        "max_parallel": 2,
+        "role_count": 5
+      },
+      "task": "Probe verifier",
+      "started_at": "2026-12-29T05:46:45.913814Z",
+      "finished_at": "2026-12-29T05:46:45.915322Z",
+      "wall_ms": 0.7,
+      "sum_role_ms": 0.01,
+      "max_parallel": 2,
+      "parallel_groups": [
+        [
+          "main",
+          "knowledge"
+        ]
+      ],
+      "overlap_observed": false,
+      "status": "passed",
+      "roles": [
+        {
+          "role_id": "main",
+          "role_name": "Main Orchestrator",
+          "status": "completed",
+          "output": "observed claim from main",
+          "text": "observed claim from main",
+          "error": null,
+          "duration_ms": 0.0,
+          "started_at_ms": 1798523205913,
+          "finished_at_ms": 1798523205913,
+          "metadata": {}
+        },
+        {
+          "role_id": "knowledge",
+          "role_name": "Knowledge Synthesizer",
+          "status": "completed",
+          "output": "observed claim from knowledge",
+          "text": "observed claim from knowledge",
+          "error": null,
+          "duration_ms": 0.0,
+          "started_at_ms": 1798523205913,
+          "finished_at_ms": 1798523205913,
+          "metadata": {}
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "kind": "executor",
+        "independent": true,
+        "summary": "two role outputs align",
+        "issues": [],
+        "duration_ms": 0.05
+      },
+      "summary": {
+        "roles_total": 2,
+        "roles_completed": 2,
+        "roles_failed": 0,
+        "roles_empty": 0,
+        "verification_status": "passed",
+        "verification_kind": "executor",
+        "overall_status": "passed"
+      }
+    },
+    "api_run": {
+      "schema_version": 1,
+      "receipt_id": "team-receipt-9039eb51c2534638",
+      "team_id": "team-1b05dfe790a1",
+      "preset": {
+        "id": "research-squad",
+        "name": "Research & Fact-Check Team",
+        "description": "Plans, researches, browses sources, checks facts, and stores durable notes.",
+        "role_ids": [
+          "main",
+          "research",
+          "browser",
+          "knowledge",
+          "memory",
+          "planning"
+        ],
+        "verifier_role_id": "knowledge",
+        "max_parallel": 2,
+        "role_count": 6
+      },
+      "task": "Probe API run",
+      "started_at": "2026-12-29T05:46:46.287136Z",
+      "finished_at": "2026-12-29T05:46:46.370818Z",
+      "wall_ms": 83.39,
+      "sum_role_ms": 122.66,
+      "max_parallel": 2,
+      "parallel_groups": [
+        [
+          "main",
+          "research",
+          "knowledge"
+        ]
+      ],
+      "overlap_observed": true,
+      "status": "passed",
+      "roles": [
+        {
+          "role_id": "main",
+          "role_name": "Main Orchestrator",
+          "status": "completed",
+          "output": "API contribution from main",
+          "text": "API contribution from main",
+          "error": null,
+          "duration_ms": 40.84,
+          "started_at_ms": 1798523206287,
+          "finished_at_ms": 1798523206328,
+          "metadata": {
+            "model": "probe-fake-model",
+            "role_id": "main"
+          }
+        },
+        {
+          "role_id": "research",
+          "role_name": "Research Analyst",
+          "status": "completed",
+          "output": "API contribution from research",
+          "text": "API contribution from research",
+          "error": null,
+          "duration_ms": 40.13,
+          "started_at_ms": 1798523206288,
+          "finished_at_ms": 1798523206328,
+          "metadata": {
+            "model": "probe-fake-model",
+            "role_id": "research"
+          }
+        },
+        {
+          "role_id": "knowledge",
+          "role_name": "Knowledge Synthesizer",
+          "status": "completed",
+          "output": "API contribution from knowledge",
+          "text": "API contribution from knowledge",
+          "error": null,
+          "duration_ms": 41.69,
+          "started_at_ms": 1798523206328,
+          "finished_at_ms": 1798523206369,
+          "metadata": {
+            "model": "probe-fake-model",
+            "role_id": "knowledge"
+          }
+        }
+      ],
+      "verification": {
+        "status": "passed",
+        "kind": "executor",
+        "independent": true,
+        "summary": "API roles agree",
+        "issues": [],
+        "duration_ms": 0.06
+      },
+      "summary": {
+        "roles_total": 3,
+        "roles_completed": 3,
+        "roles_failed": 0,
+        "roles_empty": 0,
+        "verification_status": "passed",
+        "verification_kind": "executor",
+        "overall_status": "passed"
+      }
+    }
+  }
+}

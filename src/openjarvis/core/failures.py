@@ -24,6 +24,7 @@ CATEGORY_TIMEOUT = "timeout"
 CATEGORY_INVALID_INPUT = "invalid_input"
 CATEGORY_PERMISSION_DENIED = "permission_denied"
 CATEGORY_TOOL_UNAVAILABLE = "tool_unavailable"
+CATEGORY_RESOURCE_EXHAUSTED = "resource_exhausted"
 CATEGORY_VERIFICATION_MISMATCH = "verification_mismatch"
 CATEGORY_DEPENDENCY_FAILED = "dependency_failed"
 CATEGORY_PROCESS_INTERRUPTED = "process_interrupted"
@@ -35,6 +36,7 @@ CATEGORIES = (
     CATEGORY_INVALID_INPUT,
     CATEGORY_PERMISSION_DENIED,
     CATEGORY_TOOL_UNAVAILABLE,
+    CATEGORY_RESOURCE_EXHAUSTED,
     CATEGORY_VERIFICATION_MISMATCH,
     CATEGORY_DEPENDENCY_FAILED,
     CATEGORY_PROCESS_INTERRUPTED,
@@ -110,6 +112,14 @@ _UNAVAILABLE_PATTERNS = (
     "requires playwright",
     "install the browser extra",
     "not available in this build",
+)
+_RESOURCE_PATTERNS = (
+    "resourceexhausted",
+    "resourcebusy",
+    "resource exhausted",
+    "resource busy",
+    "no resource concurrency slot",
+    "ram headroom is below",
 )
 _INVALID_PATTERNS = (
     "invalid argument",
@@ -233,6 +243,11 @@ def _message(category: str, tool: str, detail: str, safety: str) -> str:
             f"{subject} is not available in this build. Install or enable it, "
             "or use a different tool."
         )
+    if category == CATEGORY_RESOURCE_EXHAUSTED:
+        return (
+            f"{subject} could not start because system resources are "
+            "exhausted. Wait for active work to finish or free RAM."
+        )
     if category == CATEGORY_INVALID_INPUT:
         return f"{subject} rejected its input. Fix the arguments before retrying."
     if category == CATEGORY_VERIFICATION_MISMATCH:
@@ -280,6 +295,8 @@ def classify_failure(
         category = CATEGORY_DEPENDENCY_FAILED
     elif category_hint in CATEGORIES:
         category = category_hint
+    elif _contains(detail, _RESOURCE_PATTERNS):
+        category = CATEGORY_RESOURCE_EXHAUSTED
     elif timed_out or _contains(detail, _TIMEOUT_PATTERNS):
         category = CATEGORY_TIMEOUT
     elif verification_status == "verification_failed":
@@ -345,6 +362,7 @@ _NO_EFFECT_CATEGORIES = frozenset(
     {
         CATEGORY_INVALID_INPUT,
         CATEGORY_TOOL_UNAVAILABLE,
+        CATEGORY_RESOURCE_EXHAUSTED,
         CATEGORY_PERMISSION_DENIED,
     }
 )
@@ -413,6 +431,7 @@ __all__ = [
     "CATEGORY_INVALID_INPUT",
     "CATEGORY_PERMISSION_DENIED",
     "CATEGORY_PROCESS_INTERRUPTED",
+    "CATEGORY_RESOURCE_EXHAUSTED",
     "CATEGORY_TIMEOUT",
     "CATEGORY_TOOL_ERROR",
     "CATEGORY_TOOL_UNAVAILABLE",

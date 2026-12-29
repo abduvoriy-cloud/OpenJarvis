@@ -297,17 +297,33 @@ def _resolve_server_model(
     if requested_model:
         return requested_model
 
+    from openjarvis.orchestration.capabilities import is_embedding_model_name
+
     candidates = [
         getattr(config.server, "model", ""),
         getattr(config.intelligence, "default_model", ""),
         getattr(config.intelligence, "fallback_model", ""),
     ]
+    # Embedding-only models cannot serve chat/completions. Ollama lists
+    # ``nomic-embed-text`` first on many installs, so keeping it in the
+    # fallback pool made a fresh config advertise and route chat to an
+    # embedding model. Explicit ``--model`` above stays authoritative.
     available = _unique_model_ids(
-        _safe_list_models(engine) + list(all_models.get(engine_name, []))
+        [
+            model_id
+            for model_id in (
+                _safe_list_models(engine) + list(all_models.get(engine_name, []))
+            )
+            if not is_embedding_model_name(model_id)
+        ]
     )
 
     for candidate in candidates:
-        if candidate and (not available or candidate in available):
+        if (
+            candidate
+            and not is_embedding_model_name(candidate)
+            and (not available or candidate in available)
+        ):
             return candidate
 
     return available[0] if available else ""
@@ -1049,6 +1065,14 @@ def serve(
             # only ``deep_research_agent`` and ``system`` — never
             # ``agent_manager``. Every entry point now goes through this one
             # factory so they cannot drift apart again.
+            try:
+                from openjarvis.system.resource_manager import (
+                    get_resource_manager,
+                )
+
+                serve_resource_manager = get_resource_manager()
+            except Exception:
+                serve_resource_manager = None
             channel_bridge = build_channel_bridge(
                 channels=channels,
                 session_store=session_store,
@@ -1056,6 +1080,7 @@ def serve(
                 config=config,
                 system=_channel_wire_system,
                 agent_manager=agent_manager,
+                resource_manager=serve_resource_manager,
             )
         except Exception as exc:
             logger.debug("ChannelBridge init skipped: %s", exc)

@@ -1,0 +1,25 @@
+{
+  "gmail": {
+    "connector_marker_exists": true,
+    "connector_marker_is_keyring_marker": true,
+    "credential_manager_entry_present_for_connector_hash": true,
+    "history_digest_collect_total": 14,
+    "history_digest_collect_succeeded_not_verified": 14,
+    "history_digest_collect_last_timestamp": 1798430359.1324668,
+    "live_gmail_fetch_reverified_in_p30": false,
+    "credentials_read_or_modified": false
+  },
+  "iphone_handoff": {
+    "prior_acceptance_evidence_present": true,
+    "prior_evidence_dir": "docs/master_blueprint_v1.0/evidence/OJ-P23-M01/20261224-212428/",
+    "prior_decision": "IPHONE_LAN_TLS_A2A_ACCEPTED (2026-12-25, temp home; helper processes stopped)",
+    "ports_listening_now": {
+      "8000": true,
+      "8080": false,
+      "8443": false,
+      "8765": false
+    },
+    "live_iphone_session_reverified_in_p30": false,
+    "note": "Port 8000 is the temporary isolated P30 probe server, not the live server; 8080/8443/8765 were closed."
+  }
+}

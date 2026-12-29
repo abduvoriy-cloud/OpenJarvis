@@ -115,12 +115,34 @@ irm https://open-jarvis.github.io/OpenJarvis/install.ps1 | iex
 # (then re-run with the file directly, passing -Force)
 ```
 
+## Backup and restore
+
+Runtime data (config, session databases, encrypted credentials, memory,
+skills, recipes) lives under `%USERPROFILE%\.openjarvis` by default, or
+`$env:OPENJARVIS_HOME` when set. The install tree lives under
+`%LOCALAPPDATA%\OpenJarvis`.
+
+Before reinstalling or uninstalling:
+
+- Copy `config.toml` and `sessions.db` while `jarvis serve` is stopped
+  (SQLite runs in WAL mode; stopping first checkpoints any `-wal`/`-shm`
+  companion files).
+- Back up credentials with `jarvis credentials backup <file>` and restore
+  with `jarvis credentials restore <file>`; see
+  [Security → Credentials at rest](../../docs/user-guide/security.md#credentials-at-rest).
+- Keep `credentials.toml` and `credentials.toml.key` together if copying the
+  encrypted store manually.
+
 ## Uninstall
+
+Stop the scheduled task first, then remove the service and data:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OpenJarvis\src\deploy\windows\jarvis-service.ps1" uninstall
 Remove-Item -Recurse -Force "$env:LOCALAPPDATA\OpenJarvis"
+# Runtime data (after making a backup):
+Remove-Item -Recurse -Force "$env:USERPROFILE\.openjarvis"
 ```
 
 Uninstalling does NOT remove `uv` (it's a separate tool — you may have
-other Python projects using it).
+other Python projects using it), Ollama, or pulled Ollama models.

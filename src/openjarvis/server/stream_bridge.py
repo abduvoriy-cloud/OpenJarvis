@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from openjarvis.agents._stubs import AgentContext, BaseAgent
 from openjarvis.core.events import Event, EventBus, EventType
 from openjarvis.engine._base import looks_like_context_length_error
+from openjarvis.server.error_utils import GENERIC_STREAM_ERROR
 from openjarvis.server.models import (
     ChatCompletionChunk,
     ChatCompletionRequest,
@@ -220,9 +221,14 @@ class AgentStreamBridge:
                         "Please try a shorter message."
                     )
                 elif "400" in error_str:
-                    error_content = f"The model returned an error: {error_str}"
+                    error_content = (
+                        "The model returned an error. "
+                        f"{GENERIC_STREAM_ERROR}"
+                    )
                 else:
-                    error_content = f"Sorry, an error occurred: {error_str}"
+                    error_content = (
+                        f"Sorry, an error occurred: {GENERIC_STREAM_ERROR}"
+                    )
                 error_chunk = ChatCompletionChunk(
                     id=self._chunk_id,
                     model=self._model,

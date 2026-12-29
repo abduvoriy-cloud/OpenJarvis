@@ -379,19 +379,30 @@ def test_reset_does_not_change_configuration(gate: EnergyGate) -> None:
 
 def test_module_does_not_import_audio_or_network_libraries(tmp_path: Path) -> None:
     probe = tmp_path / "probe_wake_word_imports.py"
-    # ``socket`` and friends are pulled in by the interpreter's own startup, and
-    # ``openjarvis.speech.__init__`` eagerly loads every STT/TTS backend (which
-    # does reach httpx). Neither is attributable to this module, so import the
-    # package first, snapshot, then measure only what this module adds.
+    # Importing the speech package is lazy and must not pull any backend or
+    # heavy dependency (stdlib socket/urllib may be pulled by package bootstrap;
+    # the banned set below covers what the wake-word module itself adds).
+    # Assert the package is light, then snapshot and measure what _wake_word
+    # itself adds.
     probe.write_text(
         "import sys\n"
-        "import openjarvis.speech  # pre-existing eager backend loading\n"
-        "before = set(sys.modules)\n"
-        "import openjarvis.speech._wake_word  # noqa: F401\n"
-        "added = set(sys.modules) - before\n"
         "banned = {'sounddevice', 'soundfile', 'socket', 'ssl', 'asyncio',\n"
         "          'urllib.request', 'http.client', 'requests', 'httpx',\n"
         "          'openai', 'numpy'}\n"
+        "pkg_banned = {'sounddevice', 'soundfile', 'faster_whisper', 'requests',\n"
+        "              'httpx', 'openai', 'numpy'}\n"
+        "before = set(sys.modules)\n"
+        "import openjarvis.speech  # lazy package: no backend registration\n"
+        "pkg_added = set(sys.modules) - before\n"
+        "pkg_leaked = sorted(pkg_added & pkg_banned)\n"
+        "assert not pkg_leaked, 'package imported: ' + ', '.join(pkg_leaked)\n"
+        "pkg_backends = sorted(\n"
+        "    m for m in pkg_added if m.startswith('openjarvis.speech.')\n"
+        ")\n"
+        "assert not pkg_backends, 'package imported backends: ' + ', '.join(pkg_backends)\n"
+        "before = set(sys.modules)\n"
+        "import openjarvis.speech._wake_word  # noqa: F401\n"
+        "added = set(sys.modules) - before\n"
         "leaked = sorted(added & banned)\n"
         "assert not leaked, 'module imported: ' + ', '.join(leaked)\n"
         "print('added:', ','.join(sorted(added)))\n"
@@ -417,7 +428,13 @@ def test_module_does_not_import_audio_or_network_libraries(tmp_path: Path) -> No
         for name in added_line.split(":", 1)[1].split(",")
         if name.strip()
     }
+    # Stdlib modules used by the shared silence/sample-decoding helper were
+    # already loaded by the old eager package import; now that the package is
+    # lazy they show up here (still nothing audio/network-related).
     assert added <= {
+        "array",
+        "copy",
+        "dataclasses",
         "openjarvis.speech._wake_word",
         "openjarvis.speech._silence",
     }, added

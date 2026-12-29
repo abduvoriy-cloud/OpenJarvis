@@ -1,0 +1,106 @@
+{
+  "mission": "OJ-P32-M04",
+  "generated_at": "2026-12-29T06:06:43Z",
+  "files": [
+    {
+      "name": "OJ_P32_M04_REPORT.md",
+      "bytes": 6664,
+      "sha256": "bb2d6f5197be5f6300334a9442d7d23e0263232df8087575e7e18613ab8aca66"
+    },
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 9017,
+      "sha256": "798cd519cdb817eb208beb6899cf1426c878025c45a8d94a27651b19348d6b6d"
+    },
+    {
+      "name": "control-center.png",
+      "bytes": 471666,
+      "sha256": "8e919b18c3cb94e13539f320fc1cda79f67245a241c1f9243e04ca9eea4a1d66"
+    },
+    {
+      "name": "p4_frontend_build.txt",
+      "bytes": 17140,
+      "sha256": "1b879837699c1bf66fec71c8bdd5b0d9ccc637911997e923d8f3413035abf433"
+    },
+    {
+      "name": "p4_middleware_tests.txt",
+      "bytes": 3422,
+      "sha256": "b2c7d3be5bbbfb5de737a80d8084e3bb08a74d3f1b2e97b4bdeb552e6e9052e0"
+    },
+    {
+      "name": "p4_probe.json",
+      "bytes": 23672,
+      "sha256": "bfa5e7ab997c26018d0b95a7acd1da3852c668371598785af8d8627aaccb01ff"
+    },
+    {
+      "name": "p4_probe.py",
+      "bytes": 22693,
+      "sha256": "1ae22525f715f9f3ab440e8b8c6a95e544b38846d4826d42f27aac612501de6a"
+    },
+    {
+      "name": "p4_server.log",
+      "bytes": 102,
+      "sha256": "0571590bb05e36683d7bb76685b53062a3de945109a1088d58f91f9602caf7e3"
+    },
+    {
+      "name": "p4_server.py",
+      "bytes": 4518,
+      "sha256": "17bfbfd4ac1227d9f49a6f1bd143a1a9f4aad9f7a6bd64edaf7dd60dd70f1ca2"
+    },
+    {
+      "name": "p4_vitest.json",
+      "bytes": 6133,
+      "sha256": "0976275bb53bf62353b7b03fa553e3724546b275dc652e773b8e5b4a71f6f8af"
+    },
+    {
+      "name": "p4_vitest_console.txt",
+      "bytes": 296,
+      "sha256": "ec5680645109d155a4deaa3ab496e7a6c1e7e8bd821996db754bb280e8f36508"
+    },
+    {
+      "name": "screenshots/activity.png",
+      "bytes": 693470,
+      "sha256": "7eb438fa6b029d83f532637c6e5d528d35503f0a86c46f072c7315fdea331567"
+    },
+    {
+      "name": "screenshots/computer.png",
+      "bytes": 427522,
+      "sha256": "b0de02d2b92529eca39c1d2b4d180183865fc6f44d26fe7c7029635fe93e97b7"
+    },
+    {
+      "name": "screenshots/integrations.png",
+      "bytes": 416910,
+      "sha256": "33b6d2776a8df7736c499a1c805fe033265de75b90ec2c59cbb983e87b1ccea3"
+    },
+    {
+      "name": "screenshots/research.png",
+      "bytes": 597397,
+      "sha256": "e8b4667d1376721c7a4a62ca012ba6b13f75741d6f64a3181f1c82494da37640"
+    },
+    {
+      "name": "screenshots/security.png",
+      "bytes": 543423,
+      "sha256": "cdcf41d4dac34742db9baed2b79bcf44172a79175f1941facef15444857a118d"
+    },
+    {
+      "name": "screenshots/system.png",
+      "bytes": 471041,
+      "sha256": "2d097b5919e4b328143b5cbf437a53e006dd0640a427fd6ad8cfe4362621d839"
+    },
+    {
+      "name": "screenshots/tasks.png",
+      "bytes": 637369,
+      "sha256": "4315e0a4b1327ac8195674f5e144f32f0f73ecc182ee03fc9e0e85b78d1d3aae"
+    },
+    {
+      "name": "screenshots/vision.png",
+      "bytes": 549485,
+      "sha256": "96ba6d6b2aa6a5ed10b42933a69dff0600b3486a6b34bc3cb9b16ae26f64e615"
+    },
+    {
+      "name": "screenshots/voice.png",
+      "bytes": 547101,
+      "sha256": "bc6e7617dad7978dab93305a56dbc3145435e53871d16e84df2a230d082ac2ab"
+    }
+  ]
+}

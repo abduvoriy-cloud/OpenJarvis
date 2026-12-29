@@ -1,0 +1,203 @@
+{
+  "mission": "OJ-P28",
+  "title": "Ultimate OpenJarvis Personal AI Ecosystem Upgrade",
+  "generated_at_utc": "2026-12-28T04:54:25+00:00",
+  "baseline": {
+    "branch": "main",
+    "head": "ac90c996",
+    "committed": false,
+    "pushed": false,
+    "preexisting_dirty_preserved": ["frontend/tsconfig.tsbuildinfo", "uploads/"]
+  },
+  "live_config": {
+    "path": "C:/Users/i7/.openjarvis/config.toml",
+    "bytes": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "unchanged": true
+  },
+  "verdict": "incremental fixes and evidence delivered; ecosystem as a whole NOT claimed Personal Production-Ready; no completion percentage invented",
+  "tests": {
+    "targeted_after_fixes": {
+      "ask_orchestration_surface_digest_cmd_capabilities_executor": 84,
+      "serve_model_resolution": 4
+    },
+    "broad_backend": {
+      "command": "pytest tests/cli tests/orchestration tests/agents tests/tasks tests/server tests/core/test_backup.py tests/core/test_verifier_health.py tests/tools/test_desktop_intelligence.py -q",
+      "passed": 3840,
+      "skipped": 4,
+      "failed": 0,
+      "warnings": 1026,
+      "duration_seconds": 326.32,
+      "exit_code": 0
+    },
+    "frontend": {
+      "vitest_files_passed": 30,
+      "vitest_tests_passed": 174,
+      "tsc_noEmit_exit_code": 0
+    },
+    "u_upgrades_earlier": {
+      "backup_and_desktop_intelligence": 231,
+      "server": 4,
+      "earlier_broad": 1070
+    },
+    "doctor": {
+      "passed": 16,
+      "warnings": 64,
+      "failures": 0
+    }
+  },
+  "live_probes": {
+    "ask_simple": {
+      "exit_code": 0,
+      "wall_seconds": 90.5,
+      "content": "OK",
+      "model": "qwen3.5:4b",
+      "turns": 1,
+      "orchestration_ok": true,
+      "orchestration_total_ms": 11901.292,
+      "steps_ms": 11812.673,
+      "routing_candidates": ["qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b"],
+      "embedding_model_present": false
+    },
+    "ask_complex_coding": {
+      "exit_code": 0,
+      "wall_seconds": 266.5,
+      "concurrent_with_other_probe": true,
+      "content_correct": true,
+      "model": "qwen3.5:4b",
+      "turns": 2,
+      "plan_source": "model",
+      "steps": [
+        {"step": 1, "agent": "native_react", "model": "qwen3.5:4b", "duration_ms": 114225.431},
+        {"step": 2, "agent": "native_react", "model": "qwen3.5:4b", "duration_ms": 46795.028}
+      ],
+      "plan_ms": 26160.404,
+      "steps_ms": 167341.922,
+      "synthesis_ms": 8568.885,
+      "total_ms": 202071.211
+    },
+    "ask_missing_model": {
+      "requested_model": "missing-model:does-not-exist",
+      "exit_code": 0,
+      "wall_seconds": 131.9,
+      "content": "OK",
+      "actual_step_model": "qwen3.5:4b",
+      "finding": "top-level JSON reported requested model id; fixed to report actual model + requested_model; unit-tested, live re-run not repeated"
+    },
+    "vision_ocr": {
+      "exit_code": 0,
+      "exact_text": "OPENJARVIS OCR TEST 42",
+      "screen_backend": "windows-powershell",
+      "cameras": 0,
+      "ocr_languages": ["en-US", "ru"],
+      "visual_memory_count": 0
+    },
+    "computer_observe": {
+      "exit_code": 0,
+      "schema": "openjarvis.computer.observation.v1",
+      "simulated": false,
+      "backend": "windows-powershell",
+      "backend_available": true,
+      "duration_ms": 3018.79,
+      "windows": 14,
+      "displays": 1
+    },
+    "browser_ssrf_guard": {
+      "url": "http://127.0.0.1:9/private",
+      "success": false,
+      "failure_category": "permission_denied",
+      "blocked_reason": "SSRF blocked: URL resolves to private IP: 127.0.0.1",
+      "outbound_navigation_run": false
+    },
+    "memory_isolated": {
+      "remember_ok": true,
+      "duplicate_detected": true,
+      "conflict_exit_code": 3,
+      "conflict_nothing_overwritten": true,
+      "conflicts_listed": true,
+      "resolve_discard_ok": true,
+      "consolidate_ok": true,
+      "separate_process_recall": ["The staging database is db-user"],
+      "withheld": 0,
+      "conflicts_remaining": 0
+    },
+    "backup_restore_roundtrip": {
+      "created_backed_up": 1,
+      "verify_ok": true,
+      "list_count": 1,
+      "restored": ["memory.db"],
+      "marker_restored": true,
+      "earlier_backup_verify_list": {"backups": 6, "all_verified": true}
+    },
+    "task_cli_roundtrip": {
+      "calculator_plan_state": "APPROVED",
+      "calculator_run_state": "COMPLETED",
+      "calculator_status": "SUCCEEDED",
+      "calculator_verification": "verified",
+      "calculator_preview": "42.0",
+      "duplicate_run_exit_code": 1,
+      "duplicate_run_refused": true,
+      "approval_plan_state": "APPROVAL_REQUIRED",
+      "run_before_approval_exit_code": 1,
+      "approve_state": "APPROVED",
+      "run_after_approval_state": "COMPLETED",
+      "run_after_approval_verification": "verified",
+      "file_exists": true,
+      "file_content": "approved-content-42"
+    },
+    "server_smoke_isolated": {
+      "port": 8138,
+      "process_terminated": true,
+      "healthz_status": 200,
+      "api_version_status": 200,
+      "v1_info_status": 200,
+      "model": "qwen3.5:4b",
+      "agent": "jarvis",
+      "engine": "ollama",
+      "version": "1.0.5.dev371+gad50f18f.d20261225",
+      "uptime_seconds": 4.398,
+      "first_smoke_exposed": "embedding fallback model nomic-embed-text:latest; fixed and re-verified"
+    },
+    "health_and_status": {
+      "health_overall": "unverified",
+      "intervention_needed": true,
+      "unknown_or_unverified_action_outcomes": 27,
+      "model_availability_observations": 0,
+      "reliability_status": "not_present",
+      "credentials_backend": "none",
+      "credentials_stored": false,
+      "keyring_available": true,
+      "encryption_package_available": true,
+      "confirmation_enforced": true,
+      "browser_initialized": false
+    }
+  },
+  "acceptance_scenarios": [
+    {"id": 1, "name": "Natural conversation", "status": "PASS", "evidence": "ask_simple live probe", "performance": "wall 90.5s; orchestration 11.9s", "limitations": "single tiny prompt; wall dominated by startup/model-load overhead"},
+    {"id": 2, "name": "Complex reasoning", "status": "PARTIAL", "evidence": "ask_complex_coding live probe", "performance": "wall 266.5s concurrent; internal 202.1s", "limitations": "one small task; concurrent timing; CPU-only"},
+    {"id": 3, "name": "Multi-step task planning", "status": "PASS", "evidence": "task_cli_roundtrip live probe", "performance": "CLI ops", "limitations": "small scripted plans"},
+    {"id": 4, "name": "Long-term memory retrieval", "status": "PASS", "evidence": "memory_isolated live probe", "performance": "fast CLI ops", "limitations": "no broad semantic retrieval benchmark"},
+    {"id": 5, "name": "Voice conversation", "status": "NOT VERIFIED", "evidence": "no live microphone run", "performance": "TTS ~35s earlier", "limitations": "owner hardware/live mic session required"},
+    {"id": 6, "name": "Voice interruption", "status": "NOT VERIFIED", "evidence": "no live audio run", "performance": "n/a", "limitations": "owner hardware/live mic session required"},
+    {"id": 7, "name": "Screen understanding", "status": "PASS", "evidence": "vision_ocr and computer_observe live probes", "performance": "observe 3018.79ms", "limitations": "synthetic OCR image; VLM not re-run (prior OJ-P24); camera 0"},
+    {"id": 8, "name": "Computer interaction", "status": "PARTIAL", "evidence": "computer status, approval-gated task, SSRF probe", "performance": "n/a", "limitations": "no live mouse/keyboard/window UI action performed"},
+    {"id": 9, "name": "Browser research", "status": "PARTIAL", "evidence": "browser status and SSRF block probe", "performance": "n/a", "limitations": "no outbound live research/citation workflow; initialized=false"},
+    {"id": 10, "name": "Coding assistance", "status": "PASS", "evidence": "ask_complex_coding live probe", "performance": "266.5s concurrent", "limitations": "small task; CPU-only"},
+    {"id": 11, "name": "Multi-agent execution", "status": "PARTIAL", "evidence": "orchestration 2-step native_react execution", "performance": "steps 114.2s + 46.8s", "limitations": "no parallel/conflict multi-agent live scenario; cloud agents unavailable"},
+    {"id": 12, "name": "Gmail and connected integrations", "status": "NOT VERIFIED", "evidence": "none", "performance": "n/a", "limitations": "no owner accounts/credentials configured"},
+    {"id": 13, "name": "Backup and restore", "status": "PASS", "evidence": "backup_restore_roundtrip live probe; U1", "performance": "CLI ops", "limitations": "DB backups plaintext; credential backups encrypted separately"},
+    {"id": 14, "name": "iPhone task handoff", "status": "NOT VERIFIED", "evidence": "prior OJ-P23-M01 only", "performance": "n/a", "limitations": "requires live device + LAN PKI"},
+    {"id": 15, "name": "Error recovery", "status": "PARTIAL", "evidence": "missing-model fallback, duplicate refusal, health JSON", "performance": "bad-model probe 131.9s", "limitations": "27 unknown action outcomes; recovery verification not run end-to-end"},
+    {"id": 16, "name": "Long-running stability", "status": "NOT VERIFIED", "evidence": "none", "performance": "n/a", "limitations": "no soak/memory-leak test"},
+    {"id": 17, "name": "Privacy and credential protection", "status": "PARTIAL", "evidence": "statuses, SSRF block, config hash, no cloud calls", "performance": "n/a", "limitations": "keyring backend none; DB backups plaintext; legal review outstanding"},
+    {"id": 18, "name": "GUI functionality", "status": "PARTIAL", "evidence": "frontend 30 files/174 tests; tsc exit 0", "performance": "vitest 4.86s", "limitations": "no live rendered GUI/Tauri visual acceptance"}
+  ],
+  "blockers": [
+    "legal/licensing review and UNKNOWN attribution rows",
+    "production Windows signing cert/thumbprint, macOS notarization, owner update channel + minisign key custody (updater disabled)",
+    "Supabase project + RLS anon delete policy for leaderboard withdrawal",
+    "live config drift intelligence.default_model qwen3.5:2b vs blueprint 4b left untouched",
+    "real microphone/barge-in hardware acceptance; camera hardware; public PKI; iPhone live handoff; cloud keys (spending disabled); Gmail/third-party credentials",
+    "voice TTS latency ~35s; health model observations empty; 27 unresolved action outcomes; no soak; live GUI visual acceptance; PWA offline/install not re-verified"
+  ]
+}

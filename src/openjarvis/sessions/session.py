@@ -145,6 +145,11 @@ class SessionStore:
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         self._db_lock = threading.RLock()
         self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
+        # WAL improves concurrent reader/writer behavior and foreign keys keep
+        # session_messages tied to real sessions.
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA foreign_keys=ON")
+        self._conn.execute("PRAGMA busy_timeout=5000")
         self._max_age_hours = max_age_hours
         self._consolidation_threshold = consolidation_threshold
         # ``None`` means "never swept by this instance"; a real timestamp would

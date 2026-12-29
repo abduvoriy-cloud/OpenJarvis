@@ -1,0 +1,31 @@
+{
+  "mission": "OJ-P32-M06",
+  "generated_at": "2026-12-29T06:39:51Z",
+  "files": [
+    {
+      "name": "OJ_P32_M06_REPORT.md",
+      "bytes": 6446,
+      "sha256": "7302f28f76985d4594e1f8c135f81ff505800af45b081debae5efeda704bbc52"
+    },
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 7991,
+      "sha256": "a3cf04c1a6ad4683e6afca61717a38aff58a2883ad19de6af6c8b6c93ae2e070"
+    },
+    {
+      "name": "m6_probe.json",
+      "bytes": 10773,
+      "sha256": "8e8b774047332c149a6c4de4e633ec9cdb9511d1bdbc028ffcd568f8de731c0b"
+    },
+    {
+      "name": "m6_probe.py",
+      "bytes": 13290,
+      "sha256": "f2e29528244b143ead28742a4c9ca580b27233b15451b48104c5dc7d8c42c0b5"
+    },
+    {
+      "name": "m6_regression_tests.txt",
+      "bytes": 6972,
+      "sha256": "31cc25a07148be90d15df45a010c04a342c4b1e64e815af2182a4a0d1642fce6"
+    }
+  ]
+}

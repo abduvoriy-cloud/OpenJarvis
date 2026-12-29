@@ -204,12 +204,18 @@ class TestChatRouting:
         Why a request failed was invisible and the sentence looked like a real
         reply. The sender now gets an operational notice naming the channel.
         """
-        mock_system.ask.side_effect = RuntimeError("engine down")
+        mock_system.ask.side_effect = RuntimeError(
+            "engine down at /secret/path token=RAW_SECRET_MARKER"
+        )
         reply = bridge.handle_incoming("user1", "hello", "fake")
         lowered = reply.lower()
         assert "could not produce an answer" in lowered
         assert "fake" in lowered
         assert "sorry" not in lowered
+        assert "internal error" in lowered
+        assert "RAW_SECRET_MARKER" not in reply
+        assert "RuntimeError" not in reply
+        assert "engine down" not in reply
 
     def test_no_agent_configured_is_reported_not_faked(self, store, bus):
         fake = FakeChannel()

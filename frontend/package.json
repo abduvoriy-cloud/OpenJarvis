@@ -2,6 +2,7 @@
   "name": "openjarvis-chat",
   "private": true,
   "version": "1.0.1",
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "npm@11.19.0",
   "engines": {

@@ -38,6 +38,8 @@ fastapi = pytest.importorskip("fastapi", reason="requires the 'server' extra")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from openjarvis.core.credentials import load_secret_json  # noqa: E402
+
 _CLIENT_PAIR = "myid-123.apps.googleusercontent.com:GOCSPX-secret"
 _CLIENT_ID = "myid-123.apps.googleusercontent.com"
 
@@ -166,7 +168,8 @@ def test_connect_client_pair_returns_oauth_required_no_browser(
     for filename in _ALL_GOOGLE_FILES:
         path = hermetic_connectors / filename
         assert path.exists(), f"{filename} not written"
-        assert json.loads(path.read_text())["client_id"] == _CLIENT_ID
+        saved = load_secret_json(path)
+        assert saved["client_id"] == _CLIENT_ID
 
 
 def test_connect_malformed_client_pair_raises_400(
@@ -189,7 +192,7 @@ def test_connect_raw_token_still_handled(
         "/v1/connectors/gdrive/connect", json={"token": "ya29.raw-access-token"}
     )
     assert resp.status_code == 200, resp.text
-    saved = json.loads((hermetic_connectors / "gdrive.json").read_text())
+    saved = load_secret_json(hermetic_connectors / "gdrive.json")
     assert saved.get("token") == "ya29.raw-access-token"
 
 
@@ -227,7 +230,7 @@ def test_connect_client_pair_returns_oauth_required_for_non_google_providers(
     assert body["connected"] is False
     mock_browser.assert_not_called()
 
-    saved = json.loads((hermetic_connectors / credentials_file).read_text())
+    saved = load_secret_json(hermetic_connectors / credentials_file)
     assert saved["client_id"] == f"{connector_id}-client-id"
     assert saved["client_secret"] == f"{connector_id}-client-secret"
 
@@ -251,7 +254,7 @@ def test_google_client_pair_detection_unaffected_by_generalization(
     resp = client.post("/v1/connectors/gdrive/connect", json={"code": _CLIENT_PAIR})
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "oauth_required"
-    saved = json.loads((hermetic_connectors / "gdrive.json").read_text())
+    saved = load_secret_json(hermetic_connectors / "gdrive.json")
     assert saved["client_id"] == _CLIENT_ID
 
 
@@ -309,7 +312,7 @@ def test_oauth_callback_exchanges_and_connects(
 
     # Access token written to ALL Google credential files.
     for filename in _ALL_GOOGLE_FILES:
-        saved = json.loads((hermetic_connectors / filename).read_text())
+        saved = load_secret_json(hermetic_connectors / filename)
         assert saved["access_token"] == "ya29.REAL"
         assert saved["refresh_token"] == "1//REAL"
 
@@ -329,6 +332,16 @@ def test_oauth_callback_error_param_renders_failure(client: TestClient) -> None:
     assert "access_denied" in resp.text
 
 
+def test_oauth_callback_error_param_is_html_escaped(client: TestClient) -> None:
+    resp = client.get(
+        "/v1/connectors/gdrive/oauth/callback",
+        params={"error": "<script>alert('xss')</script>"},
+    )
+    assert resp.status_code == 400
+    assert "<script>alert" not in resp.text
+    assert "&lt;script&gt;" in resp.text
+
+
 def test_oauth_callback_exchange_failure_renders_error(
     client: TestClient,
 ) -> None:
@@ -344,6 +357,9 @@ def test_oauth_callback_exchange_failure_renders_error(
 
     assert resp.status_code == 500
     assert "Token Exchange Failed" in resp.text
+    # The raw exchange exception must never reach the browser.
+    assert "token endpoint 400" not in resp.text
+    assert "Token exchange failed. Check the server logs for details." in resp.text
 
 
 def test_oauth_callback_rejects_missing_access_token_without_false_success(
@@ -364,7 +380,7 @@ def test_oauth_callback_rejects_missing_access_token_without_false_success(
     assert resp.status_code == 500
     assert "Token Exchange Failed" in resp.text
     assert "Connected!" not in resp.text
-    saved = json.loads((hermetic_connectors / "spotify.json").read_text())
+    saved = load_secret_json(hermetic_connectors / "spotify.json")
     assert "access_token" not in saved
 
     from openjarvis.connectors.spotify import SpotifyConnector

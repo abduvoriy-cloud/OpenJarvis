@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "started_utc": "2026-12-28T06:20:19Z",
+    "duration_s": 480,
+    "model": "qwen3.5:2b",
+    "pids": {
+      "ollama": [
+        14244,
+        45180
+      ],
+      "wake": [
+        21012,
+        24928,
+        45752
+      ],
+      "server": [
+        20180,
+        20696,
+        24928
+      ]
+    },
+    "gpu_total_mb": null,
+    "ram_total_mb": 16087.7,
+    "ollama_ps_start": [
+      "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL",
+      "qwen3.5:2b    0689d44085e0    2.5 GB    100% GPU     16384      llamacpp    29 minutes from now"
+    ],
+    "cpu_count": 12
+  },
+  "samples_n": 47,
+  "health_ok_n": 47,
+  "sys_cpu_pct": {
+    "n": 47,
+    "min": 21.3,
+    "mean": 31.63,
+    "max": 43.2,
+    "p95": 39.2
+  },
+  "ram_used_mb": {
+    "n": 47,
+    "min": 11882.5,
+    "mean": 12949.44,
+    "max": 13572.4,
+    "p95": 13337.7
+  },
+  "ram_avail_mb": {
+    "n": 47,
+    "min": 2515.3,
+    "mean": 3138.22,
+    "max": 4205.2,
+    "p95": 4187.8
+  },
+  "gpu_mem_used_mb": null,
+  "gpu_util_pct": null,
+  "proc_rss_mb": {
+    "ollama:14244": {
+      "n": 47,
+      "min": 58.2,
+      "mean": 60.31,
+      "max": 61.4,
+      "p95": 61.4
+    },
+    "ollama:45180": {
+      "n": 47,
+      "min": 28.1,
+      "mean": 28.19,
+      "max": 28.2,
+      "p95": 28.2
+    },
+    "server:20180": {
+      "n": 47,
+      "min": 10.3,
+      "mean": 10.4,
+      "max": 10.5,
+      "p95": 10.5
+    },
+    "server:20696": {
+      "n": 47,
+      "min": 105.1,
+      "mean": 137.1,
+      "max": 150.7,
+      "p95": 150.5
+    },
+    "server:24928": {
+      "n": 2,
+      "min": 74.1,
+      "mean": 77.7,
+      "max": 81.3,
+      "p95": 81.3
+    },
+    "wake:21012": {
+      "n": 47,
+      "min": 51.9,
+      "mean": 53.07,
+      "max": 53.5,
+      "p95": 53.4
+    },
+    "wake:24928": {
+      "n": 2,
+      "min": 74.1,
+      "mean": 77.7,
+      "max": 81.3,
+      "p95": 81.3
+    },
+    "wake:45752": {
+      "n": 47,
+      "min": 10.7,
+      "mean": 10.7,
+      "max": 10.7,
+      "p95": 10.7
+    }
+  },
+  "proc_cpu_pct": {
+    "ollama:14244": {
+      "n": 46,
+      "min": 0.9,
+      "mean": 3.13,
+      "max": 7.1,
+      "p95": 6.6
+    },
+    "ollama:45180": {
+      "n": 46,
+      "min": 0.0,
+      "mean": 0.01,
+      "max": 0.5,
+      "p95": 0.0
+    },
+    "server:20180": {
+      "n": 46,
+      "min": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p95": 0.0
+    },
+    "server:20696": {
+      "n": 46,
+      "min": 0.0,
+      "mean": 0.54,
+      "max": 2.0,
+      "p95": 1.4
+    },
+    "server:24928": null,
+    "wake:21012": {
+      "n": 46,
+      "min": 12.4,
+      "mean": 21.57,
+      "max": 28.1,
+      "p95": 26.5
+    },
+    "wake:24928": {
+      "n": 1,
+      "min": 0.2,
+      "mean": 0.2,
+      "max": 0.2,
+      "p95": 0.2
+    },
+    "wake:45752": {
+      "n": 46,
+      "min": 0.0,
+      "mean": 0.0,
+      "max": 0.0,
+      "p95": 0.0
+    }
+  },
+  "chats": [
+    {
+      "t": 32.8,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "elapsed_s": 9.407,
+      "error": null,
+      "total_duration_s": 9.405,
+      "load_duration_s": 9.033,
+      "prompt_eval_count": 15,
+      "eval_count": 4,
+      "eval_duration_s": 0.103,
+      "response_ok": false
+    },
+    {
+      "t": 119.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "elapsed_s": 0.391,
+      "error": null,
+      "total_duration_s": 0.388,
+      "load_duration_s": 0.027,
+      "prompt_eval_count": 15,
+      "eval_count": 4,
+      "eval_duration_s": 0.092,
+      "response_ok": false
+    },
+    {
+      "t": 212.0,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "elapsed_s": 0.561,
+      "error": null,
+      "total_duration_s": 0.559,
+      "load_duration_s": 0.021,
+      "prompt_eval_count": 15,
+      "eval_count": 4,
+      "eval_duration_s": 0.108,
+      "response_ok": false
+    },
+    {
+      "t": 304.6,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "elapsed_s": 0.518,
+      "error": null,
+      "total_duration_s": 0.501,
+      "load_duration_s": 0.023,
+      "prompt_eval_count": 15,
+      "eval_count": 4,
+      "eval_duration_s": 0.11,
+      "response_ok": false
+    },
+    {
+      "t": 397.3,
+      "model": "qwen3.5:2b",
+      "ok": true,
+      "elapsed_s": 0.497,
+      "error": null,
+      "total_duration_s": 0.493,
+      "load_duration_s": 0.025,
+      "prompt_eval_count": 15,
+      "eval_count": 4,
+      "eval_duration_s": 0.109,
+      "response_ok": false
+    }
+  ],
+  "chat_latency_s": {
+    "n": 5,
+    "min": 0.39,
+    "mean": 2.27,
+    "max": 9.41,
+    "p95": 9.41
+  },
+  "chat_errors": [],
+  "server_log_new_tail": "",
+  "ollama_ps_end": [
+    "NAME          ID              SIZE      PROCESSOR          CONTEXT    RUNNER      UNTIL",
+    "qwen3.5:2b    0689d44085e0    3.0 GB    35%/65% CPU/GPU    4096       llamacpp    3 minutes from now"
+  ]
+}

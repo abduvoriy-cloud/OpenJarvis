@@ -34,6 +34,7 @@
       -SkipService    Don't prompt for / install the scheduled task.
       -Service        Install the scheduled task without prompting.
       -Force          Re-run all steps even if already done.
+      -SkipModel      Don't pull the starter model (qwen3.5:2b) during install.
 
     Under `irm | iex` the param block is unreachable (Invoke-Expression
     can't pass named args into a piped script string), so the same knobs
@@ -41,6 +42,7 @@
       $env:OPENJARVIS_SKIP_SERVICE = '1'
       $env:OPENJARVIS_SERVICE      = '1'
       $env:OPENJARVIS_FORCE        = '1'
+      $env:OPENJARVIS_SKIP_MODEL   = '1'
 
 .NOTES
     Loopback default: the scheduled-task service binds 127.0.0.1, so no
@@ -54,7 +56,8 @@
 param(
     [switch] $SkipService,
     [switch] $Service,
-    [switch] $Force
+    [switch] $Force,
+    [switch] $SkipModel
 )
 
 $ErrorActionPreference = 'Stop'
@@ -65,6 +68,13 @@ $ErrorActionPreference = 'Stop'
 if (-not $SkipService -and $env:OPENJARVIS_SKIP_SERVICE) { $SkipService = $true }
 if (-not $Service     -and $env:OPENJARVIS_SERVICE)      { $Service     = $true }
 if (-not $Force       -and $env:OPENJARVIS_FORCE)        { $Force       = $true }
+if (-not $SkipModel   -and $env:OPENJARVIS_SKIP_MODEL)   { $SkipModel   = $true }
+
+# Pinned Ollama Windows installer. Verify SHA-256 and Authenticode before
+# running it; update version + checksum together after reviewing upstream.
+$OllamaVersion = '0.40.26'
+$OllamaSetupUrl = "https://github.com/ollama/ollama/releases/download/v$OllamaVersion/OllamaSetup.exe"
+$OllamaSetupSha256 = 'c9863bd8abebee1edc956b10513ee80e553e8a9e23c23b3b2ba342e9d4ffcd66'
 
 # ---------------------------------------------------------------------------
 # Output helpers - coloured but plain enough for Constrained Language Mode.
@@ -79,6 +89,18 @@ function Write-Fail  ($msg) {
     # existing interactive PowerShell. `exit` would close the entire host when
     # the documented `irm ... | iex` command is run in a terminal (#868).
     throw [System.InvalidOperationException]::new([string] $msg)
+}
+
+function Get-Sha256Hex {
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $hash = Get-FileHash -LiteralPath $Path -Algorithm SHA256
+    return $hash.Hash.ToLowerInvariant()
+}
+
+function Test-AuthenticodeValid {
+    param([Parameter(Mandatory = $true)][string] $Path)
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    return ($signature.Status -eq 'Valid')
 }
 
 # ---------------------------------------------------------------------------
@@ -284,7 +306,7 @@ if (-not (Test-Path $installRoot)) {
 $repoUrl = if ($env:OPENJARVIS_REPO_URL) {
     $env:OPENJARVIS_REPO_URL
 } else {
-    'https://github.com/open-jarvis/OpenJarvis.git'
+    'https://github.com/abduvoriy-cloud/OpenJarvis.git'
 }
 
 if (Test-Path (Join-Path $srcDir '.git')) {
@@ -414,8 +436,8 @@ Write-Ok "Dependencies installed"
 Write-Info "Checking Ollama..."
 $ollamaExe = (Get-Command ollama -ErrorAction SilentlyContinue).Source
 if (-not $ollamaExe) {
-    Write-Info "  Ollama not on PATH - downloading the official installer (~150 MB)..."
-    $ollamaSetup = Join-Path $env:TEMP 'OllamaSetup.exe'
+    Write-Info "  Ollama not on PATH - downloading pinned installer v$OllamaVersion (~150 MB)..."
+    $ollamaSetup = Join-Path $env:TEMP "OllamaSetup-v$OllamaVersion.exe"
     # SilentlyContinue is load-bearing in PS 5.1: the default progress
     # bar renderer slows Invoke-WebRequest down 30x on large downloads
     # (a known PS5.1 issue), turning a 30s download into 15+ minutes.
@@ -423,7 +445,7 @@ if (-not $ollamaExe) {
     $ProgressPreference = 'SilentlyContinue'
     try {
         Invoke-WebRequest `
-            -Uri 'https://ollama.com/download/OllamaSetup.exe' `
+            -Uri $OllamaSetupUrl `
             -OutFile $ollamaSetup `
             -UseBasicParsing
     } catch {
@@ -433,6 +455,17 @@ if (-not $ollamaExe) {
     } finally {
         $ProgressPreference = $prevProgress
     }
+    $actualHash = Get-Sha256Hex -Path $ollamaSetup
+    if ($actualHash -ne $OllamaSetupSha256) {
+        Remove-Item $ollamaSetup -ErrorAction SilentlyContinue
+        Write-Fail "Ollama installer SHA-256 mismatch. Expected $OllamaSetupSha256, got $actualHash. Refusing to run it."
+    }
+    Write-Ok "Ollama installer SHA-256 verified"
+    if (-not (Test-AuthenticodeValid -Path $ollamaSetup)) {
+        Remove-Item $ollamaSetup -ErrorAction SilentlyContinue
+        Write-Fail "Ollama installer Authenticode signature is not valid. Refusing to run it."
+    }
+    Write-Ok "Ollama installer Authenticode signature valid"
     # OllamaSetup.exe is built with NSIS, whose silent-install flag is
     # /S (uppercase). The Inno-Setup-style /silent would open the GUI
     # and hang `Start-Process -Wait` indefinitely.
@@ -480,7 +513,12 @@ if (-not $ollamaReady) {
 # ---------------------------------------------------------------------------
 
 $modelPullOk = $false
-if ($ollamaReady) {
+$modelSkipped = $false
+if ($SkipModel) {
+    $modelSkipped = $true
+    Write-Info "Skipping starter model pull (-SkipModel / OPENJARVIS_SKIP_MODEL)."
+    Write-Info "  To fetch it later: ollama pull qwen3.5:2b"
+} elseif ($ollamaReady) {
     Write-Info "Pulling qwen3.5:2b (~1.5 GB) so 'jarvis' works on first run..."
     & $ollamaExe pull 'qwen3.5:2b'
     if ($LASTEXITCODE -eq 0) {
@@ -625,7 +663,11 @@ if ($pathNeedsRefresh) {
     Write-Host "  Run it:  $nextCmd"
 }
 
-if (-not $modelPullOk) {
+if ($modelSkipped) {
+    Write-Host ""
+    Write-Host "  NOTE: starter model pull was skipped." -ForegroundColor Yellow
+    Write-Host "        Run 'ollama pull qwen3.5:2b' before chatting."
+} elseif (-not $modelPullOk) {
     Write-Host ""
     Write-Host "  NOTE: the qwen3.5:2b model didn't finish downloading." -ForegroundColor Yellow
     Write-Host "        Chat will fail until the bg-orchestrator finishes the retry."

@@ -391,11 +391,64 @@ class TestMetricsRoute:
 
 
 class TestSkillRoutes:
+    @staticmethod
+    def _client(tmp_path):
+        app = _make_app()
+        app.state.config = SimpleNamespace(
+            skills=SimpleNamespace(skills_dir=str(tmp_path / "skills"))
+        )
+        return TestClient(app)
+
     def test_list_skills(self):
         client = TestClient(_make_app())
         resp = client.get("/v1/skills")
         assert resp.status_code == 200
         assert "skills" in resp.json()
+
+    def test_create_list_delete_skill_roundtrip(self, tmp_path):
+        client = self._client(tmp_path)
+        created = client.post(
+            "/v1/skills",
+            json={
+                "name": "summarize-notes",
+                "description": "Summarize notes",
+                "tags": ["notes"],
+                "steps": [{"tool_name": "think", "arguments_template": "{}"}],
+            },
+        )
+        assert created.status_code == 201
+        assert created.json()["status"] == "created"
+        assert (tmp_path / "skills" / "summarize-notes.toml").exists()
+
+        listed = client.get("/v1/skills")
+        assert listed.status_code == 200
+        assert {"name": "summarize-notes"} in listed.json()["skills"]
+
+        deleted = client.delete("/v1/skills/summarize-notes")
+        assert deleted.status_code == 200
+        assert deleted.json() == {"status": "deleted", "name": "summarize-notes"}
+        assert not (tmp_path / "skills" / "summarize-notes.toml").exists()
+        assert client.delete("/v1/skills/summarize-notes").status_code == 404
+
+    def test_create_skill_rejects_unsafe_name_duplicate_and_no_steps(self, tmp_path):
+        client = self._client(tmp_path)
+        bad_name = client.post(
+            "/v1/skills",
+            json={"name": "../evil", "steps": [{"tool_name": "think"}]},
+        )
+        assert bad_name.status_code == 400
+        assert not (tmp_path / "evil.toml").exists()
+
+        no_steps = client.post("/v1/skills", json={"name": "empty", "steps": []})
+        assert no_steps.status_code == 400
+
+        payload = {"name": "dup", "steps": [{"tool_name": "think"}]}
+        assert client.post("/v1/skills", json=payload).status_code == 201
+        duplicate = client.post("/v1/skills", json=payload)
+        assert duplicate.status_code == 409
+
+        bad_delete = client.delete("/v1/skills/bad%2Fname")
+        assert bad_delete.status_code in (400, 404)
 
 
 class TestSessionRoutes:
@@ -493,7 +546,8 @@ class TestSessionRoutes:
         assert resp.status_code == 500
         detail = resp.json()["detail"]
         assert detail["code"] == "session_store_error"
-        assert "session db is unreadable" in detail["message"]
+        assert detail["message"] == "Failed to access the session store."
+        assert "session db is unreadable" not in resp.text
         assert "sessions" not in resp.json()
 
     def test_routes_use_canonical_store_import(self):
@@ -573,13 +627,71 @@ class TestFeedbackAndOptimizeRoutes:
         assert data["total"] == 2
         assert data["mean_score"] == 3.0
 
-    def test_start_optimize_run_is_honest_not_implemented(self):
+    def test_start_optimize_run_returns_501_when_api_runner_absent(self):
         client = TestClient(_make_app())
         resp = client.post(
             "/v1/optimize/runs",
             json={"benchmark": "swe-bench", "max_trials": 5},
         )
+        assert resp.status_code == 501
+        assert "jarvis optimize run" in resp.json()["detail"]
+        assert "run_id" not in resp.json()
+
+
+class TestSanitizedApiErrors:
+    def test_list_traces_error_payload_is_generic(self):
+        app = _make_app()
+        marker = "RAW_TRACE_LIST_MARKER /secret/path"
+
+        def fail_list(limit=20):
+            raise RuntimeError(marker)
+
+        app.state.trace_store = SimpleNamespace(list_traces=fail_list)
+        resp = TestClient(app).get("/v1/traces")
         assert resp.status_code == 200
-        data = resp.json()
-        assert data["status"] == "not_implemented"
-        assert "run_id" not in data
+        assert resp.json() == {"traces": [], "error": "Internal server error."}
+        assert marker not in resp.text
+
+    def test_get_trace_error_is_generic(self):
+        app = _make_app()
+        marker = "RAW_TRACE_GET_MARKER /secret/path"
+
+        def fail_get(trace_id):
+            raise RuntimeError(marker)
+
+        app.state.trace_store = SimpleNamespace(get=fail_get)
+        resp = TestClient(app).get("/v1/traces/missing")
+        assert resp.status_code == 500
+        assert resp.json()["detail"] == "Internal server error."
+        assert marker not in resp.text
+
+    @pytest.mark.parametrize(
+        "path", ["/v1/telemetry/stats", "/v1/telemetry/energy"]
+    )
+    def test_telemetry_error_payload_is_generic(self, monkeypatch, path):
+        from openjarvis.server import api_routes
+
+        marker = "RAW_TELEMETRY_MARKER /secret/path"
+
+        def fail_path(request):
+            raise RuntimeError(marker)
+
+        monkeypatch.setattr(api_routes, "_telemetry_db_path", fail_path)
+        resp = TestClient(_make_app()).get(path)
+        assert resp.status_code == 200
+        assert resp.json() == {"error": "Internal server error."}
+        assert marker not in resp.text
+
+    def test_memory_store_error_is_generic(self):
+        marker = "RAW_MEMORY_STORE_MARKER /secret/path"
+
+        class FailingBackend:
+            def store(self, content, *, metadata=None):
+                raise RuntimeError(marker)
+
+        app = _make_app()
+        app.state.memory_backend = FailingBackend()
+        resp = TestClient(app).post("/v1/memory/store", json={"content": "hi"})
+        assert resp.status_code == 500
+        assert resp.json()["detail"] == "Internal server error."
+        assert marker not in resp.text

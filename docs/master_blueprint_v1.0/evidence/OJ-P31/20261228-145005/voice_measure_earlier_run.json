@@ -1,0 +1,27 @@
+{
+  "wake_prepare": {
+    "ok": false,
+    "ms": 9843.6,
+    "error": "AttributeError: 'OpenWakeWordDetector' object has no attribute 'prepare'"
+  },
+  "stt_health_ms": null,
+  "stt_transcribe_1s_ms": 37517.6,
+  "stt_transcribe_chars": 0,
+  "stt_model_load": {
+    "ok": true,
+    "ms": 39703.9
+  },
+  "llm_response_has_text": false,
+  "llm_one_token_warm": {
+    "ok": true,
+    "ms": 11294.5
+  },
+  "tts_import_ms": 0.0,
+  "tts_warm_ms": 26951.6,
+  "tts_synth_after_warm_ms": 1649.2,
+  "tts_audio_bytes": 109244,
+  "tts_cold_import_plus_warm": {
+    "ok": true,
+    "ms": 28600.9
+  }
+}

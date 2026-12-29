@@ -1,0 +1,195 @@
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+...........................s............................................ [  8%]
+...........................s............................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+.............................................ss......................... [ 14%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 67%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 78%]
+...ss................................................................... [ 79%]
+........................................................................ [ 80%]
+.....................................s....s............................. [ 82%]
+...........................................................s.ssss....... [ 83%]
+.............................ssssssssssssssssssssssssssssssss........... [ 84%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+...........s..sss....................................................... [ 96%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+......................                                                   [100%]
+============================== warnings summary ===============================
+tests\conftest.py:120
+  <HOME>\AppData\Local\OpenJarvis\src\tests\conftest.py:120: UserWarning: The pytest temp root <HOME>\AppData\Local\Temp\pytest-of-i7 is not writable by this account, so tmp_path directories are created under <HOME>\AppData\Local\Temp\openjarvis-pytest-temproot\pytest-of-i7 for this run (set --basetemp to choose another). To restore the default, delete <HOME>\AppData\Local\Temp\pytest-of-i7 and rerun.
+    config.issue_config_time_warning(UserWarning(note), stacklevel=2)
+
+.venv\Lib\site-packages\starlette\testclient.py:53
+  <HOME>\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/cli/test_cli.py: 3 warnings
+tests/cli/test_init_config.py: 2 warnings
+tests/cli/test_init_digest.py: 1 warning
+tests/cli/test_init_guidance.py: 10 warnings
+tests/cli/test_init_host.py: 4 warnings
+tests/cli/test_preset_bind.py: 1 warning
+  <HOME>\AppData\Local\OpenJarvis\src\src\openjarvis\cli\_analytics_consent.py:48: DeprecationWarning: 'get_text_stream' is deprecated and will be removed in Click 9.0.
+    if not prompt or not click.get_text_stream("stdin").isatty():
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_model_management.py: 31 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_request_guards.py: 3 warnings
+tests/server/test_routes.py: 88 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/security/test_network_defaults.py: 2 warnings
+  <HOME>\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:399: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/cli/test_serve_single_build.py: 9 warnings
+tests/server/test_bind_safety.py: 18 warnings
+tests/server/test_bridge_factory.py: 3 warnings
+tests/server/test_channel_routes.py: 30 warnings
+tests/server/test_cors_auth_interaction.py: 21 warnings
+tests/server/test_mcp_tools_cache.py: 15 warnings
+tests/server/test_model_management.py: 93 warnings
+tests/server/test_pwa_serving.py: 15 warnings
+tests/server/test_request_guards.py: 9 warnings
+tests/server/test_routes.py: 273 warnings
+tests/server/test_security_factory_wiring.py: 15 warnings
+tests/security/test_network_defaults.py: 6 warnings
+  <HOME>\AppData\Local\OpenJarvis\src\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_model_management.py: 31 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_request_guards.py: 3 warnings
+tests/server/test_routes.py: 88 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/security/test_network_defaults.py: 2 warnings
+  <HOME>\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:558: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/cli/test_serve_single_build.py: 3 warnings
+tests/server/test_bind_safety.py: 6 warnings
+tests/server/test_bridge_factory.py: 1 warning
+tests/server/test_channel_routes.py: 10 warnings
+tests/server/test_cors_auth_interaction.py: 7 warnings
+tests/server/test_mcp_tools_cache.py: 5 warnings
+tests/server/test_model_management.py: 31 warnings
+tests/server/test_pwa_serving.py: 5 warnings
+tests/server/test_request_guards.py: 3 warnings
+tests/server/test_routes.py: 88 warnings
+tests/server/test_security_factory_wiring.py: 5 warnings
+tests/security/test_network_defaults.py: 2 warnings
+  <HOME>\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:587: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/server/test_routes.py::TestMemoryServiceWiring::test_non_streaming_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_agent_completion_feeds_memory
+tests/server/test_routes.py::TestMemoryServiceWiring::test_streaming_completion_feeds_memory_without_bus
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_merges_identity_and_auto_memory_into_one_system_message
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_skips_memory_retrieval
+tests/server/test_routes.py::TestIdentityPromptInjection::test_api_no_context_reaches_agent_and_disables_attached_memory
+tests/server/test_routes.py::TestIdentityPromptInjection::test_direct_never_sends_quarantined_fact_to_engine
+tests/server/test_routes.py::TestIdentityPromptInjection::test_memory_context_preserves_assistant_tool_calls
+tests/server/test_routes.py::TestIdentityPromptInjection::test_agent_does_not_rebuild_identity_already_merged_with_memory
+  <HOME>\AppData\Local\OpenJarvis\src\src\openjarvis\server\app.py:594: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5301 passed, 49 skipped, 1037 warnings in 790.27s (0:13:10)
+
+[parsed] 5301 passed, 49 skipped, 1037 warnings in 790.27s (0:13:10)
+[exit_code] 0

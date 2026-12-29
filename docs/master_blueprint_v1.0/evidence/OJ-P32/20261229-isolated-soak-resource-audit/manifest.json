@@ -1,0 +1,56 @@
+{
+  "mission": "OJ-P32-M07",
+  "generated_at": "2026-12-29T09:03:24Z",
+  "files": [
+    {
+      "name": "OJ_P32_M07_REPORT.md",
+      "bytes": 8560,
+      "sha256": "d319bbe66270bc80176e8d93be39d57bb82c241994fd5b123292e3cc19111da6"
+    },
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 8579,
+      "sha256": "806d8d7477fb50593b4777a86af1d73a21ca16bca7e998343bb92617ec002ddc"
+    },
+    {
+      "name": "m7_resource_probe.json",
+      "bytes": 5211,
+      "sha256": "f795f20475315cbbc6c8db3bf1797c08d35ab70c8502edb807a4ce10b3359ca1"
+    },
+    {
+      "name": "m7_resource_probe.py",
+      "bytes": 9045,
+      "sha256": "d2ab8eefa498a5bbf3817011bb5aa7f98a08039efa8bd96c6a2fe3bffe7387ab"
+    },
+    {
+      "name": "m7_soak.json",
+      "bytes": 5758,
+      "sha256": "d30eea4e1dad0f933081c3acd3d05ed8abf5735d4864cc04be48977c319ffb2f"
+    },
+    {
+      "name": "m7_soak.samples.jsonl",
+      "bytes": 41440,
+      "sha256": "675544dbfb8981d43fe5ad681764be624c2d0c761bef133fb9cc066f11c6c9e2"
+    },
+    {
+      "name": "m7_soak.server.log",
+      "bytes": 208,
+      "sha256": "39cd69ce90e46ec6dcd02cff029f19a831cae003b1ae791feaade8d95d844b66"
+    },
+    {
+      "name": "m7_soak_probe.py",
+      "bytes": 19946,
+      "sha256": "11254bfbf30d5c6c3978991f0e60509eaa490ddb5433599c3a6ea055aced1b7e"
+    },
+    {
+      "name": "m7_soak_server.py",
+      "bytes": 4479,
+      "sha256": "bbdf1373a30a2f0c629ec7a261d6ccad67fe30d2ff23d3fb8b39a9dfe665da89"
+    },
+    {
+      "name": "m7_tests.txt",
+      "bytes": 10030,
+      "sha256": "c6afef8e1ec1cc47a9cb8d05e4094905abac3cdb8ee5bf704469b4c9c20122c8"
+    }
+  ]
+}

@@ -25,6 +25,7 @@ from openjarvis.orchestration.capabilities import ModelCapabilities
 class TaskRequirements:
     """What a plan step needs from a model."""
 
+    needs_chat: bool = True
     needs_tools: bool = False
     needs_vision: bool = False
     min_context: Optional[int] = None
@@ -38,6 +39,8 @@ class TaskRequirements:
 
     def describe(self) -> str:
         parts: List[str] = []
+        if self.needs_chat:
+            parts.append("chat")
         if self.needs_tools:
             parts.append("tool calling")
         if self.needs_vision:
@@ -167,6 +170,7 @@ class ModelRouter:
                 rejected.append((model.model_id, "cloud model while local-only"))
                 continue
             ok, reasons = model.supports_requirement(
+                needs_chat=requirements.needs_chat,
                 needs_tools=requirements.needs_tools,
                 needs_vision=requirements.needs_vision,
                 min_context=requirements.min_context,
@@ -375,18 +379,24 @@ class ModelRouter:
             return decision
         if fallback_model:
             for model in materialised:
-                if model.model_id == fallback_model:
-                    return RoutingDecision(
-                        model_id=model.model_id,
-                        engine_key=model.engine_key,
-                        score=0.0,
-                        reasons=(
-                            "no model met all requirements; using the caller's "
-                            f"configured model for {requirements.describe()}",
-                        ),
-                        rejected=decision.rejected,
-                        requirements=requirements,
-                    )
+                if model.model_id != fallback_model:
+                    continue
+                if not model.can_chat():
+                    # Never fall back to a model the engine explicitly
+                    # reports as unable to serve chat (embedding-only) or
+                    # one whose name marks it as an embedding model.
+                    break
+                return RoutingDecision(
+                    model_id=model.model_id,
+                    engine_key=model.engine_key,
+                    score=0.0,
+                    reasons=(
+                        "no model met all requirements; using the caller's "
+                        f"configured model for {requirements.describe()}",
+                    ),
+                    rejected=decision.rejected,
+                    requirements=requirements,
+                )
         return decision
 
 

@@ -1,18 +1,23 @@
 """Tests for credential persistence module."""
 
 import base64
+import json
 import os
 
 import pytest
 
+from openjarvis.core import credentials as credentials_module
 from openjarvis.core.credentials import (
     TOOL_CREDENTIALS,
     credential_store_status,
     delete_credential,
+    delete_secret_json,
     get_credential_status,
     inject_credentials,
     load_credentials,
+    load_secret_json,
     save_credential,
+    save_secret_json,
 )
 
 _CREDENTIAL_ENV_KEYS = frozenset(
@@ -454,6 +459,9 @@ class TestCredentialStoreStatus:
             "encrypted": False,
             "crypto_available": True,
             "reason": None,
+            "backend": "none",
+            "keyring_available": False,
+            "stored": False,
         }
 
     def test_encrypted_store_reports_encrypted(self, cred_path, fake_crypto):
@@ -464,3 +472,689 @@ class TestCredentialStoreStatus:
         assert status["encrypted"] is True
         assert status["crypto_available"] is True
         assert status["reason"] is None
+
+
+class _FakeKeyring:
+    """In-memory OS-keyring stand-in with optional failure injection."""
+
+    def __init__(self) -> None:
+        self.data: dict[tuple[str, str], str] = {}
+        self.set_calls = 0
+        self.fail_set_on_call: int | None = None
+        self.corrupt_set = False
+
+    def get_password(self, service: str, username: str) -> str | None:
+        return self.data.get((service, username))
+
+    def set_password(self, service: str, username: str, value: str) -> None:
+        self.set_calls += 1
+        if self.fail_set_on_call == self.set_calls:
+            raise RuntimeError("synthetic keyring write failure")
+        self.data[(service, username)] = "{}" if self.corrupt_set else value
+
+    def delete_password(self, service: str, username: str) -> None:
+        self.data.pop((service, username), None)
+
+
+@pytest.fixture
+def synth_keyring(monkeypatch):
+    keyring = _FakeKeyring()
+    monkeypatch.setattr(
+        "openjarvis.core.credentials._keyring_backend", lambda: keyring
+    )
+    return keyring
+
+
+class TestKeyringBackendSelection:
+    def test_default_preference_is_auto(self, monkeypatch):
+        monkeypatch.delenv("OPENJARVIS_CREDENTIAL_BACKEND", raising=False)
+        assert credentials_module._credential_backend_preference() == "auto"
+
+    @pytest.mark.parametrize(
+        "raw,expected",
+        [
+            ("file", "file"),
+            ("encrypted-file", "file"),
+            ("keyring", "keyring"),
+            ("os-keyring", "keyring"),
+            ("auto", "auto"),
+            ("unexpected", "file"),
+        ],
+    )
+    def test_env_preference_parsing(self, monkeypatch, raw, expected):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", raw)
+        assert credentials_module._credential_backend_preference() == expected
+
+    def test_file_backend_never_probes_keyring(self, monkeypatch):
+        calls: list[int] = []
+
+        def fake_default():
+            calls.append(1)
+            return _FakeKeyring()
+
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._default_keyring_backend",
+            fake_default,
+        )
+        assert credentials_module._keyring_backend() is None
+        assert credentials_module.keyring_available() is False
+        assert calls == []
+
+    def test_auto_and_keyring_use_default_backend(self, monkeypatch, synth_keyring):
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._default_keyring_backend",
+            lambda: synth_keyring,
+        )
+        for raw in ("auto", "keyring"):
+            monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", raw)
+            assert credentials_module._keyring_backend() is synth_keyring
+            assert credentials_module.keyring_available() is True
+
+
+class TestToolCredentialsKeyring:
+    def test_round_trip_and_delete_never_write_file(self, cred_path, synth_keyring):
+        save_credential(
+            "web_search",
+            "TAVILY_API_KEY",
+            "SYNTH_TAVILY_SECRET",
+            path=cred_path,
+        )
+
+        assert not cred_path.exists()
+        assert not cred_path.with_name("credentials.toml.key").exists()
+        entry = synth_keyring.data[
+            (credentials_module._KEYRING_SERVICE, "tool:web_search")
+        ]
+        assert json.loads(entry) == {"TAVILY_API_KEY": "SYNTH_TAVILY_SECRET"}
+
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_TAVILY_SECRET"}
+        }
+        status = credential_store_status(path=cred_path)
+        assert status["backend"] == "keyring"
+        assert status["encrypted"] is True
+        assert status["stored"] is True
+        assert status["keyring_available"] is True
+        assert status["reason"] is None
+
+        delete_credential("web_search", "TAVILY_API_KEY", path=cred_path)
+        assert synth_keyring.data == {}
+        assert load_credentials(path=cred_path) == {}
+        status = credential_store_status(path=cred_path)
+        assert status["stored"] is False
+        assert status["backend"] == "none"
+
+    def test_legacy_plaintext_file_migrates_after_read_back(
+        self, cred_path, synth_keyring
+    ):
+        cred_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_LEGACY_TOOL"\n',
+            encoding="utf-8",
+        )
+
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_LEGACY_TOOL"}
+        }
+
+        assert not cred_path.exists()
+        assert not cred_path.with_name("credentials.toml.key").exists()
+        assert not list(cred_path.parent.glob("credentials.toml.corrupt-*"))
+        entry = synth_keyring.data[
+            (credentials_module._KEYRING_SERVICE, "tool:web_search")
+        ]
+        assert json.loads(entry) == {"TAVILY_API_KEY": "SYNTH_LEGACY_TOOL"}
+
+    def test_legacy_encrypted_file_migrates_and_retires_key(
+        self, cred_path, fake_crypto, synth_keyring, monkeypatch
+    ):
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: None
+        )
+        save_credential(
+            "web_search", "TAVILY_API_KEY", "SYNTH_ENCRYPTED_TOOL", path=cred_path
+        )
+        assert cred_path.exists()
+        assert cred_path.with_name("credentials.toml.key").exists()
+
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: synth_keyring
+        )
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_ENCRYPTED_TOOL"}
+        }
+        assert not cred_path.exists()
+        assert not cred_path.with_name("credentials.toml.key").exists()
+        assert "SYNTH_ENCRYPTED_TOOL" in synth_keyring.data[
+            (credentials_module._KEYRING_SERVICE, "tool:web_search")
+        ]
+
+    def test_migration_failure_leaves_file_and_rolls_back(
+        self, cred_path, synth_keyring, caplog
+    ):
+        legacy = (
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_ROLLBACK_ONE"\n\n'
+            '[email]\nEMAIL_PASSWORD = "SYNTH_ROLLBACK_TWO"\n'
+        )
+        cred_path.write_text(legacy, encoding="utf-8")
+        before = cred_path.read_bytes()
+        synth_keyring.fail_set_on_call = 2
+
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_ROLLBACK_ONE"},
+            "email": {"EMAIL_PASSWORD": "SYNTH_ROLLBACK_TWO"},
+        }
+
+        assert cred_path.read_bytes() == before
+        assert synth_keyring.data == {}
+        assert "SYNTH_ROLLBACK" not in caplog.text
+
+    def test_migration_read_back_failure_rolls_back(
+        self, cred_path, synth_keyring, caplog
+    ):
+        cred_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_MISMATCH_TOOL"\n',
+            encoding="utf-8",
+        )
+        before = cred_path.read_bytes()
+        synth_keyring.corrupt_set = True
+
+        assert load_credentials(path=cred_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_MISMATCH_TOOL"}
+        }
+        assert cred_path.read_bytes() == before
+        assert synth_keyring.data == {}
+        assert "SYNTH_MISMATCH" not in caplog.text
+
+    def test_conflicting_keyring_keeps_file_and_refuses_writes(
+        self, cred_path, synth_keyring, caplog
+    ):
+        legacy = (
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_FILE_TOOL"\n\n'
+            '[email]\nEMAIL_PASSWORD = "SYNTH_FILE_MAIL"\n'
+        )
+        cred_path.write_text(legacy, encoding="utf-8")
+        synth_keyring.data[
+            (credentials_module._KEYRING_SERVICE, "tool:email")
+        ] = json.dumps({"EMAIL_PASSWORD": "SYNTH_KEYRING_MAIL"})
+        before = cred_path.read_bytes()
+
+        loaded = load_credentials(path=cred_path)
+
+        assert loaded == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_FILE_TOOL"},
+            "email": {"EMAIL_PASSWORD": "SYNTH_FILE_MAIL"},
+        }
+        assert cred_path.read_bytes() == before
+        assert "conflict" in caplog.text.lower()
+        assert set(synth_keyring.data) == {
+            (credentials_module._KEYRING_SERVICE, "tool:email")
+        }
+
+        with pytest.raises(RuntimeError, match="Refusing to modify"):
+            save_credential(
+                "web_search", "TAVILY_API_KEY", "SYNTH_NEW", path=cred_path
+            )
+        assert cred_path.read_bytes() == before
+
+    def test_keyring_write_failure_does_not_set_env_or_leak_secret(
+        self, cred_path, synth_keyring, monkeypatch
+    ):
+        monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+        synth_keyring.fail_set_on_call = 1
+
+        with pytest.raises(OSError) as excinfo:
+            save_credential(
+                "web_search",
+                "TAVILY_API_KEY",
+                "SYNTH_WRITE_FAILURE",
+                path=cred_path,
+            )
+
+        assert "SYNTH_WRITE_FAILURE" not in str(excinfo.value)
+        assert "TAVILY_API_KEY" not in os.environ
+        assert synth_keyring.data == {}
+        assert not cred_path.exists()
+
+
+class TestSecretJsonStore:
+    def test_keyring_round_trip_uses_non_secret_marker(
+        self, tmp_path, synth_keyring
+    ):
+        path = tmp_path / "connectors" / "google.json"
+        payload = {
+            "access_token": "SYNTH_GOOGLE_ACCESS",
+            "refresh_token": "SYNTH_GOOGLE_REFRESH",
+        }
+
+        save_secret_json(path, payload)
+
+        assert path.exists()
+        raw = path.read_text(encoding="utf-8")
+        assert json.loads(raw) == {"storage": "os-keyring"}
+        assert "SYNTH_" not in raw
+        assert not path.with_name("google.json.key").exists()
+        assert load_secret_json(path) == payload
+
+        delete_secret_json(path)
+        assert not path.exists()
+        assert synth_keyring.data == {}
+        assert load_secret_json(path) is None
+
+    def test_plaintext_json_migrates_to_keyring_with_marker(
+        self, tmp_path, synth_keyring
+    ):
+        path = tmp_path / "connectors" / "strava.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            json.dumps({"access_token": "SYNTH_STRAVA_ACCESS"}),
+            encoding="utf-8",
+        )
+
+        assert load_secret_json(path) == {"access_token": "SYNTH_STRAVA_ACCESS"}
+
+        raw = path.read_text(encoding="utf-8")
+        assert json.loads(raw) == {"storage": "os-keyring"}
+        assert "SYNTH_STRAVA" not in raw
+
+    def test_encrypted_json_migrates_to_keyring_and_retires_key(
+        self, tmp_path, fake_crypto, synth_keyring, monkeypatch
+    ):
+        path = tmp_path / "connectors" / "spotify.json"
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: None
+        )
+        save_secret_json(path, {"access_token": "SYNTH_SPOTIFY_ACCESS"})
+        assert path.read_text(encoding="utf-8").startswith("gAAAAA")
+        assert path.with_name("spotify.json.key").exists()
+
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: synth_keyring
+        )
+        assert load_secret_json(path) == {"access_token": "SYNTH_SPOTIFY_ACCESS"}
+        assert json.loads(path.read_text(encoding="utf-8")) == {
+            "storage": "os-keyring"
+        }
+        assert not path.with_name("spotify.json.key").exists()
+
+    def test_file_fallback_encrypts_and_round_trips(
+        self, tmp_path, fake_crypto, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        path = tmp_path / "connectors" / "oura.json"
+
+        save_secret_json(path, {"token": "SYNTH_OURA_PAT"})
+
+        raw = path.read_text(encoding="utf-8")
+        assert raw.startswith("gAAAAA")
+        assert "SYNTH_OURA_PAT" not in raw
+        assert path.with_name("oura.json.key").exists()
+        assert load_secret_json(path) == {"token": "SYNTH_OURA_PAT"}
+
+        delete_secret_json(path)
+        assert not path.exists()
+        assert not path.with_name("oura.json.key").exists()
+
+    def test_malformed_plaintext_json_is_preserved_as_corrupt(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        path = tmp_path / "connectors" / "weather.json"
+        path.parent.mkdir(parents=True)
+        path.write_text("{broken", encoding="utf-8")
+
+        assert load_secret_json(path) is None
+
+        assert not path.exists()
+        backups = list(path.parent.glob("weather.json.corrupt-*"))
+        assert len(backups) == 1
+        assert backups[0].read_text(encoding="utf-8") == "{broken"
+
+    def test_unreadable_encrypted_file_is_not_overwritten_or_renamed(
+        self, tmp_path, fake_crypto, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        path = tmp_path / "connectors" / "github.json"
+        save_secret_json(path, {"token": "SYNTH_GITHUB_PAT"})
+        key_file = path.with_name("github.json.key")
+        key_file.write_bytes(_FakeFernet.generate_key())
+        before = path.read_bytes()
+
+        assert load_secret_json(path) is None
+        assert path.read_bytes() == before
+        assert not list(path.parent.glob("github.json.corrupt-*"))
+
+        with pytest.raises(OSError, match="Refusing to overwrite"):
+            save_secret_json(path, {"token": "SYNTH_NEW_PAT"})
+        assert path.read_bytes() == before
+
+    def test_keyring_write_failure_is_sanitized_and_rolls_back(
+        self, tmp_path, synth_keyring
+    ):
+        path = tmp_path / "connectors" / "google_tasks.json"
+        synth_keyring.fail_set_on_call = 1
+
+        with pytest.raises(OSError) as excinfo:
+            save_secret_json(path, {"access_token": "SYNTH_TASKS_ACCESS"})
+
+        assert "SYNTH_TASKS_ACCESS" not in str(excinfo.value)
+        assert synth_keyring.data == {}
+        assert not path.exists()
+
+    def test_marker_without_keyring_entry_is_not_treated_as_data(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        path = tmp_path / "connectors" / "granola.json"
+        path.parent.mkdir(parents=True)
+        path.write_text('{"storage": "os-keyring"}', encoding="utf-8")
+
+        assert load_secret_json(path) is None
+        assert json.loads(path.read_text(encoding="utf-8")) == {
+            "storage": "os-keyring"
+        }
+        with pytest.raises(OSError, match="OS keyring"):
+            delete_secret_json(path)
+        assert path.exists()
+
+    def test_keyring_marker_save_does_not_clobber_unreadable_encrypted_file(
+        self, tmp_path, fake_crypto, synth_keyring, monkeypatch
+    ):
+        path = tmp_path / "connectors" / "dropbox.json"
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: None
+        )
+        save_secret_json(path, {"token": "SYNTH_DROPBOX"})
+        path.with_name("dropbox.json.key").write_bytes(_FakeFernet.generate_key())
+        before = path.read_bytes()
+
+        monkeypatch.setattr(
+            "openjarvis.core.credentials._keyring_backend", lambda: synth_keyring
+        )
+        with pytest.raises(OSError, match="unreadable encrypted"):
+            save_secret_json(path, {"token": "SYNTH_REPLACEMENT"})
+        assert path.read_bytes() == before
+        assert synth_keyring.data == {}
+
+class TestMigrateBackupRestore:
+    @pytest.fixture
+    def home(self, tmp_path, monkeypatch):
+        config_dir = tmp_path / "openjarvis"
+        connectors_dir = config_dir / "connectors"
+        connectors_dir.mkdir(parents=True)
+        monkeypatch.setattr(
+            credentials_module,
+            "_default_path",
+            lambda: config_dir / "credentials.toml",
+        )
+        monkeypatch.setattr(
+            credentials_module, "_connectors_dir", lambda: connectors_dir
+        )
+        return config_dir
+
+    def test_migrate_file_backend_encrypts_plaintext(
+        self, home, fake_crypto, caplog, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        tool_path = home / "credentials.toml"
+        tool_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_MIGRATE_TOOL"\n',
+            encoding="utf-8",
+        )
+        connector_path = home / "connectors" / "strava.json"
+        connector_path.write_text(
+            json.dumps({"access_token": "SYNTH_MIGRATE_STRAVA"}),
+            encoding="utf-8",
+        )
+
+        summary = credentials_module.migrate_credentials()
+
+        assert summary["tool_store"] == "encrypted_file"
+        assert summary["connectors"]["strava.json"] == "encrypted_file"
+        assert summary["errors"] == []
+        assert "SYNTH_MIGRATE" not in json.dumps(summary)
+        assert "SYNTH_MIGRATE" not in caplog.text
+        assert tool_path.read_text(encoding="utf-8").startswith("gAAAAA")
+        assert connector_path.read_text(encoding="utf-8").startswith("gAAAAA")
+        assert load_credentials(path=tool_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_MIGRATE_TOOL"}
+        }
+        assert load_secret_json(connector_path) == {
+            "access_token": "SYNTH_MIGRATE_STRAVA"
+        }
+
+    def test_migrate_to_keyring_retires_plaintext_files(self, home, synth_keyring):
+        tool_path = home / "credentials.toml"
+        tool_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_KEYRING_TOOL"\n',
+            encoding="utf-8",
+        )
+        connector_path = home / "connectors" / "google.json"
+        connector_path.write_text(
+            json.dumps({"access_token": "SYNTH_KEYRING_GOOGLE"}),
+            encoding="utf-8",
+        )
+
+        summary = credentials_module.migrate_credentials()
+
+        assert summary["tool_store"] == "keyring"
+        assert summary["connectors"]["google.json"] == "keyring"
+        assert not tool_path.exists()
+        assert not tool_path.with_name("credentials.toml.key").exists()
+        assert json.loads(connector_path.read_text(encoding="utf-8")) == {
+            "storage": "os-keyring"
+        }
+        assert "SYNTH_KEYRING" not in json.dumps(summary)
+
+    def test_migrate_conflicting_connector_leaves_file_and_keyring_untouched(
+        self, home, synth_keyring
+    ):
+        connector_path = home / "connectors" / "strava.json"
+        connector_path.write_text(
+            json.dumps({"access_token": "SYNTH_FILE_STRAVA"}),
+            encoding="utf-8",
+        )
+        before = connector_path.read_bytes()
+        backend = credentials_module._keyring_backend()
+        username = credentials_module._secret_keyring_username(connector_path)
+        synth_keyring.data[(credentials_module._KEYRING_SERVICE, username)] = (
+            credentials_module._canonical_json({"access_token": "SYNTH_KEYRING_STRAVA"})
+        )
+        keyring_before = dict(synth_keyring.data)
+
+        summary = credentials_module.migrate_credentials()
+
+        assert summary["connectors"]["strava.json"] == "conflict"
+        assert "strava.json" in summary["errors"]
+        assert connector_path.read_bytes() == before
+        assert synth_keyring.data == keyring_before
+        assert backend is not None
+
+    def test_migrate_tool_conflict_leaves_file_untouched(self, home, synth_keyring):
+        tool_path = home / "credentials.toml"
+        tool_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_FILE_TOOL"\n',
+            encoding="utf-8",
+        )
+        before = tool_path.read_bytes()
+        synth_keyring.data[
+            (credentials_module._KEYRING_SERVICE, "tool:web_search")
+        ] = json.dumps({"TAVILY_API_KEY": "SYNTH_KEYRING_TOOL"})
+
+        with pytest.raises(RuntimeError, match="left untouched"):
+            credentials_module.migrate_credentials()
+
+        assert tool_path.read_bytes() == before
+        assert json.loads(
+            synth_keyring.data[
+                (credentials_module._KEYRING_SERVICE, "tool:web_search")
+            ]
+        ) == {"TAVILY_API_KEY": "SYNTH_KEYRING_TOOL"}
+
+    def test_migrate_tool_keyring_failure_leaves_file_untouched(
+        self, home, synth_keyring
+    ):
+        tool_path = home / "credentials.toml"
+        tool_path.write_text(
+            '[web_search]\nTAVILY_API_KEY = "SYNTH_FAIL_TOOL"\n',
+            encoding="utf-8",
+        )
+        before = tool_path.read_bytes()
+        synth_keyring.fail_set_on_call = 1
+
+        with pytest.raises(RuntimeError, match="left untouched"):
+            credentials_module.migrate_credentials()
+
+        assert tool_path.read_bytes() == before
+        assert synth_keyring.data == {}
+
+    def test_migrate_connector_keyring_failure_leaves_file_untouched(
+        self, home, synth_keyring
+    ):
+        connector_path = home / "connectors" / "oura.json"
+        connector_path.write_text(
+            json.dumps({"token": "SYNTH_FAIL_OURA"}),
+            encoding="utf-8",
+        )
+        before = connector_path.read_bytes()
+        synth_keyring.fail_set_on_call = 1
+
+        summary = credentials_module.migrate_credentials()
+
+        assert summary["connectors"]["oura.json"] == "error"
+        assert connector_path.read_bytes() == before
+        assert synth_keyring.data == {}
+
+    def test_backup_and_restore_round_trip_no_overwrite_by_default(
+        self, home, tmp_path, fake_crypto, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        tool_path = home / "credentials.toml"
+        connector_path = home / "connectors" / "spotify.json"
+        save_credential(
+            "web_search", "TAVILY_API_KEY", "SYNTH_BACKUP_TOOL", path=tool_path
+        )
+        save_secret_json(connector_path, {"access_token": "SYNTH_BACKUP_SPOTIFY"})
+
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        backup_path = backup_dir / "credentials.backup"
+        summary = credentials_module.backup_credentials(backup_path)
+
+        assert summary["tool_sections"] == 1
+        assert summary["connector_secrets"] == 1
+        assert summary["skipped_keyring"] == []
+        assert backup_path.exists()
+        assert backup_path.with_name("credentials.backup.key").exists()
+        assert "SYNTH_BACKUP" not in backup_path.read_text(encoding="utf-8")
+        assert "SYNTH_BACKUP" not in json.dumps(summary)
+
+        with pytest.raises(FileExistsError):
+            credentials_module.backup_credentials(backup_path)
+
+        tool_path.unlink()
+        tool_path.with_name("credentials.toml.key").unlink()
+        connector_path.unlink()
+        connector_path.with_name("spotify.json.key").unlink()
+
+        restored = credentials_module.restore_credentials(backup_path)
+        assert restored["tool_sections"] == 1
+        assert restored["connector_secrets"] == 1
+        assert "SYNTH_BACKUP" not in json.dumps(restored)
+        assert load_credentials(path=tool_path) == {
+            "web_search": {"TAVILY_API_KEY": "SYNTH_BACKUP_TOOL"}
+        }
+        assert load_secret_json(connector_path) == {
+            "access_token": "SYNTH_BACKUP_SPOTIFY"
+        }
+
+        with pytest.raises(FileExistsError, match="overwrite"):
+            credentials_module.restore_credentials(backup_path)
+        overwritten = credentials_module.restore_credentials(
+            backup_path, overwrite=True
+        )
+        assert overwritten["overwritten"] is True
+
+    def test_restore_validates_before_writing_anything(
+        self, home, tmp_path, fake_crypto, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        tool_path = home / "credentials.toml"
+        save_credential(
+            "web_search", "TAVILY_API_KEY", "SYNTH_VALIDATE_TOOL", path=tool_path
+        )
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        backup_path = backup_dir / "credentials.backup"
+        credentials_module.backup_credentials(backup_path)
+        backup_path.with_name("credentials.backup.key").write_bytes(
+            _FakeFernet.generate_key()
+        )
+        tool_path.unlink()
+        tool_path.with_name("credentials.toml.key").unlink()
+
+        with pytest.raises(ValueError, match="could not be decrypted"):
+            credentials_module.restore_credentials(backup_path)
+
+        assert not tool_path.exists()
+        assert load_credentials(path=tool_path) == {}
+
+    def test_restore_rejects_unknown_connector_file_and_writes_nothing(
+        self, home, tmp_path, fake_crypto, monkeypatch
+    ):
+        monkeypatch.setenv("OPENJARVIS_CREDENTIAL_BACKEND", "file")
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+        backup_path = backup_dir / "bad.backup"
+        key = _FakeFernet.generate_key()
+        backup_path.with_name("bad.backup.key").write_bytes(key)
+        payload = {
+            "format": credentials_module._BACKUP_FORMAT,
+            "version": credentials_module._BACKUP_VERSION,
+            "tool_credentials": {
+                "web_search": {"TAVILY_API_KEY": "SYNTH_UNSAFE_TOOL"}
+            },
+            "connector_secrets": {"../escape.json": {"token": "SYNTH_UNSAFE"}},
+        }
+        backup_path.write_text(
+            _FakeFernet(key)
+            .encrypt(json.dumps(payload).encode("utf-8"))
+            .decode("ascii"),
+            encoding="utf-8",
+        )
+
+        with pytest.raises(ValueError, match="unknown connector"):
+            credentials_module.restore_credentials(backup_path)
+
+        tool_path = home / "credentials.toml"
+        assert not tool_path.exists()
+        assert not (home / "escape.json").exists()
+        assert not (home / "connectors" / "escape.json").exists()
+
+    def test_backup_keyring_entries_require_explicit_include_flag(
+        self, home, tmp_path, synth_keyring, fake_crypto
+    ):
+        tool_path = home / "credentials.toml"
+        connector_path = home / "connectors" / "google.json"
+        save_credential(
+            "web_search", "TAVILY_API_KEY", "SYNTH_KEYRING_BACKUP", path=tool_path
+        )
+        save_secret_json(connector_path, {"access_token": "SYNTH_KEYRING_GOOGLE"})
+        backup_dir = tmp_path / "backups"
+        backup_dir.mkdir()
+
+        skipped = credentials_module.backup_credentials(backup_dir / "without")
+        assert "tool_credentials" in skipped["skipped_keyring"]
+        assert "google.json" in skipped["skipped_keyring"]
+        assert skipped["tool_sections"] == 0
+        assert skipped["connector_secrets"] == 0
+
+        included = credentials_module.backup_credentials(
+            backup_dir / "with", include_keyring=True
+        )
+        assert included["includes_keyring"] is True
+        assert included["tool_sections"] == 1
+        assert included["connector_secrets"] == 1
+        assert included["skipped_keyring"] == []
+        assert "SYNTH_KEYRING" not in json.dumps(included)
+

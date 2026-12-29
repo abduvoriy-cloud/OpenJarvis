@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import struct
@@ -92,10 +93,29 @@ def sidecar_download(tmp_path):
     return script, archive, env
 
 
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def download(script, env, *args):
+    # The stub archive is synthetic; point the script at its computed digest
+    # so the production pinned checksums stay untouched.
+    env = {**env, "OLLAMA_SIDECAR_SHA256": _sha256(Path(env["TEST_ARCHIVE"]))}
     return subprocess.run(
         ["bash", str(script), *args], env=env, capture_output=True, text=True
     )
+
+
+@requires_bash
+def test_rejects_archive_with_mismatched_checksum(sidecar_download):
+    script, _, env = sidecar_download
+    env = {**env, "OLLAMA_SIDECAR_SHA256": "0" * 64}
+    result = subprocess.run(
+        ["bash", str(script), ARM_TARGET], env=env, capture_output=True, text=True
+    )
+    assert result.returncode != 0
+    assert "SHA-256 mismatch" in result.stdout + result.stderr
+    assert not (script.parent.parent / "binaries" / f"ollama-{ARM_TARGET}.exe").exists()
 
 
 @requires_bash
@@ -132,6 +152,7 @@ def test_stages_arm64_runtime_without_unzip(sidecar_download, tmp_path):
     script, _, env = sidecar_download
     stubs = tmp_path / "stubs"
     for tool in (
+        "awk",
         "bash",
         "basename",
         "chmod",
@@ -141,6 +162,9 @@ def test_stages_arm64_runtime_without_unzip(sidecar_download, tmp_path):
         "mkdir",
         "mktemp",
         "rm",
+        "sha256sum",
+        "shasum",
+        "tr",
     ):
         (stubs / tool).symlink_to(shutil.which(tool))
     env["PATH"] = str(stubs)

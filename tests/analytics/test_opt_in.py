@@ -34,12 +34,32 @@ def test_disabled_client_never_creates_id_or_initialises_sdk(
     init_sdk.assert_not_called()
 
 
+def test_identity_without_configured_destination_creates_no_key_or_identity(
+    tmp_path, monkeypatch
+) -> None:
+    cfg = JarvisConfig()
+    cfg.analytics.enabled = True
+    cfg.analytics.anon_id_path = str(tmp_path / "anon_id")
+    monkeypatch.setattr(analytics_routes, "load_config", lambda: cfg)
+    app = FastAPI()
+    app.include_router(analytics_routes.router)
+    response = TestClient(app).get("/v1/analytics/identity")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["enabled"] is True
+    assert data["key"] == ""
+    assert data["anon_id"] == ""
+    assert not Path(cfg.analytics.anon_id_path).exists()
+
+
 @pytest.mark.parametrize("enabled", [False, True])
-def test_identity_gates_frontend_and_id_creation(
+def test_identity_gates_configured_frontend_and_id_creation(
     tmp_path, monkeypatch, enabled
 ) -> None:
     cfg = JarvisConfig()
     cfg.analytics.enabled = enabled
+    cfg.analytics.host = "https://analytics.example.org"
+    cfg.analytics.key = "phc_test"
     cfg.analytics.anon_id_path = str(tmp_path / "anon_id")
     monkeypatch.setattr(analytics_routes, "load_config", lambda: cfg)
     app = FastAPI()

@@ -251,3 +251,75 @@ def test_router_fallback_only_applies_to_a_real_candidate():
         TaskRequirements(needs_vision=True), candidates, fallback_model="not-installed"
     )
     assert vanished.ok is False
+
+def test_describe_marks_embedding_only_from_probe(monkeypatch):
+    monkeypatch.setattr(
+        caps,
+        "probe_ollama_show",
+        lambda model, url: {"capabilities": ["embedding"]},
+    )
+    described = caps.describe("nomic-embed-text:latest", engine_key="ollama")
+    assert described.supports_chat is False
+    assert described.can_chat() is False
+    assert described.to_dict()["supports_chat"] is False
+
+
+def test_router_rejects_embedding_only_and_embedding_named_models():
+    router = ModelRouter()
+    candidates = [
+        ModelCapabilities(
+            model_id="nomic-embed-text:latest",
+            engine_key="ollama",
+            local=True,
+            parameter_count_b=0.137,
+            supports_chat=False,
+        ),
+        ModelCapabilities(
+            model_id="nomic-embed-text:v2",
+            engine_key="ollama",
+            local=True,
+            parameter_count_b=0.137,
+        ),
+        ModelCapabilities(
+            model_id="qwen3.5:4b",
+            engine_key="ollama",
+            local=True,
+            parameter_count_b=4.2,
+            supports_chat=True,
+        ),
+    ]
+    decision = router.route(TaskRequirements(), candidates)
+    assert decision.model_id == "qwen3.5:4b"
+    rejected = dict(decision.rejected)
+    assert "chat: engine says unsupported" in rejected["nomic-embed-text:latest"]
+    assert "chat: embedding-only model name" in rejected["nomic-embed-text:v2"]
+
+
+def test_router_never_falls_back_to_embedding_model():
+    router = ModelRouter()
+    candidates = [
+        ModelCapabilities(
+            model_id="nomic-embed-text:latest",
+            engine_key="ollama",
+            local=True,
+            supports_chat=False,
+        )
+    ]
+    decision = router.route_from_ids(
+        TaskRequirements(),
+        candidates,
+        fallback_model="nomic-embed-text:latest",
+    )
+    assert decision.ok is False
+
+
+def test_available_models_exposes_embedding_chat_verdict(monkeypatch):
+    payloads = {
+        "nomic-embed-text:latest": {"capabilities": ["embedding"]},
+        "qwen3.5:4b": {"capabilities": ["completion", "tools"]},
+    }
+    monkeypatch.setattr(caps, "probe_ollama_show", lambda model, url: payloads.get(model))
+    engine = type("FakeEngine", (), {"list_models": lambda self: list(payloads)})()
+    models = caps.available_models(engine, "ollama")
+    verdicts = {m.model_id: m.supports_chat for m in models}
+    assert verdicts == {"nomic-embed-text:latest": False, "qwen3.5:4b": True}

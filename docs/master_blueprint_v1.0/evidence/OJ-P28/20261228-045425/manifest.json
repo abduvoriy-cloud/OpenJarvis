@@ -1,0 +1,32 @@
+{
+  "mission": "OJ-P28",
+  "scope": "Ultimate OpenJarvis personal AI ecosystem upgrade: post-v1.0 U1-U5 upgrades consolidation + Phase 0 audit + chat-capability/embedding routing fixes + CLI lazy import + truthful ask JSON model reporting + server embedding fallback fix + live end-to-end probes and 18-scenario acceptance status (no invented percentage)",
+  "generated_at": "2026-12-28T04:54:25+00:00",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 10398,
+      "sha256": "f9deb1d6ebb17579afea2babe73cbecf7bc9ff339421038294b3a56c0106442d"
+    },
+    {
+      "name": "backend_regression.txt",
+      "bytes": 11494,
+      "sha256": "37b18d70ba259fbc92bdac365e9e6a7e681777fa8ec4131afedfaaadaddb1f6d"
+    },
+    {
+      "name": "frontend_tests.txt",
+      "bytes": 491,
+      "sha256": "84448028c840bd9b122d29509086bcf1f6122eb0988757f89a573ff0c282c495"
+    },
+    {
+      "name": "OJ_P28_REPORT.md",
+      "bytes": 23354,
+      "sha256": "ba23172f8a95caeeb263cabf69cf2672c1302173cde1130695654b27da056ed9"
+    },
+    {
+      "name": "U_UPGRADES_REPORT.md",
+      "bytes": 3855,
+      "sha256": "edae2fac68ee4625ee41e037f8287b4fad952f740a8d2c0547576b3b5848ced4"
+    }
+  ]
+}

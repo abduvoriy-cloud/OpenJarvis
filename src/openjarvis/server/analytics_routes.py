@@ -2,9 +2,9 @@
 
 The Tauri desktop app and web frontend need the same ``anon_id`` that
 the backend and install.sh use so that all events tie to one person.
-This endpoint returns that ID (generating it on first call) plus the
-public PostHog project key and host so the frontend can initialise
-``posthog-js`` against the same project.
+This endpoint returns that ID (only when analytics is enabled and both
+host and key are explicitly configured) plus the configured project key
+and host so the frontend can initialise ``posthog-js``.
 
 Uses the server's normal API-key authentication when configured.
 The returned project key is a public PostHog token, not a secret.
@@ -61,15 +61,18 @@ def get_identity(request: Request) -> AnalyticsIdentity:
     """
     cfg = getattr(request.app.state, "config", None) or load_config()
     enabled = is_analytics_enabled(cfg.analytics)
-    anon_id = get_or_create_anon_id(cfg.analytics.anon_id_path) if enabled else ""
+    # Sending requires an explicit operator-configured host and key. Without
+    # both, return an empty key/anon_id so neither frontend nor backend creates
+    # an identity or initialises a sender.
+    can_send = enabled and cfg.analytics.is_configured()
+    anon_id = (
+        get_or_create_anon_id(cfg.analytics.anon_id_path) if can_send else ""
+    )
     return AnalyticsIdentity(
         enabled=enabled,
         anon_id=anon_id,
         host=cfg.analytics.host,
-        # ``resolved_key`` keeps the built-in project key bound to the host it
-        # belongs to; a custom host without its own key yields "", which the
-        # frontend already treats as "do not initialise".
-        key=cfg.analytics.resolved_key() if enabled else "",
+        key=cfg.analytics.resolved_key() if can_send else "",
         choice_recorded=cfg.analytics.choice_recorded,
     )
 
@@ -95,7 +98,7 @@ def configure_analytics(app: FastAPI, cfg: JarvisConfig) -> None:
     """Apply a sharing choice immediately to this running server."""
     stop_analytics(app, wait=False)
     app.state.config = cfg
-    if not is_analytics_enabled(cfg.analytics):
+    if not (is_analytics_enabled(cfg.analytics) and cfg.analytics.is_configured()):
         return
     client = AnalyticsClient(cfg.analytics)
     app.state.analytics_client = client

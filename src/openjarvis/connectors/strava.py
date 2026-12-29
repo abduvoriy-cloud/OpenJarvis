@@ -66,12 +66,17 @@ class StravaConnector(BaseConnector):
         self._status = SyncStatus()
 
     def _load_tokens(self) -> Dict[str, str]:
-        return json.loads(self._token_path.read_text(encoding="utf-8"))
+        from openjarvis.core.credentials import load_secret_json
+
+        data = load_secret_json(self._token_path)
+        if not isinstance(data, dict):
+            raise OSError("Stored Strava credentials are unavailable")
+        return data
 
     def _save_tokens(self, tokens: Dict[str, str]) -> None:
-        from openjarvis.security.file_utils import secure_write_json
+        from openjarvis.core.credentials import save_secret_json
 
-        secure_write_json(self._token_path, tokens)
+        save_secret_json(self._token_path, tokens)
 
     def _get_access_token(self) -> str:
         tokens = self._load_tokens()
@@ -80,13 +85,14 @@ class StravaConnector(BaseConnector):
     def is_connected(self) -> bool:
         try:
             access_token = self._load_tokens().get("access_token")
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return False
         return isinstance(access_token, str) and bool(access_token.strip())
 
     def disconnect(self) -> None:
-        if self._token_path.exists():
-            self._token_path.unlink()
+        from openjarvis.core.credentials import delete_secret_json
+
+        delete_secret_json(self._token_path)
 
     def auth_url(self) -> str:
         """Return Strava OAuth authorization URL."""

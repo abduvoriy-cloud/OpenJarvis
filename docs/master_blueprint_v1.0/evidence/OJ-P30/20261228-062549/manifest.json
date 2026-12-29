@@ -1,0 +1,167 @@
+{
+  "mission": "OJ-P30",
+  "scope": "Real-world acceptance and production verification on the real Windows machine: backup/key security, Windows keyring credentials, voice wake/STT/TTS/mic/barge-in, GUI/Tauri, Gmail/iPhone handoff, health 27 unknown outcomes and model-health, 8-minute stability/resource soak; local-only, no config/user-data/code changes",
+  "generated_at": "2026-12-28T06:30:35Z",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 6853,
+      "sha256": "bd8e9281b97e7465ef83ae95c25461c5f5e34c68a01daf38e7b2b230eb2ec240"
+    },
+    {
+      "name": "backup_key_acl.txt",
+      "bytes": 347,
+      "sha256": "38c7742726cdfb2e45b85dcb495ec9626ba6998f19f1f0f07e57cec077005919"
+    },
+    {
+      "name": "backup_probe.json",
+      "bytes": 5618,
+      "sha256": "f93b8b27aae3f26a944b18bdc9aa41b16756ea8b7e2b849e256e94596d6dd4e2"
+    },
+    {
+      "name": "credentials_probe.json",
+      "bytes": 3176,
+      "sha256": "80f92d380b6b02ae45c6180b72fb5429613d8bae99269483f55887483baa2899"
+    },
+    {
+      "name": "gui_chat.json",
+      "bytes": 1085,
+      "sha256": "f426edd70a7ad95d2b386ee7d43fe6180412c899671d5ed92ee925219e10c354"
+    },
+    {
+      "name": "gui_interactions.json",
+      "bytes": 1853,
+      "sha256": "c97eb7d90f5c0babf8453f4005c8e91ecd1c6eb26d40baa1756ef317353a31e6"
+    },
+    {
+      "name": "gui_routes.json",
+      "bytes": 16265,
+      "sha256": "73500ee4cd09be8430531461a3204600ecef2de94c9fecb63daf892a91d1a2b9"
+    },
+    {
+      "name": "health_probe.json",
+      "bytes": 3526,
+      "sha256": "71fc7365816c2c1d70103c97aaeed2aa82e53c19d792aa1ea1a71af89440ab45"
+    },
+    {
+      "name": "integrations_probe.json",
+      "bytes": 1004,
+      "sha256": "41300f68652acd6a3dfb0a3109107f3fa878811769f0994b8c54ceb28700a04d"
+    },
+    {
+      "name": "live_health_summary.json",
+      "bytes": 1970,
+      "sha256": "1df9991cc53fbe179da368fca65356c20a027be970f69480db2b5551a22de207"
+    },
+    {
+      "name": "model_health_isolated_health.json",
+      "bytes": 454,
+      "sha256": "10de62bf25d12b23614f8a6444f78a1de59699b7f03fe75d64dd480276c647e4"
+    },
+    {
+      "name": "model_health_probe.json",
+      "bytes": 402,
+      "sha256": "e4c7da932a77dcfd580be87f04e533b0882aa81a2a67823c9c0759988b2e6c84"
+    },
+    {
+      "name": "OJ_P30_REPORT.md",
+      "bytes": 17776,
+      "sha256": "60415acc229b9eb684aa886fdfc6b7bfe2c6a3ae0ae22609690f2c31314d0f6d"
+    },
+    {
+      "name": "screenshots/agents.png",
+      "bytes": 753250,
+      "sha256": "1d32b0596bf9a845335c49036fd95254f16c3d475180db599bde1a488bc91e89"
+    },
+    {
+      "name": "screenshots/chat.png",
+      "bytes": 136172,
+      "sha256": "e34c5c2f233fea28a980a4b97dd2961316938a23e2f2543d5cd67d83c16a94d8"
+    },
+    {
+      "name": "screenshots/chat_reply.png",
+      "bytes": 644094,
+      "sha256": "a1fc9b030fda234e81aeb30cb3269dcfbdd87fbea878439ef064acd52139e1c3"
+    },
+    {
+      "name": "screenshots/command_palette.png",
+      "bytes": 345540,
+      "sha256": "5f00c38850000a628aa325b97d3a3345487c545caeecbd828702b4f72034ea22"
+    },
+    {
+      "name": "screenshots/dashboard.png",
+      "bytes": 388245,
+      "sha256": "e35374e0f5ea023ef1ae7042d36d0cef6ba876060b6d0122988a26778dc01496"
+    },
+    {
+      "name": "screenshots/data-sources.png",
+      "bytes": 548116,
+      "sha256": "dc621e112d8896ac3aba0fcbd90659e56bc5f5f9034eb2399d079a8439eff4e7"
+    },
+    {
+      "name": "screenshots/get-started.png",
+      "bytes": 568528,
+      "sha256": "5d8959e189d87f9da95802f68fe871fe7576e1cbca0758ba19c2cbe47b2355b9"
+    },
+    {
+      "name": "screenshots/logs.png",
+      "bytes": 328390,
+      "sha256": "8b0f55a3709bab59a72735aae8c0c7ba638f7a4da907e7dba1a76785e14ed579"
+    },
+    {
+      "name": "screenshots/settings.png",
+      "bytes": 478033,
+      "sha256": "95753303815dc79200925807fb470543eebd897c1f6c9bdaad955c849d24ccc3"
+    },
+    {
+      "name": "screenshots/settings_dark.png",
+      "bytes": 513843,
+      "sha256": "79a58bb9df80eecafd65f22e0cf9f0779a88fc139b61ca529ca505a3db41542b"
+    },
+    {
+      "name": "screenshots/settings_initial.png",
+      "bytes": 479539,
+      "sha256": "269a73f6e3d7c591b17259d357f8db8271986762125be3e00ed70b073f151871"
+    },
+    {
+      "name": "soak_chats.jsonl",
+      "bytes": 1133,
+      "sha256": "84840d59aafd127a1db7e9f344603e14a17f18065f63e47bf1f6c2ce67b5a916"
+    },
+    {
+      "name": "soak_gpu.jsonl",
+      "bytes": 4072,
+      "sha256": "a534feca4bc5fec5713cd479aa35bbd540e8ebf873e2519d53c0a078b53a9ee1"
+    },
+    {
+      "name": "soak_meta.json",
+      "bytes": 589,
+      "sha256": "659f6c58dbfbf04f7a939c5788454641ac291963e7133574fed7fa3fdea98ed2"
+    },
+    {
+      "name": "soak_samples.jsonl",
+      "bytes": 44064,
+      "sha256": "706ab624333d3f4ba0e52d561b74e1c13526c6da129b9c24170b792522a17910"
+    },
+    {
+      "name": "soak_summary.json",
+      "bytes": 5064,
+      "sha256": "bac46428d0fe73c0a527cbc6b1f0b8eec382a5fc2144670671e85a1c4f773eab"
+    },
+    {
+      "name": "tauri_probe.json",
+      "bytes": 1558,
+      "sha256": "03619e4ec581c3a2a695c51188f6ded1799df1589e602a704db71f7497707eb6"
+    },
+    {
+      "name": "voice_probe.json",
+      "bytes": 8118,
+      "sha256": "d04a0633ea2ed9592c3ebd7f70d22dde21a7367c8c991b67ab49c5146b81b399"
+    },
+    {
+      "name": "voice_tests.txt",
+      "bytes": 3688,
+      "sha256": "24a47e52309a10a5d39c17ff1d4776415f6df2f702c0a2ce5851fab851782dc5"
+    }
+  ]
+}

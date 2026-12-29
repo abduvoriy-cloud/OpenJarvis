@@ -1,0 +1,128 @@
+{
+  "mission": "OJ-P35 Resource admission for direct HTTP chat and CLI jarvis ask",
+  "date": "2026-12-29",
+  "verdict": "PASS (isolated/injected resource-admission scope on direct HTTP chat and CLI jarvis ask; live host-pressure admission, live policy tuning, and owner-permission/external items NOT VERIFIED)",
+  "scope": "Uncommitted working tree on HEAD ac90c99636d58c8103efd45b4e0274fc5a835dd7, branch main, staged count 0. Isolated temp OPENJARVIS_HOME, in-process FastAPI TestClient, Click CliRunner, fake engines/agents, and injected ResourceManager fake probes. No live config/credential/backup/user-data edits, no live Ollama/wake/Gmail/EXE sessions, no external network calls.",
+  "implementation": {
+    "src/openjarvis/server/routes.py": [
+      "Added _CHAT_RESOURCE_TIMEOUT_S = 5.0 and _chat_resource_manager(request): app.state.resource_manager False opts out; explicit manager is used; otherwise process-wide get_resource_manager() with best-effort degradation.",
+      "Added _is_resource_admission_error, redacted _resource_admission_detail, and _run_with_resource_admission for non-streaming direct/agent worker-thread calls.",
+      "Admission refusal returns HTTP 503 JSON with redacted 'Resource temporarily unavailable: ...' detail; HTTPException passthrough; other errors keep P34 credential-free JSON 500.",
+      "Streaming direct/agent/client-tools responses acquire admission before returning SSE (503 on refusal, generator not started) and are wrapped in _AdmissionGatedStreamingResponse releasing the slot exactly once on completion, cancellation, send failure, or pre-body failure."
+    ],
+    "src/openjarvis/cli/ask.py": [
+      "Added RESOURCE_ADMISSION_TIMEOUT_S = 5.0, monkeypatchable _resolve_ask_resource_manager, _ask_resource_admission context manager, _is_resource_admission_error, _RESOURCE_BUSY_GUIDANCE, and _print_resource_refusal.",
+      "Agent path wraps browser_session_scope and _run_agent call with admission; direct path wraps console.status generation block with admission.",
+      "Admission refusal prints redacted 'Resource error:' plus busy/retry guidance and exits 1 without calling engine/agent, without model-health failure, and without misleading hint_no_engine; P34/P35 generic error behavior preserved for non-resource failures."
+    ],
+    "tests/integration/test_resource_admission_direct_paths.py": "New 16-test isolated suite covering HTTP non-streaming/streaming direct/agent/tools admission, recovery, busy timeout, pre-body failure release, opt-out, redaction, and CLI direct/agent refusal/success/timeout."
+  },
+  "probe": {
+    "script": "probe.py",
+    "output": "probe_out.json",
+    "result": "7/7 scenarios ok=true",
+    "scenarios": [
+      "http_direct_low_memory: 503, engine_calls=0, active_slots=0",
+      "http_agent_low_memory: 503, agent_calls=0, active_slots=0",
+      "http_recovery: first 503 active 0, then 200 recovered engine_calls=1 active 0",
+      "http_streaming_success: 200 SSE [DONE], stream_calls=1, active_slots=0",
+      "cli_direct_refusal: exit 1, Resource error visible, misleading engine hint false, engine_calls=0, active_slots=0",
+      "cli_agent_refusal: exit 1, agent_calls=0, active_slots=0",
+      "cli_recovery_success: exit 0 pong, engine_calls=1, active_slots=0"
+    ]
+  },
+  "changes": {
+    "src/openjarvis/server/routes.py": {
+      "bytes": 85768,
+      "sha256": "c2720cad5f11d89c25242b3a05ab15d5c2cfd645bc439fc210e051d2becffae4",
+      "summary": "HTTP direct-chat admission (non-streaming and streaming) with sanitized 503 refusals and leak-safe streaming slot release."
+    },
+    "src/openjarvis/cli/ask.py": {
+      "bytes": 93764,
+      "sha256": "872cc0b784e48db8c179f3ed6de664cd6a33473c0be738d7b04f31c7d07bc7f6",
+      "summary": "CLI jarvis ask direct/agent admission with redacted Resource error exit 1 and no misleading engine hint."
+    },
+    "tests/integration/test_resource_admission_direct_paths.py": {
+      "bytes": 16192,
+      "sha256": "bc75a2b565f928f27ff20956ca8e2bc2808c84e6cd2715a150e07707e69f5bfe",
+      "summary": "New 16-test isolated suite for direct HTTP chat and CLI ask resource admission."
+    }
+  },
+  "unchanged_verified": [
+    "src/openjarvis/computer/engine.py (P34)",
+    "tests/integration/test_error_recovery_fault_injection.py (P34)",
+    "OJ-P33 evidence manifest: 8/8 files hash-verified intact",
+    "OJ-P34 evidence manifest: 7/7 files hash-verified intact"
+  ],
+  "tests": {
+    "p35_focused": {
+      "command": "pytest tests/integration/test_resource_admission_direct_paths.py -q",
+      "result": "16 passed, 75 warnings in 13.61s",
+      "log": "p35_tests.txt"
+    },
+    "affected_targeted": {
+      "command": "pytest tests/integration/test_resource_admission_direct_paths.py tests/integration/test_error_recovery_fault_injection.py tests/server/test_routes.py tests/server/test_resource_routes.py tests/server/test_team_resource_route.py tests/cli/test_ask_agent.py tests/cli/test_ask_model_health.py tests/cli/test_ask_context.py tests/cli/test_ask_memory_write.py tests/orchestration/test_resource_admission.py tests/orchestration/test_dependency_scheduler.py tests/agents/test_executor_resource_admission.py tests/agents/test_team_resource_admission.py tests/system/test_resource_manager.py -q",
+      "result": "251 passed, 653 warnings in 78.02s",
+      "log": "affected_tests.txt"
+    },
+    "server_and_remaining_cli": {
+      "command": "pytest tests/cli/test_ask_e2e.py tests/cli/test_ask_orchestration_surface.py tests/cli/test_ask_research_model.py tests/cli/test_ask_router.py tests/cli/test_ask_vision.py tests/server -q",
+      "result": "881 passed, 1 failed, 993 warnings in 274.78s",
+      "log": "server_cli_tests.txt",
+      "failure": "tests/server/test_live_status_routes.py::test_speech_section_handles_missing_config (assert tts available is False; host discovers available TTS backend via _tts_probe('')). Reproduces isolated; environment-sensitive pre-existing failure unrelated to P35 admission changes; not modified in this mission."
+    },
+    "static": "py_compile passed for changed source and new test; ruff check new test file passed clean; no new ruff findings introduced in changed regions (pre-existing long-line/import-order findings remain in routes.py/ask.py)."
+  },
+  "regression_notes": [
+    "Previous P34 affected targeted suite 626 passed / 2 skipped; P35 affected targeted suite 251 passed / 0 failed (subset plus new suite and P34 fault suite).",
+    "Broader P35 server+CLI run 881 passed / 1 environment-sensitive failure (TTS discovery test).",
+    "Full backend suite not re-run end-to-end in P35; P33 baseline before P34/P35 fixes was 16,533 passed / 6 failed / 211 skipped (5 stale P33 tests/doc fixed; desktop live pointer test unchanged)."
+  ],
+  "guardrails": {
+    "live_config_unchanged": true,
+    "live_config_bytes": 3358,
+    "live_config_sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "live_ollama_pids": [
+      13928,
+      36732
+    ],
+    "live_wake_related_pids": [
+      15880,
+      26680,
+      41132
+    ],
+    "git_head": "ac90c99636d58c8103efd45b4e0274fc5a835dd7",
+    "git_branch": "main",
+    "staged_count": 0,
+    "p33_evidence_intact": true,
+    "p34_evidence_intact": true,
+    "no_commit_push_stage_reset_clean": true
+  },
+  "limitations": [
+    "Live host-pressure admission enforcement and live resource policy tuning NOT VERIFIED; deterministic refusals use injected ResourceManager fake probes.",
+    "CLI --research mode and non-chat server routes/WebSockets not wrapped in P35 (outside direct chat and CLI ask direct+agent scope).",
+    "Full backend suite not re-run end-to-end in P35.",
+    "Environment-sensitive test failures not modified: desktop live pointer test (prior accepted) and test_live_status_routes.py::test_speech_section_handles_missing_config (host TTS backend available).",
+    "Prior owner-permission/external blockers remain NOT VERIFIED: live Tauri EXE replacement/native visual acceptance, live backup/recovery kit creation, real mic/wake/barge-in, live Gmail/calendar, live iPhone/Android/tablet LAN/TLS handoff, real cloud keys/providers, real-LLM multi-role team latency/residency, live OS notifications/scheduler daemon, live health unknown-outcome reduction, legal/licensing, signing/update channel, Supabase RLS, camera hardware 0, public PKI, default_model=qwen3.5:2b drift, stale live Tauri EXE."
+  ],
+  "security_implications": [
+    "HTTP 503 refusal detail and CLI Resource error output are credential-redacted and length-bounded.",
+    "CLI resource refusal exits 1 without model-health failure or unreachable-engine hint; HTTP resource refusal returns 503 JSON distinct from generic 500.",
+    "Streaming slot releases once on all exit paths including pre-body send failure/disconnect, preventing slot leaks.",
+    "No auth/credential/live-config/network/user-data behavior changed."
+  ],
+  "evidence": {
+    "directory": "docs/master_blueprint_v1.0/evidence/OJ-P35/20261229-direct-path-admission/",
+    "files": [
+      "OJ_P35_REPORT.md",
+      "acceptance_summary.json",
+      "guard_checks.json",
+      "probe.py",
+      "probe_out.json",
+      "p35_tests.txt",
+      "affected_tests.txt",
+      "server_cli_tests.txt",
+      "manifest.json"
+    ]
+  }
+}

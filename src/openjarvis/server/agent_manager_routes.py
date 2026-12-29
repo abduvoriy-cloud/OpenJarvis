@@ -8,6 +8,7 @@ import re as _re
 import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from openjarvis.agents import team_presets
 from openjarvis.agents.manager import AgentManager
 from openjarvis.agents.tool_resolver import (
     BROWSER_SUB_TOOLS as _BROWSER_SUB_TOOLS,
@@ -30,7 +31,19 @@ from openjarvis.core.types import (
     VerificationResult,
     VerificationStatus,
 )
+from openjarvis.server.error_utils import (
+    GENERIC_AGENT_STREAM_ERROR,
+    internal_error_detail,
+)
 from openjarvis.server.model_capabilities import is_embed_only_model
+from openjarvis.server.resource_admission import (
+    AdmissionGatedStreamingResponse,
+    admit_slot,
+    is_resource_admission_error,
+    resolve_resource_manager,
+    resource_admission_detail,
+    run_with_admission,
+)
 from openjarvis.skills.executor import _safe_skill_step_outcome
 
 try:
@@ -43,6 +56,7 @@ except ImportError:
 logger = logging.getLogger("openjarvis.server.agent_manager")
 _MEMORY_BACKEND_LOCK_SETUP = threading.Lock()
 _MCP_LOCK_SETUP = threading.Lock()
+MANAGED_RESOURCE_TIMEOUT_S = 5.0
 
 
 def _get_runtime_event_bus(runtime: Any = None) -> Any:
@@ -91,6 +105,29 @@ def _start_managed_worker(app_state: Any, target: Any, *, name: str) -> Any:
     return thread
 
 
+async def _acquire_managed_admission(app_state: Any, *, context: str):
+    """Acquire one best-effort admission slot for managed-agent inference.
+
+    Returns the resolved manager (or ``None`` when admission is disabled) and
+    an idempotent release callback. Admission refusals become a redacted 503;
+    unexpected manager failures stay a generic 500.
+    """
+    resource_manager = resolve_resource_manager(app_state)
+    try:
+        release = await admit_slot(resource_manager, MANAGED_RESOURCE_TIMEOUT_S)
+    except Exception as exc:
+        if is_resource_admission_error(exc):
+            raise HTTPException(
+                status_code=503,
+                detail=resource_admission_detail(exc),
+            ) from exc
+        raise HTTPException(
+            status_code=500,
+            detail=internal_error_detail(500, exc, context=context),
+        ) from exc
+    return resource_manager, release
+
+
 class CreateAgentRequest(BaseModel):
     name: str
     agent_type: str = "monitor_operative"
@@ -130,6 +167,20 @@ class SendMessageRequest(BaseModel):
 class FeedbackRequest(BaseModel):
     score: float
     reason: Optional[str] = None
+
+
+class InstantiateTeamRequest(BaseModel):
+    name_prefix: Optional[str] = None
+    task: str = ""
+    role_ids: Optional[List[str]] = None
+    overrides: Optional[Dict[str, Any]] = None
+
+
+class RunTeamRequest(BaseModel):
+    task: str
+    role_ids: Optional[List[str]] = None
+    max_parallel: Optional[int] = None
+    max_tokens: int = 512
 
 
 def _resolve_memory_backend(config: Any) -> Any:
@@ -1261,7 +1312,12 @@ async def _stream_managed_agent(
                         content = result.content or "No results found."
                         agent_metadata = result.metadata or {}
                     except Exception as exc:
-                        content = f"Error: {exc}"
+                        logger.error(
+                            "Deep research agent failed: %s",
+                            exc,
+                            exc_info=True,
+                        )
+                        content = f"Error: {GENERIC_AGENT_STREAM_ERROR}"
                     finally:
                         resolved_toolkit.close()
 
@@ -1314,7 +1370,7 @@ async def _stream_managed_agent(
                     progress_q.put(
                         {
                             "type": "error",
-                            "content": f"Error: {exc}",
+                            "content": f"Error: {GENERIC_AGENT_STREAM_ERROR}",
                             "metadata": {},
                             "elapsed": _dr_time.time() - _dr_start,
                         }
@@ -1629,7 +1685,7 @@ async def _stream_managed_agent(
                     "choices": [
                         {
                             "index": 0,
-                            "delta": {"content": f"Error: {exc}"},
+                            "delta": {"content": f"Error: {GENERIC_AGENT_STREAM_ERROR}"},
                             "finish_reason": "stop",
                         }
                     ],
@@ -1921,76 +1977,95 @@ def create_agent_manager_router(
         if agent["status"] == "archived":
             raise HTTPException(status_code=400, detail="Agent is archived")
 
-        # Auto-recover from error/needs_attention state
-        if agent["status"] in ("error", "needs_attention"):
-            manager.update_agent(agent_id, status="idle")
-
-        # Acquire tick BEFORE spawning thread — prevents race
-        try:
-            manager.start_tick(agent_id)
-        except ValueError:
-            raise HTTPException(status_code=409, detail="Agent is already running")
-
-        # Re-use the server's engine + model so we don't pick a
-        # random model from Ollama's list.
         app_state = request.app.state
-        server_engine = getattr(app_state, "engine", None)
-        server_model = getattr(app_state, "model", "")
-        server_config = getattr(app_state, "config", None)
-        server_bus = _get_runtime_event_bus(app_state)
+        _, release_admission = await _acquire_managed_admission(
+            app_state,
+            context=f"Managed agent run admission failed for {agent_id}",
+        )
+        try:
+            # Auto-recover from error/needs_attention state
+            if agent["status"] in ("error", "needs_attention"):
+                manager.update_agent(agent_id, status="idle")
 
-        def _run_tick():
+            # Acquire tick BEFORE spawning thread — prevents race
             try:
-                from openjarvis.agents.executor import AgentExecutor
+                manager.start_tick(agent_id)
+            except ValueError:
+                raise HTTPException(status_code=409, detail="Agent is already running")
 
-                _ts = getattr(app_state, "trace_store", None)
-                executor = AgentExecutor(
-                    manager=manager,
-                    event_bus=server_bus,
-                    trace_store=_ts,
-                )
-                system = _make_lightweight_system(
-                    server_engine,
-                    server_model,
-                    server_config,
+            # Re-use the server's engine + model so we don't pick a
+            # random model from Ollama's list.
+            server_engine = getattr(app_state, "engine", None)
+            server_model = getattr(app_state, "model", "")
+            server_config = getattr(app_state, "config", None)
+            server_bus = _get_runtime_event_bus(app_state)
+
+            def _run_tick():
+                try:
+                    try:
+                        from openjarvis.agents.executor import AgentExecutor
+
+                        _ts = getattr(app_state, "trace_store", None)
+                        executor = AgentExecutor(
+                            manager=manager,
+                            event_bus=server_bus,
+                            trace_store=_ts,
+                        )
+                        system = _make_lightweight_system(
+                            server_engine,
+                            server_model,
+                            server_config,
+                            app_state,
+                        )
+                        executor.set_system(system)
+                        # The route handler above already called start_tick() to
+                        # serialize concurrent POSTs; tell the executor not to
+                        # re-acquire, otherwise it bails on its own guard and the
+                        # tick never runs.
+                        executor.execute_tick(agent_id, lock_already_held=True)
+                    except Exception as exc:
+                        logger.error(
+                            "Run-tick failed for agent %s: %s",
+                            agent_id,
+                            exc,
+                            exc_info=True,
+                        )
+                        try:
+                            manager.end_tick(agent_id)
+                        except Exception:
+                            pass
+                        manager.update_agent(agent_id, status="error")
+                        manager.update_summary_memory(
+                            agent_id,
+                            "ERROR: Agent tick failed. Check the server logs "
+                            "for details.",
+                        )
+                finally:
+                    release_admission()
+
+            try:
+                _start_managed_worker(
                     app_state,
+                    _run_tick,
+                    name=f"managed-agent-run-{agent_id}",
                 )
-                executor.set_system(system)
-                # The route handler above already called start_tick() to
-                # serialize concurrent POSTs; tell the executor not to
-                # re-acquire, otherwise it bails on its own guard and the
-                # tick never runs.
-                executor.execute_tick(agent_id, lock_already_held=True)
-            except Exception as exc:
-                logger.error(
-                    "Run-tick failed for agent %s: %s",
-                    agent_id,
-                    exc,
-                    exc_info=True,
-                )
+            except RuntimeError as exc:
                 try:
                     manager.end_tick(agent_id)
                 except Exception:
                     pass
-                manager.update_agent(agent_id, status="error")
-                manager.update_summary_memory(
-                    agent_id,
-                    f"ERROR: {exc}",
-                )
-
-        try:
-            _start_managed_worker(
-                app_state,
-                _run_tick,
-                name=f"managed-agent-run-{agent_id}",
-            )
-        except RuntimeError as exc:
-            try:
-                manager.end_tick(agent_id)
-            except Exception:
-                pass
-            raise HTTPException(status_code=503, detail=str(exc))
-        return {"status": "running", "agent_id": agent_id}
+                raise HTTPException(
+                    status_code=503,
+                    detail=internal_error_detail(
+                        503,
+                        exc,
+                        context=f"Could not start managed agent run for {agent_id}",
+                    ),
+                ) from exc
+            return {"status": "running", "agent_id": agent_id}
+        except BaseException:
+            release_admission()
+            raise
 
     # ── Recover ──────────────────────────────────────────────
 
@@ -2097,8 +2172,40 @@ def create_agent_manager_router(
                                     interactive=False,
                                 )
 
+                                imessage_resource_manager = resolve_resource_manager(
+                                    request.app.state
+                                )
+
                                 def handler(text: str) -> str:
-                                    result = agent_inst.run(text)
+                                    from openjarvis.channels.turn import (
+                                        channel_failure_reply,
+                                    )
+
+                                    try:
+                                        result = run_with_admission(
+                                            imessage_resource_manager,
+                                            MANAGED_RESOURCE_TIMEOUT_S,
+                                            agent_inst.run,
+                                            text,
+                                        )
+                                    except Exception as exc:
+                                        if is_resource_admission_error(exc):
+                                            logger.warning(
+                                                "iMessage channel turn refused by "
+                                                "resource admission: %s",
+                                                resource_admission_detail(exc),
+                                            )
+                                            return channel_failure_reply(
+                                                "imessage",
+                                                reason="system resources are busy",
+                                            )
+                                        logger.exception(
+                                            "iMessage channel turn failed"
+                                        )
+                                        return channel_failure_reply(
+                                            "imessage",
+                                            reason="internal error",
+                                        )
                                     return result.content or "No results."
 
                                 t = threading.Thread(
@@ -2191,6 +2298,9 @@ def create_agent_manager_router(
                             system=getattr(request.app.state, "system", None),
                             agent_manager=manager,
                             deep_research_agent=dr_agent,
+                            resource_manager=getattr(
+                                request.app.state, "resource_manager", None
+                            ),
                         )
                         request.app.state.channel_bridge = bridge
 
@@ -2287,18 +2397,31 @@ def create_agent_manager_router(
         if not agent_record:
             raise HTTPException(status_code=404, detail="Agent not found")
 
-        # Auto-recover error-state agents on immediate messages
-        if req.mode == "immediate" and agent_record["status"] in (
-            "error",
-            "needs_attention",
-        ):
-            manager.update_agent(agent_id, status="idle")
-
-        stream_tick_acquired = False
         stream_engine = None
         if req.stream:
             stream_engine = getattr(request.app.state, "engine", None)
-            if stream_engine is not None:
+        needs_admission = (
+            req.stream and stream_engine is not None
+        ) or (not req.stream and req.mode == "immediate")
+
+        resource_manager = None
+        release_admission = lambda: None  # noqa: E731
+        if needs_admission:
+            resource_manager, release_admission = await _acquire_managed_admission(
+                request.app.state,
+                context=f"Managed agent message admission failed for {agent_id}",
+            )
+
+        try:
+            # Auto-recover error-state agents on immediate messages
+            if req.mode == "immediate" and agent_record["status"] in (
+                "error",
+                "needs_attention",
+            ):
+                manager.update_agent(agent_id, status="idle")
+
+            stream_tick_acquired = False
+            if req.stream and stream_engine is not None:
                 # Unlike the queued/immediate paths, streaming runs directly
                 # in the request, so it must acquire the same tick guard here.
                 try:
@@ -2310,114 +2433,136 @@ def create_agent_manager_router(
                         detail="Agent is already running",
                     )
 
-        # Store user message in DB (always, regardless of stream mode)
-        try:
-            msg = manager.send_message(agent_id, req.content, mode=req.mode)
-        except Exception:
-            if stream_tick_acquired:
-                manager.end_tick(agent_id)
-            raise
+            # Store user message in DB (always, regardless of stream mode)
+            try:
+                msg = manager.send_message(agent_id, req.content, mode=req.mode)
+            except Exception:
+                if stream_tick_acquired:
+                    manager.end_tick(agent_id)
+                raise
 
-        if not req.stream and req.mode != "immediate":
-            return msg
+            if not req.stream and req.mode != "immediate":
+                return msg
 
-        if not req.stream and req.mode == "immediate":
-            # Non-streaming immediate: trigger a background tick so the
-            # agent processes the message, then return the stored msg.
-            # Re-use the server's existing system (correct model/engine).
-            import time as _time
+            if not req.stream and req.mode == "immediate":
+                # Non-streaming immediate: trigger a background tick so the
+                # agent processes the message, then return the stored msg.
+                # Re-use the server's existing system (correct model/engine).
+                import time as _time
 
-            from openjarvis.agents.executor import AgentExecutor
+                from openjarvis.agents.executor import AgentExecutor
 
-            _app_state = request.app.state
-            _srv_engine = getattr(_app_state, "engine", None)
-            _srv_model = getattr(_app_state, "model", "")
-            _srv_config = getattr(_app_state, "config", None)
-            _srv_bus = _get_runtime_event_bus(_app_state)
+                _app_state = request.app.state
+                _srv_engine = getattr(_app_state, "engine", None)
+                _srv_model = getattr(_app_state, "model", "")
+                _srv_config = getattr(_app_state, "config", None)
+                _srv_bus = _get_runtime_event_bus(_app_state)
 
-            def _immediate_tick():
-                _start = _time.time()
-                logger.info(
-                    "Immediate tick starting for agent %s (model=%s)",
-                    agent_id,
-                    _srv_model,
-                )
-                try:
-                    _ts2 = getattr(_app_state, "trace_store", None)
-                    executor = AgentExecutor(
-                        manager=manager,
-                        event_bus=_srv_bus,
-                        trace_store=_ts2,
-                    )
-                    system = _make_lightweight_system(
-                        _srv_engine,
-                        _srv_model,
-                        _srv_config,
-                        _app_state,
-                    )
-                    executor.set_system(system)
-                    logger.info(
-                        "Immediate tick: system ready in %.1fs, "
-                        "executing tick for agent %s",
-                        _time.time() - _start,
-                        agent_id,
-                    )
-                    executor.execute_tick(agent_id)
-                    logger.info(
-                        "Immediate tick completed for agent %s in %.1fs",
-                        agent_id,
-                        _time.time() - _start,
-                    )
-                except Exception as exc:
-                    logger.error(
-                        "Immediate tick failed for agent %s: %s",
-                        agent_id,
-                        exc,
-                        exc_info=True,
-                    )
+                def _immediate_tick():
+                    _start = _time.time()
                     try:
-                        manager.end_tick(agent_id)
-                    except Exception:
-                        pass
-                    manager.update_agent(agent_id, status="error")
-                    manager.update_summary_memory(
-                        agent_id,
-                        f"ERROR: {exc}",
+                        logger.info(
+                            "Immediate tick starting for agent %s (model=%s)",
+                            agent_id,
+                            _srv_model,
+                        )
+                        try:
+                            _ts2 = getattr(_app_state, "trace_store", None)
+                            executor = AgentExecutor(
+                                manager=manager,
+                                event_bus=_srv_bus,
+                                trace_store=_ts2,
+                            )
+                            system = _make_lightweight_system(
+                                _srv_engine,
+                                _srv_model,
+                                _srv_config,
+                                _app_state,
+                            )
+                            executor.set_system(system)
+                            logger.info(
+                                "Immediate tick: system ready in %.1fs, "
+                                "executing tick for agent %s",
+                                _time.time() - _start,
+                                agent_id,
+                            )
+                            executor.execute_tick(agent_id)
+                            logger.info(
+                                "Immediate tick completed for agent %s in %.1fs",
+                                agent_id,
+                                _time.time() - _start,
+                            )
+                        except Exception as exc:
+                            logger.error(
+                                "Immediate tick failed for agent %s: %s",
+                                agent_id,
+                                exc,
+                                exc_info=True,
+                            )
+                            try:
+                                manager.end_tick(agent_id)
+                            except Exception:
+                                pass
+                            manager.update_agent(agent_id, status="error")
+                            manager.update_summary_memory(
+                                agent_id,
+                                "ERROR: Agent tick failed. Check the server logs "
+                                "for details.",
+                            )
+                    finally:
+                        release_admission()
+
+                try:
+                    _start_managed_worker(
+                        _app_state,
+                        _immediate_tick,
+                        name=f"managed-agent-immediate-{agent_id}",
                     )
+                except RuntimeError as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail=internal_error_detail(
+                            503,
+                            exc,
+                            context=(
+                                "Could not start immediate managed agent "
+                                f"tick for {agent_id}"
+                            ),
+                        ),
+                    ) from exc
+                return msg
+
+            # --- Streaming mode: run agent and return SSE response ---
+            engine = stream_engine
+            bus = getattr(request.app.state, "bus", None)
+            if engine is None:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Engine not available for streaming",
+                )
 
             try:
-                _start_managed_worker(
-                    _app_state,
-                    _immediate_tick,
-                    name=f"managed-agent-immediate-{agent_id}",
+                response = await _stream_managed_agent(
+                    manager=manager,
+                    agent_record=agent_record,
+                    user_content=req.content,
+                    message_id=msg["id"],
+                    engine=engine,
+                    bus=bus,
+                    app_state=request.app.state,
+                    on_complete=lambda: manager.end_tick(agent_id),
                 )
-            except RuntimeError as exc:
-                raise HTTPException(status_code=503, detail=str(exc))
-            return msg
+            except Exception:
+                if stream_tick_acquired:
+                    manager.end_tick(agent_id)
+                raise
 
-        # --- Streaming mode: run agent and return SSE response ---
-        engine = stream_engine
-        bus = getattr(request.app.state, "bus", None)
-        if engine is None:
-            raise HTTPException(
-                status_code=503,
-                detail="Engine not available for streaming",
-            )
-
-        try:
-            return await _stream_managed_agent(
-                manager=manager,
-                agent_record=agent_record,
-                user_content=req.content,
-                message_id=msg["id"],
-                engine=engine,
-                bus=bus,
-                app_state=request.app.state,
-                on_complete=lambda: manager.end_tick(agent_id),
-            )
-        except Exception:
-            if stream_tick_acquired:
-                manager.end_tick(agent_id)
+            if resource_manager is not None:
+                return AdmissionGatedStreamingResponse(response, release_admission)
+            release_admission()
+            return response
+        except BaseException:
+            release_admission()
             raise
 
     # ── State inspection ─────────────────────────────────────
@@ -2483,7 +2628,14 @@ def create_agent_manager_router(
                 ]
             }
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Failed to list traces for agent {agent_id}",
+                ),
+            ) from exc
 
     @agents_router.get("/{agent_id}/traces/{trace_id}")
     def get_trace(agent_id: str, trace_id: str):
@@ -2519,7 +2671,14 @@ def create_agent_manager_router(
         except HTTPException:
             raise
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=str(exc))
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Failed to get trace {trace_id}",
+                ),
+            ) from exc
 
     # ── Templates ────────────────────────────────────────────
 
@@ -2555,6 +2714,171 @@ def create_agent_manager_router(
             "total": len(all_agents),
             "by_status": dict(counts),
         }
+
+    # ── Agent Center team presets ────────────────────────────
+
+    @global_router.get("/v1/agents/team/catalog")
+    def agent_team_catalog():
+        return team_presets.get_team_catalog()
+
+    @global_router.get("/v1/agents/team/roles")
+    def agent_team_roles():
+        return {"roles": team_presets.list_roles()}
+
+    @global_router.get("/v1/agents/team/presets")
+    def agent_team_presets():
+        return {"presets": team_presets.list_presets()}
+
+    @global_router.get("/v1/agents/team/presets/{preset_id}")
+    def agent_team_preset(preset_id: str):
+        try:
+            preset = team_presets.get_preset(preset_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {
+            "preset": preset.to_dict(),
+            "roles": [team_presets.describe_role(rid) for rid in preset.role_ids],
+        }
+
+    @global_router.post("/v1/agents/team/presets/{preset_id}/plan")
+    def agent_team_plan(preset_id: str, req: RunTeamRequest):
+        try:
+            return team_presets.build_team_plan(
+                preset_id,
+                req.task,
+                role_ids=req.role_ids,
+                max_parallel=req.max_parallel,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @global_router.post("/v1/agents/team/presets/{preset_id}/instantiate")
+    def agent_team_instantiate(preset_id: str, req: InstantiateTeamRequest):
+        try:
+            return team_presets.instantiate_team_preset(
+                manager,
+                preset_id,
+                name_prefix=req.name_prefix,
+                task=req.task,
+                role_ids=req.role_ids,
+                overrides=req.overrides,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Failed to instantiate team preset {preset_id}",
+                ),
+            ) from exc
+
+    @global_router.post("/v1/agents/team/presets/{preset_id}/run")
+    def agent_team_run(preset_id: str, req: RunTeamRequest, request: Request):
+        app_state = request.app.state
+        engine = getattr(app_state, "engine", None)
+        if engine is None:
+            raise HTTPException(
+                status_code=503,
+                detail="No inference engine available for team execution",
+            )
+        model = getattr(app_state, "model", "") or getattr(engine, "_model", "")
+        if not model:
+            try:
+                models = engine.list_models()
+            except Exception:
+                models = []
+            model = models[0] if models else ""
+        if not model:
+            raise HTTPException(
+                status_code=503,
+                detail="No model configured for team execution",
+            )
+        max_tokens = max(32, min(2048, int(req.max_tokens or 512)))
+
+        def _role_executor(role_task: Any) -> dict[str, Any]:
+            from openjarvis.core.types import Message, Role
+
+            messages = [
+                Message(role=Role.SYSTEM, content=role_task.system_prompt),
+                Message(role=Role.USER, content=role_task.prompt),
+            ]
+            response = engine.generate(
+                messages,
+                model=model,
+                temperature=role_task.temperature,
+                max_tokens=max_tokens,
+            )
+            content = (
+                response.get("content", "")
+                if isinstance(response, dict)
+                else str(response)
+            )
+            return {
+                "output": content or "",
+                "model": model,
+                "role_id": role_task.role.id,
+            }
+
+        def _verifier_executor(verifier_task: Any) -> str:
+            from openjarvis.core.types import Message, Role
+
+            messages = [
+                Message(role=Role.SYSTEM, content=verifier_task.system_prompt),
+                Message(role=Role.USER, content=verifier_task.prompt),
+            ]
+            response = engine.generate(
+                messages,
+                model=model,
+                temperature=0.0,
+                max_tokens=min(max_tokens, 512),
+            )
+            content = (
+                response.get("content", "")
+                if isinstance(response, dict)
+                else str(response)
+            )
+            return content or ""
+
+        resource_manager = getattr(app_state, "resource_manager", None)
+        if resource_manager is None:
+            try:
+                from openjarvis.system.resource_manager import get_resource_manager
+
+                resource_manager = get_resource_manager()
+            except Exception:
+                resource_manager = None
+
+        try:
+            return team_presets.run_team(
+                preset_id,
+                req.task,
+                _role_executor,
+                verifier=_verifier_executor,
+                role_ids=req.role_ids,
+                max_parallel=req.max_parallel,
+                resource_manager=resource_manager,
+                resource_timeout_s=5.0,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500,
+                detail=internal_error_detail(
+                    500,
+                    exc,
+                    context=f"Failed to run team preset {preset_id}",
+                ),
+            ) from exc
 
     @global_router.get("/v1/recommended-model")
     def recommended_model(request: Request):
@@ -2689,8 +3013,16 @@ def create_agent_manager_router(
         except Exception as exc:
             raise HTTPException(
                 status_code=502,
-                detail=f"Failed to reach SendBlue: {exc}",
-            )
+                detail=internal_error_detail(
+                    502,
+                    exc,
+                    context="SendBlue reachability check failed",
+                    message=(
+                        "Failed to reach SendBlue. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
     @sendblue_router.post("/register-webhook")
     async def sendblue_register_webhook(request: Request):
@@ -2728,8 +3060,16 @@ def create_agent_manager_router(
         except Exception as exc:
             raise HTTPException(
                 status_code=502,
-                detail=f"Failed to register webhook: {exc}",
-            )
+                detail=internal_error_detail(
+                    502,
+                    exc,
+                    context="SendBlue webhook registration failed",
+                    message=(
+                        "Failed to register the SendBlue webhook. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
     @sendblue_router.post("/test")
     async def sendblue_test(request: Request):
@@ -2777,8 +3117,16 @@ def create_agent_manager_router(
         except Exception as exc:
             raise HTTPException(
                 status_code=502,
-                detail=f"Failed to send test message: {exc}",
-            )
+                detail=internal_error_detail(
+                    502,
+                    exc,
+                    context="SendBlue test message failed",
+                    message=(
+                        "Failed to send the SendBlue test message. "
+                        "Check the server logs for details."
+                    ),
+                ),
+            ) from exc
 
     @sendblue_router.get("/health")
     async def sendblue_health(request: Request):

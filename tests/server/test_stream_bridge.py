@@ -216,3 +216,30 @@ def test_tool_call_start_preserves_already_serialized_arguments():
     payload = json.loads(event.split("data: ", 1)[1])
 
     assert payload["arguments"] == '{"query":"python"}'
+
+
+def test_stream_bridge_error_chunk_is_sanitized():
+    marker = "RAW_STREAM_BRIDGE_MARKER /secret/path"
+    agent = MagicMock()
+    agent._model = "configured-model"
+    agent.run.side_effect = RuntimeError(marker)
+    request = ChatCompletionRequest(
+        model="requested-model",
+        messages=[{"role": "user", "content": "hi"}],
+        stream=True,
+    )
+    bridge = AgentStreamBridge(
+        agent=agent,
+        bus=EventBus(),
+        model="requested-model",
+        request=request,
+    )
+
+    async def collect():
+        return [event async for event in bridge.stream()]
+
+    events = asyncio.run(collect())
+    text = "".join(events)
+    assert marker not in text
+    assert "The request failed. Check the server logs for details." in text
+    assert _streamed_content(events).startswith("Sorry, an error occurred:")

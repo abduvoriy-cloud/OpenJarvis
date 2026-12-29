@@ -252,6 +252,44 @@ def test_two_process_snapshots_are_merged(home):
     assert row.state == VerifierState.HEALTHY
 
 
+
+def test_newer_low_pid_recovery_is_not_shadowed_by_old_high_pid_mismatch(home):
+    """Merged history must be chronological, not pid-ordered.
+
+    Filename order (pid numeric) previously decided which outcome counted
+    as "latest": a newer verified outcome from a low-pid process was
+    shadowed by an older mismatch from a high-pid process, so doctor kept
+    reporting FAILING after the verifier had recovered.
+    """
+    import openjarvis.tools  # noqa: F401
+
+    directory = home / "verifier_health"
+    directory.mkdir(parents=True)
+    now = time.time()
+    # High pid, OLD mismatch.
+    (directory / "999999.json").write_text(
+        json.dumps({"version": 1, "pid": 999999, "verifiers": {
+            "file_write.read_back": [{"t": now - 3600, "o": "mismatch", "timeout": 30.0}],
+        }}),
+        encoding="utf-8",
+    )
+    # Low pid, NEWER verified outcomes (recovery).
+    (directory / "111111.json").write_text(
+        json.dumps({"version": 1, "pid": 111111, "verifiers": {
+            "file_write.read_back": [
+                {"t": now - 60, "o": "verified", "timeout": 30.0},
+                {"t": now - 30, "o": "verified", "timeout": 30.0},
+                {"t": now, "o": "verified", "timeout": 30.0},
+            ],
+        }}),
+        encoding="utf-8",
+    )
+
+    row = _row("file_write.read_back")
+    assert row.state == VerifierState.HEALTHY
+    assert row.verified == 3
+    assert row.failed == 1
+
 def test_malformed_and_forged_snapshots_are_ignored(home):
     import openjarvis.tools  # noqa: F401
 

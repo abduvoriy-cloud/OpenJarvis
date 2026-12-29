@@ -25,6 +25,8 @@ def preference_app(tmp_path: Path, monkeypatch):
     path.write_text('# Keep this comment\n[engine]\ndefault = "ollama"\n')
     cfg = JarvisConfig()
     cfg._config_path = path
+    cfg.analytics.host = "https://analytics.example.org"
+    cfg.analytics.key = "phc_test"
     cfg.analytics.anon_id_path = str(tmp_path / "anon_id")
 
     def fake_sdk(client):

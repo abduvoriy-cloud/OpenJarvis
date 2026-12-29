@@ -59,9 +59,6 @@ class TextToSpeechTool(BaseTool):
         )
 
     def execute(self, **params: Any) -> ToolResult:
-        # Ensure TTS backends are registered
-        import openjarvis.speech  # noqa: F401
-
         text = params.get("text", "")
         voice_id = params.get("voice_id", "")
         backend_key = params.get("backend", "")
@@ -97,6 +94,11 @@ class TextToSpeechTool(BaseTool):
                 success=False,
             )
 
+        # Load only the requested backend module (lazy registration): importing
+        # every speech backend here would pull httpx and heavy local runtimes.
+        from openjarvis.speech import ensure_tts_backend
+
+        ensure_tts_backend(backend_key)
         if not TTSRegistry.contains(backend_key):
             return ToolResult(
                 tool_name="text_to_speech",

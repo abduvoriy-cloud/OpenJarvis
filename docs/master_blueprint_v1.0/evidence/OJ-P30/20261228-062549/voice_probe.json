@@ -1,0 +1,300 @@
+{
+  "wake_session": {
+    "state": "listening",
+    "runtime_state": "STANDBY",
+    "paused": false,
+    "microphone": "open",
+    "microphone_owner": "wake-listener",
+    "device": "device 1 (Набор микрофонов (2- Технология)",
+    "model": "",
+    "degraded": false,
+    "last_error": "",
+    "last_event": "listening",
+    "failures": 0,
+    "wakes": 3,
+    "turns_completed": 1,
+    "response_count": 1,
+    "conversation_turns": 0,
+    "started_at": 1798430287.0083358,
+    "updated_at": 1798438877.0298932,
+    "init_ms": 11469.0,
+    "tts_init_ms": 104047.0,
+    "stt_init_ms": 0.0,
+    "first_response_ms": 34532.0,
+    "subsequent_response_ms": null,
+    "listening_ready_ms": 42422.0,
+    "microphone_ready_ms": 42422.0,
+    "wake_detector_ready_ms": 41859.0,
+    "model_ready_ms": 114953.0,
+    "warmup_completed": true,
+    "empty_captures": 2,
+    "empty_transcriptions": 2,
+    "input_gaps": 0,
+    "pid": 21012,
+    "exit_commands": 0,
+    "stop_commands": 0
+  },
+  "wake_status_payload_brief": {
+    "top": {
+      "enabled": true,
+      "armed": true,
+      "state": "listening",
+      "runtime_state": "STANDBY",
+      "paused": false,
+      "microphone_owned": true,
+      "microphone_owner": "wake-listener",
+      "degraded": false,
+      "degraded_reason": "",
+      "recognition_available": true,
+      "tts_active": false,
+      "audio_device_resolved": null
+    },
+    "session": {
+      "pid": 21012,
+      "state": "listening",
+      "runtime_state": "STANDBY",
+      "microphone": "open",
+      "microphone_owner": "wake-listener",
+      "device": "device 1 (Набор микрофонов (2- Технология)",
+      "model": "",
+      "tts_init_ms": 104047.0,
+      "first_response_ms": 34532.0,
+      "turns_completed": 1,
+      "wakes": 3,
+      "response_count": 1,
+      "failures": 0,
+      "last_error": "",
+      "degraded": false
+    }
+  },
+  "startup_entry": {
+    "path": "C:\\Users\\i7\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\OpenJarvis Wake.vbs",
+    "exists": true
+  },
+  "diagnostics": {
+    "events": {
+      "barge_in": 643,
+      "turn": 111,
+      "wake": 63,
+      "wake_confirm": 63,
+      "warmup": 56,
+      "session_end": 14,
+      "session_stop": 14,
+      "wake_miss": 4
+    },
+    "barge_in_groups": [
+      {
+        "stage": "gate",
+        "status": "no_speech",
+        "transcript_category": "None",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 522
+      },
+      {
+        "stage": "start",
+        "status": "started",
+        "transcript_category": "None",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 48
+      },
+      {
+        "stage": "gate",
+        "status": "speech",
+        "transcript_category": "None",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 33
+      },
+      {
+        "stage": "match",
+        "status": "no_match",
+        "transcript_category": "other",
+        "match_reason": "none",
+        "stop_applied": false,
+        "count": 13
+      },
+      {
+        "stage": "match",
+        "status": "stop",
+        "transcript_category": "stop",
+        "match_reason": "whole",
+        "stop_applied": true,
+        "count": 9
+      },
+      {
+        "stage": "gate",
+        "status": "too_short",
+        "transcript_category": "None",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 8
+      },
+      {
+        "stage": "stt",
+        "status": "empty",
+        "transcript_category": "empty",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 7
+      },
+      {
+        "stage": "stale",
+        "status": "discarded",
+        "transcript_category": "None",
+        "match_reason": "None",
+        "stop_applied": false,
+        "count": 3
+      }
+    ],
+    "barge_stop_applied_count": 9,
+    "barge_stop_applied_events_sanitized": [
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 2172.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1563.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1672.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1687.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1828.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1719.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1687.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 1719.0,
+        "barge_audio_duration_s": null
+      },
+      {
+        "barge_stage": "match",
+        "barge_status": "stop",
+        "barge_transcript_category": "stop",
+        "barge_match_reason": "whole",
+        "barge_stop_applied": true,
+        "barge_stt_ms": 2094.0,
+        "barge_audio_duration_s": null
+      }
+    ],
+    "stale_stt_ms": [
+      1625.0,
+      456172.0,
+      350328.0
+    ],
+    "tts_groups": [
+      {
+        "status": "skipped",
+        "stage": "None",
+        "error_stage": "",
+        "count": 60
+      },
+      {
+        "status": "completed",
+        "stage": "None",
+        "error_stage": "",
+        "count": 38
+      },
+      {
+        "status": "interrupted",
+        "stage": "None",
+        "error_stage": "",
+        "count": 9
+      },
+      {
+        "status": "skipped",
+        "stage": "None",
+        "error_stage": "assistant",
+        "count": 4
+      }
+    ],
+    "stt_groups": [
+      {
+        "status": "completed",
+        "stage": "None",
+        "error_stage": "",
+        "count": 58
+      },
+      {
+        "status": "skipped",
+        "stage": "None",
+        "error_stage": "",
+        "count": 30
+      },
+      {
+        "status": "empty",
+        "stage": "None",
+        "error_stage": "",
+        "count": 19
+      },
+      {
+        "status": "completed",
+        "stage": "None",
+        "error_stage": "assistant",
+        "count": 4
+      }
+    ],
+    "error_ish_records": 4,
+    "transcripts_stored_in_evidence": false
+  },
+  "tests": {
+    "command": "pytest tests/speech/test_barge_in.py tests/cli/test_wake_cmd.py tests/server/test_speech_routes.py -q",
+    "result": "145 passed in 38.34s",
+    "note": "mocked/unit coverage; not real microphone acceptance"
+  }
+}

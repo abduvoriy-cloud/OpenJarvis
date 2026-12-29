@@ -1,0 +1,80 @@
+{
+  "top_keys": [
+    "active_components",
+    "active_tasks",
+    "components",
+    "degraded_components",
+    "failed_components",
+    "intervention_needed",
+    "intervention_reasons",
+    "jarvis_running",
+    "model_availability",
+    "orphan_operation_count",
+    "orphan_operations",
+    "overall_status",
+    "pending_approval_count",
+    "pending_approvals",
+    "performance",
+    "readonly",
+    "recent_errors",
+    "recovery",
+    "resource_availability",
+    "schema_version",
+    "sources",
+    "supervisor",
+    "timestamp",
+    "unknown_outcome_count",
+    "unknown_outcomes"
+  ],
+  "stderr_tail": "",
+  "scalars": {
+    "components.0.status": "unknown",
+    "components.1.status": "unknown",
+    "components.2.status": "unverified",
+    "model_availability.count": 0,
+    "model_availability.status": "unknown",
+    "performance.resource_pressure.status": "high",
+    "recovery.status": "unknown",
+    "resource_availability.status": "high",
+    "sources.0.status": "ok",
+    "sources.1.status": "ok",
+    "sources.2.status": "ok",
+    "sources.3.status": "ok",
+    "sources.4.status": "ok",
+    "supervisor.status": "unknown",
+    "unknown_outcome_count": 27
+  },
+  "lists": {
+    "unknown_outcomes": 27
+  },
+  "unknown_outcomes_len": 27,
+  "unknown_outcomes_breakdown": [
+    {
+      "operation_type": "tool_call",
+      "responsible": "?",
+      "verification_status": "not_verified",
+      "count": 21
+    },
+    {
+      "operation_type": "research",
+      "responsible": "?",
+      "verification_status": "not_verified",
+      "count": 3
+    },
+    {
+      "operation_type": "desktop",
+      "responsible": "?",
+      "verification_status": "not_verified",
+      "count": 3
+    }
+  ],
+  "unknown_outcome_sample_keys": [
+    "execution_status",
+    "operation_id",
+    "operation_type",
+    "source",
+    "timestamp",
+    "verification_status"
+  ],
+  "raw_len": 14970
+}

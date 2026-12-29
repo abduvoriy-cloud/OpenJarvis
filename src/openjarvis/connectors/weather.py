@@ -127,15 +127,19 @@ class WeatherConnector(BaseConnector):
         self._status = SyncStatus()
 
     def _load_config(self) -> Dict[str, str]:
-        """Load API key and location from disk."""
-        data = json.loads(self._token_path.read_text(encoding="utf-8"))
+        """Load API key and location from the secure credential store."""
+        from openjarvis.core.credentials import load_secret_json
+
+        data = load_secret_json(self._token_path)
+        if not isinstance(data, dict):
+            raise OSError("Stored weather configuration is unavailable")
         return data
 
     def stored_api_key(self) -> str | None:
         """Return the stored connector key, or ``None`` when unavailable."""
         try:
             value = self._load_config().get("api_key", "")
-        except (AttributeError, json.JSONDecodeError, OSError, TypeError):
+        except (AttributeError, OSError, TypeError):
             return None
         if not isinstance(value, str):
             return None
@@ -155,25 +159,24 @@ class WeatherConnector(BaseConnector):
             units="imperial",
             language="en",
         )
-        from openjarvis.security.file_utils import secure_write_json
+        from openjarvis.core.credentials import save_secret_json
 
-        secure_write_json(
+        save_secret_json(
             self._token_path,
             {"api_key": api_key, "location": location},
         )
 
     def is_connected(self) -> bool:
-        if not self._token_path.exists():
-            return False
         try:
-            data = json.loads(self._token_path.read_text(encoding="utf-8"))
+            data = self._load_config()
             return bool(data.get("api_key"))
-        except (AttributeError, json.JSONDecodeError, OSError, TypeError):
+        except (AttributeError, OSError, TypeError):
             return False
 
     def disconnect(self) -> None:
-        if self._token_path.exists():
-            self._token_path.unlink()
+        from openjarvis.core.credentials import delete_secret_json
+
+        delete_secret_json(self._token_path)
 
     def sync(
         self, *, since: Optional[datetime] = None, cursor: Optional[str] = None

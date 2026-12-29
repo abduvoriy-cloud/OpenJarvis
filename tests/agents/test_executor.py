@@ -225,6 +225,18 @@ def test_managed_router_excludes_unavailable_fallback_model() -> None:
         "large:32b",
     ]
 
+def test_managed_router_ignores_embedding_models() -> None:
+    from openjarvis.agents.executor import _available_tick_models
+
+    engine = MagicMock()
+    engine.list_models.return_value = [
+        "qwen3.5:4b",
+        "nomic-embed-text:latest",
+        "mxbai-embed-large",
+    ]
+
+    assert _available_tick_models(engine, "qwen3.5:4b") == ["qwen3.5:4b"]
+
 
 def test_managed_router_retains_resolved_model_when_discovery_fails() -> None:
     from openjarvis.agents.executor import _available_tick_models

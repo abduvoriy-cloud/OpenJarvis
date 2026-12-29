@@ -376,3 +376,61 @@ def test_rewrite_voice_appends_missing_keys_without_touching_others() -> None:
     assert 'language = "uz"' in out
     assert out.count('tts_backend = "kokoro"') == 2
     assert out.count('voice_id = "bm_george"') == 2
+
+
+def test_hud_voice_save_failure_is_sanitized(monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    marker = "RAW_VOICE_SAVE_MARKER /secret/path"
+
+    def fail_write(choice, request):
+        raise OSError(marker)
+
+    monkeypatch.setattr(hud_routes, "write_hud_voice", fail_write)
+    response = _client().post("/v1/hud/voice", json={"voice": "piper"})
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Could not save the voice choice. Check the server logs for details."
+    )
+    assert marker not in response.text
+
+
+def test_hud_wake_start_failure_is_sanitized(monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+
+    marker = "RAW_WAKE_START_MARKER"
+    monkeypatch.setattr(hud_routes, "_live_wake_session", lambda: None)
+
+    def fail_spawn(model=None):
+        raise RuntimeError(marker)
+
+    monkeypatch.setattr(hud_routes, "_spawn_wake_assist", fail_spawn)
+    response = _client().post("/v1/hud/wake", json={"action": "start"})
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Could not start the wake assistant. Check the server logs for details."
+    )
+    assert marker not in response.text
+
+
+def test_hud_wake_command_failure_is_sanitized(monkeypatch) -> None:
+    from openjarvis.server import hud_routes
+    from openjarvis.speech import _wake_runtime as wake_runtime
+
+    marker = "RAW_WAKE_COMMAND_MARKER"
+    monkeypatch.setattr(
+        hud_routes,
+        "_live_wake_session",
+        lambda: {"pid": 91, "session_id": "s-1"},
+    )
+
+    def fail_control(*args, **kwargs):
+        raise RuntimeError(marker)
+
+    monkeypatch.setattr(wake_runtime, "write_control_request", fail_control)
+    response = _client().post("/v1/hud/wake", json={"action": "pause"})
+    assert response.status_code == 500
+    assert response.json()["detail"] == (
+        "Could not send the wake command. Check the server logs for details."
+    )
+    assert marker not in response.text

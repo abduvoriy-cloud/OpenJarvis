@@ -1,0 +1,7 @@
+{
+  "host": "http://127.0.0.1:8000",
+  "confirmed": true,
+  "model": "qwen3.5:2b",
+  "engine": "ollama",
+  "kind": "custom"
+}

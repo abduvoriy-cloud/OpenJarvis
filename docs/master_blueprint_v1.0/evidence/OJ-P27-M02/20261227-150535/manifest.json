@@ -1,0 +1,12 @@
+{
+  "mission": "OJ-P27-M02",
+  "scope": "B3 credential protection (personal-use hardening)",
+  "generated_at": "2026-12-27T10:05:35.359229+00:00",
+  "files": [
+    {
+      "name": "B3_CREDENTIAL_PROTECTION_REPORT.md",
+      "bytes": 7482,
+      "sha256": "48feb8d917b32af6e34fea26bc65d9d3707f968b9b92a52e7ef6ebb2ad0530ab"
+    }
+  ]
+}

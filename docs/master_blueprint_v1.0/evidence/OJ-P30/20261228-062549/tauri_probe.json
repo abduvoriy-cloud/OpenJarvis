@@ -1,0 +1,32 @@
+{
+  "prebuilt_exe_exists": true,
+  "prebuilt_exe_size_bytes": 22400736,
+  "prebuilt_exe_mtime_utc": "2026-12-25T06:30:08Z",
+  "prebuilt_exe_sha256": "ae72116d6b5c4bab962f6e931ffaaf865894c30f8862c8b80686e74ba0d01e9c",
+  "cargo_version": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "rustc_version": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "tauri_conf_brief": {
+    "productName": "OpenJarvis",
+    "version": "1.0.1",
+    "identifier": "com.openjarvis.desktop",
+    "build": {
+      "frontendDist": "../dist",
+      "devUrl": "http://localhost:5173",
+      "beforeDevCommand": "npm run dev",
+      "beforeBuildCommand": "npm run build:tauri"
+    }
+  },
+  "package_scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "build:tauri": "tsc -b && vite build --outDir dist",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "vitest run"
+  },
+  "static_index_mtime_utc": "2026-12-27T03:46:16Z",
+  "live_inference_json_exists": true,
+  "launch_decision": "not_launched_to_avoid_live_side_effects",
+  "launch_risk_reason": "Rust lib.rs resolves ~/.openjarvis via HOME/USERPROFILE (not OPENJARVIS_HOME); live inference.json exists so configured_at_launch would auto-start the live backend on port 8000 via uv run; startup also calls secure_store_set(PENDING_INFERENCE_API_KEY, '') against Windows Credential Manager.",
+  "gui_verification_mode": "Vite dev server + Playwright Chromium against isolated temporary OPENJARVIS_HOME backend on 127.0.0.1:8000 (browser fallback path, not Tauri invoke path)"
+}

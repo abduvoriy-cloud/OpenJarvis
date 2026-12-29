@@ -1000,6 +1000,11 @@ class TestAgentManagerStreaming:
         )
         assert resp.status_code == 200
         assert "Error:" in resp.text or "error" in resp.text.lower()
+        assert "LLM connection failed" not in resp.text
+        assert (
+            "The agent request failed. Check the server logs for details."
+            in resp.text
+        )
         assert "data: [DONE]" in resp.text
         assert manager.get_agent(agent["id"])["status"] == "idle"
 

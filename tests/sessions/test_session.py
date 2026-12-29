@@ -531,3 +531,13 @@ class TestDecayIsWired:
         assert store.maybe_decay() == 0  # still throttled
         assert store.maybe_decay(force=True) == 1
         store.close()
+
+    def test_sqlite_uses_wal_and_foreign_keys(self, tmp_path):
+        store = self._store(tmp_path, max_age_hours=24)
+        try:
+            mode = store._conn.execute("PRAGMA journal_mode").fetchone()[0]
+            assert str(mode).lower() == "wal"
+            fk = store._conn.execute("PRAGMA foreign_keys").fetchone()[0]
+            assert fk == 1
+        finally:
+            store.close()

@@ -13,7 +13,11 @@ import httpx
 
 from openjarvis.connectors._stubs import BaseConnector, Document, SyncStatus
 from openjarvis.connectors.google_auth import call_with_refresh
-from openjarvis.connectors.oauth import load_tokens, resolve_google_credentials
+from openjarvis.connectors.oauth import (
+    delete_tokens,
+    load_tokens,
+    resolve_google_credentials,
+)
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
 from openjarvis.core.registry import ConnectorRegistry
 
@@ -65,8 +69,7 @@ class GoogleTasksConnector(BaseConnector):
         return bool(tokens.get("access_token") or tokens.get("token"))
 
     def disconnect(self) -> None:
-        if self._credentials_path.exists():
-            self._credentials_path.unlink()
+        delete_tokens(str(self._credentials_path))
 
     def _iter_items(self, endpoint: str, **params: str) -> Iterator[Dict[str, Any]]:
         """Follow the page tokens for one task list or task collection."""

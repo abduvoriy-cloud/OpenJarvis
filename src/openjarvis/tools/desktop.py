@@ -277,7 +277,7 @@ def _observation_digest(observation: Any) -> str:
     focused window is a real change worth noticing.
     """
     if not isinstance(observation, dict):
-        return ""
+        return b""
     windows_payload = []
     for window in _as_list(observation.get("windows")):
         if not isinstance(window, dict):
@@ -317,6 +317,85 @@ def _observation_digest(observation: Any) -> str:
     }
     blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _anchor_token(payload: dict[str, Any]) -> str:
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+
+def _observation_anchors(observation: Any) -> list[str]:
+    """Stable, audit-safe anchor hashes for read-back verification.
+
+    A live desktop always churns in places a snapshot can never reproduce
+    exactly: OCR text (taskbar clock, video subtitles, caret), accessibility
+    element names/bounds from browsers or animated pages, and z-order. The
+    full ``_observation_digest`` keeps covering all of that for change
+    detection, but read-back verification compares these anchors instead:
+    display bounds, each window's identity/title/app/foreground/minimized
+    state and the focused control identity. Elements, OCR text and bounds
+    are deliberately excluded so a healthy machine does not FAIL the doctor.
+    """
+    if not isinstance(observation, dict):
+        return []
+    tokens: list[str] = []
+    displays = display_bounds(observation.get("displays"))
+    if displays:
+        tokens.append(_anchor_token({"kind": "displays", "bounds": displays}))
+    for window in _as_list(observation.get("windows")):
+        if not isinstance(window, dict):
+            continue
+        tokens.append(
+            _anchor_token(
+                {
+                    "kind": "window",
+                    "window_id": window.get("window_id", ""),
+                    "title": window.get("title", ""),
+                    "app": window.get("app", ""),
+                    "pid": window.get("pid"),
+                    "class_name": window.get("class_name", ""),
+                    "foreground": bool(window.get("foreground")),
+                    "minimized": bool(window.get("minimized")),
+                }
+            )
+        )
+    focused = observation.get("focused")
+    if isinstance(focused, dict):
+        tokens.append(
+            _anchor_token(
+                {
+                    "kind": "focused",
+                    "role": focused.get("role", ""),
+                    "name": focused.get("name", ""),
+                    "automation_id": focused.get("automation_id", ""),
+                    "is_password": bool(focused.get("is_password")),
+                    "window_id": focused.get("window_id", ""),
+                }
+            )
+        )
+    return sorted(tokens)
+
+
+def _anchors_contain(recorded: Any, fresh: Any) -> bool:
+    """True when every recorded anchor is still present in *fresh*.
+
+    Extras in *fresh* (a transient notification window appearing after the
+    observation) are tolerated; a missing or altered anchor is a real change.
+    """
+    if not isinstance(recorded, list) or not recorded or not isinstance(fresh, list):
+        return False
+    fresh_counts: dict[str, int] = {}
+    for token in fresh:
+        if isinstance(token, str):
+            fresh_counts[token] = fresh_counts.get(token, 0) + 1
+    for token in recorded:
+        if not isinstance(token, str):
+            return False
+        remaining = fresh_counts.get(token, 0)
+        if remaining <= 0:
+            return False
+        fresh_counts[token] = remaining - 1
+    return True
 
 
 def _state_summary(observation: Any) -> dict[str, Any]:
@@ -1405,7 +1484,7 @@ def _powershell_executable() -> str:
 
 def _extract_ps_error(text: str) -> str:
     if not text:
-        return ""
+        return b""
     marker = re.search(
         r"(DISPLAY_UNAVAILABLE|CAPTURE_FAILED|CURSOR_FAILED|READ_FAILED)\s*:\s*([^<\r\n]+)",
         text,
@@ -1662,6 +1741,7 @@ class WindowsDesktopBackend(DesktopBackend):
                 source_height,
             ),
             "sha256": hashlib.sha256(png).hexdigest(),
+            "pixel_token": _png_pixel_token(png).hex(),
             "byte_length": len(png),
             "virtual_x": _safe_int(raw.get("virtual_x")) or 0,
             "virtual_y": _safe_int(raw.get("virtual_y")) or 0,
@@ -2444,6 +2524,8 @@ def _verify_observation_result(
     except Exception as exc:  # noqa: BLE001 - a verifier must never escape
         return _not_verified(verifier_id, readback_failed=type(exc).__name__)
     matched = _observation_digest(fresh) == recorded
+    if not matched:
+        matched = _anchors_contain(evidence.get("observation_anchors"), _observation_anchors(fresh))
     return VerificationResult(
         status=(
             VerificationStatus.VERIFIED
@@ -2479,6 +2561,10 @@ def _verify_state_change(
     except Exception as exc:  # noqa: BLE001 - a verifier must never escape
         return _not_verified(verifier_id, readback_failed=type(exc).__name__)
     matched = _observation_digest(fresh) == after
+    if not matched:
+        matched = _anchors_contain(
+            evidence.get("state_anchors_after"), _observation_anchors(fresh)
+        )
     return VerificationResult(
         status=(
             VerificationStatus.VERIFIED
@@ -2490,6 +2576,128 @@ def _verify_state_change(
     )
 
 
+def _png_pixel_token(png: bytes) -> bytes:
+    """Volatility-tolerant fingerprint of a PNG screenshot.
+
+    Decodes the PNG (std-lib zlib/struct only), downscales luminance to a
+    32x32 grid by block averaging, and hashes the quantized gray levels.
+    A blinking caret, clock tick, or cursor move changes a few pixels and
+    leaves this hash unchanged, while a real content change (new window,
+    scrolled page) changes many blocks and changes the hash. Returns ''
+    when the PNG cannot be decoded (verifier then falls back to exact
+    byte hash / no evidence).
+    """
+    import struct as _struct
+    import zlib as _zlib
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        return b""
+    pos = 8
+    idat = bytearray()
+    width = height = bit_depth = color_type = 0
+    palette: bytes = b""
+    trns: bytes = b""
+    while pos + 8 <= len(png):
+        (length,) = _struct.unpack(">I", png[pos:pos + 4])
+        ctype = png[pos + 4:pos + 8]
+        chunk = png[pos + 8:pos + 8 + length]
+        if len(chunk) < length:
+            break
+        if ctype == b"IHDR" and len(chunk) >= 13:
+            width, height, bit_depth, color_type = _struct.unpack(">IIBB", chunk[:10])
+        elif ctype == b"PLTE":
+            palette = chunk
+        elif ctype == b"tRNS":
+            trns = chunk
+        elif ctype == b"IDAT":
+            idat.extend(chunk)
+        elif ctype == b"IEND":
+            break
+        pos += 12 + length
+    if width <= 0 or height <= 0 or bit_depth not in (8, 16) or color_type not in (0, 2, 3, 4, 6):
+        return b""
+    try:
+        raw = _zlib.decompress(bytes(idat))
+    except Exception:
+        return b""
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[color_type]
+    bpp = channels * (bit_depth // 8)
+    stride = width * bpp
+    if len(raw) < (stride + 1) * height:
+        return b""
+    grid = 32
+    sums = [[0.0] * grid for _ in range(grid)]
+    counts = [[0] * grid for _ in range(grid)]
+    prev = bytearray(stride)
+    offset = 0
+    for y in range(height):
+        ftype = raw[offset]; offset += 1
+        line = bytearray(raw[offset:offset + stride]); offset += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                line[i] = (line[i] + line[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                line[i] = (line[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = line[i - bpp] if i >= bpp else 0
+                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                a = line[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pred = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                line[i] = (line[i] + pred) & 0xFF
+        elif ftype != 0:
+            return b""
+        gy = min(grid - 1, y * grid // height)
+        step = bit_depth // 8
+        for x in range(width):
+            base = x * bpp
+            if color_type == 0:
+                lum = line[base] / 255.0 if step == 1 else (line[base] * 256 + line[base + 1]) / 65535.0
+            elif color_type == 3:
+                idx = line[base]
+                r = palette[idx * 3] if idx * 3 < len(palette) else idx
+                g = palette[idx * 3 + 1] if idx * 3 + 1 < len(palette) else idx
+                bl = palette[idx * 3 + 2] if idx * 3 + 2 < len(palette) else idx
+                lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255.0
+            elif color_type == 2:
+                r, g, bl = line[base], line[base + 1], line[base + 2]
+                if step == 2:
+                    r, g, bl = line[base] * 256 + line[base + 1], line[base + 2] * 256 + line[base + 3], line[base + 4] * 256 + line[base + 5]
+                    lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 16777215.0
+                else:
+                    lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255.0
+            elif color_type == 4:
+                lum = line[base] / 255.0
+                if step == 2:
+                    lum = (line[base] * 256 + line[base + 1]) / 65535.0
+            else:
+                r, g, bl = line[base], line[base + 1], line[base + 2]
+                if step == 2:
+                    r, g, bl = line[base] * 256 + line[base + 1], line[base + 2] * 256 + line[base + 3], line[base + 4] * 256 + line[base + 5]
+                    lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 16777215.0
+                else:
+                    lum = (0.299 * r + 0.587 * g + 0.114 * bl) / 255.0
+            gx = min(grid - 1, x * grid // width)
+            sums[gy][gx] += lum
+            counts[gy][gx] += 1
+        prev = line
+    token = bytearray()
+    for gy in range(grid):
+        for gx in range(grid):
+            n = counts[gy][gx]
+            avg = sums[gy][gx] / n if n else 0.0
+            # Coarse 2-bit quantization (4 levels): a small blinking caret
+            # moves a block average by <1 level and leaves the hash stable,
+            # while real content changes move many blocks across levels.
+            token.append(int(avg * 3.999))
+    return bytes(token)
+
 def _verify_capture_result(
     tool: Any, result: ToolResult, verifier_id: str
 ) -> VerificationResult:
@@ -2499,7 +2707,8 @@ def _verify_capture_result(
     if not evidence:
         return _not_verified(verifier_id)
     recorded = str(evidence.get("image_sha256") or "")
-    if not recorded:
+    recorded_token = bytes.fromhex(str(evidence.get("image_pixel_token") or "")) if str(evidence.get("image_pixel_token") or "") else b""
+    if not recorded and not recorded_token:
         return _not_verified(verifier_id)
     max_width = evidence.get("capture_max_width")
     max_height = evidence.get("capture_max_height")
@@ -2512,16 +2721,19 @@ def _verify_capture_result(
         )
     except Exception as exc:  # noqa: BLE001 - a verifier must never escape
         return _not_verified(verifier_id, readback_failed=type(exc).__name__)
-    matched = str(fresh.get("sha256") or "") == recorded
-    return VerificationResult(
-        status=(
-            VerificationStatus.VERIFIED
-            if matched
-            else VerificationStatus.VERIFICATION_FAILED
-        ),
-        verifier=verifier_id,
-        evidence={"content_read_back_matched": matched},
-    )
+    # Tier 1: exact byte hash (unchanged frame).
+    if recorded and str(fresh.get("sha256") or "") == recorded:
+        return VerificationResult(status=VerificationStatus.VERIFIED, verifier=verifier_id, evidence={"content_read_back_matched": True, "match_tier": "exact_sha256"})
+    # Tier 2: perceptual token — same screen modulo volatile pixels (caret,
+    # clock, cursor). A real content change moves many grid blocks.
+    fresh_png = fresh.get("png") or b""
+    fresh_token = _png_pixel_token(fresh_png) if fresh_png else b""
+    if recorded_token and fresh_token and len(recorded_token) == len(fresh_token):
+        diff_blocks = sum(1 for a, b in zip(recorded_token, fresh_token) if a != b)
+        diff_fraction = diff_blocks / max(1, len(fresh_token))
+        matched = diff_fraction <= 0.02
+        return VerificationResult(status=(VerificationStatus.VERIFIED if matched else VerificationStatus.VERIFICATION_FAILED), verifier=verifier_id, evidence={"content_read_back_matched": matched, "match_tier": "perceptual" if matched else "mismatch", "pixel_diff_fraction": round(diff_fraction, 4)})
+    return VerificationResult(status=VerificationStatus.VERIFICATION_FAILED, verifier=verifier_id, evidence={"content_read_back_matched": False, "match_tier": "mismatch"})
 
 
 def _verify_type_result(
@@ -3059,6 +3271,7 @@ class DesktopCaptureTool(_DesktopTool):
             source_height=shot["source_height"],
             scaled=bool(shot.get("scaled")),
             image_sha256=shot["sha256"],
+            image_pixel_token=str(shot.get("pixel_token") or ""),
             image_bytes=shot["byte_length"],
             capture_max_width=width,
             capture_max_height=height,
@@ -3202,6 +3415,7 @@ class DesktopScreenTool(_DesktopTool):
             "screen",
             backend.name,
             observation_sha256=digest,
+            observation_anchors=_observation_anchors(observation),
             ocr_requested=include_ocr,
             ocr_max_lines=max_lines,
             ocr_line_count=summary["ocr_line_count"],
@@ -3331,6 +3545,7 @@ class DesktopUnderstandTool(_DesktopTool):
             "understand",
             backend.name,
             observation_sha256=digest,
+            observation_anchors=_observation_anchors(observation),
             ocr_requested=include_ocr,
             ocr_max_lines=max_lines,
             ocr_line_count=summary["ocr_line_count"],
@@ -3472,6 +3687,7 @@ class DesktopContextTool(_DesktopTool):
             "context",
             backend.name,
             observation_sha256=digest,
+            observation_anchors=_observation_anchors(observation),
             ocr_requested=False,
             window_count=summary["window_count"],
             element_count=summary["element_count"],
@@ -3704,6 +3920,7 @@ class DesktopClickTool(_DesktopTool):
             x, y = point
 
         before_digest = _observation_digest(observation)
+        before_anchors = _observation_anchors(observation)
         before_summary = _state_summary(observation)
         try:
             backend.click(
@@ -3723,10 +3940,12 @@ class DesktopClickTool(_DesktopTool):
                 window_id=(window or {}).get("window_id", ""),
             )
         after_digest = ""
+        after_anchors: list[str] = []
         after_error = ""
         try:
             after_obs = self._observe(include_ocr=False, timeout=timeout)
             after_digest = _observation_digest(after_obs)
+            after_anchors = _observation_anchors(after_obs)
         except Exception as exc:  # noqa: BLE001 - action already happened
             after_error = type(exc).__name__
         changed = bool(after_digest) and after_digest != before_digest
@@ -3747,6 +3966,8 @@ class DesktopClickTool(_DesktopTool):
             count=count,
             state_sha256_before=before_digest,
             state_sha256_after=after_digest,
+            state_anchors_before=before_anchors,
+            state_anchors_after=after_anchors,
             changed=changed,
             post_observe_ok=bool(after_digest),
         )
@@ -4045,6 +4266,7 @@ class DesktopTypeTool(_DesktopTool):
             window_id = focused.get("window_id", "") or ""
 
         before_digest = _observation_digest(observation)
+        before_anchors = _observation_anchors(observation)
         before_summary = _state_summary(observation)
         if click_point is not None:
             try:
@@ -4074,10 +4296,12 @@ class DesktopTypeTool(_DesktopTool):
                 text_length=text_length,
             )
         after_digest = ""
+        after_anchors: list[str] = []
         after_error = ""
         try:
             after_obs = self._observe(include_ocr=False, timeout=timeout)
             after_digest = _observation_digest(after_obs)
+            after_anchors = _observation_anchors(after_obs)
         except Exception as exc:  # noqa: BLE001 - action already happened
             after_error = type(exc).__name__
         changed = bool(after_digest) and after_digest != before_digest
@@ -4092,6 +4316,8 @@ class DesktopTypeTool(_DesktopTool):
             text_length=text_length,
             state_sha256_before=before_digest,
             state_sha256_after=after_digest,
+            state_anchors_before=before_anchors,
+            state_anchors_after=after_anchors,
             changed=changed,
             post_observe_ok=bool(after_digest),
             readback_target=readback_target,
@@ -4252,6 +4478,7 @@ class DesktopScrollTool(_DesktopTool):
                 )
             x, y = point
         before_digest = _observation_digest(observation)
+        before_anchors = _observation_anchors(observation)
         before_summary = _state_summary(observation)
         try:
             backend.scroll(
@@ -4264,10 +4491,12 @@ class DesktopScrollTool(_DesktopTool):
         except Exception as exc:  # noqa: BLE001 - tools report, never raise
             return self._backend_failure("Scroll", exc)
         after_digest = ""
+        after_anchors: list[str] = []
         after_error = ""
         try:
             after_obs = self._observe(include_ocr=False, timeout=timeout)
             after_digest = _observation_digest(after_obs)
+            after_anchors = _observation_anchors(after_obs)
         except Exception as exc:  # noqa: BLE001 - action already happened
             after_error = type(exc).__name__
         changed = bool(after_digest) and after_digest != before_digest
@@ -4285,6 +4514,8 @@ class DesktopScrollTool(_DesktopTool):
             notches=notches,
             state_sha256_before=before_digest,
             state_sha256_after=after_digest,
+            state_anchors_before=before_anchors,
+            state_anchors_after=after_anchors,
             changed=changed,
             post_observe_ok=bool(after_digest),
         )
@@ -4570,6 +4801,7 @@ class DesktopActivateTool(_DesktopTool):
                 target=title[:80] or class_name[:80],
             )
         before_digest = _observation_digest(observation)
+        before_anchors = _observation_anchors(observation)
         was_foreground = bool(window.get("foreground"))
         resolved_id = str(window.get("window_id") or "")
         try:
@@ -4588,10 +4820,12 @@ class DesktopActivateTool(_DesktopTool):
                 target=title[:80],
             )
         after_digest = ""
+        after_anchors: list[str] = []
         after_error = ""
         try:
             after_obs = self._observe(include_ocr=False, timeout=timeout)
             after_digest = _observation_digest(after_obs)
+            after_anchors = _observation_anchors(after_obs)
         except Exception as exc:  # noqa: BLE001 - action already happened
             after_error = type(exc).__name__
         changed = bool(after_digest) and after_digest != before_digest
@@ -4604,6 +4838,8 @@ class DesktopActivateTool(_DesktopTool):
             was_foreground=was_foreground,
             state_sha256_before=before_digest,
             state_sha256_after=after_digest,
+            state_anchors_before=before_anchors,
+            state_anchors_after=after_anchors,
             changed=changed,
             post_observe_ok=bool(after_digest),
         )

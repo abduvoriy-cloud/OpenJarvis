@@ -79,7 +79,7 @@ download. See [What the installer does](#what-the-installer-does) and the
 | Foreground | Clone OpenJarvis repo | `~/.openjarvis/src/` |
 | Foreground | Create Python 3.11 venv | `~/.openjarvis/.venv/` |
 | Foreground | `uv pip install -e .` (editable install) | venv |
-| Foreground | Install Ollama | system default |
+| Foreground | Install Ollama (pinned installer script, SHA-256 verified) | system default |
 | Foreground | Start `ollama serve` | systemd-user / launchd / nohup |
 | Foreground | Pull `qwen3.5:2b` (~1.5 GB) | Ollama's model store |
 | Foreground | Write `config.toml` (auto-detected hardware + engine + model) | `~/.openjarvis/config.toml` |
@@ -126,7 +126,43 @@ Local-first remains the default when no key is in env. Precedence is OpenRouter 
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENJARVIS_HOME` | `$HOME/.openjarvis` | Install location. |
-| `OPENJARVIS_REPO_URL` | `https://github.com/open-jarvis/OpenJarvis.git` | Source repo for the clone step. |
+| `OPENJARVIS_REPO_URL` | `https://github.com/abduvoriy-cloud/OpenJarvis.git` | Source repo for the clone step. |
+
+## Backup and restore
+
+Everything OpenJarvis stores lives under your home root (`~/.openjarvis/` by
+default, or `$OPENJARVIS_HOME` / `$XDG_DATA_HOME/openjarvis`). Back up what
+you want to keep before upgrading or uninstalling:
+
+- `config.toml` — settings and model routing
+- `sessions.db` (and, while the server is running with WAL mode, the adjacent
+  `sessions.db-wal` / `sessions.db-shm` files) — channel conversations
+- `credentials.toml` and `credentials.toml.key` — encrypted tool credentials
+  (back these up together; the key cannot be recreated)
+- `audit.db`, memory/learning databases, skills, recipes, and your `anon_id`
+  if you want analytics preferences preserved
+
+Prefer the built-in encrypted credential backup for credentials rather than
+copying the key file around:
+
+```bash
+jarvis credentials backup ~/backup/openjarvis-credentials.enc
+jarvis credentials restore ~/backup/openjarvis-credentials.enc
+```
+
+See [Security → Credentials at rest](../user-guide/security.md#credentials-at-rest)
+for credential encryption and verification details. To back up the built-in
+SQLite databases safely (while running or stopped), use the encrypted online
+backup command instead of copying files:
+
+```bash
+jarvis backup create ~/backup/openjarvis
+jarvis backup verify ~/backup/openjarvis/backup.manifest.json
+```
+
+Keep `<OPENJARVIS_HOME>/backup.key` (or the key passed with `--key-file`)
+separately: encrypted backups cannot be restored without it. See
+[Security → Database backups](../user-guide/security.md#database-backups).
 
 ## Uninstall
 
@@ -134,7 +170,7 @@ Local-first remains the default when no key is in env. Precedence is OpenRouter 
 jarvis-uninstall
 ```
 
-Removes `~/.openjarvis/`, `~/.local/bin/jarvis`, and `~/.local/bin/jarvis-uninstall`. Leaves Ollama, uv, and the Rust toolchain in place (they may be used by other tools); the script prints removal hints.
+Removes `~/.openjarvis/`, `~/.local/bin/jarvis`, and `~/.local/bin/jarvis-uninstall`. Leaves Ollama, uv, and the Rust toolchain in place (they may be used by other tools); the script prints removal hints. The command asks for explicit confirmation before deleting config, memory, skills, databases, or credentials; `--yes` skips the prompt. Back up the root first if you may want to restore it later.
 
 ## Updating
 

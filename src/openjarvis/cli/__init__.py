@@ -111,6 +111,8 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     from openjarvis.cli.computer_cmd import computer
     from openjarvis.cli.config_cmd import config
     from openjarvis.cli.connect_cmd import connect
+    from openjarvis.cli.backup_cmd import backup
+    from openjarvis.cli.credentials_cmd import credentials
     from openjarvis.cli.context_cmd import context
     from openjarvis.cli.daemon_cmd import restart, start, status, stop
     from openjarvis.cli.digest_cmd import digest
@@ -199,6 +201,8 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(registry, "registry")
     cli.add_command(config, "config")
     cli.add_command(connect, "connect")
+    cli.add_command(credentials, "credentials")
+    cli.add_command(backup, "backup")
     cli.add_command(digest, "digest")
 
     # Deep Research setup pulls the ingestion pipeline (embeddings/numpy). Guard

@@ -21,7 +21,7 @@ python -X utf8 scripts/tool_contract_matrix.py --markdown --output docs/master_b
 | Channel adapter rows | 30 |
 | Consequential rows | 64 |
 | Read-only rows | 30 |
-| Approval-required rows | 6 |
+| Approval-required rows | 7 |
 | Valid direct tool schemas | 62 |
 | Invalid direct tool schemas | 0 |
 | Contract defects | 0 |
@@ -61,7 +61,7 @@ python -X utf8 scripts/tool_contract_matrix.py --markdown --output docs/master_b
 | `channel_status`<br>Check the connection status of the messaging channel. | tool | tool | `system:admin` | consequential | no | valid (0 props / 0 required) |
 | `check_permission`<br>Check whether the user has a remembered permission decision for an action pattern. Returns 'always_approve', 'always_deny', or 'unknown'. | tool | tool | `memory:read` | read | no | valid (1 props / 1 required) |
 | `code_interpreter`<br>Execute Python code and return what it prints (use print() to see results). Code is AST-validated and runs in a hardened, isolated subprocess (no imports of os/sys/subprocess/network, no file IO, no eval/exec). | tool | tool | `code:execute` | consequential | yes | valid (1 props / 1 required) |
-| `code_interpreter_docker`<br>Execute Python code in an isolated Docker container. Provides sandboxed execution with resource limits (512MB memory, 1 CPU, no network, PID limit 100). | tool | tool | `code:execute` | consequential | no | valid (1 props / 1 required) |
+| `code_interpreter_docker`<br>Execute Python code in an isolated Docker container. Provides sandboxed execution with resource limits (512MB memory, 1 CPU, no network, PID limit 100). | tool | tool | `code:execute` | consequential | yes | valid (1 props / 1 required) |
 | `db_query`<br>Execute a SQL query against a SQLite or PostgreSQL database. Returns results as a formatted table. | tool | tool | `code:execute` | consequential | no | valid (5 props / 1 required) |
 | `desktop`<br>Desktop screen observation and controlled interaction (capture, understand, click, type, scroll, activate) | tool | aggregate | `system:admin` | consequential | yes | aggregate (11 sub-tools; no direct ToolSpec) |
 | `digest_collect`<br>Fetch recent data from configured connectors (email, calendar, health, tasks, etc.) and return a structured, human-readable summary grouped by section (Health, Messages, Calendar, Music) for digest synthesis. This is also the tool to use when the user asks in chat to check their email/inbox or calendar: pass sources=['gmail'] for email or ['gcalendar'] for calendar. | tool | tool | `memory:read`, `network:fetch` | read | no | valid (4 props / 1 required) |

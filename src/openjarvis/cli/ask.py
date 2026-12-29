@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json as json_mod
 import logging
 import sys
@@ -42,6 +43,43 @@ from openjarvis.telemetry.instrumented_engine import InstrumentedEngine
 from openjarvis.telemetry.store import TelemetryStore
 
 logger = logging.getLogger(__name__)
+
+RESOURCE_ADMISSION_TIMEOUT_S = 5.0
+_RESOURCE_BUSY_GUIDANCE = (
+    "System resources are busy. Wait for running work to finish and retry."
+)
+
+
+def _resolve_ask_resource_manager():
+    """Resolve the interactive CLI's optional resource manager."""
+    try:
+        from openjarvis.system.resource_manager import get_resource_manager
+
+        return get_resource_manager()
+    except Exception:
+        return None
+
+
+@contextlib.contextmanager
+def _ask_resource_admission():
+    manager = _resolve_ask_resource_manager()
+    if manager is None:
+        yield
+        return
+    with manager.admit(timeout=RESOURCE_ADMISSION_TIMEOUT_S):
+        yield
+
+
+def _is_resource_admission_error(exc: BaseException) -> bool:
+    return type(exc).__name__ in {"ResourceExhausted", "ResourceBusy"}
+
+
+def _print_resource_refusal(exc: BaseException, console) -> None:
+    from openjarvis.observability.redaction import redact_text
+
+    message = redact_text(str(exc), max_length=240) or "system resources are busy"
+    console.print(f"[red]Resource error:[/red] {message}")
+    console.print(_RESOURCE_BUSY_GUIDANCE)
 
 
 def _confirm_tool_execution(prompt: str) -> bool:
@@ -555,6 +593,39 @@ def _run_research(
             f"[dim]Deep Research · {elapsed:.1f}s · "
             f"{len(cited)} {src_word} cited · {planner_model} · {engine_label}[/dim]"
         )
+
+
+def _observe_direct_model_call(
+    model_id: object,
+    engine_key: object,
+    latency_ms: float,
+    *,
+    ok: bool,
+    error: str = "",
+) -> None:
+    """Record a direct-to-engine outcome for cross-process model health.
+
+    The coordinator records per-step outcomes itself; direct CLI mode talks to
+    the engine without the coordinator, so without this a successful
+    `jarvis ask` left `jarvis health --json` reporting "no model
+    observations recorded". Best effort: health accounting must never fail
+    the ask.
+    """
+    try:
+        model = str(model_id or "").strip()
+        if not model:
+            return
+        from openjarvis.intelligence.model_health import get_default_registry
+
+        get_default_registry().observe(
+            model,
+            engine_key=str(engine_key or ""),
+            latency_ms=latency_ms,
+            ok=ok,
+            error=error,
+        )
+    except Exception as exc:  # noqa: BLE001 — best effort observability
+        logger.debug("Model health observation failed: %s", exc)
 
 
 def _get_memory_backend(config):
@@ -1667,15 +1738,22 @@ def ask(
     # Research mode — hybrid search + agentic loop over the knowledge store
     # ------------------------------------------------------------------
     if research_mode:
-        _run_research(
-            query_text=query_text,
-            engine=engine,
-            model_name=model_name,
-            knowledge_db=knowledge_db,
-            output_json=output_json,
-            console=console,
-            config=config,
-        )
+        try:
+            with _ask_resource_admission():
+                _run_research(
+                    query_text=query_text,
+                    engine=engine,
+                    model_name=model_name,
+                    knowledge_db=knowledge_db,
+                    output_json=output_json,
+                    console=console,
+                    config=config,
+                )
+        except Exception as exc:  # noqa: BLE001 - never dump a raw traceback
+            if _is_resource_admission_error(exc):
+                _print_resource_refusal(exc, console)
+                sys.exit(1)
+            raise
         return
 
     # Apply security guardrails
@@ -1724,7 +1802,15 @@ def ask(
                 ensure_registered()
                 configured_default = config.intelligence.default_model
                 configured_fallback = config.intelligence.fallback_model
-                engine_models = all_models.get(engine_name, [])
+                from openjarvis.orchestration.capabilities import (
+                    is_embedding_model_name,
+                )
+
+                engine_models = [
+                    m
+                    for m in all_models.get(engine_name, [])
+                    if not is_embedding_model_name(m)
+                ]
                 available_models = set(engine_models)
                 # A configured fallback may belong to another engine.
                 candidates = list(
@@ -1831,7 +1917,15 @@ def ask(
             model_name = config.intelligence.default_model
     if not model_name:
         # Try first available from engine
-        engine_models = all_models.get(engine_name, [])
+        from openjarvis.orchestration.capabilities import (
+            is_embedding_model_name,
+        )
+
+        engine_models = [
+            m
+            for m in all_models.get(engine_name, [])
+            if not is_embedding_model_name(m)
+        ]
         if engine_models:
             model_name = engine_models[0]
     if not model_name:
@@ -1935,7 +2029,7 @@ def ask(
         from openjarvis.tools.browser import browser_session_scope
 
         try:
-            with browser_session_scope():
+            with _ask_resource_admission(), browser_session_scope():
                 result = _run_agent(
                     agent_name,
                     query_text,
@@ -1967,6 +2061,19 @@ def ask(
             console.print(f"[red]Engine error:[/red] {exc}")
             console.print(hint_no_engine())
             sys.exit(1)
+        except click.ClickException:
+            raise
+        except Exception as exc:  # noqa: BLE001 - never dump a raw traceback
+            from openjarvis.observability.redaction import redact_text
+
+            if _is_resource_admission_error(exc):
+                _print_resource_refusal(exc, console)
+                sys.exit(1)
+            console.print(
+                "[red]Agent error:[/red] "
+                + redact_text(f"{type(exc).__name__}: {exc}", max_length=400)
+            )
+            sys.exit(1)
 
         # One shared reduction of the coordinator's metadata, the same one the
         # server sends to the desktop X-Ray. It is also what decides the exit
@@ -1980,10 +2087,40 @@ def ask(
         orchestration = summarise_orchestration(getattr(result, "metadata", None))
 
         if output_json:
+            # Report the model that actually executed the steps. When an
+            # explicit -m names an unavailable model the coordinator falls
+            # back to an eligible local model; claiming the requested id in
+            # the payload would misdescribe what produced the answer.
+            agent_metadata = getattr(result, "metadata", None)
+            actual_models: list[str] = []
+            raw_steps = (
+                orchestration.get("steps", []) if isinstance(orchestration, dict) else []
+            )
+            for step in raw_steps or []:
+                if not isinstance(step, dict):
+                    continue
+                step_model = step.get("model")
+                if (
+                    isinstance(step_model, str)
+                    and step_model.strip()
+                    and step_model not in actual_models
+                ):
+                    actual_models.append(step_model)
+            if isinstance(agent_metadata, dict):
+                for item in agent_metadata.get("actual_models", []) or []:
+                    if (
+                        isinstance(item, str)
+                        and item.strip()
+                        and item not in actual_models
+                    ):
+                        actual_models.append(item)
+            reported_model = model_name
+            if actual_models and model_name not in actual_models:
+                reported_model = actual_models[0]
             payload = {
                 "content": result.content,
                 "turns": result.turns,
-                "model": model_name,
+                "model": reported_model,
                 "orchestration": orchestration,
                 "tool_results": [
                     {
@@ -1995,8 +2132,11 @@ def ask(
                     for tr in result.tool_results
                 ],
             }
+            if actual_models:
+                payload["actual_models"] = actual_models
+            if reported_model != model_name:
+                payload["requested_model"] = model_name
             if image_inputs:
-                agent_metadata = getattr(result, "metadata", None) or {}
                 if isinstance(agent_metadata, dict):
                     payload["actual_models"] = list(
                         agent_metadata.get("actual_models", []) or []
@@ -2084,8 +2224,11 @@ def ask(
             logger.debug("Failed to inject memory context: %s", exc)
 
     # Generate (InstrumentedEngine handles telemetry + energy recording)
+    gen_started = time.perf_counter()
     try:
-        with console.status("[bold green]Generating...[/bold green]"):
+        with _ask_resource_admission(), console.status(
+            "[bold green]Generating...[/bold green]"
+        ):
             if image_inputs:
                 from openjarvis.vision import (
                     LocalEngineVisionProvider,
@@ -2128,9 +2271,42 @@ def ask(
         console.print(f"[red]{exc}[/red]")
         sys.exit(1)
     except EngineConnectionError as exc:
+        _observe_direct_model_call(
+            model_name,
+            engine_name,
+            (time.perf_counter() - gen_started) * 1000.0,
+            ok=False,
+            error=str(exc),
+        )
         console.print(f"[red]Engine error:[/red] {exc}")
         console.print(hint_no_engine())
         sys.exit(1)
+    except Exception as exc:  # noqa: BLE001 - never dump a raw traceback
+        from openjarvis.observability.redaction import redact_text
+
+        if _is_resource_admission_error(exc):
+            _print_resource_refusal(exc, console)
+            sys.exit(1)
+        safe_error = redact_text(f"{type(exc).__name__}: {exc}", max_length=400)
+        _observe_direct_model_call(
+            model_name,
+            engine_name,
+            (time.perf_counter() - gen_started) * 1000.0,
+            ok=False,
+            error=safe_error,
+        )
+        console.print(f"[red]Engine error:[/red] {safe_error}")
+        console.print(hint_no_engine())
+        sys.exit(1)
+
+    # Record the measured direct call so health/routing can see it from other
+    # processes (the coordinator already records its own per-step outcomes).
+    _observe_direct_model_call(
+        result.get("model") or model_name,
+        engine_name,
+        (time.perf_counter() - gen_started) * 1000.0,
+        ok=True,
+    )
 
     # Output
     if output_json:

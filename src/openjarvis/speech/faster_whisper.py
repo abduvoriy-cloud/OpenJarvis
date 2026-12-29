@@ -2,24 +2,50 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import tempfile
+import threading
 from inspect import signature
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from openjarvis.core.registry import SpeechRegistry
 from openjarvis.speech._stubs import Segment, SpeechBackend, TranscriptionResult
 
-try:
-    from faster_whisper import WhisperModel
-except ImportError:
-    WhisperModel = None  # type: ignore[assignment, misc]
+# Heavy runtime dependencies (faster-whisper -> CTranslate2 -> numpy/PIL) are
+# imported on first model load, not when this module is imported. Loading the
+# backend module (for registration, health checks, or discovery) must stay
+# light, while a real transcription still pays the cost once.
+_UNSET = object()
+WhisperModel: Any = _UNSET  # type: ignore[assignment]
+ctranslate2: Any = _UNSET  # type: ignore[assignment]
 
-try:
-    import ctranslate2
-except ImportError:
-    ctranslate2 = None  # type: ignore[assignment]
+
+def _get_whisper_model() -> Any:
+    """Resolve WhisperModel lazily; the module attribute stays patchable."""
+    global WhisperModel
+    if WhisperModel is _UNSET:
+        try:
+            from faster_whisper import WhisperModel as loaded
+        except ImportError:
+            WhisperModel = None
+        else:
+            WhisperModel = loaded
+    return WhisperModel
+
+
+def _get_ctranslate2() -> Any:
+    """Resolve ctranslate2 lazily; the module attribute stays patchable."""
+    global ctranslate2
+    if ctranslate2 is _UNSET:
+        try:
+            import ctranslate2 as loaded
+        except ImportError:
+            ctranslate2 = None
+        else:
+            ctranslate2 = loaded
+    return ctranslate2
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +95,44 @@ def _joined_segment_text(segments: object) -> str:
     return "".join(str(getattr(seg, "text", "") or "") for seg in segments).strip()
 
 
+#: A VAD-empty first decode can be retried without the VAD filter to recover a
+#: soft or short command. That retry is only worth running when the audio has
+#: *some* speech-like activity: on non-speech input (for example a 1 s test
+#: tone) Whisper can spin through every temperature fallback for 80-100 s and
+#: still return nothing. These thresholds are deliberately low; they only need
+#: to separate sustained speech-like frames from a brief tone/noise spike.
+_VAD_RETRY_PROB_FLOOR = 0.25
+_VAD_RETRY_ACTIVE_FRACTION = 0.15
+
+
+def _speech_activity_evidence(audio: bytes, fmt: str) -> Optional[bool]:
+    """Return whether *audio* shows sustained speech-like VAD activity.
+
+    ``None`` means the audio could not be inspected (for example a mock or an
+    unsupported container), in which case the caller keeps the historical
+    retry behaviour rather than silently dropping a real utterance.
+    """
+    try:
+        import numpy as np
+        from faster_whisper.audio import decode_audio
+        from faster_whisper.vad import get_vad_model
+
+        decoded = decode_audio(io.BytesIO(audio), sampling_rate=16000)
+        if decoded is None or len(decoded) < 1600:
+            return False
+        pad = (512 - len(decoded) % 512) % 512
+        padded = np.pad(decoded, (0, pad)) if pad else decoded
+        probs = np.asarray(get_vad_model()(padded)).reshape(-1)
+        if probs.size == 0:
+            return False
+        if float(probs.max()) < _VAD_RETRY_PROB_FLOOR:
+            return False
+        active = float((probs >= _VAD_RETRY_PROB_FLOOR).mean())
+        return active >= _VAD_RETRY_ACTIVE_FRACTION
+    except Exception:  # noqa: BLE001 - unavailable/undecodable audio keeps retry
+        return None
+
+
 @SpeechRegistry.register("faster-whisper")
 class FasterWhisperBackend(SpeechBackend):
     """Local speech-to-text using Faster-Whisper (CTranslate2)."""
@@ -102,14 +166,20 @@ class FasterWhisperBackend(SpeechBackend):
         self._vad_filter = bool(vad_filter)
         self._model: Optional[WhisperModel] = None
         self._last_error: Optional[str] = None
+        # One WhisperModel/CT2 translator is shared by the command STT path and
+        # the barge-in monitor. Concurrent transcribe() calls on the same model
+        # oversubscribe CPU threads and were observed as multi-minute stalls in
+        # live diagnostics; serialize load/inference per backend instance.
+        self._inference_lock = threading.RLock()
 
     def _resolve_compute_type(self) -> str:
         """Pick a CTranslate2 compute type supported by the configured device."""
-        if ctranslate2 is None:
+        ct2 = _get_ctranslate2()
+        if ct2 is None:
             return self._compute_type
 
         try:
-            supported = set(ctranslate2.get_supported_compute_types(self._device))
+            supported = set(ct2.get_supported_compute_types(self._device))
         except Exception as exc:
             logger.debug(
                 "Could not inspect CTranslate2 compute types for %s: %s",
@@ -148,21 +218,23 @@ class FasterWhisperBackend(SpeechBackend):
         only appears on the first inference, which is why the CPU fallback is
         driven from :meth:`transcribe` (see :meth:`_fall_back_to_cpu`).
         """
-        if self._model is None:
-            if WhisperModel is None:
-                self._last_error = (
-                    "faster-whisper is not installed. "
-                    "Install with: uv sync --extra desktop"
+        with self._inference_lock:
+            if self._model is None:
+                whisper_model = _get_whisper_model()
+                if whisper_model is None:
+                    self._last_error = (
+                        "faster-whisper is not installed. "
+                        "Install with: uv sync --extra desktop"
+                    )
+                    raise ImportError(self._last_error)
+                compute_type = self._resolve_compute_type()
+                self._model = whisper_model(
+                    self._model_size,
+                    device=self._device,
+                    compute_type=compute_type,
                 )
-                raise ImportError(self._last_error)
-            compute_type = self._resolve_compute_type()
-            self._model = WhisperModel(
-                self._model_size,
-                device=self._device,
-                compute_type=compute_type,
-            )
-        self._last_error = None
-        return self._model
+            self._last_error = None
+            return self._model
 
     def _fall_back_to_cpu(self, exc: BaseException) -> bool:
         """Rebuild on CPU after a CUDA library failure. True when rebuilt."""
@@ -191,13 +263,26 @@ class FasterWhisperBackend(SpeechBackend):
         language: Optional[str] = None,
         hotwords: Optional[str] = None,
     ) -> TranscriptionResult:
-        """Transcribe audio bytes using Faster-Whisper.
+        """Transcribe audio bytes using Faster-Whisper (serialized per backend).
 
         A CUDA runtime that is visible but broken fails on the **first
         inference**, not at construction, so the CPU retry lives here: one
         failed call falls back and is repeated rather than surfaced to the
         user. Any other error propagates unchanged.
         """
+        with self._inference_lock:
+            return self._transcribe_serialized(
+                audio, format=format, language=language, hotwords=hotwords
+            )
+
+    def _transcribe_serialized(
+        self,
+        audio: bytes,
+        *,
+        format: str = "wav",
+        language: Optional[str] = None,
+        hotwords: Optional[str] = None,
+    ) -> TranscriptionResult:
         try:
             segments_list, info, vad_applied = self._transcribe_once(
                 audio, format=format, language=language, hotwords=hotwords
@@ -220,21 +305,37 @@ class FasterWhisperBackend(SpeechBackend):
         # returned zero segments under VAD (the VAD filter can drop a short or
         # soft command). Retry once with plain decoding so a real utterance is
         # not silently lost; only an empty first result triggers this, so
-        # successful transcripts keep their exact existing behaviour.
+        # successful transcripts keep their exact existing behaviour. The
+        # retry is gated on sustained VAD activity and a token budget because
+        # un-filtered decoding of non-speech can otherwise take ~100 s.
         if vad_applied and not _joined_segment_text(segments_list):
-            try:
-                retry_segments, retry_info, _ = self._transcribe_once(
-                    audio,
-                    format=format,
-                    language=language,
-                    hotwords="",
-                    disable_vad=True,
+            evidence = _speech_activity_evidence(audio, format)
+            if evidence is False:
+                logger.info(
+                    "Skipping un-VAD STT retry: no sustained speech-like "
+                    "activity detected"
                 )
-            except Exception:  # noqa: BLE001 - keep the original empty result
-                logger.debug("empty-transcript VAD retry failed", exc_info=True)
             else:
-                if _joined_segment_text(retry_segments):
-                    segments_list, info = retry_segments, retry_info
+                duration = float(getattr(info, "duration", 0.0) or 0.0)
+                retry_max_tokens = (
+                    max(32, min(256, int(duration * 10) + 16))
+                    if duration > 0
+                    else 64
+                )
+                try:
+                    retry_segments, retry_info, _ = self._transcribe_once(
+                        audio,
+                        format=format,
+                        language=language,
+                        hotwords="",
+                        disable_vad=True,
+                        max_new_tokens=retry_max_tokens,
+                    )
+                except Exception:  # noqa: BLE001 - keep the original empty result
+                    logger.debug("empty-transcript VAD retry failed", exc_info=True)
+                else:
+                    if _joined_segment_text(retry_segments):
+                        segments_list, info = retry_segments, retry_info
 
         # Build result
         text = _joined_segment_text(segments_list)
@@ -264,6 +365,7 @@ class FasterWhisperBackend(SpeechBackend):
         language: Optional[str],
         hotwords: Optional[str],
         disable_vad: bool = False,
+        max_new_tokens: Optional[int] = None,
     ) -> tuple[list, object, bool]:
         """One inference attempt. Returns ``(segments, info, vad_applied)``.
 
@@ -324,6 +426,10 @@ class FasterWhisperBackend(SpeechBackend):
             ):
                 kwargs["vad_filter"] = True
                 vad_applied = True
+            if max_new_tokens is not None and _accepts_kwarg(
+                model.transcribe, "max_new_tokens"
+            ):
+                kwargs["max_new_tokens"] = int(max_new_tokens)
 
             segments_iter, info = model.transcribe(tmp.name, **kwargs)
             return list(segments_iter), info, vad_applied
@@ -340,7 +446,8 @@ class FasterWhisperBackend(SpeechBackend):
     def health(self) -> bool:
         """Check if model is loaded or loadable."""
         try:
-            self._ensure_model()
+            with self._inference_lock:
+                self._ensure_model()
             return True
         except Exception as exc:
             self._last_error = str(exc)

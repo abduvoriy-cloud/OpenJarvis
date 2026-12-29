@@ -1,0 +1,36 @@
+{
+  "mission": "OJ-P32-M03",
+  "generated_at": "2026-12-29T05:47:57Z",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 4116,
+      "sha256": "70bc45ad26b6900579a5efda6fcbfb343cfa8fd0aba6b10b845c51c703fa803d"
+    },
+    {
+      "name": "OJ_P32_M03_REPORT.md",
+      "bytes": 5603,
+      "sha256": "0defdcfd828bf85d41d31f253aa59ad9b41b15b323670e7792106deee6352316"
+    },
+    {
+      "name": "p3_frontend_build.txt",
+      "bytes": 17140,
+      "sha256": "827dda28d675c79af30623de1915283e0bba36d1f2cb1abb423544ae961985a4"
+    },
+    {
+      "name": "p3_probe.json",
+      "bytes": 11901,
+      "sha256": "4e739290a9da193320a9f4f9b2d2a833e02282258516165c7f4081d73e4f1aec"
+    },
+    {
+      "name": "p3_probe.py",
+      "bytes": 8585,
+      "sha256": "f4e7755248d96e1b5840b214824fc13d9f4e5ebf5858c17f5db5b9239fdec068"
+    },
+    {
+      "name": "p3_tests.txt",
+      "bytes": 3526,
+      "sha256": "7ffe041bc17c3b95faf64540c9798c07a4c76aaccefdcc0418c634abffc6d67a"
+    }
+  ]
+}

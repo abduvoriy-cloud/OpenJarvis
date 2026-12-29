@@ -1,0 +1,111 @@
+$ openjarvis backup key status
+[rc=0]
+Key file: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key
+Status: MISSING
+Archived rotated keys: 0
+
+
+$ openjarvis backup create C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1 --yes
+[rc=0]
+Backup written: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1
+Manifest: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\backup.mani
+fest.json
+Encryption: Fernet; key file: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key (kept 
+outside the backup folder — back it up separately for off-site copies)
+  history.db.bak: 11020 bytes, sha256 4e82033f4cef…, integrity ok
+
+
+$ openjarvis backup key status
+[rc=0]
+Key file: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key
+Status: OK; key_id 539312a9f0f49296
+Archived rotated keys: 0
+
+
+$ openjarvis backup key export C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\kit\backup-key-kit.json --passphrase-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\passphrase.txt
+[rc=0]
+Recovery kit written: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\kit\backup-key-kit.jso
+n
+key_id: 539312a9f0f49296 (protect the passphrase separately)
+
+
+$ openjarvis backup key rotate --yes
+[rc=0]
+Old key archived: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.keys\53931
+2a9f0f49296.key
+Active key: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key (new 
+key_id d5524ec45cd6d9a6)
+Existing backups were not modified.
+
+
+$ openjarvis backup key status
+[rc=0]
+Key file: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key
+Status: OK; key_id d5524ec45cd6d9a6
+Archived rotated keys: 1
+
+
+$ openjarvis backup verify C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\manifest.json --key-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.keys\539312a9f0f49296.key
+[rc=1]
+Backup verification failed safely: Backup manifest is unreadable: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\manifest.js
+on
+
+
+$ openjarvis backup verify C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1
+[rc=2]
+Usage: python -m openjarvis.cli backup verify [OPTIONS] MANIFEST
+Try 'python -m openjarvis.cli backup verify --help' for help.
+
+Error: Invalid value for 'MANIFEST': File 'C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-backup-cli\\backups\\b1' is a directory.
+
+
+$ openjarvis backup list C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1
+[rc=0]
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\backup.mani
+fest.json: 2026-12-28T07:55:31Z, 1 file(s), encrypted
+  history.db.bak
+
+
+$ openjarvis backup key recover C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\kit\backup-key-kit.json --key-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\recovered.key --passphrase-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\wrong-passphrase.txt
+[rc=1]
+Backup key recovery failed safely: Recovery kit could not be decrypted (wrong 
+passphrase or tampered kit).
+
+
+$ openjarvis backup key recover C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\kit\backup-key-kit.json --key-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\recovered.key --passphrase-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\passphrase.txt
+[rc=0]
+Backup key recovered: 
+C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\recovered.key
+key_id: 539312a9f0f49296
+
+
+$ openjarvis backup key recover C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\kit\backup-key-kit.json --passphrase-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\passphrase.txt
+[rc=1]
+Backup key recovery failed safely: Refusing to overwrite an existing backup 
+key: C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.key 
+(pass --overwrite to replace it)
+
+
+$ openjarvis backup verify C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\backup.manifest.json
+[rc=0]
+Encryption: Fernet (encrypted backup)
+  history.db.bak: OK
+Backup verified: all files match the manifest.
+
+
+$ openjarvis backup verify C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\backups\b1\backup.manifest.json --key-file C:\Users\i7\AppData\Local\Temp\opencode\ojp31-backup-cli\home\backup.keys\539312a9f0f49296.key
+[rc=0]
+Encryption: Fernet (encrypted backup)
+  history.db.bak: OK
+Backup verified: all files match the manifest.
+

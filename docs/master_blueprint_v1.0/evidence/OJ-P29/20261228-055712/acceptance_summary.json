@@ -1,0 +1,297 @@
+{
+  "mission": "OJ-P29",
+  "title": "Ultimate Personal JARVIS Full-System Upgrade",
+  "generated_at_utc": "2026-12-28T05:57:12+00:00",
+  "baseline": {
+    "branch": "main",
+    "head": "ac90c996",
+    "committed": false,
+    "pushed": false,
+    "preexisting_dirty_preserved": [
+      "frontend/tsconfig.tsbuildinfo",
+      "uploads/"
+    ]
+  },
+  "live_config": {
+    "path": "C:/Users/i7/.openjarvis/config.toml",
+    "bytes": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "unchanged": true
+  },
+  "verdict": "incremental security/observability fixes and live evidence delivered; ecosystem as a whole NOT claimed Personal Production-Ready; no completion percentage invented",
+  "tests": {
+    "targeted_oj_p29": {
+      "files": [
+        "tests/core/test_backup.py",
+        "tests/intelligence/test_model_health.py",
+        "tests/cli/test_ask_model_health.py",
+        "tests/docs/test_backup_docs.py",
+        "tests/core/test_credentials.py",
+        "tests/cli/test_credentials_cmd.py",
+        "tests/observability/test_snapshot.py",
+        "tests/observability/test_runtime_status.py",
+        "tests/observability/test_performance.py"
+      ],
+      "passed": 181,
+      "failed": 0,
+      "warnings": 1,
+      "duration_seconds": 20.69
+    },
+    "targeted_ask_suite": {
+      "files": [
+        "tests/cli/test_ask_model_health.py",
+        "tests/cli/test_ask_agent.py",
+        "tests/cli/test_ask_memory_write.py",
+        "tests/cli/test_ask_orchestration_surface.py"
+      ],
+      "passed": 76,
+      "failed": 0,
+      "duration_seconds": 35.13
+    },
+    "broad_backend": {
+      "command": "pytest tests/cli tests/orchestration tests/agents tests/tasks tests/server tests/core/test_backup.py tests/core/test_credentials.py tests/core/test_verifier_health.py tests/intelligence/test_model_health.py tests/observability tests/docs tests/security tests/tools/test_desktop_intelligence.py -q --no-header -p no:cacheprovider",
+      "passed": 5301,
+      "skipped": 49,
+      "failed": 0,
+      "errors": 0,
+      "warnings": 1037,
+      "duration_seconds": 790.27,
+      "exit_code": 0
+    },
+    "frontend": {
+      "vitest_files_passed": 30,
+      "vitest_tests_passed": 174,
+      "vitest_duration_seconds": 13.62,
+      "tsc_noEmit_exit_code": 0
+    }
+  },
+  "live_probes": {
+    "backup_probe_checks": {
+      "ask_created_model_health_snapshot": false,
+      "health_json_parsed": true,
+      "health_model_observations_visible": false,
+      "credentials_status_exit_0": true,
+      "probe_marker_seeded": true,
+      "encrypted_backup_created": true,
+      "backup_key_in_home_not_backup_dir": true,
+      "encrypted_bak_is_ciphertext": true,
+      "plaintext_marker_not_in_ciphertext": true,
+      "encrypted_verify_ok": true,
+      "list_backup_ok": true,
+      "marker_removed_before_restore": true,
+      "encrypted_restore_ok": true,
+      "wrong_key_verify_refused": true,
+      "wrong_key_restore_refused_and_marker_intact": true,
+      "tampered_verify_refused": true,
+      "tampered_restore_refused_and_marker_intact": true,
+      "fresh_home_restore_ok": true,
+      "plaintext_v1_verify_ok": true
+    },
+    "probe_1_health_before_fix": {
+      "overall_status": "unverified",
+      "intervention_needed": false,
+      "jarvis_running": "unknown",
+      "model_availability_status": "unknown",
+      "model_availability_count": 0,
+      "model_availability_models": [],
+      "unknown_outcome_count": 0
+    },
+    "probe_2_ask": {
+      "name": "ask2",
+      "exit_code": 0,
+      "duration_s": 18.825,
+      "stdout_head": "pong\n",
+      "stderr_head": ""
+    },
+    "probe_2_snapshot_files": [
+      "32252.json"
+    ],
+    "probe_2_health_summary": {
+      "overall_status": "unverified",
+      "intervention_needed": false,
+      "model_availability_status": "available",
+      "model_availability_count": 1,
+      "model_availability_models": [
+        {
+          "available": true,
+          "avg_latency_ms": 2499.382,
+          "engine": "ollama",
+          "failures": 0,
+          "last_latency_ms": 2499.382,
+          "model_id": "qwen3.5:2b",
+          "successes": 1
+        }
+      ],
+      "unknown_outcome_count": 0
+    },
+    "note": "Live probes used isolated OPENJARVIS_HOME and did not touch the live home or config."
+  },
+  "acceptance_scenarios": [
+    {
+      "number": 1,
+      "scenario": "Natural conversation",
+      "status": "PASS",
+      "evidence": "probe_evidence.json (direct ask 'pong' 18.825 s); prior OJ-P28 orchestrated ask 'OK' qwen3.5:4b",
+      "limitations": "Direct probe used direct mode; prior orchestrated evidence retained."
+    },
+    {
+      "number": 2,
+      "scenario": "Complex reasoning",
+      "status": "PARTIAL",
+      "evidence": "OJ-P28 ask-code.json (2-step dependent model-planned coding/reasoning)",
+      "limitations": "Not re-run in OJ-P29; one small task; no new reasoning eval."
+    },
+    {
+      "number": 3,
+      "scenario": "Multi-step task planning",
+      "status": "PASS",
+      "evidence": "OJ-P28 task CLI round-trip (calculator verified 42.0; file plan approval gate + verify; duplicate refused)",
+      "limitations": "Prior-mission evidence; not re-run this mission."
+    },
+    {
+      "number": 4,
+      "scenario": "Long-term memory",
+      "status": "PASS",
+      "evidence": "OJ-P28 isolated memory lifecycle (dedupe, conflict quarantine exit 3, resolve discard, consolidate, cross-process recall with provenance)",
+      "limitations": "Not re-run this mission."
+    },
+    {
+      "number": 5,
+      "scenario": "Voice interaction",
+      "status": "NOT VERIFIED",
+      "evidence": "Voice/microphone settings untouched",
+      "limitations": "Requires owner hardware/live mic session; TTS ~35 s earlier."
+    },
+    {
+      "number": 6,
+      "scenario": "Barge-in",
+      "status": "NOT VERIFIED",
+      "evidence": "Not run",
+      "limitations": "Requires live audio hardware session."
+    },
+    {
+      "number": 7,
+      "scenario": "Desktop understanding",
+      "status": "PASS",
+      "evidence": "OJ-P28 live OCR exact ('OPENJARVIS OCR TEST 42') + computer observe simulated=false (14 windows, 1 display, 3018.79 ms)",
+      "limitations": "Synthetic OCR image; VLM QA not re-run."
+    },
+    {
+      "number": 8,
+      "scenario": "Camera",
+      "status": "NOT VERIFIED",
+      "evidence": "vision status enumerated 0 cameras",
+      "limitations": "BLOCKED: no camera hardware available."
+    },
+    {
+      "number": 9,
+      "scenario": "Computer interaction",
+      "status": "PARTIAL",
+      "evidence": "OJ-P28 real desktop backend + approval gate blocks sensitive file_write until approve then executes+verifies",
+      "limitations": "No live mouse/keyboard UI action performed."
+    },
+    {
+      "number": 10,
+      "scenario": "Browser research",
+      "status": "PARTIAL",
+      "evidence": "Playwright boundary intact; live SSRF guard blocked 127.0.0.1 URL (permission_denied)",
+      "limitations": "No outbound multi-source research/citations run; search template unconfigured."
+    },
+    {
+      "number": 11,
+      "scenario": "Coding assistance",
+      "status": "PASS",
+      "evidence": "OJ-P28 live 2-step coding task (rev('jarvis')) correct",
+      "limitations": "Not re-run this mission; CPU-only small task."
+    },
+    {
+      "number": 12,
+      "scenario": "Multi-agent execution",
+      "status": "PARTIAL",
+      "evidence": "OJ-P28 2 dependent native_react steps with per-step models/timings",
+      "limitations": "No new multi-agent run; cloud hybrid agents unavailable."
+    },
+    {
+      "number": 13,
+      "scenario": "Gmail integration",
+      "status": "NOT VERIFIED",
+      "evidence": "Not exercised",
+      "limitations": "Requires owner accounts/OAuth credentials."
+    },
+    {
+      "number": 14,
+      "scenario": "iPhone handoff",
+      "status": "NOT VERIFIED",
+      "evidence": "Prior OJ-P23 LAN TLS A2A acceptance (test CA, owner-operated)",
+      "limitations": "No live device handoff re-run; requires LAN PKI and device."
+    },
+    {
+      "number": 15,
+      "scenario": "Backup & restore",
+      "status": "PASS",
+      "evidence": "probe_evidence.json probe 1: encrypted v2 create/verify/list/restore, wrong-key/tamper refused with marker intact, fresh-home restore, legacy plaintext v1 verify",
+      "limitations": "New backups encrypted by default; legacy plaintext backups remain plaintext."
+    },
+    {
+      "number": 16,
+      "scenario": "Error recovery",
+      "status": "PARTIAL",
+      "evidence": "OJ-P29 wrong-key/tamper refusal without data loss; restore target confined; direct-ask connection failure recorded; OJ-P28 missing-model fallback",
+      "limitations": "No comprehensive fault-injection or recovery soak."
+    },
+    {
+      "number": 17,
+      "scenario": "Security & privacy",
+      "status": "PASS WITH NOTES",
+      "evidence": "OJ-P29 encrypted DB backups default, owner-only key outside backup dir, hashes, forged-encrypted v1 rejected, restore target confined, persisted error redaction; credentials status exit 0; SSRF blocked; config hash unchanged; no cloud calls",
+      "limitations": "Keyring backend none (no stored creds); legacy plaintext backups; legal/licensing review pending owner."
+    },
+    {
+      "number": 18,
+      "scenario": "GUI functionality",
+      "status": "PARTIAL",
+      "evidence": "frontend_tests.txt: 30 files / 174 tests passed, tsc --noEmit exit 0; prior AdminPanel version display",
+      "limitations": "No live rendered GUI/Tauri visual acceptance; PWA offline/install not re-verified."
+    },
+    {
+      "number": 19,
+      "scenario": "Long-running stability",
+      "status": "NOT VERIFIED",
+      "evidence": "Not run",
+      "limitations": "Multi-hour soak/memory-leak test not performed."
+    },
+    {
+      "number": 20,
+      "scenario": "Resource management",
+      "status": "PARTIAL",
+      "evidence": "Audit: security/rate_limiter.py, orchestration/residency.py, observability/performance.py exist and are covered by regression suites",
+      "limitations": "No dedicated unified resource manager; no live limit or soak measurement."
+    }
+  ],
+  "counts": {
+    "PASS": 6,
+    "PASS WITH NOTES": 1,
+    "PARTIAL": 7,
+    "FAIL": 0,
+    "NOT VERIFIED": 6,
+    "BLOCKED": 1
+  },
+  "security_fixes": [
+    "Encrypted DB backups (Fernet, manifest v2) by default; key at <OPENJARVIS_HOME>/backup.key (owner-only, outside backup dir, never overwritten)",
+    "Restore ignores manifest-recorded config_dir as write target; uses explicit/explicit active home",
+    "Legacy plaintext v1 compatibility; forged encrypted:true v1 rejected",
+    "Persisted model-health snapshots bound/validate records and redact error strings"
+  ],
+  "observability_fix": {
+    "before": "direct jarvis ask --agent '' produced no model-health observation; separate-process health --json showed model_availability unknown / count 0",
+    "after": "direct ask records measured outcome to OPENJARVIS_HOME/model_health/<pid>.json; separate-process health --json shows model_availability available / count 1 (qwen3.5:2b, ollama, 1 success, 0 failures, avg 2499.382 ms), unknown_outcome_count 0, intervention_needed false"
+  },
+  "blockers": [
+    "Legal/licensing review (LGPL/GPL/MPL, NOTICE/trademark, Ollama/model terms, UNKNOWN attribution rows)",
+    "Production signing (Windows Authenticode/SignPath, macOS Developer ID/notarization) and owner update channel/minisign key custody",
+    "Supabase project + RLS anon delete policy for leaderboard withdrawal",
+    "Live config drift intelligence.default_model=qwen3.5:2b vs blueprint 4b (untouched, owner decision)",
+    "Hardware/external: real mic/voice acceptance, camera hardware (0 devices), public PKI, live iPhone handoff, cloud/Gmail credentials",
+    "health --json overall still unverified on live home (pre-existing unresolved action outcomes); reliability-status not_present; keyring backend none; legacy plaintext backups; no soak; no live rendered GUI/Tauri acceptance; no unified resource manager"
+  ]
+}

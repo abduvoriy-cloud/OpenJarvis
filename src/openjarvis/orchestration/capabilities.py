@@ -93,6 +93,10 @@ class ModelCapabilities:
     supports_tools: Optional[bool] = None
     supports_vision: Optional[bool] = None
     supports_thinking: Optional[bool] = None
+    #: Whether the engine reports this model can serve chat/completion.
+    #: ``False`` for embedding-only models such as ``nomic-embed-text``;
+    #: ``None`` when the engine offered no capability evidence.
+    supports_chat: Optional[bool] = None
     source: str = "unknown"
     notes: Tuple[str, ...] = field(default_factory=tuple)
 
@@ -100,15 +104,43 @@ class ModelCapabilities:
     def known(self) -> bool:
         return self.source != "unknown"
 
+    def can_chat(self) -> bool:
+        """Whether this model is eligible for chat/completion routing.
+
+        Explicit engine evidence wins. When evidence is missing, a model
+        whose name clearly marks it as an embedding model is still excluded
+        so a downed probe cannot route chat to ``nomic-embed-text``.
+        """
+        if self.supports_chat is not None:
+            return self.supports_chat
+        return not is_embedding_model_name(self.model_id)
+
     def supports_requirement(
         self,
         *,
+        needs_chat: bool = False,
         needs_tools: bool = False,
         needs_vision: bool = False,
         min_context: Optional[int] = None,
     ) -> Tuple[bool, List[str]]:
         """Fail-closed requirement check.  Returns ``(ok, reasons)``."""
         reasons: List[str] = []
+        if needs_chat:
+            if not self.can_chat():
+                reason = (
+                    "chat: engine says unsupported"
+                    if self.supports_chat is False
+                    else "chat: embedding-only model name"
+                )
+                reasons.append(reason)
+                return False, reasons
+            if self.supports_chat is True:
+                reasons.append("chat: declared by engine")
+            else:
+                # Engines that do not report capability metadata stay
+                # eligible for plain chat; only explicit evidence or a
+                # clear embedding name excludes a candidate.
+                reasons.append("chat: no capability evidence")
         if needs_tools:
             if self.supports_tools is True:
                 reasons.append("tools: declared by engine")
@@ -149,6 +181,7 @@ class ModelCapabilities:
             "supports_tools": self.supports_tools,
             "supports_vision": self.supports_vision,
             "supports_thinking": self.supports_thinking,
+            "supports_chat": self.supports_chat,
             "source": self.source,
             "notes": list(self.notes),
         }
@@ -282,6 +315,36 @@ def _normalise_capability_names(values: Iterable[Any]) -> Tuple[str, ...]:
     return tuple(names)
 
 
+def is_embedding_model_name(model_id: str) -> bool:
+    """True when a model id clearly names an embedding model.
+
+    Only used as a conservative fallback when an engine offers no
+    capability metadata; explicit ``supports_chat`` evidence always wins.
+    """
+    name = str(model_id or "").strip().lower()
+    if not name:
+        return False
+    base = name.split(":", 1)[0].rsplit("/", 1)[-1]
+    return "embed" in base
+
+
+def _chat_capability(caps: Tuple[str, ...]) -> Optional[bool]:
+    """Infer chat/completion support from engine-reported capabilities.
+
+    Ollama reports ``capabilities: ["completion", ...]`` for chat models
+    and ``["embedding"]`` for embedding-only models.  Any capability list
+    without ``completion``/``chat`` is treated as unknown unless it
+    explicitly advertises ``embedding`` (then it is not a chat model).
+    """
+    if not caps:
+        return None
+    if "completion" in caps or "chat" in caps:
+        return True
+    if "embedding" in caps or "embed" in caps:
+        return False
+    return None
+
+
 def _from_probe(
     model_id: str,
     engine_key: str,
@@ -308,6 +371,7 @@ def _from_probe(
         supports_tools=("tools" in caps) if caps else None,
         supports_vision=("vision" in caps) if caps else None,
         supports_thinking=("thinking" in caps) if caps else None,
+        supports_chat=_chat_capability(caps),
         source="ollama:/api/show",
         notes=tuple(notes),
     )
@@ -343,6 +407,7 @@ def _from_catalog(model_id: str, engine_key: str, spec: Any) -> ModelCapabilitie
         supports_tools=("tools" in caps) if caps else None,
         supports_vision=("vision" in caps) if caps else None,
         supports_thinking=("thinking" in caps) if caps else None,
+        supports_chat=_chat_capability(caps),
         source="catalog",
         notes=tuple(notes),
     )

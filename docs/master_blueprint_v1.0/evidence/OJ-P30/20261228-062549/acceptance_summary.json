@@ -1,0 +1,132 @@
+{
+  "mission": "OJ-P30",
+  "title": "Real-World Acceptance & Production Verification",
+  "generated_at_utc": "2026-12-28T06:30:34Z",
+  "baseline": {
+    "branch": "main",
+    "head": "ac90c996",
+    "committed": false,
+    "pushed": false,
+    "preexisting_dirty_preserved": [
+      "frontend/tsconfig.tsbuildinfo",
+      "uploads/"
+    ],
+    "note": "only docs/evidence added; no product code/config/user data changed"
+  },
+  "live_config": {
+    "path": "C:/Users/i7/.openjarvis/config.toml",
+    "bytes": 3358,
+    "sha256": "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+    "unchanged": true
+  },
+  "verdict": "NOT Personal Production-Ready; honest per-check PASS/PARTIAL/NOT VERIFIED evidence; no completion percentage invented",
+  "checks": [
+    {
+      "id": 1,
+      "name": "Backup",
+      "status": "PASS",
+      "summary": "Fernet-encrypted backup + owner-only key outside backup dir verified in isolated probe; verify/restore/refusals OK; legacy plaintext OK; key-loss risk HIGH (unrecoverable if key lost, co-located, no escrow/rotation); live home has no backup yet",
+      "evidence": [
+        "backup_probe.json",
+        "backup_key_acl.txt"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Credentials / Windows keyring",
+      "status": "PASS",
+      "summary": "WinVaultKeyring active (keyring 25.7.0, preference auto, keyring/crypto available); backend none from credential_store_status only because credentials.toml/tool sections absent; 9 generic + 8 connector secret targets in Credential Manager; 8 connector markers match; no secrets printed; no migration",
+      "evidence": [
+        "credentials_probe.json"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Voice wake/STT/TTS/mic/barge-in",
+      "status": "PARTIAL",
+      "summary": "Live listener armed/listening, mic owner wake-listener, degraded false, wakes 3, turns 1, failures 0; diagnostics 643 barge_in with 9 stop-applied, stale STT 3, error-ish 4; TTS 38 completed/9 interrupted/60 skipped; first_response 34.5s, tts_init 104s; 145 unit tests passed; real mic acceptance not performed",
+      "evidence": [
+        "voice_probe.json",
+        "voice_tests.txt"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "GUI / Tauri",
+      "status": "PARTIAL",
+      "summary": "Prebuilt Tauri exe not launched (resolves live ~/.openjarvis, live inference.json auto-starts backend, Credential Manager secure_store_set on startup); exe stale (2026-12-25 vs static 2026-12-27); browser verification on Vite dev + isolated backend: 7 routes OK, 0 errors, theme + Ctrl+K OK, chat qwen3.5:4b reply ok in 12.53s; mutating controls untouched",
+      "evidence": [
+        "gui_routes.json",
+        "gui_interactions.json",
+        "gui_chat.json",
+        "tauri_probe.json",
+        "screenshots/"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Gmail / iPhone handoff",
+      "status": "PARTIAL",
+      "summary": "Gmail marker in keyring and matching Credential Manager entry; 14 digest_collect succeeded/not_verified history receipts; no live Gmail fetch re-run; prior iPhone LAN TLS A2A accepted evidence present (2026-12-25) but no live device re-verification; ports 8080/8443/8765 closed; auth/devices untouched",
+      "evidence": [
+        "integrations_probe.json"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Health / 27 unknown outcomes / model-health",
+      "status": "PASS (investigation)",
+      "summary": "27 = succeeded+not_verified tool receipts (digest_collect 14, text_to_speech 5, web_search 3, desktop_status 2, agent_list 2, desktop_open_app 1) by design of snapshot.py lines 711-716, not data loss; live home has zero model-health observations (truthful); isolated direct ask wrote snapshot and health reported qwen3.5:2b available (1 success, avg 13232.477 ms); no prior false PASS found; corrections documented for keyring-none and model-health-count wording; live health overall still unverified",
+      "evidence": [
+        "health_probe.json",
+        "live_health_summary.json",
+        "model_health_probe.json",
+        "model_health_isolated_health.json"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Stability / resource soak",
+      "status": "PARTIAL",
+      "summary": "8-min soak: 47 samples, health 47/47 ok, 0 chat/server errors; CPU mean 31.63%; RAM used mean 12949.44 MB, avail min 2515.3 MB of 16087.7; GPU 3002/4096 MB, util 1-17%, temp 45.47-53.31 C; server RSS 105.1->150.7 MB; wake listener RSS 51.9-53.5 MB, CPU mean 21.57%; chat 9.407s cold then 0.391-0.561s warm; ollama ps 100% GPU -> 35%/65% CPU/GPU; only 8 min, not long-term",
+      "evidence": [
+        "soak_summary.json",
+        "soak_meta.json",
+        "soak_samples.jsonl",
+        "soak_chats.jsonl",
+        "soak_gpu.jsonl"
+      ]
+    }
+  ],
+  "counts": {
+    "PASS": 2,
+    "PASS (investigation)": 1,
+    "PARTIAL": 3,
+    "FAIL": 0,
+    "NOT VERIFIED (sub-items)": 2
+  },
+  "corrections": [
+    {
+      "claim": "OJ-P28/P29 open-blocker wording keyring backend none",
+      "correction": "WinVaultKeyring is active and connector secrets exist in Windows Credential Manager; backend none only means no credentials.toml/tool credential sections in live home; no migration performed"
+    },
+    {
+      "claim": "OJ-P28 model_health count 0",
+      "correction": "Still zero in live home because no direct-ask observation recorded there; collector works (isolated probe wrote snapshot and health reported available)"
+    },
+    {
+      "claim": "Any prior PASS contradicted by P30 evidence",
+      "correction": "None found"
+    }
+  ],
+  "blockers": [
+    "Real Tauri desktop exe launch/native invoke path not verified (stale prebuilt; live-home and Credential Manager side effects); requires separate permission + rebuild + isolated launch strategy",
+    "Real-microphone wake/barge-in acceptance not performed by agent; live listener has 9 stop-applied events, stale STT anomalies, first response 34.5 s, TTS init 104 s; owner action",
+    "Live Gmail fetch and live iPhone handoff not re-verified; existing auth/devices preserved untouched",
+    "Live health --json overall unverified (27 unverified-success tool receipts by design; 0 live model-health observations)",
+    "Live API server down at baseline with stale server.pid 36236; startup launcher issue unresolved (not modified)",
+    "Live home has no encrypted backup yet; key-loss risk HIGH with no escrow/rotation workflow",
+    "Soak only 8 minutes; no long-term leak/thermal acceptance; no live Tauri webview soak",
+    "Prior blockers remain: legal/licensing, signing/update channel, Supabase RLS, camera hardware (0 devices), public PKI, live config drift default_model=qwen3.5:2b vs blueprint 4b (untouched)"
+  ]
+}

@@ -642,7 +642,11 @@ class ComputerEngine:
                     ),
                     f"plan ended {final_status}",
                 )
-            failure_reason = redact_text_occurrences(failure_reason, secrets)[:500]
+            from openjarvis.observability.redaction import redact_text
+
+            failure_reason = redact_text(
+                redact_text_occurrences(failure_reason, secrets), max_length=500
+            )[:500]
 
         # Audit-safe final observation; no OCR text, typed text or images.
         # Non-desktop plans must work even when the desktop gate is disabled.
@@ -833,9 +837,12 @@ class ComputerEngine:
             else:
                 outcome = handler(step, timings, plan, secrets)
         except Exception as exc:  # noqa: BLE001 - one bad action must not crash the run
-            message = redact_text_occurrences(f"{type(exc).__name__}: {exc}", secrets)[
-                :400
-            ]
+            from openjarvis.observability.redaction import redact_text
+
+            message = redact_text(
+                redact_text_occurrences(f"{type(exc).__name__}: {exc}", secrets),
+                max_length=400,
+            )[:400]
             outcome = {
                 "status": ActionStatus.FAILED.value,
                 "grounding": {"status": "error"},
@@ -848,12 +855,29 @@ class ComputerEngine:
             }
         completed_wall = now_ts()
         duration_ms = round((time.perf_counter() - started_perf) * 1000.0, 2)
+        from openjarvis.observability.redaction import redact_text
+
         status = str(outcome.get("status") or ActionStatus.FAILED.value)
         grounding = _redact_deep(outcome.get("grounding") or {}, secrets)
-        result = _redact_deep(outcome.get("result") or {}, secrets)
-        verification = _redact_deep(outcome.get("verification") or {}, secrets)
-        failure_reason = redact_text_occurrences(
-            str(outcome.get("failure_reason") or ""), secrets
+        raw_result = dict(outcome.get("result") or {})
+        for key in ("message", "error", "reason"):
+            if isinstance(raw_result.get(key), str):
+                raw_result[key] = redact_text(
+                    redact_text_occurrences(raw_result[key], secrets), max_length=500
+                )
+        result = _redact_deep(raw_result, secrets)
+        raw_verification = dict(outcome.get("verification") or {})
+        if isinstance(raw_verification.get("reason"), str):
+            raw_verification["reason"] = redact_text(
+                redact_text_occurrences(raw_verification["reason"], secrets),
+                max_length=240,
+            )
+        verification = _redact_deep(raw_verification, secrets)
+        failure_reason = redact_text(
+            redact_text_occurrences(
+                str(outcome.get("failure_reason") or ""), secrets
+            ),
+            max_length=500,
         )[:500]
         pre_satisfied = bool(outcome.get("preconditions_satisfied", True))
         pre_detail = redact_text_occurrences(

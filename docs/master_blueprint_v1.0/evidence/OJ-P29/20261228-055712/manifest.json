@@ -1,0 +1,32 @@
+{
+  "mission": "OJ-P29",
+  "scope": "Ultimate Personal JARVIS full-system upgrade: audit-first security fixes (Fernet-encrypted DB backups, restore-target safety, model-health persistence/redaction), direct-CLI-ask model-health observability fix, docs, regression tests, isolated live probes and 20-scenario acceptance status (no invented percentage)",
+  "generated_at": "2026-12-28T05:57:12+00:00",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 12374,
+      "sha256": "49601dc9f3f71c02a6cb342ea217d43be7e31008b14b1ae61f5460836b9dfce3"
+    },
+    {
+      "name": "backend_regression.txt",
+      "bytes": 13094,
+      "sha256": "79644625cdbb322d2cdf86308f48a70258608c8de656fd163110fccbdbf71d96"
+    },
+    {
+      "name": "frontend_tests.txt",
+      "bytes": 582,
+      "sha256": "23ccf7ce556a3d5c08daeafbc03fc02937e798f7705d4d8f8dba2bfcb85cf46d"
+    },
+    {
+      "name": "OJ_P29_REPORT.md",
+      "bytes": 25443,
+      "sha256": "c9a82161c1048642aa6ebffeacf39c9a6049ed22357782d04d4b882158a37797"
+    },
+    {
+      "name": "probe_evidence.json",
+      "bytes": 8675,
+      "sha256": "48b0eb783c7c4472c61a39d6a99b1b4e75fb4b32ad5cff0cc5783ddf456f1f83"
+    }
+  ]
+}

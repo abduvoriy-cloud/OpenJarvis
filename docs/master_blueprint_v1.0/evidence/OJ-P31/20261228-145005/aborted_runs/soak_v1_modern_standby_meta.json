@@ -1,0 +1,37 @@
+{
+  "started_utc": "2026-12-28T07:53:56Z",
+  "duration_s": 3900,
+  "model": "qwen3.5:2b",
+  "endpoint": "http://127.0.0.1:8000/v1/chat/completions",
+  "pids": {
+    "ollama": [
+      14244,
+      45180
+    ],
+    "wake": [
+      45752,
+      21012
+    ],
+    "server": [
+      25084,
+      26400,
+      31652
+    ]
+  },
+  "server_home": "C:\\Users\\i7\\AppData\\Local\\Temp\\opencode\\ojp31-gui\\home",
+  "gpu_total_mb": 4096,
+  "ram_total_mb": 16087.7,
+  "cpu_count": 12,
+  "ollama_ps_start": [
+    "NAME          ID              SIZE      PROCESSOR    CONTEXT    RUNNER      UNTIL               ",
+    "qwen3.5:2b    0689d44085e0    2.5 GB    100% GPU     16384      llamacpp    28 minutes from now"
+  ],
+  "nvidia_smi_start": "3155, 4096, 0",
+  "sample_interval_s": 10,
+  "chat_interval_s": 90,
+  "server_pids_at_start": [
+    25084,
+    26400,
+    31652
+  ]
+}

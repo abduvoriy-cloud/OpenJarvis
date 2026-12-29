@@ -203,6 +203,17 @@ class PrivacyScanner:
                 platform="darwin",
             )
 
+    def _is_windows_admin(self) -> bool:
+        """Return whether the current Windows token is elevated."""
+        if sys.platform != "win32":
+            return False
+        try:
+            import ctypes
+
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+
     def check_bitlocker(self) -> ScanResult:
         """Check whether the Windows system drive has BitLocker protection on."""
         if sys.platform != "win32":
@@ -210,6 +221,19 @@ class PrivacyScanner:
                 name="BitLocker",
                 status="skip",
                 message="BitLocker check is only available on Windows.",
+                platform="win32",
+            )
+        if not self._is_windows_admin():
+            # Get-BitLockerVolume always returns Access denied for a
+            # non-elevated token after several seconds of PowerShell startup;
+            # skip immediately instead of stalling every /v1/security/scan.
+            return ScanResult(
+                name="BitLocker",
+                status="skip",
+                message=(
+                    "BitLocker status requires administrator rights; "
+                    "run the scan from an elevated terminal."
+                ),
                 platform="win32",
             )
         try:
@@ -323,6 +347,20 @@ class PrivacyScanner:
                 platform="linux",
             )
 
+    def _windows_process_names(self) -> list[str]:
+        """Return lower-cased running image names via psutil (no subprocess)."""
+        import psutil
+
+        names: list[str] = []
+        for proc in psutil.process_iter(["name"]):
+            try:
+                name = proc.info.get("name")
+            except Exception:
+                continue
+            if name:
+                names.append(str(name).lower())
+        return names
+
     def _check_processes(
         self,
         names: list[str],
@@ -330,8 +368,31 @@ class PrivacyScanner:
         warn_msg: str,
         platform: str,
     ) -> ScanResult:
-        """Shared helper: pgrep (Unix) or tasklist (Windows) for *names*."""
+        """Shared helper: pgrep (Unix) or process lookup (Windows)."""
         is_windows = sys.platform == "win32"
+        if is_windows:
+            # One psutil snapshot is ~15 ms and avoids dozens of tasklist
+            # subprocesses; fall back to tasklist only if psutil fails.
+            try:
+                running = self._windows_process_names()
+            except Exception:
+                running = None
+            if running is not None:
+                for name in names:
+                    target = name.replace(" ", "").lower()
+                    if any(proc_name.startswith(target) for proc_name in running):
+                        return ScanResult(
+                            name=check_name,
+                            status="warn",
+                            message=warn_msg.format(name=name),
+                            platform=platform,
+                        )
+                return ScanResult(
+                    name=check_name,
+                    status="ok",
+                    message=f"No {check_name.lower()} processes detected.",
+                    platform=platform,
+                )
         try:
             for name in names:
                 try:

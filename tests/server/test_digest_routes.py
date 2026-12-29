@@ -166,3 +166,52 @@ def test_generate_runs_entire_jarvis_lifecycle_on_one_worker(tmp_path, monkeypat
     assert [name for name, _thread in calls] == ["init", "enter", "ask", "exit"]
     assert len({thread for _name, thread in calls}) == 1
     assert calls[0][1] != loop_thread
+
+
+def test_generate_digest_failure_is_sanitized(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from openjarvis.server import digest_routes
+
+    marker = "RAW_DIGEST_GENERATION_MARKER"
+
+    def fail_generate():
+        raise RuntimeError(marker)
+
+    monkeypatch.setattr(digest_routes, "_generate_digest_sync", fail_generate)
+    client = TestClient(_make_app(str(tmp_path / "digest.db")))
+    resp = client.post("/api/digest/generate")
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "Internal server error."
+    assert marker not in resp.text
+
+
+def test_schedule_save_failure_is_sanitized(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi.testclient import TestClient
+
+    from openjarvis.server import digest_routes
+
+    marker = "RAW_SCHEDULE_SAVE_MARKER"
+
+    def fail_save(**kwargs):
+        raise RuntimeError(marker)
+
+    monkeypatch.setattr(
+        digest_routes,
+        "load_config",
+        lambda: SimpleNamespace(
+            digest=SimpleNamespace(
+                schedule="0 7 * * *", timezone="UTC", enabled=True
+            )
+        ),
+    )
+    monkeypatch.setattr(digest_routes, "_save_digest_schedule", fail_save)
+    client = TestClient(_make_app(str(tmp_path / "digest.db")))
+    resp = client.post("/api/digest/schedule", json={"enabled": False})
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == (
+        "Failed to save the digest schedule. Check the server logs for details."
+    )
+    assert marker not in resp.text

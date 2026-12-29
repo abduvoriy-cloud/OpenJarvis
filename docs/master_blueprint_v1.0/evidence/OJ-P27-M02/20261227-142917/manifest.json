@@ -1,0 +1,12 @@
+{
+  "mission": "OJ-P27-M02",
+  "scope": "P0-1 API contract/placeholder endpoints + P0-2 residual error leaks + P0-3 doctor false-FAILs (desktop anchors + vision probe) + P0-4 2026-12-03 security re-audit & residual fixes + P0-5 frontend cleanup + P0-6 built-in DB backup/restore CLI + P0-7 final regression/live checks/evidence",
+  "generated_at": "2026-12-27T14:29:43.610175+00:00",
+  "files": [
+    {
+      "name": "P0_HARDENING_REPORT.md",
+      "bytes": 11451,
+      "sha256": "7048414d38c45b19a9ecd5170d295f73e60f31a269f49103998bbd5e20b928a9"
+    }
+  ]
+}

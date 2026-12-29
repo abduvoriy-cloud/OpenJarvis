@@ -37,7 +37,10 @@ class AnalyticsClient:
 
     def __init__(self, config: AnalyticsConfig, anon_id: str | None = None) -> None:
         self.config = config
-        self._enabled = is_analytics_enabled(config)
+        # Consent alone is not enough: a host and project key must both be
+        # configured explicitly, otherwise nothing is sent and no anon ID is
+        # created. No destination or key ships with the package.
+        self._enabled = is_analytics_enabled(config) and config.is_configured()
         self.anon_id = (
             anon_id or get_or_create_anon_id(config.anon_id_path)
             if self._enabled
@@ -50,13 +53,11 @@ class AnalyticsClient:
 
     def _init_sdk(self) -> None:
         key = self.config.resolved_key()
-        if not key:
-            # A substituted host with no matching key: sending the built-in
-            # project key there would disclose it to an unrelated server and
-            # cannot deliver events to this project anyway.
+        if not key or not self.config.is_configured():
+            # Fail closed when either the endpoint or key is missing.
             logger.debug(
-                "Analytics enabled but no ingestion key applies to host %s; "
-                "set [analytics] key for a custom host. Analytics disabled.",
+                "Analytics enabled but host/key are not both configured "
+                "(host=%s); analytics disabled.",
                 self.config.host,
             )
             self._enabled = False

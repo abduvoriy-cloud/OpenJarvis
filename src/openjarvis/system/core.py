@@ -194,7 +194,9 @@ class JarvisSystem:
             prior_messages=prior_messages,
         )
 
-    def wire_channel(self, channel_bridge: Any) -> None:
+    def wire_channel(
+        self, channel_bridge: Any, *, resource_manager: Any = None
+    ) -> None:
         """Register a message handler on *channel_bridge* that routes every
         incoming message through this system (agent or engine) and replies.
 
@@ -206,7 +208,12 @@ class JarvisSystem:
         channel_bridge:
             A connected :class:`~openjarvis.channels._stubs.BaseChannel`
             instance whose ``on_message`` method accepts a callable.
+        resource_manager:
+            Optional admission manager injection. ``None`` resolves the
+            process-wide manager; ``False`` opts out of admission.
         """
+        from types import SimpleNamespace
+
         from openjarvis.channels.approvals import (
             ChannelApprovalBroker,
             ChannelConfirmationHandler,
@@ -225,7 +232,18 @@ class JarvisSystem:
         )
         from openjarvis.core.types import Message
         from openjarvis.security.pairing import PairingStore
+        from openjarvis.server.resource_admission import (
+            RESOURCE_ADMISSION_TIMEOUT_S,
+            is_resource_admission_error,
+            resolve_resource_manager,
+            resource_admission_detail,
+            run_with_admission,
+        )
         from openjarvis.sessions.session import SessionStore
+
+        _wire_resource_manager = resolve_resource_manager(
+            SimpleNamespace(resource_manager=resource_manager)
+        )
 
         if self.session_store is None:
             from pathlib import Path
@@ -335,7 +353,10 @@ class JarvisSystem:
             reply = ""
             succeeded = False
             try:
-                reply = run_channel_turn(
+                reply = run_with_admission(
+                    _wire_resource_manager,
+                    RESOURCE_ADMISSION_TIMEOUT_S,
+                    run_channel_turn,
                     _system,
                     fenced,
                     agent=(
@@ -351,8 +372,19 @@ class JarvisSystem:
                 logger.warning("Channel turn failed: %s", exc)
                 reply = channel_failure_reply(cm.channel, reason=str(exc))
             except Exception as exc:  # noqa: BLE001 - answer the sender honestly
-                logger.exception("Channel message handler error")
-                reply = channel_failure_reply(cm.channel, reason=type(exc).__name__)
+                if is_resource_admission_error(exc):
+                    logger.warning(
+                        "Channel turn refused by resource admission: %s",
+                        resource_admission_detail(exc),
+                    )
+                    reply = channel_failure_reply(
+                        cm.channel, reason="system resources are busy"
+                    )
+                else:
+                    logger.exception("Channel message handler error")
+                    reply = channel_failure_reply(
+                        cm.channel, reason=type(exc).__name__
+                    )
 
             # A completed exchange feeds long-term memory just like chat/serve.
             # Operational failures are not exchanges and must not become facts.

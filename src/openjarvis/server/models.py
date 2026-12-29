@@ -14,27 +14,31 @@ from pydantic import BaseModel, Field
 
 
 class ChatMessage(BaseModel):
-    role: str
-    content: str = ""
-    name: Optional[str] = None
-    tool_calls: Optional[List[Dict[str, Any]]] = None
-    tool_call_id: Optional[str] = None
+    role: str = Field(..., min_length=1, max_length=32)
+    content: str = Field(default="", max_length=200_000)
+    name: Optional[str] = Field(default=None, max_length=256)
+    tool_calls: Optional[List[Dict[str, Any]]] = Field(
+        default=None, max_length=128
+    )
+    tool_call_id: Optional[str] = Field(default=None, max_length=128)
 
 
 class ChatCompletionRequest(BaseModel):
-    model: str
-    messages: List[ChatMessage]
-    temperature: float = 0.7
-    max_tokens: int = 1024
+    #: Optional for OpenAI compatibility; empty falls back to the server's
+    #: configured default model (the WebSocket route already did this).
+    model: str = Field(default="", max_length=200)
+    messages: List[ChatMessage] = Field(..., max_length=200)
+    temperature: float = Field(default=0.7, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=1024, ge=1, le=100_000)
     stream: bool = False
-    tools: Optional[List[Dict[str, Any]]] = None
+    tools: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=128)
     #: Project scope for remembered context and episode recording. Empty means
     #: "reuse the single known project, or stay global when several exist".
-    project: str = ""
+    project: str = Field(default="", max_length=64)
     #: User / tenant scope for remembered facts. Empty uses only global facts;
     #: a non-empty value reads global + this user's facts and scopes newly
     #: extracted facts to the same user.
-    user_id: str = ""
+    user_id: str = Field(default="", max_length=256)
     #: Opt out of fact and document context for this request.
     no_context: bool = False
 

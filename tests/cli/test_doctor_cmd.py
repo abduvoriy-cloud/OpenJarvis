@@ -304,12 +304,34 @@ class TestCheckSpeechBackend:
 class TestCheckCredentialStorage:
     """The doctor must say when saved credentials are not encrypted."""
 
-    def _status(self, path, *, encrypted, crypto, reason=None):
+    def _status(
+        self,
+        path,
+        *,
+        encrypted,
+        crypto,
+        reason=None,
+        backend=None,
+        keyring_available=False,
+        stored=None,
+    ):
+        if backend is None:
+            if encrypted:
+                backend = "encrypted_file"
+            elif path.exists():
+                backend = "plaintext_file"
+            else:
+                backend = "none"
+        if stored is None:
+            stored = encrypted or path.exists()
         return {
             "path": str(path),
             "encrypted": encrypted,
             "crypto_available": crypto,
             "reason": reason,
+            "backend": backend,
+            "keyring_available": keyring_available,
+            "stored": stored,
         }
 
     def test_missing_store_is_ok(self, tmp_path, monkeypatch):
@@ -361,6 +383,66 @@ class TestCheckCredentialStorage:
         assert "plaintext" in result.message.lower()
         assert result.details is not None
         assert "security-signing" in result.details
+
+    def test_keyring_store_is_ok_and_names_the_keyring(self, tmp_path, monkeypatch):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(
+                target,
+                encrypted=True,
+                crypto=True,
+                backend="keyring",
+                keyring_available=True,
+                stored=True,
+            ),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "ok"
+        assert "OS keyring" in result.message
+
+    def test_plaintext_with_keyring_available_recommends_migrate(
+        self, tmp_path, monkeypatch
+    ):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        target.write_text("[web_search]\n", encoding="utf-8")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(
+                target, encrypted=False, crypto=True, keyring_available=True
+            ),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "warn"
+        assert "jarvis credentials migrate" in (result.details or "")
+        assert "OS keyring" in (result.details or "")
+
+    def test_plaintext_with_crypto_available_recommends_migrate(
+        self, tmp_path, monkeypatch
+    ):
+        from openjarvis.cli.doctor_cmd import _check_credential_storage
+
+        target = tmp_path / "credentials.toml"
+        target.write_text("[web_search]\n", encoding="utf-8")
+        monkeypatch.setattr(
+            "openjarvis.core.credentials.credential_store_status",
+            lambda path=None: self._status(
+                target, encrypted=False, crypto=True, keyring_available=False
+            ),
+        )
+
+        result = _check_credential_storage()
+
+        assert result.status == "warn"
+        assert "jarvis credentials migrate" in (result.details or "")
 
     def test_unreadable_store_fails_without_the_reason_being_swallowed(
         self, tmp_path, monkeypatch

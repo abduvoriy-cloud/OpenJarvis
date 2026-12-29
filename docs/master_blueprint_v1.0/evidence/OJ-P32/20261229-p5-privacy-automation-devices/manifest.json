@@ -1,0 +1,36 @@
+{
+  "mission": "OJ-P32-M05",
+  "generated_at": "2026-12-29T06:17:57Z",
+  "files": [
+    {
+      "name": "OJ_P32_M05_REPORT.md",
+      "bytes": 5503,
+      "sha256": "1ae1c5fc199cf02cd3681a20143977ab98bc712ff35e0a08d1829c9158dc3f40"
+    },
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 6619,
+      "sha256": "38f82a9aef1e8d624c964ca6075b5a4b4cee5a8ecdb54196a30296357a11202e"
+    },
+    {
+      "name": "p5_probe.json",
+      "bytes": 5677,
+      "sha256": "d08fcb7852db32a0387c30f8f3f623573cc834fcb40ed21d101649817520d8df"
+    },
+    {
+      "name": "p5_probe.py",
+      "bytes": 18756,
+      "sha256": "0a8fe3127d016473a4e6ab985b339bc520b6bb71bd76a4aea9a15f7a4917a7a2"
+    },
+    {
+      "name": "p5_regression_tests.txt",
+      "bytes": 4134,
+      "sha256": "76861f02a38eb821d45fba92074d46f47f3ec4d00080272b6ee7149911d316b3"
+    },
+    {
+      "name": "p5_tests.txt",
+      "bytes": 3850,
+      "sha256": "ea7aa541fe1130cd7b1995c1e0f76958feae6a3d1af91492315122dbd1fc3c8c"
+    }
+  ]
+}

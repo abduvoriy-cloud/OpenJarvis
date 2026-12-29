@@ -111,9 +111,12 @@ class TestCloudSync:
     def test_no_agents(self) -> None:
         """pgrep returns non-zero → no sync agents running."""
         scanner = PrivacyScanner()
-        with patch(
-            "subprocess.run",
-            return_value=_make_proc(returncode=1, stdout=""),
+        with (
+            patch("sys.platform", "darwin"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(returncode=1, stdout=""),
+            ),
         ):
             result = scanner.check_cloud_sync_agents()
         assert result.status == "ok"
@@ -127,7 +130,10 @@ class TestCloudSync:
                 return _make_proc(returncode=0, stdout="1234")
             return _make_proc(returncode=1, stdout="")
 
-        with patch("subprocess.run", side_effect=_pgrep_side_effect):
+        with (
+            patch("sys.platform", "darwin"),
+            patch("subprocess.run", side_effect=_pgrep_side_effect),
+        ):
             result = scanner.check_cloud_sync_agents()
         assert result.status == "warn"
 
@@ -207,10 +213,23 @@ class TestLUKS:
 
 
 class TestBitLocker:
+    def test_non_admin_skips_without_subprocess(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=False),
+            patch("subprocess.run") as mock_run,
+        ):
+            result = scanner.check_bitlocker()
+        assert result.status == "skip"
+        assert "administrator" in result.message.lower()
+        mock_run.assert_not_called()
+
     def test_protection_on(self) -> None:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=True),
             patch("subprocess.run", return_value=_make_proc(stdout="On\n")),
         ):
             result = scanner.check_bitlocker()
@@ -221,6 +240,7 @@ class TestBitLocker:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=True),
             patch("subprocess.run", return_value=_make_proc(stdout="Off\n")),
         ):
             result = scanner.check_bitlocker()
@@ -230,6 +250,7 @@ class TestBitLocker:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=True),
             patch(
                 "subprocess.run",
                 return_value=_make_proc(stdout="FullyEncrypted\n"),
@@ -242,6 +263,7 @@ class TestBitLocker:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=True),
             patch(
                 "subprocess.run",
                 return_value=_make_proc(
@@ -256,6 +278,7 @@ class TestBitLocker:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(scanner, "_is_windows_admin", return_value=True),
             patch("subprocess.run", side_effect=FileNotFoundError),
         ):
             result = scanner.check_bitlocker()
@@ -275,6 +298,22 @@ class TestBitLocker:
 
 
 class TestWindowsChecks:
+    def test_psutil_snapshot_detects_cloud_agent(self) -> None:
+        scanner = PrivacyScanner()
+        with (
+            patch("sys.platform", "win32"),
+            patch.object(
+                scanner,
+                "_windows_process_names",
+                return_value=["explorer.exe", "dropbox.exe"],
+            ),
+            patch("subprocess.run") as mock_run,
+        ):
+            result = scanner.check_cloud_sync_agents()
+        assert result.status == "warn"
+        assert "Dropbox" in result.message
+        mock_run.assert_not_called()
+
     def test_tasklist_detects_cloud_agent(self) -> None:
         scanner = PrivacyScanner()
 
@@ -285,6 +324,11 @@ class TestWindowsChecks:
 
         with (
             patch("sys.platform", "win32"),
+            patch.object(
+                scanner,
+                "_windows_process_names",
+                side_effect=RuntimeError("psutil unavailable"),
+            ),
             patch("subprocess.run", side_effect=side_effect),
         ):
             result = scanner.check_cloud_sync_agents()
@@ -295,6 +339,11 @@ class TestWindowsChecks:
         scanner = PrivacyScanner()
         with (
             patch("sys.platform", "win32"),
+            patch.object(
+                scanner,
+                "_windows_process_names",
+                side_effect=RuntimeError("psutil unavailable"),
+            ),
             patch(
                 "subprocess.run",
                 return_value=_make_proc(
@@ -315,6 +364,11 @@ class TestWindowsChecks:
 
         with (
             patch("sys.platform", "win32"),
+            patch.object(
+                scanner,
+                "_windows_process_names",
+                side_effect=RuntimeError("psutil unavailable"),
+            ),
             patch("subprocess.run", side_effect=side_effect),
         ):
             result = scanner.check_screen_recording()
@@ -356,9 +410,12 @@ class TestScreenRecording:
     def test_none_running(self) -> None:
         """No screen-recording processes -> ok."""
         scanner = PrivacyScanner()
-        with patch(
-            "subprocess.run",
-            return_value=_make_proc(returncode=1, stdout=""),
+        with (
+            patch("sys.platform", "darwin"),
+            patch(
+                "subprocess.run",
+                return_value=_make_proc(returncode=1, stdout=""),
+            ),
         ):
             result = scanner.check_screen_recording()
         assert result.status == "ok"
@@ -372,7 +429,10 @@ class TestScreenRecording:
                 return _make_proc(returncode=0, stdout="5678")
             return _make_proc(returncode=1, stdout="")
 
-        with patch("subprocess.run", side_effect=_pgrep_side_effect):
+        with (
+            patch("sys.platform", "darwin"),
+            patch("subprocess.run", side_effect=_pgrep_side_effect),
+        ):
             result = scanner.check_screen_recording()
         assert result.status == "warn"
 
@@ -485,14 +545,20 @@ class TestRemoteAccess:
 
     def test_no_remote_access(self) -> None:
         scanner = PrivacyScanner()
-        with patch.object(scanner, "_run") as mock_run:
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(scanner, "_run") as mock_run,
+        ):
             mock_run.return_value = CompletedProcess([], 1, stdout="", stderr="")
             result = scanner.check_remote_access()
         assert result.status == "ok"
 
     def test_xrdp_running(self) -> None:
         scanner = PrivacyScanner()
-        with patch.object(scanner, "_run") as mock_run:
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(scanner, "_run") as mock_run,
+        ):
 
             def side_effect(cmd, **kw):
                 if any("xrdp" in str(c) for c in cmd):
@@ -672,7 +738,10 @@ class TestExpandedRemoteAccess:
 
     def test_ngrok_detected(self) -> None:
         scanner = PrivacyScanner()
-        with patch.object(scanner, "_run") as mock_run:
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(scanner, "_run") as mock_run,
+        ):
 
             def side_effect(cmd, **kw):
                 if any("ngrok" in str(c) for c in cmd):
@@ -686,7 +755,10 @@ class TestExpandedRemoteAccess:
 
     def test_tailscaled_detected(self) -> None:
         scanner = PrivacyScanner()
-        with patch.object(scanner, "_run") as mock_run:
+        with (
+            patch("sys.platform", "linux"),
+            patch.object(scanner, "_run") as mock_run,
+        ):
 
             def side_effect(cmd, **kw):
                 if any("tailscaled" in str(c) for c in cmd):

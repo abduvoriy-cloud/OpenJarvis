@@ -1,0 +1,71 @@
+{
+  "mission": "OJ-P36",
+  "all_ok": true,
+  "scenarios": [
+    {
+      "ok": true,
+      "frame_type": "error",
+      "stream_calls": 0,
+      "active_slots": 0,
+      "name": "ws_stream_refusal"
+    },
+    {
+      "ok": true,
+      "first_type": "error",
+      "second_type": "done",
+      "stream_calls": 1,
+      "active_during": [
+        1
+      ],
+      "final_active_slots": 0,
+      "name": "ws_recovery"
+    },
+    {
+      "ok": true,
+      "frame_type": "done",
+      "generate_calls": 1,
+      "active_during": [
+        1
+      ],
+      "final_active_slots": 0,
+      "name": "ws_generate_success"
+    },
+    {
+      "ok": true,
+      "frame_type": "error",
+      "redacted": true,
+      "secret_leaked": false,
+      "name": "ws_redacted_refusal"
+    },
+    {
+      "ok": true,
+      "status_code": 503,
+      "stream_started": false,
+      "active_slots": 0,
+      "name": "research_refusal"
+    },
+    {
+      "ok": true,
+      "status_code": 200,
+      "stream_started": true,
+      "active_during": 1,
+      "final_active_slots": 0,
+      "name": "research_success"
+    },
+    {
+      "ok": true,
+      "exit_code": 1,
+      "resource_error_visible": true,
+      "research_calls": 0,
+      "active_slots": 0,
+      "name": "cli_research_refusal"
+    },
+    {
+      "ok": true,
+      "exit_code": 0,
+      "active_during": 1,
+      "final_active_slots": 0,
+      "name": "cli_research_success"
+    }
+  ]
+}

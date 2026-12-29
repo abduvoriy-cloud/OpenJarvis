@@ -430,3 +430,45 @@ def test_discovery_forwards_configured_whisper_options():
         "hotwords": "Jarvis",
         "vad_filter": True,
     }
+
+
+def test_concurrent_transcribe_calls_are_serialized():
+    """The shared Whisper model must not run two decodes at once."""
+    import threading
+    import time
+
+    from openjarvis.speech._stubs import TranscriptionResult
+
+    active = 0
+    max_active = 0
+    guard = threading.Lock()
+    info = SimpleNamespace(language="en", language_probability=0.9, duration=0.5)
+
+    def fake_transcribe(path, **kwargs):
+        nonlocal active, max_active
+        with guard:
+            active += 1
+            max_active = max(max_active, active)
+        time.sleep(0.08)
+        with guard:
+            active -= 1
+        return iter(()), info
+
+    mock_model = MagicMock()
+    mock_model.transcribe.side_effect = fake_transcribe
+    with patch("openjarvis.speech.faster_whisper.WhisperModel", return_value=mock_model):
+        backend = FasterWhisperBackend(model_size="base", device="cpu")
+        results = []
+        threads = [
+            threading.Thread(
+                target=lambda: results.append(backend.transcribe(b"fake audio bytes"))
+            )
+            for _ in range(4)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=5)
+    assert len(results) == 4
+    assert all(isinstance(r, TranscriptionResult) for r in results)
+    assert max_active == 1

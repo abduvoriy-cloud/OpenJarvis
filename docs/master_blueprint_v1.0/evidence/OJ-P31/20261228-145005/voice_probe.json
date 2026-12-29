@@ -1,0 +1,70 @@
+{
+  "measurements_isolated_fresh_process": [
+    {
+      "stage": "wake",
+      "import_ms": 17781.7,
+      "load_ms": 5110.6,
+      "ok": true
+    },
+    {
+      "stage": "stt",
+      "import_ms": 21796.4,
+      "health_load_ms": 8455.7,
+      "transcribe_1s_sine_ms": 84853.5,
+      "chars": 0,
+      "ok": true
+    },
+    {
+      "stage": "llm",
+      "one_token_generate_ms": 612.4,
+      "ok": true
+    },
+    {
+      "stage": "tts",
+      "import_ms": 17142.5,
+      "warm_ms": 24574.0,
+      "synth_ms": 2386.0,
+      "audio_bytes": 109244,
+      "ok": true
+    }
+  ],
+  "voice_measure_combined_earlier_run": {
+    "wake_prepare": {
+      "ok": false,
+      "ms": 9843.6,
+      "error": "AttributeError: 'OpenWakeWordDetector' object has no attribute 'prepare'"
+    },
+    "stt_health_ms": null,
+    "stt_transcribe_1s_ms": 37517.6,
+    "stt_transcribe_chars": 0,
+    "stt_model_load": {
+      "ok": true,
+      "ms": 39703.9
+    },
+    "llm_response_has_text": false,
+    "llm_one_token_warm": {
+      "ok": true,
+      "ms": 11294.5
+    },
+    "tts_import_ms": 0.0,
+    "tts_warm_ms": 26951.6,
+    "tts_synth_after_warm_ms": 1649.2,
+    "tts_audio_bytes": 109244,
+    "tts_cold_import_plus_warm": {
+      "ok": true,
+      "ms": 28600.9
+    }
+  },
+  "source_files": [
+    "voice_stage_measure.py",
+    "voice_tts_timing.py",
+    "voice_measure_earlier.py"
+  ],
+  "analysis": [
+    "TTS init 104 s live is dominated by cold heavy imports on this Windows machine: fresh-process TTS stage import 17.1 s + warm 24.6 s + synth 2.4 s; earlier cold first-ever import of kokoro measured 55.7 s, torch 11.5 s, transformers/spacy/misaki pulled in by kokoro; plus HEAVY_IMPORT_LOCK serializes openWakeWord and Kokoro imports and CPU contention from concurrent STT/LLM/wake warm-up.",
+    "First response 34.5 s live is a sum of cold path stages: wake import ~17.8 s + load 5.1 s; STT import ~21.8 s + model load 8.5 s + decode (empty 1 s sine 84.9 s with VAD-empty retry doing two decodes); LLM one-token qwen3.5:2b 0.6 s when already loaded; TTS warm path is the largest single post-import cost.",
+    "No duplicate Kokoro model load was found in the product path on tokened measurements; STT outlier decodes were addressed by serializing shared WhisperModel inference with an RLock (command STT and barge-in share one model).",
+    "TTS cold import (Kokoro/PyTorch/transformers/spaCy) remains inherent on this CPU-only Python import path; not eliminated, only measured and documented. Live wake listener/mic/config untouched."
+  ],
+  "tests": "pytest tests/speech -q -> 1381 passed, 1 skipped, 2 warnings in 398.24s (2026-12-28); log voice_tests.txt"
+}

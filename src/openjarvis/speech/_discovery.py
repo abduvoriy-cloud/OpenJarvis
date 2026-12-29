@@ -23,7 +23,9 @@ def _create_backend(
 ) -> Optional["SpeechBackend"]:
     """Try to instantiate a speech backend by registry key."""
     from openjarvis.core.registry import SpeechRegistry
+    from openjarvis.speech import ensure_stt_backend
 
+    ensure_stt_backend(key)
     if not SpeechRegistry.contains(key):
         return None
 
@@ -61,9 +63,6 @@ def get_speech_backend(config: "JarvisConfig") -> Optional["SpeechBackend"]:
     If ``config.speech.backend`` is ``"auto"``, tries backends in
     priority order and returns the first healthy one.
     """
-    # Trigger registration of built-in backends
-    import openjarvis.speech  # noqa: F401
-
     backend_key = config.speech.backend
 
     if backend_key != "auto":
@@ -99,8 +98,8 @@ def get_local_speech_backend(
     the cloud. Only backends that declare ``is_local`` are considered; a
     backend that does not declare it is treated as remote, which fails closed.
     """
-    import openjarvis.speech  # noqa: F401 - trigger registration
     from openjarvis.core.registry import SpeechRegistry
+    from openjarvis.speech import ensure_stt_backend
 
     # Start from the configured key when it is itself local, then the priority
     # order, so one local backend can be preferred over another.
@@ -111,6 +110,7 @@ def get_local_speech_backend(
     candidates.extend(key for key in DISCOVERY_ORDER if key not in candidates)
 
     for key in candidates:
+        ensure_stt_backend(key)
         cls = SpeechRegistry.get(key) if SpeechRegistry.contains(key) else None
         if cls is None or not getattr(cls, "is_local", False):
             continue

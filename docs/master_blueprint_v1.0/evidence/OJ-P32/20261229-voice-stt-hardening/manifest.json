@@ -1,0 +1,46 @@
+{
+  "mission": "OJ-P32-M02",
+  "generated_at": "2026-12-29T05:36:22Z",
+  "files": [
+    {
+      "name": "acceptance_summary.json",
+      "bytes": 2721,
+      "sha256": "043ff0e08be1c33a1daf73673a97a1327fd7441bd79354e0f6c7c51af8d4659d"
+    },
+    {
+      "name": "OJ_P32_M02_REPORT.md",
+      "bytes": 5006,
+      "sha256": "7f493007d8502429d5b1e829fd372b2a555c6e45ed191a3be4e95153bf7a3df0"
+    },
+    {
+      "name": "p2_probe.json",
+      "bytes": 697,
+      "sha256": "9f4f2241ed58519b9012942e1856dae5ad23b75da75abc30592b98246d892f6a"
+    },
+    {
+      "name": "p2_probe.py",
+      "bytes": 3008,
+      "sha256": "7c27c77365cd66c6677cb3dd3c7db3eee1c9ce0043fe2db3ea2a1102bc23c5a9"
+    },
+    {
+      "name": "p2_tests.txt",
+      "bytes": 3526,
+      "sha256": "2ab9569c5d583c358f9d7891132580a4fe2ab0f6da36a493651c25ddab860874"
+    },
+    {
+      "name": "stt_input_piper_uz.wav",
+      "bytes": 176172,
+      "sha256": "a6daa5a08997e0e60b14bd5450b48689cfdc6462e346904c4d78484332050509"
+    },
+    {
+      "name": "stt_retry_ablation.json",
+      "bytes": 803,
+      "sha256": "d21ca6133d1dd2f227c04a9bfffc5d8b754bdbb46dcd52a651d7dac7cf7c49a5"
+    },
+    {
+      "name": "tts_fallback_uz.wav",
+      "bytes": 171564,
+      "sha256": "a00e795d1257e0e939f909bc275bc38361377dfb82a642f928d296c1f2e6df2d"
+    }
+  ]
+}

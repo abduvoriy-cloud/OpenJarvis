@@ -1,0 +1,58 @@
+﻿{
+    "date_utc":  "2026-12-29T11:27:14Z",
+    "live_config":  {
+                        "sha256":  "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+                        "expected_sha256":  "7c60d21cd6304fbc9974a38ada88e449a98e921613ef4d19100cc747e2bd5fee",
+                        "bytes":  3358,
+                        "path":  "C:\\Users\\i7\\.openjarvis\\config.toml",
+                        "unchanged":  true,
+                        "expected_bytes":  3358
+                    },
+    "live_processes":  {
+                           "wake_related_pids":  [
+                                                     15880,
+                                                     26680,
+                                                     41132
+                                                 ],
+                           "ollama_pids":  [
+                                               13928,
+                                               36732
+                                           ],
+                           "note":  "Read-only process check; no live service, wake listener, Ollama, microphone, or GUI process was started, stopped, or modified."
+                       },
+    "git":  {
+                "branch":  "main",
+                "dirty_or_untracked_count":  197,
+                "head":  "ac90c99636d58c8103efd45b4e0274fc5a835dd7",
+                "staged_count":  0,
+                "note":  "No commit, push, stage, reset, clean, checkout, or restore performed; pre-existing dirty/untracked work preserved."
+            },
+    "p33_evidence":  {
+                         "manifest_files":  8,
+                         "intact":  true,
+                         "mismatches":  [
+
+                                        ]
+                     },
+    "p34_evidence":  {
+                         "manifest_files":  7,
+                         "intact":  true,
+                         "mismatches":  [
+
+                                        ]
+                     },
+    "changed_files":  {
+                          "src/openjarvis/cli/ask.py":  {
+                                                            "bytes":  93764,
+                                                            "sha256":  "872cc0b784e48db8c179f3ed6de664cd6a33473c0be738d7b04f31c7d07bc7f6"
+                                                        },
+                          "tests/integration/test_resource_admission_direct_paths.py":  {
+                                                                                            "bytes":  16192,
+                                                                                            "sha256":  "bc75a2b565f928f27ff20956ca8e2bc2808c84e6cd2715a150e07707e69f5bfe"
+                                                                                        },
+                          "src/openjarvis/server/routes.py":  {
+                                                                  "bytes":  85768,
+                                                                  "sha256":  "c2720cad5f11d89c25242b3a05ab15d5c2cfd645bc439fc210e051d2becffae4"
+                                                              }
+                      }
+}

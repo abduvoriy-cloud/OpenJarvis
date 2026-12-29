@@ -72,29 +72,41 @@ if [ -f "$OUT_FILE" ] && { [ "$TARGET" != "aarch64-pc-windows-msvc" ] || [ -d "$
     exit 0
 fi
 
-# Map target triple to Ollama release asset
-RELEASE_URL="https://github.com/ollama/ollama/releases/latest/download"
+# Pinned Ollama release and per-asset SHA-256 values. Update together after
+# reviewing the upstream release's sha256sum.txt.
+OLLAMA_VERSION="${OLLAMA_VERSION:-v0.40.26}"
+RELEASE_URL="https://github.com/ollama/ollama/releases/download/${OLLAMA_VERSION}"
+
+if [ "$OLLAMA_VERSION" != "v0.40.26" ]; then
+    echo "Unsupported OLLAMA_VERSION override: $OLLAMA_VERSION (pin and checksums support v0.40.26)" >&2
+    exit 1
+fi
 
 case "$TARGET" in
     *apple-darwin)
         ASSET_URL="${RELEASE_URL}/ollama-darwin.tgz"
         ARCHIVE_TYPE="tgz"
+        EXPECTED_SHA256='9398294c675959cbe0e01aa87682dc01efd36a38d307eaa7ce1ba4bae040ab3c'
         ;;
     x86_64-unknown-linux-gnu)
         ASSET_URL="${RELEASE_URL}/ollama-linux-amd64.tar.zst"
         ARCHIVE_TYPE="zst"
+        EXPECTED_SHA256='af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d'
         ;;
     aarch64-unknown-linux-gnu)
         ASSET_URL="${RELEASE_URL}/ollama-linux-arm64.tar.zst"
         ARCHIVE_TYPE="zst"
+        EXPECTED_SHA256='9be76f2e6c315b9d60b4a4bdcf6620e91bb742ab238f0daffb71a4c8e110aaaa'
         ;;
     x86_64-pc-windows-msvc)
         ASSET_URL="${RELEASE_URL}/ollama-windows-amd64.zip"
         ARCHIVE_TYPE="zip"
+        EXPECTED_SHA256='29af00634c3e9122d0c48bc4973b96b5a1fd62ce359b0a25043c36c522bfc891'
         ;;
     aarch64-pc-windows-msvc)
         ASSET_URL="${RELEASE_URL}/ollama-windows-arm64.zip"
         ARCHIVE_TYPE="zip"
+        EXPECTED_SHA256='fe1fd4d173883f2f4cc2dee2b33df05412afdc7ca4635690a3048aaa67687984'
         ;;
     *)
         echo "No Ollama binary mapping for target: $TARGET"
@@ -102,12 +114,36 @@ case "$TARGET" in
         ;;
 esac
 
+# Explicit test/mirror override. The default stays pinned; override is only
+# honored for local test fixtures.
+if [ -n "${OLLAMA_SIDECAR_SHA256:-}" ]; then
+    EXPECTED_SHA256="$OLLAMA_SIDECAR_SHA256"
+fi
+
 OLLAMA_TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$OLLAMA_TMP_DIR"' EXIT
 
 echo "Downloading: $ASSET_URL"
 ARCHIVE_FILE="$OLLAMA_TMP_DIR/ollama-archive"
 curl -fSL --progress-bar "$ASSET_URL" -o "$ARCHIVE_FILE"
+
+echo "Verifying SHA-256..."
+if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL_SHA256="$(sha256sum "$ARCHIVE_FILE" | awk '{print $1}' | tr 'A-F' 'a-f')"
+elif command -v shasum >/dev/null 2>&1; then
+    ACTUAL_SHA256="$(shasum -a 256 "$ARCHIVE_FILE" | awk '{print $1}' | tr 'A-F' 'a-f')"
+else
+    echo "No sha256sum or shasum available to verify the Ollama archive" >&2
+    exit 1
+fi
+EXPECTED_SHA256="$(printf '%s' "$EXPECTED_SHA256" | tr 'A-F' 'a-f')"
+if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+    echo "SHA-256 mismatch for $ASSET_URL" >&2
+    echo "  expected: $EXPECTED_SHA256" >&2
+    echo "  actual:   $ACTUAL_SHA256" >&2
+    exit 1
+fi
+echo "Checksum verified."
 
 echo "Extracting..."
 case "$ARCHIVE_TYPE" in

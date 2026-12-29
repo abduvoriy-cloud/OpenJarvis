@@ -280,7 +280,11 @@ class KnowledgeStore(MemoryBackend):
             clean = _scanner_clean(content)
             if not clean:
                 combined_meta["trust"] = TRUST_UNTRUSTED
-            elif "trust" not in combined_meta:
+            else:
+                # A caller may only *downgrade* to quarantined; it cannot
+                # self-assert `trusted` (reserved for records the user
+                # explicitly vouched for) on scanner-clean content.
+                # Anything else is recomputed as `auto`.
                 combined_meta["trust"] = TRUST_AUTO
         combined_meta["chunk_id"] = chunk_id
         combined_meta["source"] = source

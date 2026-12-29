@@ -335,3 +335,10 @@ class TestInMemoryDatabase:
             assert not (tmp_path / ":memory:").exists()
         finally:
             s.close()
+
+
+def test_file_store_uses_wal_and_foreign_keys(store):
+    mode = store._db.execute("PRAGMA journal_mode").fetchone()[0]
+    assert str(mode).lower() == "wal"
+    fk = store._db.execute("PRAGMA foreign_keys").fetchone()[0]
+    assert fk == 1

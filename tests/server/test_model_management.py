@@ -391,10 +391,11 @@ class TestStreamingResilience:
         )
         assert resp.status_code == 200
 
-        # Should contain partial content + error message + [DONE]
+        # Should contain partial content + generic error message + [DONE], but
+        # never the raw exception text.
         text = resp.text
         assert "partial" in text
-        assert "model not found" in text
+        assert "model not found" not in text
         assert "[DONE]" in text
         # Errors are also signalled with a dedicated SSE event so clients can
         # distinguish a failed stream from a normal assistant answer.
@@ -404,7 +405,10 @@ class TestStreamingResilience:
             and '"type": "server_error"' in line
         )
         payload = json.loads(error_line[len("data: "):])
-        assert payload["error"]["message"] == "model not found"
+        assert payload["error"]["message"] == (
+            "The request failed. Check the server logs for details."
+        )
+        assert "model not found" not in text
 
     def test_stream_tokens_arrive(self):
         """Verify tokens stream through correctly (not batched)."""
