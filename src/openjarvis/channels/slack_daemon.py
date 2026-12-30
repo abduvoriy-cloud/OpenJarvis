@@ -39,6 +39,29 @@ def _to_slack_fmt(text: str) -> str:
     return text.strip()
 
 
+def _run_slack_agent_with_admission(agent, text, *, resource_manager="__global__"):
+    # One admission slot around a Slack DM agent run. False = opt-out,
+    # '__global__' = process-wide manager, explicit = use it.
+    # Refusals propagate; caller maps them to a generic reply.
+    from types import SimpleNamespace as _NS
+
+    from openjarvis.server.resource_admission import (
+        RESOURCE_ADMISSION_TIMEOUT_S,
+        resolve_resource_manager,
+        run_with_admission,
+    )
+
+    if resource_manager == "__global__":
+        manager = resolve_resource_manager(_NS(resource_manager=None))
+    elif resource_manager is False:
+        manager = None
+    else:
+        manager = resource_manager
+    return run_with_admission(
+        manager, RESOURCE_ADMISSION_TIMEOUT_S, agent.run, text
+    )
+
+
 def run_slack_daemon(
     bot_token: str,
     app_token: str,
@@ -116,11 +139,22 @@ def run_slack_daemon(
         pt.start()
 
         try:
-            result = agent.run(text)
+            result = _run_slack_agent_with_admission(agent, text)
             reply = _to_slack_fmt(result.content or "No results found.")
         except Exception as exc:
-            reply = f"Error: {exc}"
-            logger.error("Slack daemon error: %s", exc)
+            from openjarvis.server.resource_admission import (
+                is_resource_admission_error,
+            )
+
+            if is_resource_admission_error(exc):
+                logger.warning("Slack DM refused by resource admission")
+                reply = (
+                    "System resources are busy right now. "
+                    "Please try again shortly."
+                )
+            else:
+                reply = "Sorry, something went wrong processing that message."
+                logger.error("Slack daemon error", exc_info=exc)
         finally:
             processing.clear()
             stop.set()

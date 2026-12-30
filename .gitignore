@@ -150,7 +150,7 @@ oj-debug.*.json
 # configuration examples live in configs/openjarvis/.
 /configs/default.toml
 
-# Local user uploads (blueprints/screenshots) — never versioned
+# Local user uploads (blueprints/screenshots) - never versioned
 uploads/
 
 # Pytest temp artefacts accidentally created inside the tree

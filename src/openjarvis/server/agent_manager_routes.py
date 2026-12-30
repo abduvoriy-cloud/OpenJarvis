@@ -2010,6 +2010,9 @@ def create_agent_manager_router(
                             manager=manager,
                             event_bus=server_bus,
                             trace_store=_ts,
+                            # Route already holds the admission slot for
+                            # this tick; executor must not double-charge.
+                            resource_manager=False,
                         )
                         system = _make_lightweight_system(
                             server_engine,
@@ -2472,6 +2475,7 @@ def create_agent_manager_router(
                                 manager=manager,
                                 event_bus=_srv_bus,
                                 trace_store=_ts2,
+                                resource_manager=False,
                             )
                             system = _make_lightweight_system(
                                 _srv_engine,
@@ -2846,14 +2850,8 @@ def create_agent_manager_router(
             )
             return content or ""
 
-        resource_manager = getattr(app_state, "resource_manager", None)
-        if resource_manager is None:
-            try:
-                from openjarvis.system.resource_manager import get_resource_manager
-
-                resource_manager = get_resource_manager()
-            except Exception:
-                resource_manager = None
+        # False = explicit opt-out; injected used directly; else global.
+        resource_manager = resolve_resource_manager(app_state)
 
         try:
             return team_presets.run_team(

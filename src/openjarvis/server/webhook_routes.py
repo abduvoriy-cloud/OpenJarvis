@@ -137,6 +137,31 @@ def _deliver_channel_reply(
         return False
 
 
+def _webhook_admission_preflight(request):
+    # True = skip inference (manager refused). False opt-out -> resolve
+    # returns None -> no block. Non-admission errors logged, not blocked.
+    state = getattr(getattr(request, "app", None), "state", None)
+    if state is None:
+        state = getattr(request, "state", None)
+    manager = resolve_resource_manager(state)
+    if manager is None:
+        return False
+    try:
+        cm = manager.admit(timeout=RESOURCE_ADMISSION_TIMEOUT_S)
+        cm.__enter__()
+        cm.__exit__(None, None, None)
+    except Exception as exc:
+        if is_resource_admission_error(exc):
+            logger.warning(
+                "Webhook inference refused by resource admission: %s",
+                resource_admission_detail(exc),
+            )
+            return True
+        logger.warning("Webhook resource admission check failed")
+        return False
+    return False
+
+
 def create_webhook_router(
     bridge: Any,
     twilio_auth_token: str = "",
@@ -391,6 +416,8 @@ def create_webhook_router(
             return Response("OK", status_code=200)
 
         def _handle_bluebubbles() -> None:
+            if _webhook_admission_preflight(request):
+                return
             response = active_bridge.handle_incoming(
                 sender,
                 text,
@@ -474,6 +501,8 @@ def create_webhook_router(
                         _text: str = text,
                         _message_id: str = message_id,
                     ) -> None:
+                        if _webhook_admission_preflight(request):
+                            return
                         response = active_bridge.handle_incoming(
                             _sender,
                             _text,
@@ -581,18 +610,21 @@ def create_webhook_router(
             reminder.start()
 
             try:
-                response = active_bridge.handle_incoming(
-                    from_number,
-                    content,
-                    "sendblue",
-                    metadata={
-                        "message_id": payload.get(
-                            "message_handle",
-                            payload.get("message_id", ""),
-                        )
-                    },
-                    conversation_id=from_number,
-                )
+                if _webhook_admission_preflight(request):
+                    response = ""
+                else:
+                    response = active_bridge.handle_incoming(
+                        from_number,
+                        content,
+                        "sendblue",
+                        metadata={
+                            "message_id": payload.get(
+                                "message_handle",
+                                payload.get("message_id", ""),
+                            )
+                        },
+                        conversation_id=from_number,
+                    )
             finally:
                 done_event.set()
                 with lock:
