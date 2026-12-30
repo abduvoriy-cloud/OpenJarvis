@@ -21,7 +21,7 @@ import sys
 import threading
 import wave
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
 from openjarvis.core.registry import TTSRegistry
@@ -71,7 +71,19 @@ class PiperTTSBackend(TTSBackend):
         *,
         model_dir: str = "",
         use_cuda: bool = False,
+        noise_scale: float = 0.45,
+        noise_w_scale: float = 0.55,
+        sentence_silence: float = 0.35,
     ) -> None:
+        # Clear-articulation defaults suit the installed Uzbek voice;
+        # settings can override them.
+        self._noise_scale = float(noise_scale)
+        self._noise_w_scale = float(noise_w_scale)
+        self._sentence_silence = float(sentence_silence)
+        # Repeated short phrases (greetings, confirmations) bypass repeat
+        # synthesis entirely. Bounded by entry count and total bytes.
+        self._synth_cache: Dict[tuple, bytes] = {}
+        self._synth_cache_bytes = 0
         self._model_dir = (
             Path(model_dir).expanduser() if model_dir else default_voice_dir()
         )
@@ -144,9 +156,11 @@ class PiperTTSBackend(TTSBackend):
             return voice, path
 
     def close(self) -> None:
-        """Release every cached voice model."""
+        """Release every cached voice model and rendered-speech cache."""
         with self._voice_lock:
             self._voices.clear()
+            self._synth_cache.clear()
+            self._synth_cache_bytes = 0
 
     # ------------------------------------------------------------------
     # TTSBackend contract
@@ -170,8 +184,38 @@ class PiperTTSBackend(TTSBackend):
         piper = _import_piper()
         rate = float(speed) if speed and speed > 0 else 1.0
         # Piper's ``length_scale`` is seconds per phoneme: larger is slower.
-        syn_config = piper.SynthesisConfig(length_scale=1.0 / rate)
+        # Lower noise scales make phoneme transitions crisper (clearer
+        # articulation); a short inter-sentence pause helps longer replies
+        # stay intelligible without changing the voice or language.
+        syn_config = piper.SynthesisConfig(
+            length_scale=1.0 / rate,
+            noise_scale=self._noise_scale,
+            noise_w_scale=self._noise_w_scale,
+            sentence_silence=self._sentence_silence,
+        )
 
+        path_name = (voice_id or "").strip().lower() or self._default_voice_id().lower()
+        cache_key = (path_name, speed, text)
+        with self._voice_lock:
+            cached = self._synth_cache.get(cache_key)
+        if cached is not None:
+            fmt = (output_format or "wav").lower()
+            buf = io.BytesIO(cached)
+            with wave.open(buf, "rb") as reader:
+                sample_rate = reader.getframerate()
+                frames = reader.getnframes()
+            return TTSResult(
+                audio=(
+                    cached
+                    if fmt in ("wav", "wave")
+                    else self._convert_audio(cached, fmt)
+                ),
+                format="wav" if fmt == "wave" else fmt,
+                duration_seconds=frames / sample_rate if sample_rate else 0.0,
+                voice_id=path_name,
+                sample_rate=sample_rate,
+                metadata={"backend": "piper", "cached": True},
+            )
         with self._voice_lock:
             voice, path = self._get_voice(voice_id)
             buf = io.BytesIO()
@@ -179,6 +223,14 @@ class PiperTTSBackend(TTSBackend):
                 voice.synthesize_wav(text, wav_file, syn_config=syn_config)
 
         wav_bytes = buf.getvalue()
+        if len(wav_bytes) <= 524288:
+            with self._voice_lock:
+                if len(self._synth_cache) >= 32:
+                    self._synth_cache.clear()
+                    self._synth_cache_bytes = 0
+                if cache_key not in self._synth_cache:
+                    self._synth_cache[cache_key] = wav_bytes
+                    self._synth_cache_bytes += len(wav_bytes)
         buf.seek(0)
         with wave.open(buf, "rb") as reader:
             sample_rate = reader.getframerate()

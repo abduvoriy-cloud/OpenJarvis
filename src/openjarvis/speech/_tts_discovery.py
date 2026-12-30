@@ -35,6 +35,32 @@ KOKORO_LANGUAGES = frozenset({"en", "zh", "ja", "fr", "it", "pt", "hi", "es"})
 #: the configured language is outside Kokoro's support and Piper is installed.
 _LANGUAGE_MATCHABLE_BACKENDS = frozenset({"kokoro", "auto", ""})
 
+#: Process-wide TTS instances: discovery probes would otherwise rebuild the
+#: backend (and re-scan the voice directory) on every voice request.
+_CACHED_TTS: dict[str, Any] = {}
+_CACHED_TTS_LOCK = __import__("threading").RLock()
+
+
+def _cached_tts_backend(key, factory):
+    # Only the local Piper backend is cached process-wide: it owns an
+    # expensive ONNX voice model and a directory scan. Other backends are
+    # constructed fresh so settings/fallback changes always take effect.
+    if key != "piper":
+        return factory()
+    with _CACHED_TTS_LOCK:
+        backend = _CACHED_TTS.get(key)
+        if backend is None:
+            backend = factory()
+            if type(backend).__name__ != "PiperTTSBackend":
+                return backend
+            _CACHED_TTS[key] = backend
+        return backend
+
+
+def clear_tts_backend_cache() -> None:
+    with _CACHED_TTS_LOCK:
+        _CACHED_TTS.clear()
+
 # Voice IDs are backend-specific and NOT portable. ``speech.voice_id`` applies
 # only to ``speech.tts_backend``; if synthesis falls back to another backend we
 # use that backend's own default rather than passing an unrecognized ID through.
@@ -119,7 +145,7 @@ def get_tts_backend(
         if not TTSRegistry.contains(key):
             continue
         try:
-            candidate = TTSRegistry.get(key)()
+            candidate = _cached_tts_backend(key, TTSRegistry.get(key))
             probe = getattr(candidate, "available", None)
             if callable(probe):
                 usable = bool(probe())
@@ -166,6 +192,7 @@ def voice_preferences(config: "JarvisConfig") -> tuple[str, str, float]:
 
 __all__ = [
     "BACKEND_DEFAULT_VOICE",
+    "clear_tts_backend_cache",
     "KOKORO_LANGUAGES",
     "TTS_BACKEND_ORDER",
     "default_voice_for",

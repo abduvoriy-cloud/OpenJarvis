@@ -161,3 +161,70 @@ def test_announce_uses_language_matched_piper_backend(piper_dir, monkeypatch):
     assert announce_mod.announce("Salom", config=config) is True
     assert seen["preferred"] == "piper"
     assert calls[0][1]["voice_id"] == "uz_UZ-cv30fd02-medium"
+
+def test_piper_synthesis_uses_clear_articulation_settings(monkeypatch, tmp_path):
+    """Slower, lower-noise Piper synthesis improves Uzbek intelligibility."""
+    from types import SimpleNamespace as NS
+
+    from openjarvis.speech.piper_tts import PiperTTSBackend
+
+    captured = {}
+
+    class FakeCfg:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    class FakeVoice:
+        def synthesize_wav(self, text, wav_file, syn_config=None):
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
+            wav_file.writeframes(b"\\x00\\x00" * 2205)
+
+    class FakePiper:
+        SynthesisConfig = FakeCfg
+        PiperVoice = NS(load=lambda path, use_cuda=False: FakeVoice())
+
+    monkeypatch.setattr("openjarvis.speech.piper_tts._import_piper", lambda: FakePiper)
+    (tmp_path / "uz_UZ-cv30fd02-medium.onnx").write_bytes(b"stub")
+    backend = PiperTTSBackend(model_dir=str(tmp_path))
+    result = backend.synthesize("Salom", voice_id="uz_UZ-cv30fd02-medium", speed=0.87)
+    assert result.audio
+    assert captured["noise_scale"] == 0.45
+    assert captured["noise_w_scale"] == 0.55
+    assert captured["sentence_silence"] == 0.35
+    assert captured["length_scale"] == pytest.approx(1.0 / 0.87)
+
+
+def test_piper_synthesis_caches_repeated_phrases(monkeypatch, tmp_path):
+    """A repeated phrase is rendered once, then served from cache."""
+    from types import SimpleNamespace as NS
+
+    from openjarvis.speech.piper_tts import PiperTTSBackend
+
+    calls = {"n": 0}
+
+    class FakeCfg:
+        def __init__(self, **kwargs):
+            pass
+
+    class FakeVoice:
+        def synthesize_wav(self, text, wav_file, syn_config=None):
+            calls["n"] += 1
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
+            wav_file.writeframes(b"\x00\x00" * 2205)
+
+    class FakePiper:
+        SynthesisConfig = FakeCfg
+        PiperVoice = NS(load=lambda path, use_cuda=False: FakeVoice())
+
+    monkeypatch.setattr(
+        "openjarvis.speech.piper_tts._import_piper", lambda: FakePiper
+    )
+    (tmp_path / "uz_UZ-cv30fd02-medium.onnx").write_bytes(b"stub")
+    backend = PiperTTSBackend(model_dir=str(tmp_path))
+    backend.synthesize("Salom", voice_id="uz_UZ-cv30fd02-medium", speed=0.87)
+    backend.synthesize("Salom", voice_id="uz_UZ-cv30fd02-medium", speed=0.87)
+    assert calls["n"] == 1

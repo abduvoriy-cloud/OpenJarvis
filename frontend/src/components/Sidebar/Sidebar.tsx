@@ -92,7 +92,7 @@ export function Sidebar() {
           borderRight: sidebarOpen ? '1px solid var(--color-border)' : 'none',
         }}
       >
-        <div className="flex flex-col h-full w-[260px]">
+        <div className="oj-glass oj-scroll flex flex-col h-full w-[260px]">
           {/* Header */}
           <div className="flex items-center justify-between px-3 pt-3 pb-2">
             <button

@@ -1806,6 +1806,14 @@ class SpeechConfig:
     tts_backend: str = "kokoro"  # "kokoro", "openai_tts", "cartesia", "elevenlabs"
     voice_id: str = "bm_george"
     voice_speed: float = 1.0
+    #: Piper-only articulation tuning. Lower noise scales produce crisper
+    #: phonemes at the cost of a slightly flatter delivery; a longer
+    #: sentence pause separates clauses in languages (like Uzbek) whose
+    #: only installed voice benefits from slower, cleaner synthesis.
+    #: Other backends ignore these fields.
+    piper_noise_scale: float = 0.45
+    piper_noise_w_scale: float = 0.55
+    piper_sentence_silence: float = 0.35
     #: Let voice questions reach the web for *current* information (weather,
     #: news, scores, prices). Off by default: it is a privacy decision, and
     #: static facts are answered faster from the local model (measured 0.97 s
