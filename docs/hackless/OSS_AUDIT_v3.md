@@ -158,3 +158,13 @@ Izoh: `BaseEngine.describe()` (qator 54-60) `tools` ro'yxatini `available` flag 
 5. Tier 3/4 — hozircha o'rnatilmaydi.
 
 **Hech qanday OSS vosita bu audit davomida o'rnatilmadi.**
+
+## 10. Post-audit: Tier 1 integratsiyasi (2027-01-01, foydalanuvchi roziligidan keyin)
+
+Audit xulosasi o'zgarishsiz (audit vaqtida hech narsa o'rnatilmagan edi). Rozilikdan keyin Tier 1 amalga oshirildi:
+
+- O'rnatildi: Gitleaks 8.30.1 (MIT, ~/.openjarvis/tools/gitleaks/gitleaks.exe), yara-python 4.5.4 (BSD-3, Python moduli), pip-audit 2.10.1 (Apache-2.0, .venv/Scripts), Semgrep CE 1.190.0 (LGPL-2.1, .venv/Scripts).
+- Kod: engines.py — _resolve_tool (PATH/venv/user tools), Gitleaks adapteri (redacted JSON, dublikat filtr, secret_redact), Semgrep adapteri (workspace bo'yicha bir marta, JSON->finding), pip-audit (pinned requirements, --no-deps --disable-pip, JSON->HIGH finding, dublikat dedupe), YARA built-in qoidalar (yara-python), DefenseEngine listed-only tools olib tashlandi.
+- Xavfsizlik: barcha adapterlar tools.execute ruxsati va HACKLESS_DISABLE_EXTERNAL_TOOLS kill-switch ostida; argumentlar _quote_arg bilan xavfsiz quote qilinadi; Windows path quote xatosi tuzatildi.
+- Real smoke: Semgrep subprocess-shell-true topildi (~12s, peak ~750MB); pip-audit 5 unikal vuln (requests==2.19.0, ~2s); Gitleaks fake API key (redacted); YARA loader.ps1 da 3 rule match.
+- Testlar: hackless 41 passed, ruff toza. Eski testlar konftest orqali tashqi vositalardan izolyatsiya qilingan; Tier 1 testlari real vositalar bilan ishlaydi.

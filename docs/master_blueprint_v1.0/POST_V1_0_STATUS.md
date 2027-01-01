@@ -617,3 +617,13 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - **Repo/litsenziya:** Wazuh GPL-2.0+AGPL-3.0; Gideon MIT; Strix Apache-2.0; SpiderFoot MIT; MISP AGPL-3.0; HexStrike MIT; Trivy Apache-2.0; Semgrep LGPL-2.1 (CE); Gitleaks MIT; YARA BSD-3; ZAP Apache-2.0; Shannon AGPL-3.0; Maigret MIT; Holehe GPL-3.0; Suricata GPL-2.0. Vigil/AgentSec nomlari noaniq (bir nechta repo).
 - **Xulosa:** HACKLESS v3 100% tayyor emas va barcha OSS loyihalarni birlashtirgan emas; MSI Thin 15 uchun Tier 1 (Gitleaks, YARA, pip-audit, Semgrep CE on-demand) tavsiya etildi, og'ir residentlar (Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix) defer.
 - **Keyingi qadam:** foydalanuvchi roziligidan keyin Tier 1 integratsiyasi + DefenseEngine listed-only tuzatish.
+
+## HACKLESS v3 — Tier 1 OSS integratsiyasi (2027-01-01)
+
+- Status: PASS (hackless 41 passed, ruff toza). Foydalanuvchi auditdan keyin rozilik berdi.
+- O'rnatildi: Gitleaks 8.30.1 (MIT, ~/.openjarvis/tools/gitleaks), yara-python 4.5.4 (BSD-3), pip-audit 2.10.1 (Apache-2.0), Semgrep CE 1.190.0 (LGPL-2.1) venv'da.
+- Kod: engines.py — _resolve_tool (PATH/venv/~/.openjarvis/tools), Gitleaks adapteri (redacted JSON, secret_redact, dedupe), Semgrep adapteri (workspace bo'yicha bir marta, JSON), pip-audit (pinned requirements, --no-deps, dedupe, unpinned skip), YARA built-in 4 qoida yara-python orqali, DefenseEngine listed-only suricata/wazuh olib tashlandi.
+- Xavfsizlik: tools.execute permission gate, HACKLESS_DISABLE_EXTERNAL_TOOLS env kill-switch, _quote_arg Windows-safe quoting.
+- Real smoke: Semgrep 1 match (~12s), pip-audit 5 unikal vuln, Gitleaks redacted secret, YARA 3 match.
+- Testlar: tests/hackless/test_tier1_adapters.py (9 test); eski testlar conftest bilan izolyatsiya qilingan.
+- NOT VERIFIED: exe qayta qurilib jonli E2E hali tekshirilmagan (keyingi qadam).

@@ -25,3 +25,10 @@ Yana tekshiriladi: iPhone LAN TLS (qurilma yo'q).
 - [x] v3: plugin arxitekturasi — AST discovery kod ochmaydi, enable explicit, undeclared permission rad, reserved id rad, disable unregister (test)
 - [x] v3: API report / evidence-verify / plugins/ enable / disable (test)
 Yana tekshiriladi: haqiqiy owner plugin fayli bilan jonli enable (testda temp plugin bilan tekshirilgan).
+
+- [x] Tier 1: Gitleaks adapteri real skan qiladi, redacted JSON, dublikat filtr, permission skip (test)
+- [x] Tier 1: YARA built-in qoidalar yara-python orqali skriptni klassifikatsiya qiladi (test)
+- [x] Tier 1: pip-audit pinned requirements JSON -> HIGH finding, dublikat yo'q; unpinned -> skipped evidence (test parser + smoke)
+- [x] Tier 1: Semgrep CE ish maydoni bo'yicha bir marta skan qiladi, JSON -> finding, permission skip (test)
+- [x] DefenseEngine listed-only suricata/wazuh-agent ro'yxatdan olib tashlandi (test)
+- [x] Tier 1: hackless 41 passed, ruff toza; HACKLESS_DISABLE_EXTERNAL_TOOLS kill-switch

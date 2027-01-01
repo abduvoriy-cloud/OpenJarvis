@@ -10,12 +10,16 @@ evidence note, never to a silent success.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
+import json
 import os
 import re
 import shlex
 import shutil
 import socket
 import ssl
+import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -23,6 +27,7 @@ from urllib.parse import urlparse
 
 from openjarvis.hackless.core import (
     PERM_FILESYSTEM_WRITE,
+    PERM_TOOL_EXECUTE,
     Assessment,
     Finding,
     ScopeViolation,
@@ -51,10 +56,7 @@ class BaseEngine:
             "title": self.title,
             "permissions": list(self.permissions),
             "phase_hook": self.phase_hook,
-            "tools": [
-                {"name": t, "available": shutil.which(t) is not None}
-                for t in self.tools
-            ],
+            "tools": [{"name": t, "available": _tool_available(t)} for t in self.tools],
         }
 
     def run(self, a: Assessment) -> List[Finding]:  # pragma: no cover
@@ -107,6 +109,180 @@ def _run_tool(
 
 def _safe_token(value: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9_./:@%+=,\-]+|\*", value or ""))
+
+
+def _resolve_tool(name: str) -> Optional[str]:
+    """Locate an external tool: PATH, active venv Scripts, or user tools dir."""
+    found = shutil.which(name)
+    if found:
+        return found
+    exe_name = name if name.lower().endswith(".exe") else name + ".exe"
+    exe_dir = Path(sys.executable).resolve().parent
+    tools_dir = Path.home() / ".openjarvis" / "tools"
+    repo_root = Path(__file__).resolve().parents[3]
+    venv_dirs = (
+        exe_dir,
+        repo_root / ".venv" / "Scripts",
+        repo_root / ".venv" / "bin",
+        Path.cwd() / ".venv" / "Scripts",
+    )
+    candidates = []
+    for venv_dir in venv_dirs:
+        candidates.extend((venv_dir / exe_name, venv_dir / name))
+    candidates.extend(
+        (
+            tools_dir / name / exe_name,
+            tools_dir / name / name,
+            tools_dir / exe_name,
+            tools_dir / name,
+        )
+    )
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return str(candidate)
+        except OSError:
+            continue
+    return None
+
+
+def _has_python_module(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _tool_available(name: str) -> bool:
+    if _resolve_tool(name) is not None:
+        return True
+    if name == "yara":
+        return _has_python_module("yara")
+    return False
+
+
+def _quote_arg(value: str) -> str:
+    """Quote a command argument for shell=True on both POSIX and Windows."""
+    if sys.platform == "win32":
+        if any(
+            ch in value
+            for ch in ('"', chr(10), chr(13), "&", "|", "<", ">", "^", "%", "!")
+        ):
+            raise ValueError("unsafe argument for shell command")
+        if re.search(r"\s", value):
+            return f'"{value}"'
+        return value
+    return shlex.quote(value)
+
+
+def _can_execute(a: Assessment) -> bool:
+    flag = os.environ.get("HACKLESS_DISABLE_EXTERNAL_TOOLS", "").strip().lower()
+    if flag in ("1", "true", "yes", "on"):
+        return False
+    return PERM_TOOL_EXECUTE in a.scope.effective_permissions()
+
+
+def _parse_gitleaks_report(raw: str) -> List[Dict[str, Any]]:
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(data, list):
+        return []
+    return [item for item in data if isinstance(item, dict)]
+
+
+def _parse_semgrep_report(raw: str) -> List[Dict[str, Any]]:
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    results = data.get("results")
+    if not isinstance(results, list):
+        return []
+    return [item for item in results if isinstance(item, dict)]
+
+
+def _parse_pip_audit_report(raw: str) -> List[Dict[str, Any]]:
+    """Flatten pip-audit JSON into package/version/vuln dicts."""
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    deps = data.get("dependencies") if isinstance(data, dict) else None
+    if not isinstance(deps, list):
+        return []
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for dep in deps:
+        if not isinstance(dep, dict):
+            continue
+        name = str(dep.get("name") or "")
+        version = str(dep.get("version") or "")
+        for vuln in dep.get("vulns") or []:
+            if not isinstance(vuln, dict):
+                continue
+            vuln_id = str(vuln.get("id") or "")
+            key = (name.lower(), version, vuln_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                {
+                    "name": name,
+                    "version": version,
+                    "id": vuln_id,
+                    "fix_versions": vuln.get("fix_versions") or [],
+                    "description": str(vuln.get("description") or ""),
+                }
+            )
+    return out
+
+
+_YARA_RULES = """
+rule Hackless_PowerShell_Encoded
+{
+    strings:
+        $a = "powershell -enc" nocase
+        $b = "-EncodedCommand" nocase
+        $c = "FromBase64String" nocase
+    condition:
+        any of them
+}
+
+rule Hackless_Download_Cradle
+{
+    strings:
+        $a = "DownloadString" nocase
+        $b = "Invoke-Expression" nocase
+        $c = "IEX(" nocase
+    condition:
+        2 of them
+}
+
+rule Hackless_Loader_APIs
+{
+    strings:
+        $a = "WScript.Shell" nocase
+        $b = "mshta" nocase
+        $c = "rundll32" nocase
+        $d = "powershell -enc" nocase
+    condition:
+        any of them
+}
+
+rule Hackless_PE_Suspicious_Strings
+{
+    strings:
+        $a = "VirtualAlloc" ascii
+        $b = "WriteProcessMemory" ascii
+        $c = "CreateRemoteThread" ascii
+    condition:
+        2 of them
+}
+"""
 
 
 def _banner(host: str, port: int, timeout: float = 2.0) -> str:
@@ -227,7 +403,9 @@ class DefenseEngine(BaseEngine):
     permissions = ("filesystem.read",)
     kind = "defense"
     title = "Defense Engine (workstation posture)"
-    tools = ("suricata", "wazuh-agent")
+    # Suricata / Wazuh agent are NOT integrated (no execution adapter); do not
+    # advertise them as available tools. See docs/hackless/OSS_AUDIT_v3.md.
+    tools = ()
 
     def run(self, a: Assessment) -> List[Finding]:
         findings: List[Finding] = []
@@ -344,7 +522,7 @@ class VulnerabilityEngine(BaseEngine):
     permissions = ("filesystem.read",)
     kind = "intelligence"
     title = "Vulnerability Intelligence"
-    tools = ("trivy", "semgrep", "pip-audit")
+    tools = ("trivy", "semgrep", "pip-audit", "gitleaks")
 
     SKIP_DIRS = {".venv", "node_modules", ".git", "dist", "target", "__pycache__"}
     MAX_FILES = 400
@@ -437,6 +615,176 @@ class VulnerabilityEngine(BaseEngine):
         a.add_evidence(
             self.engine_id, "workspace_scan", str(root), f"files scanned: {count}"
         )
+        findings.extend(self._semgrep_scan(a, root))
+        existing_secret_targets = {
+            f.target for f in findings if f.remediation_kind == "secret_redact"
+        }
+        gitleaks_findings = self._gitleaks_scan(a, root)
+        findings.extend(
+            f for f in gitleaks_findings if f.target not in existing_secret_targets
+        )
+        return findings
+
+    def _semgrep_scan(self, a: Assessment, root: Path) -> List[Finding]:
+        """Run Semgrep CE once per workspace when available and permitted."""
+        tool = _resolve_tool("semgrep")
+        if not tool:
+            return []
+        if not _can_execute(a):
+            a.add_evidence(
+                self.engine_id,
+                "semgrep_skipped",
+                str(root),
+                "permission denied: tools.execute",
+            )
+            return []
+        findings: List[Finding] = []
+        raw = ""
+        ok = False
+        out = ""
+        fd, name = tempfile.mkstemp(prefix="hackless_semgrep_", suffix=".json")
+        os.close(fd)
+        try:
+            cmd = (
+                f"{_quote_arg(tool)} scan --config auto --json --quiet "
+                f"--disable-version-check --timeout 30 "
+                f"--json-output {_quote_arg(name)} {_quote_arg(str(root))}"
+            )
+            ok, out = _run_tool(cmd, timeout=180, cwd=root)
+            try:
+                raw = Path(name).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                raw = ""
+        except ValueError:
+            return []
+        finally:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+        items = _parse_semgrep_report(raw)
+        severity_map = {
+            "ERROR": ThreatLevel.HIGH,
+            "WARNING": ThreatLevel.MEDIUM,
+            "INFO": ThreatLevel.LOW,
+        }
+        for item in items[:50]:
+            extra = item.get("extra") if isinstance(item.get("extra"), dict) else {}
+            start = item.get("start") if isinstance(item.get("start"), dict) else {}
+            path_text = str(item.get("path") or "")
+            target = path_text.replace(chr(92), "/")
+            try:
+                target = str(
+                    (root / path_text).resolve().relative_to(root.resolve())
+                ).replace(chr(92), "/")
+            except (OSError, ValueError):
+                pass
+            sev = severity_map.get(str(extra.get("severity") or ""), ThreatLevel.MEDIUM)
+            message = str(extra.get("message") or "Semgrep match")[:200]
+            cwe = ""
+            meta = extra.get("metadata", {})
+            if isinstance(meta, dict) and isinstance(meta.get("cwe"), list):
+                cwe = str(meta["cwe"][0]) if meta["cwe"] else ""
+            findings.append(
+                Finding(
+                    engine=self.engine_id,
+                    title=f"Semgrep: {str(item.get('check_id') or 'rule')}"[:120],
+                    severity=sev,
+                    target=target,
+                    evidence=f"line {start.get('line', '?')}: {message}",
+                    cwe=cwe,
+                    remediation="Review Semgrep finding; fix the pattern.",
+                )
+            )
+        a.add_evidence(
+            self.engine_id,
+            "semgrep_scan",
+            str(root),
+            ("ok " if ok else "findings ")
+            + f"matches={len(items)} "
+            + out.replace(chr(10), " | ")[:200],
+        )
+        return findings
+
+    def _gitleaks_scan(self, a: Assessment, root: Path) -> List[Finding]:
+        """Run Gitleaks (dir scan, redacted JSON report) when available."""
+        tool = _resolve_tool("gitleaks")
+        if not tool:
+            return []
+        if not _can_execute(a):
+            a.add_evidence(
+                self.engine_id,
+                "gitleaks_skipped",
+                str(root),
+                "permission denied: tools.execute",
+            )
+            return []
+        findings: List[Finding] = []
+        raw = ""
+        ok = False
+        out = ""
+        fd, name = tempfile.mkstemp(prefix="hackless_gitleaks_", suffix=".json")
+        os.close(fd)
+        try:
+            cmd = (
+                f"{_quote_arg(tool)} dir {_quote_arg(str(root))} --no-banner "
+                f"--redact --exit-code 0 --report-format json "
+                f"--report-path {_quote_arg(name)} --timeout 60"
+            )
+            ok, out = _run_tool(cmd, timeout=180, cwd=root)
+            try:
+                raw = Path(name).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                raw = ""
+        except ValueError:
+            return []
+        finally:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+        items = _parse_gitleaks_report(raw)
+        seen = set()
+        for item in items[:100]:
+            rule = str(item.get("RuleID") or "secret")
+            file_text = str(item.get("File") or "")
+            line = item.get("StartLine") or 0
+            target = file_text.replace(chr(92), "/")
+            try:
+                target = str(
+                    (root / file_text).resolve().relative_to(root.resolve())
+                ).replace(chr(92), "/")
+            except (OSError, ValueError):
+                pass
+            key = (target, rule, line)
+            if key in seen:
+                continue
+            seen.add(key)
+            description = str(item.get("Description") or rule)[:180]
+            findings.append(
+                Finding(
+                    engine=self.engine_id,
+                    title=f"Gitleaks: {rule}"[:120],
+                    severity=ThreatLevel.HIGH,
+                    target=target,
+                    evidence=f"line {line}: {description}",
+                    cwe="CWE-798",
+                    remediation="Remove secret; rotate credential; use env/keyring.",
+                    remediation_kind="secret_redact",
+                    remediation_payload={
+                        "path": str((root / file_text).resolve()),
+                        "pattern": rule,
+                    },
+                )
+            )
+        a.add_evidence(
+            self.engine_id,
+            "gitleaks_scan",
+            str(root),
+            ("ok " if ok else "reported ")
+            + f"leaks={len(items)} "
+            + out.replace(chr(10), " | ")[:200],
+        )
         return findings
 
     def _audit_manifest(self, path: Path, text: str, a: Assessment) -> List[Finding]:
@@ -491,38 +839,124 @@ class VulnerabilityEngine(BaseEngine):
                 )
             )
         # Adapter scans when the tools exist locally (never auto-installed).
-        if shutil.which("pip-audit") and path.name == "requirements.txt":
-            ok, out = _run_tool(
-                f"pip-audit -r {shlex.quote(str(path))} --format columns",
-                timeout=90,
-                cwd=root,
-            )
+        if path.name == "requirements.txt":
+            if _resolve_tool("pip-audit"):
+                if not _can_execute(a):
+                    a.add_evidence(
+                        self.engine_id,
+                        "pip_audit_skipped",
+                        path.name,
+                        "permission denied: tools.execute",
+                    )
+                else:
+                    findings.extend(self._pip_audit_scan(path, a, root))
+        trivy_tool = _resolve_tool("trivy")
+        if trivy_tool and path.parent == root:
+            if _can_execute(a):
+                try:
+                    cmd = f"{_quote_arg(trivy_tool)} fs --scanners vuln --quiet ."
+                    ok, out = _run_tool(cmd, timeout=120, cwd=root)
+                except ValueError:
+                    ok, out = False, "unsafe argument"
+                a.add_evidence(
+                    self.engine_id,
+                    "trivy_scan",
+                    ".",
+                    ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+                )
+            else:
+                a.add_evidence(
+                    self.engine_id,
+                    "trivy_skipped",
+                    ".",
+                    "permission denied: tools.execute",
+                )
+        return findings
+
+    def _pip_audit_scan(self, path: Path, a: Assessment, root: Path) -> List[Finding]:
+        """Run pip-audit on a requirements.txt and map vulns to findings."""
+        findings: List[Finding] = []
+        raw = ""
+        ok = False
+        out = ""
+        # --no-deps/--disable-pip requires exact pins and avoids pip/venv work.
+        try:
+            req_lines = [
+                line.strip()
+                for line in path.read_text(
+                    encoding="utf-8", errors="ignore"
+                ).splitlines()
+                if line.strip() and not line.strip().startswith(("#", "-"))
+            ]
+        except OSError:
+            req_lines = []
+        if not req_lines or not all("==" in line for line in req_lines):
             a.add_evidence(
                 self.engine_id,
-                "pip_audit",
+                "pip_audit_skipped",
                 path.name,
-                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+                "pin exact versions (==) to run pip-audit (--no-deps)",
             )
-        if shutil.which("trivy") and path.parent == root:
-            ok, out = _run_tool(
-                "trivy fs --scanners vuln --quiet .", timeout=120, cwd=root
+            return []
+        fd, name = tempfile.mkstemp(prefix="hackless_pipaudit_", suffix=".json")
+        os.close(fd)
+        try:
+            pip_tool = _resolve_tool("pip-audit")
+            if not pip_tool:
+                return []
+            if Path(pip_tool).name.lower() in ("pip-audit", "pip-audit.exe"):
+                runner = _quote_arg(pip_tool)
+            else:
+                runner = f"{_quote_arg(sys.executable)} -m pip_audit"
+            cmd = (
+                f"{runner} -r {_quote_arg(str(path))} --format json "
+                f"--no-deps --disable-pip --progress-spinner off "
+                f"--output {_quote_arg(name)}"
             )
-            a.add_evidence(
-                self.engine_id,
-                "trivy_scan",
-                ".",
-                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+            ok, out = _run_tool(cmd, timeout=180, cwd=root)
+            try:
+                raw = Path(name).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                raw = ""
+        except ValueError:
+            return []
+        finally:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+        vulns = _parse_pip_audit_report(raw)
+        for item in vulns[:100]:
+            fix_versions = [str(v) for v in item.get("fix_versions") or []]
+            fix_text = ", ".join(fix_versions) if fix_versions else "no fix listed"
+            findings.append(
+                Finding(
+                    engine=self.engine_id,
+                    title=f"pip-audit: {item['name']}=={item['version']} {item['id']}"[
+                        :140
+                    ],
+                    severity=ThreatLevel.HIGH,
+                    target=path.name,
+                    evidence=(
+                        f"{item['id']} affects {item['name']}=={item['version']}; "
+                        f"fix: {fix_text}"
+                    )[:240],
+                    cwe="CWE-1104",
+                    remediation=(
+                        f"Upgrade {item['name']} to {fix_text}."
+                        if fix_versions
+                        else f"No fix listed for {item['id']}; mitigate/replace."
+                    ),
+                )
             )
-        if shutil.which("semgrep") and path.parent == root:
-            ok, out = _run_tool(
-                "semgrep --config auto --quiet --json .", timeout=120, cwd=root
-            )
-            a.add_evidence(
-                self.engine_id,
-                "semgrep_scan",
-                ".",
-                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
-            )
+        a.add_evidence(
+            self.engine_id,
+            "pip_audit",
+            path.name,
+            ("ok " if ok else "findings ")
+            + f"vulns={len(vulns)} "
+            + out.replace(chr(10), " | ")[:200],
+        )
         return findings
 
 
@@ -869,6 +1303,14 @@ class MalwareForensicsEngine(BaseEngine):
             else (a.scope.workspace_root or ".")
         )
         root = a.scope.allows_passive_path(Path(tgt))
+        yara_rules = None
+        if _has_python_module("yara"):
+            try:
+                import yara as yara_mod
+
+                yara_rules = yara_mod.compile(source=_YARA_RULES)
+            except Exception:  # noqa: BLE001
+                yara_rules = None
         count = 0
         for path in _iter_files(root):
             if not path.is_file() or path.suffix.lower() not in self.SUSPICIOUS_EXTS:
@@ -954,24 +1396,103 @@ class MalwareForensicsEngine(BaseEngine):
                             remediation="Review script; never run loaders.",
                         )
                     )
+            if yara_rules is not None and count <= 50:
+                try:
+                    blob = path.read_bytes()[:1_048_576]
+                except OSError:
+                    blob = b""
+                if blob:
+                    try:
+                        matches = yara_rules.match(data=blob)
+                    except Exception:  # noqa: BLE001
+                        matches = []
+                    for match in matches:
+                        rule_name = str(getattr(match, "rule", "match"))
+                        severity = (
+                            ThreatLevel.HIGH
+                            if rule_name
+                            in (
+                                "Hackless_PowerShell_Encoded",
+                                "Hackless_Download_Cradle",
+                            )
+                            else ThreatLevel.MEDIUM
+                        )
+                        findings.append(
+                            Finding(
+                                engine=self.engine_id,
+                                title=f"YARA match: {rule_name}",
+                                severity=severity,
+                                target=str(path.relative_to(root)),
+                                evidence=f"YARA rule {rule_name} matched file.",
+                                cwe="CWE-506",
+                                remediation=(
+                                    "Review/quarantine file; confirm provenance."
+                                ),
+                            )
+                        )
+                        a.add_evidence(
+                            self.engine_id,
+                            "yara_match",
+                            str(path.relative_to(root)),
+                            rule_name,
+                        )
             if count >= 50:
                 break
         # External AV/YARA adapters when present (workspace-scoped paths only).
-        for tool, args in (
-            ("yara", "-r"),
-            ("clamscan", "--infected --recursive --no-summary"),
-        ):
-            exe = shutil.which(tool)
-            if exe and _safe_token(str(root)):
-                ok, out = _run_tool(
-                    f"{tool} {args} {shlex.quote(str(root))}", timeout=120
+        if not _can_execute(a):
+            a.add_evidence(
+                self.engine_id,
+                "adapters_skipped",
+                str(root),
+                "permission denied: tools.execute",
+            )
+            return findings
+        clam = _resolve_tool("clamscan")
+        if clam:
+            try:
+                cmd = (
+                    f"{_quote_arg(clam)} --infected --recursive --no-summary "
+                    f"{_quote_arg(str(root))}"
                 )
-                a.add_evidence(
-                    self.engine_id,
-                    f"{tool}_scan",
-                    str(root),
-                    ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
-                )
+                ok, out = _run_tool(cmd, timeout=120)
+            except ValueError:
+                ok, out = False, "unsafe argument"
+            a.add_evidence(
+                self.engine_id,
+                "clamscan_scan",
+                str(root),
+                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+            )
+        if yara_rules is None:
+            yara_tool = _resolve_tool("yara")
+            if yara_tool:
+                rules_path = None
+                try:
+                    fd, rules_path = tempfile.mkstemp(
+                        prefix="hackless_yara_", suffix=".yar"
+                    )
+                    os.close(fd)
+                    Path(rules_path).write_text(_YARA_RULES, encoding="utf-8")
+                    cmd = (
+                        f"{_quote_arg(yara_tool)} -r {_quote_arg(rules_path)} "
+                        f"{_quote_arg(str(root))}"
+                    )
+                    ok, out = _run_tool(cmd, timeout=120)
+                    a.add_evidence(
+                        self.engine_id,
+                        "yara_scan",
+                        str(root),
+                        ("ok " if ok else "findings ")
+                        + out.replace(chr(10), " | ")[:280],
+                    )
+                except (ValueError, OSError):
+                    pass
+                finally:
+                    if rules_path:
+                        try:
+                            os.unlink(rules_path)
+                        except OSError:
+                            pass
         return findings
 
 
