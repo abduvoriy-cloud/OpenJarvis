@@ -111,9 +111,36 @@ class ScopeEntry:
 
     def matches_url(self, url: str) -> bool:
         p = urlparse(url)
-        host = p.hostname or ""
+        host = (p.hostname or "").lower()
         if self.kind == "url_prefix":
-            return url.startswith(self.value) and self.matches_host(host)
+            try:
+                prefix = self.value.strip()
+                pp = urlparse(prefix)
+                prefix_scheme = (pp.scheme or "").lower()
+                url_scheme = (p.scheme or "").lower()
+                if not prefix_scheme or prefix_scheme != url_scheme:
+                    return False
+                if (pp.hostname or "").lower() != host:
+                    return False
+                prefix_port = pp.port or (
+                    443 if prefix_scheme == "https" else 80
+                )
+                url_port = p.port or (443 if url_scheme == "https" else 80)
+                if prefix_port != url_port:
+                    return False
+                base_path = pp.path or "/"
+                target_path = p.path or "/"
+                if not base_path.startswith("/"):
+                    base_path = "/" + base_path
+                if not target_path.startswith("/"):
+                    target_path = "/" + target_path
+                if base_path.endswith("/"):
+                    return target_path.startswith(base_path)
+                return target_path == base_path or target_path.startswith(
+                    base_path + "/"
+                )
+            except ValueError:
+                return False
         return self.matches_host(host)
 
     def matches_path(self, path: Path, root: Path) -> bool:

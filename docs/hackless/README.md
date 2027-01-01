@@ -104,14 +104,31 @@ Barchasi on-demand, `tools.execute` ruxsati va `HACKLESS_DISABLE_EXTERNAL_TOOLS=
 
 - `GET /v1/hackless/engines`
 - `POST /v1/hackless/assessments` {target, owner_confirmation, workspace_root, scope_entries[], engine_ids?}
-- `GET /v1/hackless/assessments` (history) · `GET /v1/hackless/assessments/{id}`
+- `GET /v1/hackless/assessments` (history; summary includes `created_at`, `updated_at`, `severity_counts`, `engines`, `evidence_head`) · `GET /v1/hackless/assessments/{id}`
+- `POST /v1/hackless/scope/validate` {target, workspace_root, owner_confirmation, scope_entries[]} — hech qanday probe ishga tushirmaydi, faqat scope/permission/target natijasini qaytaradi
+- `GET /v1/hackless/tools?refresh=true|false` — real binar inventari (mavjudligi, versiyasi, yo'li, engine mapping, oxirgi ishlatilgani, unavailable ro'yxati, tools directory)
 - `POST /v1/hackless/assessments/{id}/findings/{fp}/plan|approve|apply|verify|rollback`
 - `GET /v1/hackless/assessments/{id}/report?format=json|md`
 - `GET /v1/hackless/assessments/{id}/evidence/verify`
-- `GET /v1/hackless/plugins` · `POST /v1/hackless/plugins/{id}/enable|disable`
+- `GET /v1/hackless/plugins` (plugin kartalari + `directory` + manifest `diagnostics`) · `POST /v1/hackless/plugins/{id}/enable|disable`
 
-## GUI
+## GUI — dedicated HACKLESS workspace (2027-01-01)
 
-`/hackless` sahifasi: 12 engine toggles (ruxsatlar bilan), plugins paneli (enable/disable), history, phase pipeline + orchestrator validatsiya, topilma kartalari plan->approve->apply->verify->rollback, evidence trail, MD report eksporti va chain tekshiruvi.
+`/hackless/*` — OpenJarvis’ning umumiy Layout’idan tashqarida alohida grafit/cyan ish maydoni; Sidebar’dagi “Run HACKLESS” tugmasi va Dashboard’dagi “HACKLESS Lab Security” kartasi orqali ochiladi. A–H bo‘limlari:
+
+| Bo‘lim | Route | Mazmun |
+|---|---|---|
+| A · Command Center | `/hackless` | `/v1/status`, `/v1/resources`, engine/tool inventari, assessment tarixi, oxirgi pipeline va halol unavailable ro‘yxati |
+| B · AI Security Brain | `/hackless/brain` | `POST /v1/chat/completions` (`stream:false`, `no_context:true`) orqali OpenJarvis’da tanlangan chat model bilan lab-only maslahat; assessment konteksti ixtiyoriy, javob simulyatsiya qilinmaydi |
+| C · Security Engines | `/hackless/engines` | 12 engine, kind, permission, phase hook, tool mavjudligi va qidiruv/filtr |
+| D · Security Operations | `/hackless/operations` | target/workspace, scope entry’lari, owner confirmation (faqat xotirada, localStorage’ga yozilmaydi), real `scope/validate` va assessment ishga tushirish |
+| E · Remediation Center | `/hackless/remediation` | plan → approve → apply → verify → rollback; approval token talab qiladi, manual kind’lar auto-apply qilinmaydi, `.hackless-bak` backup |
+| F · Security Tools Center | `/hackless/tools` | real inventar, available/unavailable, versiya/yo‘l/engine mapping, `?refresh=true` |
+| G · Plugin Center | `/hackless/plugins` | plugin kartalari (file, sha256, permissions, enabled/loaded), enable/disable, manifest diagnostics va halol bo‘sh holat |
+| H · Evidence & Reports | `/hackless/evidence` | findings jadvali/qidiruv/severity filtr, finding detail, hash-zanjirli evidence trail, on-demand chain verify, Markdown/JSON preview va yuklab olish, fingerprint bo‘yicha baseline comparison |
+
+Workspace holati (`target`, `workspaceRoot`, scope entry’lari, tanlangan engine/assessment) xavfsiz maydonlar bilan `localStorage`’da saqlanadi; owner confirmation va acknowledgement faqat xotirada qoladi. Barcha ko‘rsatkichlar backend javobidan olinadi; yuklanish/xato/bo‘sh holatlar ochiq ko‘rsatiladi.
+
+**Halol cheklovlar:** assessment bekor qilish (cancel) endpoint’i yo‘q; ZAP faqat passive baseline; Docker daemon yo‘q; Tier 3/4 og‘ir vositalar o‘rnatilmagan; `dig` yo‘q; plugin’lar hozircha o‘rnatilmagan; ClamAV EICAR Windows Defender bloklashi sababli tasdiqlanmagan.
 
 Qo'shimcha: [OSS baholash](OSS_EVALUATION.md) · [Acceptance](ACCEPTANCE.md)

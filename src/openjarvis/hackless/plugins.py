@@ -38,6 +38,7 @@ Safety model:
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import json
 import re
@@ -285,6 +286,37 @@ class PluginRegistry:
             results.append(self.enable(pid))
         return results
 
+    @property
+    def directory(self) -> str:
+        return str(self._dir)
+
+    def diagnostics(self) -> List[Dict[str, str]]:
+        """Report plugin files whose manifest was rejected (never loaded)."""
+        issues: List[Dict[str, str]] = []
+        seen: set = set()
+        for p in self._files():
+            if p.name == "enabled.json":
+                continue
+            raw = _read_manifest_source(p)
+            if raw is None:
+                issues.append(
+                    {
+                        "file": p.name,
+                        "error": "manifest not readable (PLUGIN_MANIFEST required)",
+                    }
+                )
+                continue
+            manifest, err = _validate_manifest(raw, str(p))
+            if manifest is None:
+                issues.append({"file": p.name, "error": err or "invalid manifest"})
+                continue
+            if manifest.id in seen:
+                issues.append(
+                    {"file": p.name, "error": "duplicate plugin id " + manifest.id}
+                )
+            seen.add(manifest.id)
+        return issues
+
     def list_plugins(self) -> List[Dict[str, Any]]:
         enabled = set(self._enabled_ids())
         out = []
@@ -294,6 +326,13 @@ class PluginRegistry:
             d["loaded"] = bool(
                 self._orch is not None and self._orch.engine(m.id) is not None
             )
+            d["file_name"] = Path(m.file).name if m.file else ""
+            d["sha256"] = ""
+            if m.file:
+                try:
+                    d["sha256"] = hashlib.sha256(Path(m.file).read_bytes()).hexdigest()
+                except OSError:
+                    d["sha256"] = ""
             out.append(d)
         return out
 

@@ -155,3 +155,6 @@ uploads/
 
 # Pytest temp artefacts accidentally created inside the tree
 Usersi7AppDataLocalTempopenjarvis-final-*/
+
+# Generated verification artifacts (screenshots/reports)
+artifacts/

@@ -9,7 +9,15 @@ import { GetStartedPage } from './pages/GetStartedPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { DataSourcesPage } from './pages/DataSourcesPage';
 import { LogsPage } from './pages/LogsPage';
-import { HacklessPage } from './pages/HacklessPage';
+import { HacklessWorkspace } from './pages/hackless/HacklessWorkspace';
+import { CommandCenterSection } from './pages/hackless/CommandCenterSection';
+import { BrainSection } from './pages/hackless/BrainSection';
+import { EnginesSection } from './pages/hackless/EnginesSection';
+import { OperationsSection } from './pages/hackless/OperationsSection';
+import { RemediationSection } from './pages/hackless/RemediationSection';
+import { ToolsSection } from './pages/hackless/ToolsSection';
+import { PluginsSection } from './pages/hackless/PluginsSection';
+import { EvidenceSection } from './pages/hackless/EvidenceSection';
 import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
@@ -203,7 +211,16 @@ export default function App() {
           <Route path="data-sources" element={<DataSourcesPage />} />
           <Route path="agents" element={<AgentsPage />} />
           <Route path="logs" element={<LogsPage />} />
-          <Route path="hackless" element={<HacklessPage />} />
+        </Route>
+        <Route path="hackless" element={<HacklessWorkspace />}>
+          <Route index element={<CommandCenterSection />} />
+          <Route path="brain" element={<BrainSection />} />
+          <Route path="engines" element={<EnginesSection />} />
+          <Route path="operations" element={<OperationsSection />} />
+          <Route path="remediation" element={<RemediationSection />} />
+          <Route path="tools" element={<ToolsSection />} />
+          <Route path="plugins" element={<PluginsSection />} />
+          <Route path="evidence" element={<EvidenceSection />} />
         </Route>
       </Routes>
       <Toaster position="bottom-right" />

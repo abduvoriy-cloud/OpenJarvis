@@ -2,6 +2,7 @@ import { EnergyDashboard } from '../components/Dashboard/EnergyDashboard';
 import { CostComparison } from '../components/Dashboard/CostComparison';
 import { LiveStatusPanel } from '../components/Dashboard/LiveStatusPanel';
 import { TraceDebugger } from '../components/Dashboard/TraceDebugger';
+import { HacklessSummaryCard } from '../components/Dashboard/HacklessSummaryCard';
 
 export function DashboardPage() {
   const now = new Date();
@@ -23,6 +24,8 @@ export function DashboardPage() {
             Live telemetry for the on-device inference engine — power draw, token throughput, and cost savings versus cloud APIs.
           </p>
         </header>
+
+        <HacklessSummaryCard />
 
         <LiveStatusPanel />
 

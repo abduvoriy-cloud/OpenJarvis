@@ -19,6 +19,7 @@ import {
   ScrollText,
   Database,
   ShieldCheck,
+  ArrowRight,
 } from 'lucide-react';
 import { ConversationList } from './ConversationList';
 import { useAppStore } from '../../lib/store';
@@ -61,7 +62,6 @@ export function Sidebar() {
     { path: '/data-sources', icon: Database, label: 'Data Sources' },
     { path: '/agents', icon: Bot, label: 'Agents' },
     { path: '/logs', icon: ScrollText, label: 'Logs' },
-    { path: '/hackless', icon: ShieldCheck, label: 'HACKLESS' },
     { path: '/settings', icon: Settings, label: 'Settings' },
     { path: '/get-started', icon: Rocket, label: 'Get Started' },
   ];
@@ -193,6 +193,47 @@ export function Sidebar() {
           {/* Conversation list */}
           <div className="flex-1 overflow-y-auto px-2">
             <ConversationList searchQuery={searchQuery} />
+          </div>
+
+          {/* Prominent HACKLESS launcher */}
+          <div className="px-2 pb-2">
+            <button
+              onClick={() => navigate('/hackless')}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer"
+              style={{
+                background:
+                  location.pathname === '/hackless' || location.pathname.startsWith('/hackless/')
+                    ? 'var(--color-accent-subtle)'
+                    : 'var(--color-bg-secondary)',
+                border:
+                  location.pathname === '/hackless' || location.pathname.startsWith('/hackless/')
+                    ? '1px solid var(--color-accent)'
+                    : '1px solid var(--color-border)',
+              }}
+              title="Lab-only HACKLESS security workspace"
+            >
+              <span
+                className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0"
+                style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
+              >
+                <ShieldCheck size={17} />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span
+                  className="block text-sm font-semibold"
+                  style={{ color: 'var(--color-text)' }}
+                >
+                  Run HACKLESS
+                </span>
+                <span
+                  className="block text-[10px] truncate"
+                  style={{ color: 'var(--color-text-tertiary)' }}
+                >
+                  Lab-only security workspace
+                </span>
+              </span>
+              <ArrowRight size={14} style={{ color: 'var(--color-accent)', flexShrink: 0 }} />
+            </button>
           </div>
 
           {/* Bottom nav */}

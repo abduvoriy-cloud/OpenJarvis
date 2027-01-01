@@ -1667,29 +1667,196 @@ export async function fetchActivityTraces(limit: number = 50): Promise<ActivityT
 }
 
 // --- HACKLESS (lab-only cybersecurity platform) ---
-export interface HacklessEngine { id: string; kind: string; title: string; permissions?: string[]; phase_hook?: string; tools: { name: string; available: boolean }[] }
-export interface HacklessFinding { engine: string; title: string; severity: string; target: string; evidence: string; cwe: string; remediation: string; remediation_kind: string; remediation_payload: Record<string, unknown>; fingerprint: string }
-export interface HacklessEvidence { seq: number; ts: number; engine: string; action: string; target: string; detail: string; finding_fp: string }
-export interface HacklessValidation { component?: string; summary?: string; auto_applicable?: number; manual_required?: number; compound_findings?: string[]; evidence_chain_valid?: boolean; [key: string]: unknown }
+export interface HacklessEngine {
+  id: string;
+  kind: string;
+  title: string;
+  description?: string;
+  permissions?: string[];
+  phase_hook?: string;
+  tools: { name: string; available: boolean }[];
+}
+export interface HacklessFinding {
+  engine: string;
+  title: string;
+  severity: string;
+  target: string;
+  evidence: string;
+  cwe: string;
+  cve?: string;
+  remediation: string;
+  remediation_kind: string;
+  remediation_payload: Record<string, unknown>;
+  fingerprint: string;
+}
+export interface HacklessEvidence {
+  seq: number;
+  ts: number;
+  engine: string;
+  action: string;
+  target: string;
+  detail: string;
+  finding_fp: string;
+  prev_hash?: string;
+  record_hash?: string;
+}
+export interface HacklessValidation {
+  component?: string;
+  summary?: string;
+  auto_applicable?: number;
+  manual_required?: number;
+  compound_findings?: string[];
+  evidence_chain_valid?: boolean;
+  [key: string]: unknown;
+}
 export interface HacklessPhase { phase: string; ts: number }
-export interface HacklessPlugin { id: string; name: string; version: string; kind: string; description: string; permissions: string[]; enabled: boolean; loaded: boolean }
-export interface HacklessAssessment { id: string; created_at: number; phase: string; target: string; status: string; error: string; scope: Record<string, unknown>; findings: HacklessFinding[]; evidence: HacklessEvidence[]; phase_history?: HacklessPhase[]; validation?: HacklessValidation; remediation_plans?: Record<string, unknown>[]; remediation_log?: Record<string, unknown>[]; evidence_head?: string }
+export interface HacklessPlugin {
+  id: string;
+  name: string;
+  version: string;
+  kind: string;
+  description: string;
+  permissions: string[];
+  enabled: boolean;
+  loaded: boolean;
+  file_name?: string;
+  sha256?: string;
+}
+export interface HacklessPluginDiagnostic { file: string; error: string }
+export interface HacklessPluginCatalog {
+  plugins: HacklessPlugin[];
+  directory: string;
+  diagnostics: HacklessPluginDiagnostic[];
+}
+export interface HacklessAssessment {
+  id: string;
+  created_at: number;
+  phase: string;
+  target: string;
+  status: string;
+  error: string;
+  scope: Record<string, unknown>;
+  findings: HacklessFinding[];
+  evidence: HacklessEvidence[];
+  phase_history?: HacklessPhase[];
+  validation?: HacklessValidation;
+  remediation_plans?: Record<string, unknown>[];
+  remediation_log?: Record<string, unknown>[];
+  evidence_head?: string;
+}
+export interface HacklessAssessmentSummary {
+  id: string;
+  status: string;
+  phase: string;
+  target: string;
+  findings: number;
+  evidence: number;
+  error: string;
+  created_at?: number;
+  updated_at?: number;
+  severity_counts?: Record<string, number>;
+  engines?: string[];
+  evidence_head?: string;
+}
+export interface HacklessScopeEntry { kind: string; value: string; ports?: number[] }
+export interface HacklessScopeValidation {
+  active: boolean;
+  permissions: string[];
+  entries: HacklessScopeEntry[];
+  entries_error: string;
+  warnings: string[];
+  target: string;
+  target_kind: string;
+  target_ok: boolean;
+  target_reason: string;
+}
+export interface HacklessToolInfo {
+  name: string;
+  label: string;
+  category: string;
+  description: string;
+  available: boolean;
+  version: string | null;
+  path: string | null;
+  engine_ids: string[];
+  install_hint: string;
+  last_used: { ts: number; assessment_id: string; action: string } | null;
+}
+export interface HacklessToolsResponse {
+  tools: HacklessToolInfo[];
+  unavailable: string[];
+  tools_dir: string;
+  generated_at: number;
+  cache_ttl_s: number;
+}
+export interface HacklessEvidenceVerify {
+  valid: boolean;
+  count?: number;
+  head?: string;
+  broken_at?: number;
+  assessment_id?: string;
+}
+export interface HacklessRemediationPlan {
+  fingerprint: string;
+  remediation_kind?: string;
+  plan?: string;
+  requires_backup?: boolean;
+  steps?: string[];
+  [key: string]: unknown;
+}
+export interface HacklessReport {
+  assessment_id: string;
+  generated_at: number;
+  created_at: number;
+  target: string;
+  status: string;
+  phase: string;
+  phases: HacklessPhase[];
+  error: string;
+  severity_counts: Record<string, number>;
+  by_engine: Record<string, number>;
+  findings: Array<HacklessFinding & { plan?: HacklessRemediationPlan | null }>;
+  validation: HacklessValidation;
+  remediation_plans: HacklessRemediationPlan[];
+  remediation_log: Array<Record<string, unknown>>;
+  evidence_count: number;
+  evidence_chain: HacklessEvidenceVerify;
+}
 
-export interface HacklessAssessmentSummary { id: string; status: string; phase: string; target: string; findings: number; evidence: number; error: string }
+async function hacklessError(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = await res.clone().json();
+    const detail = data?.detail ?? data?.error ?? data?.message;
+    if (typeof detail === 'string' && detail.trim()) return detail;
+    if (detail && typeof detail === 'object') return JSON.stringify(detail);
+  } catch {
+    // fall through to the status text
+  }
+  return fallback + ' (' + res.status + ')';
+}
+
 export async function fetchHacklessEngines(): Promise<HacklessEngine[]> {
   const res = await apiFetch('/v1/hackless/engines');
-  if (!res.ok) throw new Error('Failed to fetch HACKLESS engines: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch HACKLESS engines'));
   const data = await res.json();
   return data.engines ?? [];
 }
 export async function runHacklessAssessment(body: Record<string, unknown>): Promise<HacklessAssessment> {
-  const res = await apiFetch('/v1/hackless/assessments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error('HACKLESS assessment failed: ' + res.status);
+  const res = await apiFetch('/v1/hackless/assessments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await hacklessError(res, 'HACKLESS assessment failed'));
   return res.json();
 }
 async function hacklessFindingAction(aid: string, fp: string, action: string, body?: Record<string, unknown>) {
-  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/findings/' + fp + '/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
-  if (!res.ok) throw new Error('HACKLESS ' + action + ' failed: ' + res.status);
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/findings/' + fp + '/' + action, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body ?? {}),
+  });
+  if (!res.ok) throw new Error(await hacklessError(res, 'HACKLESS ' + action + ' failed'));
   return res.json();
 }
 export const planHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'plan');
@@ -1699,21 +1866,41 @@ export const verifyHacklessFinding = (aid: string, fp: string) => hacklessFindin
 export const rollbackHacklessFinding = (aid: string, fp: string, token: string) => hacklessFindingAction(aid, fp, 'rollback', { rollback_token: token });
 export async function fetchHacklessAssessments(): Promise<HacklessAssessmentSummary[]> {
   const res = await apiFetch('/v1/hackless/assessments');
-  if (!res.ok) throw new Error('Failed to fetch assessments: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch assessments'));
   const d = await res.json();
   return d.assessments ?? [];
 }
 export async function fetchHacklessAssessment(aid: string): Promise<HacklessAssessment> {
   const res = await apiFetch('/v1/hackless/assessments/' + aid);
-  if (!res.ok) throw new Error('Failed to fetch assessment: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch assessment'));
   return res.json();
 }
-
-export async function fetchHacklessPlugins(): Promise<HacklessPlugin[]> {
+export async function validateHacklessScope(body: Record<string, unknown>): Promise<HacklessScopeValidation> {
+  const res = await apiFetch('/v1/hackless/scope/validate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await hacklessError(res, 'Scope validation failed'));
+  return res.json();
+}
+export async function fetchHacklessTools(refresh = false): Promise<HacklessToolsResponse> {
+  const res = await apiFetch('/v1/hackless/tools' + (refresh ? '?refresh=true' : ''));
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch HACKLESS tools'));
+  return res.json();
+}
+export async function fetchHacklessPluginCatalog(): Promise<HacklessPluginCatalog> {
   const res = await apiFetch('/v1/hackless/plugins');
-  if (!res.ok) throw new Error('Failed to fetch HACKLESS plugins: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch HACKLESS plugins'));
   const d = await res.json();
-  return d.plugins ?? [];
+  return {
+    plugins: d.plugins ?? [],
+    directory: String(d.directory ?? ''),
+    diagnostics: d.diagnostics ?? [],
+  };
+}
+export async function fetchHacklessPlugins(): Promise<HacklessPlugin[]> {
+  return (await fetchHacklessPluginCatalog()).plugins;
 }
 export async function enableHacklessPlugin(pid: string): Promise<Record<string, unknown>> {
   const res = await apiFetch('/v1/hackless/plugins/' + pid + '/enable', { method: 'POST' });
@@ -1723,16 +1910,79 @@ export async function enableHacklessPlugin(pid: string): Promise<Record<string, 
 }
 export async function disableHacklessPlugin(pid: string): Promise<Record<string, unknown>> {
   const res = await apiFetch('/v1/hackless/plugins/' + pid + '/disable', { method: 'POST' });
-  if (!res.ok) throw new Error('Plugin disable failed: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Plugin disable failed'));
   return res.json();
 }
 export async function fetchHacklessReportMarkdown(aid: string): Promise<string> {
   const res = await apiFetch('/v1/hackless/assessments/' + aid + '/report?format=md');
-  if (!res.ok) throw new Error('Failed to fetch report: ' + res.status);
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch report'));
   return res.text();
 }
-export async function verifyHacklessEvidence(aid: string): Promise<Record<string, unknown>> {
-  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/evidence/verify');
-  if (!res.ok) throw new Error('Failed to verify evidence: ' + res.status);
+export async function fetchHacklessReportJson(aid: string): Promise<HacklessReport> {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/report?format=json');
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch report'));
   return res.json();
+}
+export async function verifyHacklessEvidence(aid: string): Promise<HacklessEvidenceVerify> {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/evidence/verify');
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to verify evidence'));
+  return res.json();
+}
+
+export interface RuntimeResources {
+  schema_version?: number;
+  generated_at?: number;
+  pressure?: string;
+  cpu?: { percent?: number | null; count?: number | null; source?: string };
+  memory?: {
+    total_mb?: number | null;
+    available_mb?: number | null;
+    used_mb?: number | null;
+    percent?: number | null;
+    headroom?: number | null;
+    source?: string;
+  };
+  vram?: {
+    total_mb?: number | null;
+    used_mb?: number | null;
+    free_mb?: number | null;
+    used_fraction?: number | null;
+    pressure?: string;
+    source?: string;
+  };
+  concurrency?: { active?: number; waiting?: number; limit?: number; peak?: number };
+  policy?: Record<string, unknown>;
+}
+export async function fetchRuntimeResources(): Promise<RuntimeResources> {
+  const res = await apiFetch('/v1/resources');
+  if (!res.ok) throw new Error(await hacklessError(res, 'Failed to fetch runtime resources'));
+  return res.json();
+}
+
+export interface HacklessBrainMessage { role: 'system' | 'user' | 'assistant'; content: string }
+export async function askHacklessBrain(params: {
+  model: string;
+  messages: HacklessBrainMessage[];
+  temperature?: number;
+  maxTokens?: number;
+}): Promise<string> {
+  const res = await apiFetch('/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: params.model,
+      messages: params.messages,
+      temperature: params.temperature ?? 0.2,
+      max_tokens: params.maxTokens ?? 1024,
+      stream: false,
+      no_context: true,
+    }),
+  });
+  if (!res.ok) throw new Error(await hacklessError(res, 'AI Security Brain request failed'));
+  const data = await res.json();
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error('The model returned an empty response.');
+  }
+  return content;
 }

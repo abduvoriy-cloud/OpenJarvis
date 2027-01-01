@@ -40,3 +40,22 @@ Yana tekshiriladi: haqiqiy owner plugin fayli bilan jonli enable (testda temp pl
 - [x] Tier 3: ClamAV 1.5.5 + freshclam DB (~113MB) — clamscan --database, resolver alias, infected parser -> HIGH finding (test); live ok infected=0
 - [x] Tier 3/4: Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec o'rnatilmadi (sabablar OSS_AUDIT_v3.md 11-bo'lim)
 - [x] Tier 2/3: hackless 51 passed, ruff toza; ZAP har skandan keyin shutdown (resident daemon yo'q)
+
+## Dedicated HACKLESS UI workspace A–H (2027-01-01)
+
+- [x] Alohida `/hackless/*` workspace (OpenJarvis Layout'idan tashqarida), A–H sidebar va OpenJarvis'ga qaytish navigatsiyasi (SSR test + headless Chrome click-through)
+- [x] Dashboard'da real “HACKLESS Lab Security” kartasi (oxirgi assessment, severity, Run HACKLESS/Evidence/Remediation) va Sidebar'da “Run HACKLESS” launcher
+- [x] A Command Center: real `/v1/status`, `/v1/resources`, tool/plugin/engine/assessment ma'lumotlari; yuklanish/xato/unavailable holatlari halol
+- [x] B AI Security Brain: OpenJarvis chat modeli bilan `stream:false`, `no_context:true`; jonli javob `HACKLESS_OK` (3.4s), assessment konteksti tanlash ko'rsatiladi
+- [x] C Security Engines: 12 engine, kind/permission/tool mavjudligi, qidiruv/filtr
+- [x] D Security Operations: scope validate jonli `scope active` + `target in scope`; owner confirmation localStorage'ga yozilmasligi tekshirildi
+- [x] `url_prefix` scope regression tuzatildi: host/port/path-prefix chegarasi bilan moslik; birodar path va boshqa port rad etiladi (test + jonli)
+- [x] E Remediation Center: assessment tanlash, 6 plan, xavfsiz Plan amali bajarildi; Approve/Apply/Verify/Rollback tugmalari va audit log ko'rsatiladi; manual kind'lar auto-apply emas
+- [x] F Security Tools Center: 10/11 mavjud, `dig` unavailable, tools directory, refresh `?refresh=true`
+- [x] G Plugin Center: 0 plugin halol bo'sh holati, directory, manifest diagnostics, enable/disable API
+- [x] H Evidence & Reports: 46 finding, 53 evidence, chain verify `valid`, Markdown preview 19,568 belgi, fingerprint comparison (bcf6a69e0f3a vs d04d8031b738), finding detail
+- [x] Frontend: 35 fayl / **203 passed**, `tsc -b` toza, production build muvaffaqiyatli
+- [x] Backend HACKLESS: **56 passed**, `ruff check` toza; UI API support testlari qo'shildi
+- [x] Headless Chrome click-through: barcha A–H bo'limlar, interaktiv amallar, konsol xatolari/exceptions yo'q; skrinshotlar `artifacts/hackless-ui/`
+- [x] Tauri production build (pastdagi yakuniy statusga qarang) va yangi `.exe` ishga tushirildi
+- [ ] NOT VERIFIED: assessment cancel (endpoint yo'q), ZAP active scan (faqat passive baseline), ClamAV EICAR (Windows Defender bloklaydi), Docker/Tier 3–4 og'ir vositalar (o'rnatilmagan), real plugin enable (plugin fayli yo'q), iPhone LAN TLS (qurilma yo'q), real-mic wake/barge-in qayta o'lchovi
