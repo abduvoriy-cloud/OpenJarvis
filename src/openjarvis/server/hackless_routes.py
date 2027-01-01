@@ -14,10 +14,18 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
-from openjarvis.hackless.core import Scope, ScopeEntry, ScopeViolation
+from openjarvis.hackless.core import (
+    Scope,
+    ScopeEntry,
+    ScopeViolation,
+    persist_assessment,
+    verify_evidence_chain,
+)
 from openjarvis.hackless.engines import RemediationEngine, build_orchestrator
+from openjarvis.hackless.plugins import PluginRegistry
+from openjarvis.hackless.report import build_report
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +33,21 @@ router = APIRouter(prefix="/v1/hackless", tags=["hackless"])
 
 _ORCH = build_orchestrator()
 _REMEDIATION = RemediationEngine()
+_PLUGINS = PluginRegistry(_ORCH)
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+
+try:  # restore persisted assessments + owner-enabled plugins
+    _ORCH.load_persisted()
+    _PLUGINS.load_enabled()
+except Exception:  # pragma: no cover - best-effort startup
+    pass
+
+
+def _persist(a: Any) -> None:
+    try:
+        persist_assessment(a)
+    except Exception:
+        pass
 
 
 def _error(status: int, detail: str) -> JSONResponse:
@@ -56,7 +78,7 @@ def _scope_from_body(body: Dict[str, Any]) -> Scope:
 
 @router.get("/engines")
 async def list_engines() -> Dict[str, Any]:
-    return {"engines": _ORCH.engines(), "orchestrator": "ai_security"}
+    return {"engines": _ORCH.engines(), "orchestrator": "orchestrator"}
 
 
 @router.post("/assessments")
@@ -126,9 +148,11 @@ async def get_assessment(aid: str) -> Any:
 async def plan_remediation(aid: str, fp: str) -> Any:
     a = _get(aid)
     try:
-        return _REMEDIATION.plan(a, fp)
+        out = _REMEDIATION.plan(a, fp)
     except KeyError:
         raise HTTPException(status_code=404, detail="finding not found")
+    _persist(a)
+    return out
 
 
 @router.post("/assessments/{aid}/findings/{fp}/approve")
@@ -138,6 +162,7 @@ async def approve_remediation(aid: str, fp: str) -> Any:
         token = _REMEDIATION.approve(a, fp)
     except KeyError:
         raise HTTPException(status_code=404, detail="finding not found")
+    _persist(a)
     return {"fingerprint": fp, "approval_token": token}
 
 
@@ -155,6 +180,7 @@ async def apply_remediation(aid: str, fp: str, request: Request) -> Any:
         return _error(403, str(exc))
     except KeyError:
         raise HTTPException(status_code=404, detail="finding not found")
+    _persist(a)
     return result
 
 
@@ -172,6 +198,7 @@ async def rollback_remediation(aid: str, fp: str, request: Request) -> Any:
         return _error(403, str(exc))
     except KeyError:
         raise HTTPException(status_code=404, detail="finding not found")
+    _persist(a)
     return result
 
 
@@ -184,7 +211,43 @@ async def verify_remediation(aid: str, fp: str) -> Any:
         return _error(403, str(exc))
     except KeyError:
         raise HTTPException(status_code=404, detail="finding not found")
+    _persist(a)
     return result
+
+
+@router.get("/assessments/{aid}/report")
+async def assessment_report(aid: str, format: str = "json") -> Any:
+    a = _get(aid)
+    if str(format).lower() in ("md", "markdown"):
+        md = build_report(a, fmt="md")
+        return Response(content=md, media_type="text/markdown; charset=utf-8")
+    return build_report(a, fmt="json")
+
+
+@router.get("/assessments/{aid}/evidence/verify")
+async def assessment_evidence_verify(aid: str) -> Any:
+    a = _get(aid)
+    result = verify_evidence_chain(a.evidence)
+    result["assessment_id"] = aid
+    return result
+
+
+@router.get("/plugins")
+async def list_plugins() -> Dict[str, Any]:
+    return {"plugins": _PLUGINS.list_plugins()}
+
+
+@router.post("/plugins/{pid}/enable")
+async def enable_plugin(pid: str) -> Any:
+    result = _PLUGINS.enable(pid)
+    if not result.get("enabled"):
+        return JSONResponse(status_code=400, content=result)
+    return result
+
+
+@router.post("/plugins/{pid}/disable")
+async def disable_plugin(pid: str) -> Any:
+    return _PLUGINS.disable(pid)
 
 
 def _get(aid: str) -> Any:

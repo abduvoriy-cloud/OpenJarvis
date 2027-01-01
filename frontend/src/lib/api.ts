@@ -1667,10 +1667,13 @@ export async function fetchActivityTraces(limit: number = 50): Promise<ActivityT
 }
 
 // --- HACKLESS (lab-only cybersecurity platform) ---
-export interface HacklessEngine { id: string; kind: string; title: string; tools: { name: string; available: boolean }[] }
+export interface HacklessEngine { id: string; kind: string; title: string; permissions?: string[]; phase_hook?: string; tools: { name: string; available: boolean }[] }
 export interface HacklessFinding { engine: string; title: string; severity: string; target: string; evidence: string; cwe: string; remediation: string; remediation_kind: string; remediation_payload: Record<string, unknown>; fingerprint: string }
 export interface HacklessEvidence { seq: number; ts: number; engine: string; action: string; target: string; detail: string; finding_fp: string }
-export interface HacklessAssessment { id: string; created_at: number; phase: string; target: string; status: string; error: string; scope: Record<string, unknown>; findings: HacklessFinding[]; evidence: HacklessEvidence[] }
+export interface HacklessValidation { component?: string; summary?: string; auto_applicable?: number; manual_required?: number; compound_findings?: string[]; evidence_chain_valid?: boolean; [key: string]: unknown }
+export interface HacklessPhase { phase: string; ts: number }
+export interface HacklessPlugin { id: string; name: string; version: string; kind: string; description: string; permissions: string[]; enabled: boolean; loaded: boolean }
+export interface HacklessAssessment { id: string; created_at: number; phase: string; target: string; status: string; error: string; scope: Record<string, unknown>; findings: HacklessFinding[]; evidence: HacklessEvidence[]; phase_history?: HacklessPhase[]; validation?: HacklessValidation; remediation_plans?: Record<string, unknown>[]; remediation_log?: Record<string, unknown>[]; evidence_head?: string }
 
 export interface HacklessAssessmentSummary { id: string; status: string; phase: string; target: string; findings: number; evidence: number; error: string }
 export async function fetchHacklessEngines(): Promise<HacklessEngine[]> {
@@ -1703,5 +1706,33 @@ export async function fetchHacklessAssessments(): Promise<HacklessAssessmentSumm
 export async function fetchHacklessAssessment(aid: string): Promise<HacklessAssessment> {
   const res = await apiFetch('/v1/hackless/assessments/' + aid);
   if (!res.ok) throw new Error('Failed to fetch assessment: ' + res.status);
+  return res.json();
+}
+
+export async function fetchHacklessPlugins(): Promise<HacklessPlugin[]> {
+  const res = await apiFetch('/v1/hackless/plugins');
+  if (!res.ok) throw new Error('Failed to fetch HACKLESS plugins: ' + res.status);
+  const d = await res.json();
+  return d.plugins ?? [];
+}
+export async function enableHacklessPlugin(pid: string): Promise<Record<string, unknown>> {
+  const res = await apiFetch('/v1/hackless/plugins/' + pid + '/enable', { method: 'POST' });
+  const d = await res.clone().json().catch(() => ({}));
+  if (!res.ok) throw new Error('Plugin enable failed: ' + (d.error ?? res.status));
+  return d;
+}
+export async function disableHacklessPlugin(pid: string): Promise<Record<string, unknown>> {
+  const res = await apiFetch('/v1/hackless/plugins/' + pid + '/disable', { method: 'POST' });
+  if (!res.ok) throw new Error('Plugin disable failed: ' + res.status);
+  return res.json();
+}
+export async function fetchHacklessReportMarkdown(aid: string): Promise<string> {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/report?format=md');
+  if (!res.ok) throw new Error('Failed to fetch report: ' + res.status);
+  return res.text();
+}
+export async function verifyHacklessEvidence(aid: string): Promise<Record<string, unknown>> {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/evidence/verify');
+  if (!res.ok) throw new Error('Failed to verify evidence: ' + res.status);
   return res.json();
 }

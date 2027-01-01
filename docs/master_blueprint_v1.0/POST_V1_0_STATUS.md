@@ -594,3 +594,16 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - **Jonli remediation sikli:** approve-siz apply 403; secret_redact apply -> backup yaratildi; verify `verified=true, persisting=0`; rollback faylni asl holiga qaytardi.
 - **GUI:** engine toggle chips, assessment history, evidence trail paneli, per-finding Plan/Approve/Apply/Verify/Rollback.
 - **NOT VERIFIED:** nmap/trivy/semgrep/yara/clamscan/zap ushbu hostda yo'q (adapterlar dormant, falsely claim qilinmaydi); iPhone LAN TLS (qurilma yo'q); config_patch jonli qo'llash (faqat testlarda).
+
+## HACKLESS v3 — spec bo'yicha to'liq platforma (2027-01-01)
+
+- **Status:** PASS (hackless 32 pytest, frontend 186 + tsc OK, ruff toza).
+- **Ruxsat modeli:** 5 ruxsat (network.active/passive, filesystem.read/write, tools.execute); Scope derived yoki explicit allow-list; orchestrator ruxsat yetmasa engine'ni ishga tushirmaydi (scope_refused, permission denied); sayt/fayl yozish alohida filesystem.write talab qiladi.
+- **12 engine:** OrchestratorEngine qo'shildi (VALIDATE fazasi: severlik/correlation, compound risk, confidence, auto/manual readiness, evidence chain). run_cycle haqiqiy 7 faza yozadi (phase_history).
+- **Evidence Engine:** SHA-256 hash-zanjir (prev_hash/record_hash, genesis); verify_evidence_chain buzilish joyini qaytaradi; API /evidence/verify.
+- **Verification Engine:** applydan keyin owning engine re-scan + backup_valid + evidence_chain_valid; remediation_log (approve/apply/rollback/verify) yoziladi.
+- **Report:** build_report JSON/MD; GET /assessments/{id}/report?format=md|json.
+- **Persistence:** assessmentlar <config>/hackless/assessments/<id>.json; owner_confirmation matni saqlanmaydi; startupda load_persisted.
+- **Plugin arxitekturasi:** <config>/hackless/plugins; AST discovery kod ochmaydi; explicit enable; reserved id/undeclared permission rad; pluginlar scope/evidence ostida; API /plugins.
+- **GUI:** 12 engine toggle (ruxsat ko'rsatilgan), plugins paneli, phase pipeline + orchestrator summary, MD report eksport, evidence chain tekshiruvi.
+- **NOT VERIFIED:** real tashqi tool adapterlar (nmap/trivy/semgrep/yara/zap hostda yo'q); iPhone LAN TLS (qurilma yo'q); real-mic wake.

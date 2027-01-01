@@ -15,3 +15,13 @@
 - [x] v2: engine toggles + history + evidence panel GUI; assessments list API
 - [x] v2 jonli: 14 findings, 127 evidence, ~23s, err empty; tool adapterlar yo'q bo'lsa dormant (falsely claim qilinmaydi)
 Yana tekshiriladi: iPhone LAN TLS (qurilma yo'q).
+
+- [x] v3: permission modeli — engine ruxsatlari scope'dan olinadi, ruxsatsiz engine scope_refused bilan o'tkazib yuboriladi (test)
+- [x] v3: evidence hash-zanjiri buzilishni aniq yozuvda aniqlaydi; JSON roundtrip valid (test)
+- [x] v3: 12 engine (orchestrator bilan), 7 faza phase_history, validation + remediation planlar (test)
+- [x] v3: OrchestratorEngine compound risk topadi (test)
+- [x] v3: VerificationEngine verified/persisting/backup_valid/evidence_chain_valid (test)
+- [x] v3: report JSON + Markdown; assessment persistence (owner_confirmation matni saqlanmaydi) (test)
+- [x] v3: plugin arxitekturasi — AST discovery kod ochmaydi, enable explicit, undeclared permission rad, reserved id rad, disable unregister (test)
+- [x] v3: API report / evidence-verify / plugins/ enable / disable (test)
+Yana tekshiriladi: haqiqiy owner plugin fayli bilan jonli enable (testda temp plugin bilan tekshirilgan).

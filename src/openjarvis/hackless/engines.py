@@ -16,11 +16,18 @@ import shlex
 import shutil
 import socket
 import ssl
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from openjarvis.hackless.core import Assessment, Finding, ScopeViolation
+from openjarvis.hackless.core import (
+    PERM_FILESYSTEM_WRITE,
+    Assessment,
+    Finding,
+    ScopeViolation,
+    verify_evidence_chain,
+)
 from openjarvis.security.injection_scanner import InjectionScanner
 from openjarvis.security.scanner import PIIScanner, SecretScanner
 from openjarvis.security.subprocess_sandbox import run_sandboxed
@@ -32,12 +39,18 @@ class BaseEngine:
     kind: str = "intelligence"
     title: str = "Base"
     tools: Tuple[str, ...] = ()
+    # Scope permissions this engine requires before the orchestrator runs it.
+    permissions: Tuple[str, ...] = ()
+    # "validate" marks the orchestrator/validator engine (runs post-discovery).
+    phase_hook: str = ""
 
     def describe(self) -> Dict[str, Any]:
         return {
             "id": self.engine_id,
             "kind": self.kind,
             "title": self.title,
+            "permissions": list(self.permissions),
+            "phase_hook": self.phase_hook,
             "tools": [
                 {"name": t, "available": shutil.which(t) is not None}
                 for t in self.tools
@@ -155,6 +168,7 @@ class AttackEngine(BaseEngine):
     """Scope-gated lab reconnaissance (TCP connect only)."""
 
     engine_id = "attack"
+    permissions = ("network.active",)
     kind = "attack"
     title = "Attack Engine (lab recon)"
     tools = ("nmap",)
@@ -210,6 +224,7 @@ class DefenseEngine(BaseEngine):
     """Local workstation posture: listening sockets, OS facts, firewall hint."""
 
     engine_id = "defense"
+    permissions = ("filesystem.read",)
     kind = "defense"
     title = "Defense Engine (workstation posture)"
     tools = ("suricata", "wazuh-agent")
@@ -326,6 +341,7 @@ class VulnerabilityEngine(BaseEngine):
     """Passive workspace analysis: secrets, PII, dependency manifests."""
 
     engine_id = "vulnerability"
+    permissions = ("filesystem.read",)
     kind = "intelligence"
     title = "Vulnerability Intelligence"
     tools = ("trivy", "semgrep", "pip-audit")
@@ -514,6 +530,7 @@ class AISecurityEngine(BaseEngine):
     """AI-specific checks on OpenJarvis itself via existing scanners."""
 
     engine_id = "ai_security"
+    permissions = ()
     kind = "ai_security"
     title = "AI Security Engine"
     tools = ()
@@ -604,6 +621,7 @@ class WebApiEngine(BaseEngine):
     """OWASP-flavoured checks against a lab URL (headers + TLS posture)."""
 
     engine_id = "web_api"
+    permissions = ("network.active",)
     kind = "attack"
     title = "Web & API Security"
     tools = ("zap.sh", "curl")
@@ -788,6 +806,7 @@ class NetworkEngine(BaseEngine):
     """DNS + listener inventory for the lab target host."""
 
     engine_id = "network"
+    permissions = ("network.passive",)
     kind = "intelligence"
     title = "Network Intelligence"
     tools = ("dig", "nslookup")
@@ -835,6 +854,7 @@ class MalwareForensicsEngine(BaseEngine):
     """Static suspicious-file triage inside the workspace (hashes + entropy)."""
 
     engine_id = "malware_forensics"
+    permissions = ("filesystem.read",)
     kind = "intelligence"
     title = "Malware & Forensics Intelligence"
     tools = ("yara", "clamscan")
@@ -959,6 +979,7 @@ class OsintEngine(BaseEngine):
     """Passive, owner-scoped OSINT notes. No third-party account hunting."""
 
     engine_id = "osint"
+    permissions = ()
     kind = "intelligence"
     title = "OSINT Intelligence (owner-scoped)"
     tools = ("maigret", "holehe")
@@ -993,6 +1014,7 @@ class ThreatIntelEngine(BaseEngine):
     """Local threat-intel knowledge checks (MITRE/KEV references as data)."""
 
     engine_id = "threat_intel"
+    permissions = ()
     kind = "intelligence"
     title = "Threat Intelligence"
     tools = ()
@@ -1037,6 +1059,7 @@ class ResearchEngine(BaseEngine):
     """Security research notes: maps findings to CWE/OWASP references."""
 
     engine_id = "research"
+    permissions = ()
     kind = "intelligence"
     title = "Security Research Engine"
     tools = ()
@@ -1069,6 +1092,7 @@ class RemediationEngine(BaseEngine):
     """Approval-gated remediation: backup -> apply -> verify. Never implicit."""
 
     engine_id = "remediation"
+    permissions = ()
     kind = "orchestrator"
     title = "Auto Remediation Engine"
     tools = ()
@@ -1090,6 +1114,28 @@ class RemediationEngine(BaseEngine):
         }
 
     def apply(
+        self, a: Assessment, fingerprint: str, approval_token: str
+    ) -> Dict[str, Any]:
+        """Apply one remediation and record the outcome in the audit log."""
+        result = self._apply(a, fingerprint, approval_token)
+        f = a.find(fingerprint)
+        outcome = (
+            "applied"
+            if result.get("applied")
+            else str(result.get("reason") or "not applied")
+        )
+        a.remediation_log.append(
+            {
+                "action": "apply",
+                "fingerprint": fingerprint,
+                "kind": result.get("kind") or (f.remediation_kind if f else ""),
+                "result": outcome,
+                "at": time.time(),
+            }
+        )
+        return result
+
+    def _apply(
         self, a: Assessment, fingerprint: str, approval_token: str
     ) -> Dict[str, Any]:
         """Apply one remediation. Requires an approval token issued via approve().
@@ -1154,6 +1200,7 @@ class RemediationEngine(BaseEngine):
     def _apply_secret_redact(self, a: Assessment, f: Finding) -> Dict[str, Any]:
         raw_path = str(f.remediation_payload.get("path") or f.target)
         path = a.scope.check_path(Path(raw_path))
+        a.scope.require_permission(PERM_FILESYSTEM_WRITE)
         text = path.read_text(encoding="utf-8", errors="ignore")
         redacted = SecretScanner().redact(text)
         if redacted == text:
@@ -1230,6 +1277,7 @@ class RemediationEngine(BaseEngine):
             raise ScopeViolation("Rollback token required.")
         raw_path = str(f.remediation_payload.get("path") or f.target)
         path = a.scope.check_path(Path(raw_path))
+        a.scope.require_permission(PERM_FILESYSTEM_WRITE)
         bak = path.with_suffix(path.suffix + ".hackless-bak")
         if not bak.exists():
             raise ScopeViolation(f"No backup at {bak}; nothing to roll back.")
@@ -1237,12 +1285,22 @@ class RemediationEngine(BaseEngine):
         a.add_evidence(
             self.engine_id, "rollback", str(path), f"restored from {bak.name}"
         )
-        return {
+        result = {
             "rolled_back": True,
             "file": str(path),
             "backup_used": str(bak),
             "fingerprint": fingerprint,
         }
+        a.remediation_log.append(
+            {
+                "action": "rollback",
+                "fingerprint": fingerprint,
+                "kind": f.remediation_kind,
+                "result": "rolled_back",
+                "at": time.time(),
+            }
+        )
+        return result
 
     def approve(self, a: Assessment, fingerprint: str) -> str:
         f = a.find(fingerprint)
@@ -1251,28 +1309,191 @@ class RemediationEngine(BaseEngine):
         token = f"approve:{fingerprint}"
         a.approved_tokens.add(fingerprint)
         a.add_evidence(self.engine_id, "approved", f.target, token)
+        a.remediation_log.append(
+            {
+                "action": "approve",
+                "fingerprint": fingerprint,
+                "kind": f.remediation_kind,
+                "result": "approval token issued",
+                "at": time.time(),
+            }
+        )
         return token
 
     def verify(self, a: Assessment, fingerprint: str) -> Dict[str, Any]:
-        """Re-run the owning engine quickly and report whether the finding persists."""
+        """Verify via the Verification Engine (re-run + backup + chain checks)."""
         f = a.find(fingerprint)
         if f is None:
             raise KeyError(fingerprint)
-        owner = _ENGINE_BY_ID.get(f.engine)
-        if owner is None:
+        result = VerificationEngine(_ENGINE_BY_ID).verify_finding(a, f)
+        a.add_evidence(
+            self.engine_id,
+            "verify",
+            f.target,
+            "persisting="
+            + str(result.get("persisting"))
+            + " chain="
+            + str(result.get("evidence_chain_valid")),
+        )
+        a.remediation_log.append(
+            {
+                "action": "verify",
+                "fingerprint": fingerprint,
+                "kind": f.remediation_kind,
+                "result": "verified" if result.get("verified") else "still_persisting",
+                "at": time.time(),
+            }
+        )
+        return result
+
+
+class VerificationEngine:
+    """Verification component: re-run the owning engine, check backup + chain.
+
+    Not a discovery engine (the 12-engine list is fixed); it is invoked by
+    RemediationEngine.verify and re-checks the finding plus the integrity of
+    the evidence chain and the backup used for file edits.
+    """
+
+    engine_id = "verification"
+
+    def __init__(self, engine_lookup: Optional[Dict[str, Any]] = None) -> None:
+        self._lookup = engine_lookup or {}
+
+    def verify_finding(self, a: Assessment, f: Finding) -> Dict[str, Any]:
+        chain = verify_evidence_chain(a.evidence)
+        backup_valid: Optional[bool] = None
+        if f.remediation_kind in ("secret_redact", "config_patch"):
+            raw_path = str(f.remediation_payload.get("path") or f.target)
+            try:
+                path = a.scope.check_path(Path(raw_path))
+                bak = path.with_suffix(path.suffix + ".hackless-bak")
+                backup_valid = bak.exists() and bak.stat().st_size > 0
+            except Exception:
+                backup_valid = False
+        owner = self._lookup.get(f.engine)
+        if owner is None or getattr(owner, "phase_hook", "") == "validate":
             return {
                 "verified": False,
-                "reason": "owning engine not registered",
-                "fingerprint": fingerprint,
+                "persisting": 1,
+                "fingerprint": f.fingerprint,
+                "engine": f.engine,
+                "reason": "owning engine cannot re-validate this finding automatically",
+                "backup_valid": backup_valid,
+                "evidence_chain_valid": bool(chain.get("valid")),
+                "checked_at": time.time(),
             }
-        fresh = owner.run(a)
-        still = [x for x in fresh if x.fingerprint == fingerprint]
-        a.add_evidence(self.engine_id, "verify", f.target, f"persisting={len(still)}")
+        try:
+            fresh = owner.run(a) or []
+        except Exception as exc:  # noqa: BLE001
+            return {
+                "verified": False,
+                "persisting": 1,
+                "fingerprint": f.fingerprint,
+                "engine": f.engine,
+                "reason": f"re-scan failed: {type(exc).__name__}: {exc}"[:200],
+                "backup_valid": backup_valid,
+                "evidence_chain_valid": bool(chain.get("valid")),
+                "checked_at": time.time(),
+            }
+        still = [x for x in fresh if x.fingerprint == f.fingerprint]
         return {
             "verified": not still,
             "persisting": len(still),
-            "fingerprint": fingerprint,
+            "fingerprint": f.fingerprint,
+            "engine": f.engine,
             "new_findings": len(fresh),
+            "backup_valid": backup_valid,
+            "evidence_chain_valid": bool(chain.get("valid")),
+            "checked_at": time.time(),
+        }
+
+
+class OrchestratorEngine(BaseEngine):
+    """AI Security Orchestrator: VALIDATE phase (correlation + readiness).
+
+    Appears as the 12th engine. It does not probe targets itself; in the
+    VALIDATE phase it correlates findings across attack/defense/intelligence
+    engines, flags compound risk, records confidence, and reports how many
+    findings are auto-applicable vs manual. All proposals still require the
+    normal approval token.
+    """
+
+    engine_id = "orchestrator"
+    kind = "orchestrator"
+    title = "AI Security Orchestrator"
+    tools = ()
+    permissions = ()
+    phase_hook = "validate"
+
+    def run(self, a: Assessment) -> List[Finding]:
+        return []
+
+    def validate(self, a: Assessment) -> Dict[str, Any]:
+        findings = list(a.findings)
+        auto = [
+            f
+            for f in findings
+            if f.remediation_kind in ("secret_redact", "config_patch", "header_add")
+        ]
+        manual = [f for f in findings if f.remediation_kind in ("manual", "")]
+        compounds: List[str] = []
+        exposed = [
+            f for f in findings if f.engine == "attack" and "Exposed port" in f.title
+        ]
+        secrets = [f for f in findings if f.remediation_kind == "secret_redact"]
+        if exposed and secrets:
+            target_host = ""
+            if a.target:
+                parsed = urlparse(a.target)
+                target_host = parsed.hostname or a.target
+            if target_host and any(target_host in f.target for f in exposed):
+                compound = Finding(
+                    engine=self.engine_id,
+                    title="Compound risk: local secret material with exposed service",
+                    severity=ThreatLevel.HIGH,
+                    target=target_host,
+                    evidence=(
+                        f"{len(secrets)} secret finding(s) + {len(exposed)} exposed "
+                        f"service(s) on {target_host}"
+                    ),
+                    cwe="CWE-200",
+                    remediation=(
+                        "Rotate/remove local secrets, restrict the exposed service, "
+                        "then re-scan to confirm."
+                    ),
+                    remediation_kind="manual",
+                )
+                a.add_finding(compound)
+                compounds.append(compound.fingerprint)
+        confidence: Dict[str, Dict[str, Any]] = {}
+        for f in a.findings:
+            confidence[f.fingerprint] = {
+                "confidence": "high" if f.evidence else "medium",
+                "severity": f.severity.value,
+                "engine": f.engine,
+            }
+        severity_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+        for f in a.findings:
+            severity_counts[f.severity.value] = (
+                severity_counts.get(f.severity.value, 0) + 1
+            )
+        chain = verify_evidence_chain(a.evidence)
+        return {
+            "component": "AI Security Orchestrator",
+            "validated_at": time.time(),
+            "summary": (
+                "validated "
+                + str(len(a.findings))
+                + " finding(s): "
+                + ", ".join(k + "=" + str(v) for k, v in severity_counts.items())
+            ),
+            "severity_counts": severity_counts,
+            "auto_applicable": len(auto),
+            "manual_required": len(manual),
+            "compound_findings": compounds,
+            "confidence": confidence,
+            "evidence_chain_valid": bool(chain.get("valid")),
         }
 
 
@@ -1289,6 +1510,7 @@ def _default_engines() -> List[BaseEngine]:
         ThreatIntelEngine(),
         ResearchEngine(),
         RemediationEngine(),
+        OrchestratorEngine(),
     ]
 
 
@@ -1311,10 +1533,12 @@ __all__ = [
     "DefenseEngine",
     "MalwareForensicsEngine",
     "NetworkEngine",
+    "OrchestratorEngine",
     "OsintEngine",
     "RemediationEngine",
     "ResearchEngine",
     "ThreatIntelEngine",
+    "VerificationEngine",
     "VulnerabilityEngine",
     "WebApiEngine",
     "build_orchestrator",

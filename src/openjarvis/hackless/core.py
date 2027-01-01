@@ -1,4 +1,4 @@
-"""HACKLESS core: scope guard, evidence, findings, orchestrator.
+"""HACKLESS core: scope/permissions, evidence chain, findings, orchestrator.
 
 Dependency-light by design (stdlib + existing security primitives) so the
 platform stays fast and auditable on the reference laptop.
@@ -20,6 +20,23 @@ from urllib.parse import urlparse
 
 from openjarvis.core.config import DEFAULT_CONFIG_DIR
 from openjarvis.security.types import ThreatLevel
+
+# Permission vocabulary. Engines declare the permissions they need; a Scope
+# grants them explicitly (permissions) or derives them from its entries.
+PERM_NETWORK_ACTIVE = "network.active"
+PERM_NETWORK_PASSIVE = "network.passive"
+PERM_FILESYSTEM_READ = "filesystem.read"
+PERM_FILESYSTEM_WRITE = "filesystem.write"
+PERM_TOOL_EXECUTE = "tools.execute"
+KNOWN_PERMISSIONS = frozenset(
+    {
+        PERM_NETWORK_ACTIVE,
+        PERM_NETWORK_PASSIVE,
+        PERM_FILESYSTEM_READ,
+        PERM_FILESYSTEM_WRITE,
+        PERM_TOOL_EXECUTE,
+    }
+)
 
 
 def _now() -> float:
@@ -122,6 +139,7 @@ class Scope:
     workspace_root: str = ""
     owner_confirmation: str = ""
     expires_at: float = 0.0
+    permissions: Tuple[str, ...] = ()
 
     @property
     def active(self) -> bool:
@@ -130,6 +148,34 @@ class Scope:
             and bool(self.owner_confirmation.strip())
             and (self.expires_at <= 0 or self.expires_at > _now())
         )
+
+    def effective_permissions(self) -> frozenset:
+        """Explicit grant if provided; otherwise derived from entries.
+
+        Path entries grant read+write inside the workspace, host/URL entries
+        grant active+passive network checks, and any active scope permits
+        sandboxed external tool execution. An empty/inactive scope grants
+        nothing.
+        """
+        if self.permissions:
+            return frozenset(self.permissions)
+        perms = set()
+        kinds = {e.kind for e in self.entries}
+        if self.active:
+            if "path" in kinds:
+                perms.add(PERM_FILESYSTEM_READ)
+                perms.add(PERM_FILESYSTEM_WRITE)
+            if kinds & {"host", "ip", "cidr", "domain", "url_prefix"}:
+                perms.add(PERM_NETWORK_ACTIVE)
+                perms.add(PERM_NETWORK_PASSIVE)
+            perms.add(PERM_TOOL_EXECUTE)
+        return frozenset(perms)
+
+    def require_permission(self, perm: str) -> None:
+        if perm not in self.effective_permissions():
+            raise ScopeViolation(
+                "HACKLESS scope does not grant permission " + repr(perm) + "."
+            )
 
     def require_active(self) -> None:
         if not self.active:
@@ -206,6 +252,7 @@ class Scope:
             "active": self.active,
             "expires_at": self.expires_at,
             "owner_confirmation_set": bool(self.owner_confirmation.strip()),
+            "permissions": sorted(self.effective_permissions()),
         }
 
 
@@ -249,9 +296,53 @@ class EvidenceRecord:
     target: str
     detail: str = ""
     finding_fp: str = ""
+    prev_hash: str = ""
+    record_hash: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
+
+
+def _record_hash(rec: EvidenceRecord) -> str:
+    raw = "|".join(
+        [
+            str(rec.seq),
+            f"{rec.ts:.6f}",
+            rec.engine,
+            rec.action,
+            rec.target,
+            rec.detail,
+            rec.finding_fp,
+            rec.prev_hash,
+        ]
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def verify_evidence_chain(records: Iterable[Any]) -> Dict[str, Any]:
+    """Verify the tamper-evident SHA-256 chain over evidence records."""
+    prev = "genesis"
+    count = 0
+    for i, r in enumerate(records):
+        d = r.to_dict() if hasattr(r, "to_dict") else r
+        if not isinstance(d, dict):
+            return {"valid": False, "broken_at": i + 1, "count": count}
+        rec = EvidenceRecord(
+            seq=int(d.get("seq", 0)),
+            ts=float(d.get("ts", 0.0)),
+            engine=str(d.get("engine", "")),
+            action=str(d.get("action", "")),
+            target=str(d.get("target", "")),
+            detail=str(d.get("detail", "")),
+            finding_fp=str(d.get("finding_fp", "")),
+            prev_hash=str(d.get("prev_hash", "")),
+            record_hash=str(d.get("record_hash", "")),
+        )
+        if rec.prev_hash != prev or _record_hash(rec) != rec.record_hash:
+            return {"valid": False, "broken_at": i + 1, "count": count}
+        prev = rec.record_hash
+        count += 1
+    return {"valid": True, "count": count, "head": prev}
 
 
 @dataclass(slots=True)
@@ -266,6 +357,14 @@ class Assessment:
     status: str = "running"
     error: str = ""
     approved_tokens: set = field(default_factory=set)
+    phase_history: List[Dict[str, Any]] = field(default_factory=list)
+    validation: Dict[str, Any] = field(default_factory=dict)
+    remediation_plans: List[Dict[str, Any]] = field(default_factory=list)
+    remediation_log: List[Dict[str, Any]] = field(default_factory=list)
+
+    def set_phase(self, phase: str) -> None:
+        self.phase = phase
+        self.phase_history.append({"phase": phase, "ts": _now()})
 
     def add_evidence(
         self,
@@ -275,6 +374,7 @@ class Assessment:
         detail: str = "",
         finding_fp: str = "",
     ) -> EvidenceRecord:
+        prev = self.evidence[-1].record_hash if self.evidence else "genesis"
         rec = EvidenceRecord(
             seq=len(self.evidence) + 1,
             ts=_now(),
@@ -283,7 +383,9 @@ class Assessment:
             target=target,
             detail=detail[:300],
             finding_fp=finding_fp,
+            prev_hash=prev,
         )
+        rec.record_hash = _record_hash(rec)
         self.evidence.append(rec)
         return rec
 
@@ -308,6 +410,10 @@ class Assessment:
     def prioritized(self) -> List[Finding]:
         return sorted(self.findings, key=lambda x: (-x.priority, x.fingerprint))
 
+    @property
+    def evidence_head_hash(self) -> str:
+        return self.evidence[-1].record_hash if self.evidence else "genesis"
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.id,
@@ -319,6 +425,11 @@ class Assessment:
             "scope": self.scope.to_dict(),
             "findings": [f.to_dict() for f in self.prioritized()],
             "evidence": [e.to_dict() for e in self.evidence],
+            "phase_history": list(self.phase_history),
+            "validation": dict(self.validation),
+            "remediation_plans": list(self.remediation_plans),
+            "remediation_log": list(self.remediation_log),
+            "evidence_head": self.evidence_head_hash,
         }
 
 
@@ -342,13 +453,115 @@ def persist_evidence(records: Iterable[EvidenceRecord]) -> int:
     return n
 
 
+def _assessments_dir() -> Path:
+    d = Path(DEFAULT_CONFIG_DIR) / "hackless" / "assessments"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def persist_assessment(a: Assessment) -> Path:
+    """Persist an assessment (without the owner-confirmation secret text)."""
+    d = a.to_dict()
+    d["scope"] = {k: v for k, v in (d.get("scope") or {}).items()}
+    d["scope"]["owner_confirmation_set"] = bool(a.scope.owner_confirmation.strip())
+    p = _assessments_dir() / f"{a.id}.json"
+    try:
+        p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+    return p
+
+
+def assessment_from_dict(d: Dict[str, Any]) -> Assessment:
+    sc = d.get("scope") if isinstance(d.get("scope"), dict) else {}
+    entries: List[ScopeEntry] = []
+    for e in sc.get("entries") or []:
+        if not isinstance(e, dict):
+            continue
+        try:
+            ports = tuple(int(x) for x in (e.get("ports") or []))
+        except (TypeError, ValueError):
+            ports = ()
+        entries.append(
+            ScopeEntry(
+                kind=str(e.get("kind") or ""),
+                value=str(e.get("value") or ""),
+                ports=ports,
+            )
+        )
+    confirmed = bool(sc.get("owner_confirmation_set"))
+    scope = Scope(
+        entries=entries,
+        workspace_root=str(sc.get("workspace_root") or ""),
+        owner_confirmation="owner-confirmed-previously" if confirmed else "",
+        expires_at=float(sc.get("expires_at") or 0.0),
+    )
+    a = Assessment(
+        id=str(d.get("id") or uuid.uuid4().hex[:12]),
+        created_at=float(d.get("created_at") or _now()),
+        scope=scope,
+        target=str(d.get("target") or ""),
+    )
+    a.phase = str(d.get("phase") or "REPORT")
+    a.status = str(d.get("status") or "complete")
+    a.error = str(d.get("error") or "")
+    for fd in d.get("findings") or []:
+        if not isinstance(fd, dict):
+            continue
+        try:
+            sev = ThreatLevel(str(fd.get("severity") or "medium"))
+        except Exception:
+            sev = ThreatLevel.MEDIUM
+        a.findings.append(
+            Finding(
+                engine=str(fd.get("engine") or ""),
+                title=str(fd.get("title") or ""),
+                severity=sev,
+                target=str(fd.get("target") or ""),
+                evidence=str(fd.get("evidence") or ""),
+                cwe=str(fd.get("cwe") or ""),
+                cve=str(fd.get("cve") or ""),
+                remediation=str(fd.get("remediation") or ""),
+                remediation_kind=str(fd.get("remediation_kind") or "manual"),
+                remediation_payload=dict(fd.get("remediation_payload") or {}),
+                fingerprint=str(fd.get("fingerprint") or ""),
+            )
+        )
+    for ed in d.get("evidence") or []:
+        if not isinstance(ed, dict):
+            continue
+        try:
+            a.evidence.append(
+                EvidenceRecord(
+                    seq=int(ed.get("seq", 0)),
+                    ts=float(ed.get("ts", 0.0)),
+                    engine=str(ed.get("engine") or ""),
+                    action=str(ed.get("action") or ""),
+                    target=str(ed.get("target") or ""),
+                    detail=str(ed.get("detail") or ""),
+                    finding_fp=str(ed.get("finding_fp") or ""),
+                    prev_hash=str(ed.get("prev_hash") or ""),
+                    record_hash=str(ed.get("record_hash") or ""),
+                )
+            )
+        except (TypeError, ValueError):
+            continue
+    a.phase_history = list(d.get("phase_history") or [])
+    a.validation = dict(d.get("validation") or {})
+    a.remediation_plans = list(d.get("remediation_plans") or [])
+    a.remediation_log = list(d.get("remediation_log") or [])
+    return a
+
+
 class Orchestrator:
     """Plans and runs the full lab cycle across registered engines.
 
     Each engine declares a kind (attack / defense / intelligence /
-    ai_security). `run_cycle` executes DISCOVER..REPORT for an
-    assessment target, enforcing scope inside every engine run and
-    recording evidence. One engine failure never sinks the cycle.
+    ai_security / orchestrator) and the permissions it needs. run_cycle
+    executes DISCOVER -> ANALYZE -> VALIDATE -> PRIORITIZE -> REMEDIATE ->
+    VERIFY -> REPORT, enforcing scope/permissions inside every engine run
+    and recording a hash-chained evidence trail. One engine failure never
+    sinks the cycle.
     """
 
     def __init__(self) -> None:
@@ -358,6 +571,9 @@ class Orchestrator:
 
     def register(self, engine: Any) -> None:
         self._engines[engine.engine_id] = engine
+
+    def unregister(self, engine_id: str) -> bool:
+        return self._engines.pop(engine_id, None) is not None
 
     def engine(self, engine_id: str) -> Any:
         return self._engines.get(engine_id)
@@ -376,16 +592,54 @@ class Orchestrator:
     def get(self, aid: str) -> Optional[Assessment]:
         return self._assessments.get(aid)
 
+    def load_persisted(self, limit: int = 100) -> int:
+        """Load previously persisted assessments (best-effort, newest first)."""
+        loaded = 0
+        try:
+            files = sorted(
+                _assessments_dir().glob("*.json"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+        except OSError:
+            return 0
+        for p in files[:limit]:
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                a = assessment_from_dict(d)
+            except Exception:
+                continue
+            with self._lock:
+                if a.id not in self._assessments:
+                    self._assessments[a.id] = a
+                    loaded += 1
+        return loaded
+
     def run_cycle(
         self, assessment: Assessment, engine_ids: Optional[List[str]] = None
     ) -> Assessment:
-        ids = engine_ids or list(self._engines.keys())
-        assessment.phase = "DISCOVER"
+        requested = list(engine_ids) if engine_ids else None
+        discovery: List[Tuple[str, Any]] = []
+        for eid, eng in self._engines.items():
+            if getattr(eng, "phase_hook", "") == "validate":
+                continue
+            if requested is not None and eid not in requested:
+                continue
+            discovery.append((eid, eng))
+
+        assessment.set_phase("DISCOVER")
         collected: List[Finding] = []
-        for eid in ids:
-            eng = self._engines.get(eid)
-            if eng is None:
-                assessment.add_evidence("orchestrator", "engine_missing", eid)
+        granted = assessment.scope.effective_permissions()
+        for eid, eng in discovery:
+            required = tuple(getattr(eng, "permissions", ()) or ())
+            missing = [p for p in required if p not in granted]
+            if missing:
+                assessment.add_evidence(
+                    eid,
+                    "scope_refused",
+                    assessment.target,
+                    "permission denied: " + ", ".join(missing),
+                )
                 continue
             try:
                 found = eng.run(assessment)
@@ -401,15 +655,68 @@ class Orchestrator:
                 )
                 continue
             collected.extend(found or [])
-        assessment.phase = "ANALYZE"
+
+        assessment.set_phase("ANALYZE")
         for f in collected:
             assessment.add_finding(f)
-        assessment.phase = "PRIORITIZE"
+
+        assessment.set_phase("VALIDATE")
+        validator = self._engines.get("orchestrator")
+        if validator is not None and hasattr(validator, "validate"):
+            try:
+                assessment.validation = validator.validate(assessment) or {}
+            except Exception as exc:  # noqa: BLE001
+                assessment.add_evidence(
+                    "orchestrator",
+                    "validation_error",
+                    assessment.target,
+                    f"{type(exc).__name__}: {exc}"[:200],
+                )
+
+        assessment.set_phase("PRIORITIZE")
         assessment.prioritized()
-        assessment.phase = "REPORT"
+
+        assessment.set_phase("REMEDIATE")
+        remediation = self._engines.get("remediation")
+        plans: List[Dict[str, Any]] = []
+        if remediation is not None and hasattr(remediation, "plan"):
+            for f in assessment.prioritized():
+                if f.remediation_kind in ("manual", ""):
+                    continue
+                try:
+                    plans.append(remediation.plan(assessment, f.fingerprint))
+                except Exception as exc:  # noqa: BLE001
+                    assessment.add_evidence(
+                        "remediation",
+                        "plan_error",
+                        f.target,
+                        f"{type(exc).__name__}: {exc}"[:200],
+                    )
+        assessment.remediation_plans = plans
+        if plans:
+            assessment.add_evidence(
+                "remediation",
+                "plans_prepared",
+                assessment.target,
+                f"auto_plannable={len(plans)} (approval still required)",
+            )
+
+        assessment.set_phase("VERIFY")
+        assessment.add_evidence(
+            "verification",
+            "verification_pending",
+            assessment.target,
+            f"findings={len(assessment.findings)} awaiting approved remediation",
+        )
+
+        assessment.set_phase("REPORT")
         assessment.status = "complete"
         try:
             persist_evidence(assessment.evidence)
+        except Exception:
+            pass
+        try:
+            persist_assessment(assessment)
         except Exception:
             pass
         return assessment
@@ -420,9 +727,18 @@ __all__ = [
     "EngineKind",
     "EvidenceRecord",
     "Finding",
+    "KNOWN_PERMISSIONS",
     "Orchestrator",
+    "PERM_FILESYSTEM_READ",
+    "PERM_FILESYSTEM_WRITE",
+    "PERM_NETWORK_ACTIVE",
+    "PERM_NETWORK_PASSIVE",
+    "PERM_TOOL_EXECUTE",
     "Scope",
     "ScopeEntry",
     "ScopeViolation",
     "_is_private_or_local_host",
+    "assessment_from_dict",
+    "persist_assessment",
+    "verify_evidence_chain",
 ]
