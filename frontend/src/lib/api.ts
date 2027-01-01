@@ -1665,3 +1665,29 @@ export async function fetchActivityTraces(limit: number = 50): Promise<ActivityT
   const data = await res.json();
   return data.traces || [];
 }
+
+// --- HACKLESS (lab-only cybersecurity platform) ---
+export interface HacklessEngine { id: string; kind: string; title: string; tools: { name: string; available: boolean }[] }
+export interface HacklessFinding { engine: string; title: string; severity: string; target: string; evidence: string; cwe: string; remediation: string; remediation_kind: string; remediation_payload: Record<string, unknown>; fingerprint: string }
+export interface HacklessEvidence { seq: number; ts: number; engine: string; action: string; target: string; detail: string; finding_fp: string }
+export interface HacklessAssessment { id: string; created_at: number; phase: string; target: string; status: string; error: string; scope: Record<string, unknown>; findings: HacklessFinding[]; evidence: HacklessEvidence[] }
+export async function fetchHacklessEngines(): Promise<HacklessEngine[]> {
+  const res = await apiFetch('/v1/hackless/engines');
+  if (!res.ok) throw new Error('Failed to fetch HACKLESS engines: ' + res.status);
+  const data = await res.json();
+  return data.engines ?? [];
+}
+export async function runHacklessAssessment(body: Record<string, unknown>): Promise<HacklessAssessment> {
+  const res = await apiFetch('/v1/hackless/assessments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error('HACKLESS assessment failed: ' + res.status);
+  return res.json();
+}
+async function hacklessFindingAction(aid: string, fp: string, action: string, body?: Record<string, unknown>) {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid + '/findings/' + fp + '/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  if (!res.ok) throw new Error('HACKLESS ' + action + ' failed: ' + res.status);
+  return res.json();
+}
+export const planHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'plan');
+export const approveHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'approve');
+export const applyHacklessFinding = (aid: string, fp: string, token: string) => hacklessFindingAction(aid, fp, 'apply', { approval_token: token });
+export const verifyHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'verify');
