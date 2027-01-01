@@ -14,13 +14,18 @@ import importlib.util
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import socket
 import ssl
+import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -137,6 +142,15 @@ def _resolve_tool(name: str) -> Optional[str]:
             tools_dir / name,
         )
     )
+    subdir_aliases = {"clamscan": "clamav", "freshclam": "clamav"}
+    subdir = subdir_aliases.get(name)
+    if subdir:
+        candidates.extend(
+            (
+                tools_dir / subdir / exe_name,
+                tools_dir / subdir / name,
+            )
+        )
     for candidate in candidates:
         try:
             if candidate.is_file():
@@ -153,7 +167,32 @@ def _has_python_module(module: str) -> bool:
         return False
 
 
+def _resolve_zap() -> Optional[Tuple[str, str, str]]:
+    """Locate portable ZAP (java binary, zap jar, install dir)."""
+    tools_dir = Path.home() / ".openjarvis" / "tools"
+    zap_dir = tools_dir / "zap"
+    if not zap_dir.is_dir():
+        return None
+    jars = sorted(zap_dir.glob("zap-*.jar"))
+    if not jars:
+        return None
+    java = _resolve_tool("java")
+    if not java:
+        java_dir = tools_dir / "java"
+        if java_dir.is_dir():
+            candidates = sorted(java_dir.glob("*/bin/java.exe")) + sorted(
+                java_dir.glob("*/bin/java")
+            )
+            if candidates:
+                java = str(candidates[0])
+    if not java:
+        return None
+    return java, str(jars[0]), str(zap_dir)
+
+
 def _tool_available(name: str) -> bool:
+    if name == "zap":
+        return _resolve_zap() is not None
     if _resolve_tool(name) is not None:
         return True
     if name == "yara":
@@ -239,6 +278,90 @@ def _parse_pip_audit_report(raw: str) -> List[Dict[str, Any]]:
                 }
             )
     return out
+
+
+def _parse_trivy_report(raw: str) -> List[Dict[str, Any]]:
+    """Flatten Trivy fs JSON results into deduped vulnerability dicts."""
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for result in data.get("Results") or []:
+        if not isinstance(result, dict):
+            continue
+        target = str(result.get("Target") or "")
+        for vuln in result.get("Vulnerabilities") or []:
+            if not isinstance(vuln, dict):
+                continue
+            vuln_id = str(vuln.get("VulnerabilityID") or "")
+            pkg = str(vuln.get("PkgName") or "")
+            installed = str(vuln.get("InstalledVersion") or "")
+            key = (target, vuln_id, pkg.lower(), installed)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                {
+                    "target": target,
+                    "id": vuln_id,
+                    "package": pkg,
+                    "installed": installed,
+                    "fixed": str(vuln.get("FixedVersion") or ""),
+                    "severity": str(vuln.get("Severity") or "").upper(),
+                    "title": str(vuln.get("Title") or ""),
+                    "description": str(vuln.get("Description") or ""),
+                }
+            )
+    return out
+
+
+def _parse_nmap_xml(raw: str) -> List[Dict[str, Any]]:
+    """Extract open TCP ports (with service hints) from nmap XML output."""
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return []
+    out: List[Dict[str, Any]] = []
+    for port in root.iter("port"):
+        state = port.find("state")
+        if state is None or state.get("state") != "open":
+            continue
+        try:
+            portid = int(port.get("portid") or "")
+        except ValueError:
+            continue
+        service = port.find("service")
+        out.append(
+            {
+                "port": portid,
+                "service": service.get("name", "") if service is not None else "",
+                "product": service.get("product", "") if service is not None else "",
+                "version": service.get("version", "") if service is not None else "",
+            }
+        )
+    return out
+
+
+def _parse_clamscan_output(raw: str) -> List[Tuple[str, str]]:
+    """Extract (file, signature) pairs from clamscan --infected output."""
+    pairs: List[Tuple[str, str]] = []
+    for file_text, signature in re.findall(
+        r"^(.*?):\s+(.+?)\s+FOUND\s*$", raw or "", re.M
+    ):
+        pairs.append((file_text.strip(), signature.strip()))
+    return pairs
+
+
+def _zap_risk_level(risk: str) -> Optional[ThreatLevel]:
+    return {
+        "high": ThreatLevel.HIGH,
+        "medium": ThreatLevel.MEDIUM,
+        "low": ThreatLevel.LOW,
+    }.get(str(risk or "").strip().lower())
 
 
 _YARA_RULES = """
@@ -383,16 +506,76 @@ class AttackEngine(BaseEngine):
         banner = _banner(host, req_port)
         if banner:
             a.add_evidence(self.engine_id, "banner", f"{host}:{req_port}", banner)
-        # Real nmap adapter when present: version-light scan of the single
-        # in-scope host, sandboxed, hard timeout. Never auto-installed.
-        if shutil.which("nmap") and _safe_token(host):
-            ok, out = _run_tool(f"nmap -sV -T3 --top-ports 20 {host}", timeout=60)
+        findings.extend(self._nmap_scan(a, host, set(open_ports)))
+        return findings
+
+    def _nmap_scan(self, a: Assessment, host: str, known_open: set) -> List[Finding]:
+        """Run nmap TCP connect scan against the single in-scope host."""
+        tool = _resolve_tool("nmap")
+        if not tool or not _safe_token(host):
+            return []
+        if not _can_execute(a):
             a.add_evidence(
                 self.engine_id,
-                "nmap_scan",
+                "nmap_skipped",
                 host,
-                ("ok: " if ok else "failed: ") + out.replace(chr(10), " | ")[:280],
+                "permission denied: tools.execute",
             )
+            return []
+        findings: List[Finding] = []
+        fd, name = tempfile.mkstemp(prefix="hackless_nmap_", suffix=".xml")
+        os.close(fd)
+        try:
+            ports_arg = ",".join(str(p) for p in KNOWN_LAB_PORTS)
+            try:
+                cmd = (
+                    f"{_quote_arg(tool)} -sT -Pn -T3 -p {ports_arg} "
+                    f"--host-timeout 40s -oX {_quote_arg(name)} {host}"
+                )
+                ok, out = _run_tool(cmd, timeout=90)
+            except ValueError:
+                ok, out = False, "unsafe argument"
+            raw = ""
+            try:
+                raw = Path(name).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                raw = ""
+            ports = _parse_nmap_xml(raw)
+            open_list = [p["port"] for p in ports]
+            detail = f"ok={ok} open={open_list}"
+            if not ok:
+                detail += " | " + out.replace(chr(10), " ")[:160]
+            a.add_evidence(self.engine_id, "nmap_scan", host, detail)
+            for item in ports:
+                portid = item["port"]
+                if portid in known_open:
+                    continue
+                sev = (
+                    ThreatLevel.HIGH
+                    if portid in (21, 23, 3306, 5432, 6379, 9200, 27017)
+                    else (
+                        ThreatLevel.LOW
+                        if host in ("127.0.0.1", "localhost", "::1")
+                        else ThreatLevel.MEDIUM
+                    )
+                )
+                service = item["service"] or _SERVICE_NAMES.get(portid, "?")
+                findings.append(
+                    Finding(
+                        engine=self.engine_id,
+                        title=f"nmap open port {portid} ({service})",
+                        severity=sev,
+                        target=f"{host}:{portid}",
+                        evidence=f"nmap connect scan state=open ({service}).",
+                        cwe="CWE-200",
+                        remediation="Bind to loopback/firewall; drop from lab surface.",
+                    )
+                )
+        finally:
+            try:
+                os.remove(name)
+            except OSError:
+                pass
         return findings
 
 
@@ -623,6 +806,7 @@ class VulnerabilityEngine(BaseEngine):
         findings.extend(
             f for f in gitleaks_findings if f.target not in existing_secret_targets
         )
+        findings.extend(self._trivy_scan(a, root))
         return findings
 
     def _semgrep_scan(self, a: Assessment, root: Path) -> List[Finding]:
@@ -787,6 +971,88 @@ class VulnerabilityEngine(BaseEngine):
         )
         return findings
 
+    def _trivy_scan(self, a: Assessment, root: Path) -> List[Finding]:
+        """Run Trivy fs vulnerability scan once per workspace (JSON output)."""
+        tool = _resolve_tool("trivy")
+        if not tool:
+            return []
+        if not _can_execute(a):
+            a.add_evidence(
+                self.engine_id,
+                "trivy_skipped",
+                str(root),
+                "permission denied: tools.execute",
+            )
+            return []
+        findings: List[Finding] = []
+        fd, name = tempfile.mkstemp(prefix="hackless_trivy_", suffix=".json")
+        os.close(fd)
+        try:
+            try:
+                cmd = (
+                    f"{_quote_arg(tool)} fs --scanners vuln --quiet "
+                    f"--timeout 5m --format json --output {_quote_arg(name)} "
+                    f"{_quote_arg(str(root))}"
+                )
+                ok, out = _run_tool(cmd, timeout=300)
+            except ValueError:
+                ok, out = False, "unsafe argument"
+            raw = ""
+            try:
+                raw = Path(name).read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                raw = ""
+            items = _parse_trivy_report(raw)
+            sev_map = {
+                "CRITICAL": ThreatLevel.CRITICAL,
+                "HIGH": ThreatLevel.HIGH,
+                "MEDIUM": ThreatLevel.MEDIUM,
+                "LOW": ThreatLevel.LOW,
+            }
+            for item in items[:150]:
+                target = item["target"].replace(chr(92), "/")
+                try:
+                    target = str(
+                        Path(item["target"]).resolve().relative_to(root.resolve())
+                    ).replace(chr(92), "/")
+                except (OSError, ValueError):
+                    pass
+                fixed = item["fixed"]
+                remediation = (
+                    f"Upgrade {item['package']} to {fixed}."
+                    if fixed
+                    else f"Upgrade/replace {item['package']}."
+                )
+                findings.append(
+                    Finding(
+                        engine=self.engine_id,
+                        title=(
+                            f"Trivy: {item['id']} "
+                            f"{item['package']}=={item['installed']}"
+                        )[:120],
+                        severity=sev_map.get(item["severity"], ThreatLevel.LOW),
+                        target=target[:200],
+                        evidence=(item["title"] or item["description"] or item["id"])[
+                            :200
+                        ],
+                        cwe="CWE-1395",
+                        remediation=remediation[:220],
+                    )
+                )
+            a.add_evidence(
+                self.engine_id,
+                "trivy_scan",
+                str(root),
+                f"ok={ok} vulns={len(items)} findings={len(findings)} "
+                + out.replace(chr(10), " | ")[:160],
+            )
+        finally:
+            try:
+                os.unlink(name)
+            except OSError:
+                pass
+        return findings
+
     def _audit_manifest(self, path: Path, text: str, a: Assessment) -> List[Finding]:
         """Pin/version audit of a Python manifest + optional adapter scan."""
         findings: List[Finding] = []
@@ -850,27 +1116,6 @@ class VulnerabilityEngine(BaseEngine):
                     )
                 else:
                     findings.extend(self._pip_audit_scan(path, a, root))
-        trivy_tool = _resolve_tool("trivy")
-        if trivy_tool and path.parent == root:
-            if _can_execute(a):
-                try:
-                    cmd = f"{_quote_arg(trivy_tool)} fs --scanners vuln --quiet ."
-                    ok, out = _run_tool(cmd, timeout=120, cwd=root)
-                except ValueError:
-                    ok, out = False, "unsafe argument"
-                a.add_evidence(
-                    self.engine_id,
-                    "trivy_scan",
-                    ".",
-                    ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
-                )
-            else:
-                a.add_evidence(
-                    self.engine_id,
-                    "trivy_skipped",
-                    ".",
-                    "permission denied: tools.execute",
-                )
         return findings
 
     def _pip_audit_scan(self, path: Path, a: Assessment, root: Path) -> List[Finding]:
@@ -1058,12 +1303,13 @@ class WebApiEngine(BaseEngine):
     permissions = ("network.active",)
     kind = "attack"
     title = "Web & API Security"
-    tools = ("zap.sh", "curl")
+    tools = ("zap",)
 
     def run(self, a: Assessment) -> List[Finding]:
         url = a.target if "://" in a.target else f"http://{a.target}"
         a.scope.check_url(url)
         findings: List[Finding] = []
+        findings.extend(self._zap_baseline(a, url))
         host, port = _host_port(url)
         # Headers via a bounded stdlib request (no external fetch of bodies).
         import http.client
@@ -1221,19 +1467,192 @@ class WebApiEngine(BaseEngine):
                 c2.close()
         except Exception as exc:  # noqa: BLE001
             a.add_evidence(self.engine_id, "http_get_failed", url, type(exc).__name__)
-        # ZAP baseline adapter when present (scope-checked URL only).
-        if shutil.which("zap.sh") and _safe_token(url):
-            ok, out = _run_tool(
-                f"zap.sh -cmd -quickurl {shlex.quote(url)}",
-                timeout=180,
+        return findings
+
+    def _zap_baseline(self, a: Assessment, url: str) -> List[Finding]:
+        """Run an on-demand ZAP baseline (spider + passive scan) via API."""
+        resolved = _resolve_zap()
+        if not resolved:
+            return []
+        if not _can_execute(a):
+            a.add_evidence(
+                self.engine_id,
+                "zap_skipped",
+                url,
+                "permission denied: tools.execute",
             )
+            return []
+        java, jar, zap_cwd = resolved
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        finally:
+            sock.close()
+        key = secrets.token_hex(8)
+        api_base = f"http://127.0.0.1:{port}/JSON"
+
+        def api(path: str, **params: Any) -> Dict[str, Any]:
+            params["apikey"] = key
+            query = urllib.parse.urlencode(params)
+            with urllib.request.urlopen(
+                f"{api_base}{path}?{query}", timeout=15
+            ) as resp:
+                return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+        findings: List[Finding] = []
+        proc: Optional[subprocess.Popen] = None
+        log_name = ""
+        try:
+            zap_home = Path(zap_cwd) / "home"
+            zap_home.mkdir(parents=True, exist_ok=True)
+            fd, log_name = tempfile.mkstemp(prefix="hackless_zap_", suffix=".log")
+            os.close(fd)
+            with open(log_name, "w", encoding="utf-8", errors="ignore") as log_f:
+                proc = subprocess.Popen(
+                    [
+                        java,
+                        "-Xmx768m",
+                        "-jar",
+                        jar,
+                        "-daemon",
+                        "-silent",
+                        "-dir",
+                        str(zap_home),
+                        "-host",
+                        "127.0.0.1",
+                        "-port",
+                        str(port),
+                        "-config",
+                        "api.disablekey=false",
+                        "-config",
+                        f"api.key={key}",
+                    ],
+                    cwd=zap_cwd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=log_f,
+                    stderr=subprocess.STDOUT,
+                )
+            ready = False
+            deadline = time.time() + 90
+            while time.time() < deadline:
+                if proc.poll() is not None:
+                    break
+                try:
+                    api("/core/view/version/")
+                    ready = True
+                    break
+                except Exception:
+                    time.sleep(1.0)
+            if not ready:
+                a.add_evidence(
+                    self.engine_id,
+                    "zap_failed",
+                    url,
+                    f"daemon not ready (exit={proc.poll()})",
+                )
+                return []
+            scan_id = str(
+                api(
+                    "/spider/action/scan/",
+                    url=url,
+                    maxChildren="10",
+                    recurse="true",
+                ).get("scan", "0")
+            )
+            status = ""
+            deadline = time.time() + 60
+            while time.time() < deadline:
+                status = str(
+                    api("/spider/view/status/", scanId=scan_id).get("status", "")
+                )
+                if status == "100":
+                    break
+                time.sleep(1.0)
+            deadline = time.time() + 60
+            while time.time() < deadline:
+                try:
+                    pending = int(
+                        api("/pscan/view/recordsToScan/").get("recordsToScan", 0)
+                    )
+                except Exception:
+                    pending = 0
+                if pending == 0:
+                    break
+                time.sleep(1.0)
+            alerts = api("/core/view/alerts/", baseurl=url).get("alerts") or []
+            informational = 0
+            seen = set()
+            for alert in alerts[:200]:
+                if not isinstance(alert, dict):
+                    continue
+                risk = str(alert.get("risk") or "")
+                sev = _zap_risk_level(risk)
+                if sev is None:
+                    informational += 1
+                    continue
+                name = str(alert.get("alert") or "alert")[:100]
+                target = str(alert.get("url") or url)[:200]
+                param = str(alert.get("param") or "")
+                dedupe_key = (name, target, param)
+                if dedupe_key in seen:
+                    continue
+                seen.add(dedupe_key)
+                if len(findings) >= 60:
+                    break
+                evidence_text = str(
+                    alert.get("evidence") or alert.get("description") or ""
+                )[:180]
+                cwe_id = str(alert.get("cweid") or "")
+                cwe = f"CWE-{cwe_id}" if cwe_id and cwe_id != "-1" else ""
+                solution = str(
+                    alert.get("solution") or "Review ZAP alert and remediate."
+                )[:220]
+                findings.append(
+                    Finding(
+                        engine=self.engine_id,
+                        title=f"ZAP: {name}"[:120],
+                        severity=sev,
+                        target=target,
+                        evidence=evidence_text or f"risk={risk}",
+                        cwe=cwe,
+                        remediation=solution,
+                    )
+                )
             a.add_evidence(
                 self.engine_id,
                 "zap_scan",
                 url,
-                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+                f"ok alerts={len(alerts)} findings={len(findings)} "
+                f"informational={informational} spider={status}",
             )
-        return findings
+            return findings
+        except Exception as exc:  # noqa: BLE001
+            a.add_evidence(
+                self.engine_id,
+                "zap_failed",
+                url,
+                f"{type(exc).__name__}: {str(exc)[:120]}",
+            )
+            return []
+        finally:
+            if proc is not None:
+                try:
+                    api("/core/action/shutdown/")
+                except Exception:
+                    pass
+                try:
+                    proc.wait(timeout=12)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+            if log_name:
+                try:
+                    os.remove(log_name)
+                except OSError:
+                    pass
 
 
 class NetworkEngine(BaseEngine):
@@ -1449,19 +1868,47 @@ class MalwareForensicsEngine(BaseEngine):
             return findings
         clam = _resolve_tool("clamscan")
         if clam:
+            clam_db = Path(clam).resolve().parent / "database"
+            db_arg = (
+                " " + _quote_arg("--database=" + str(clam_db))
+                if clam_db.is_dir()
+                else ""
+            )
             try:
                 cmd = (
-                    f"{_quote_arg(clam)} --infected --recursive --no-summary "
-                    f"{_quote_arg(str(root))}"
+                    f"{_quote_arg(clam)} --infected --recursive --no-summary"
+                    f"{db_arg} {_quote_arg(str(root))}"
                 )
                 ok, out = _run_tool(cmd, timeout=120)
             except ValueError:
                 ok, out = False, "unsafe argument"
+            infected = _parse_clamscan_output(out)
+            for file_text, signature in infected[:50]:
+                target = file_text.strip()
+                try:
+                    target = str(
+                        Path(target).resolve().relative_to(root.resolve())
+                    ).replace(chr(92), "/")
+                except (OSError, ValueError):
+                    pass
+                findings.append(
+                    Finding(
+                        engine=self.engine_id,
+                        title=f"ClamAV: {signature}"[:120],
+                        severity=ThreatLevel.HIGH,
+                        target=target[:200],
+                        evidence=f"ClamAV signature {signature} matched file.",
+                        cwe="CWE-506",
+                        remediation="Quarantine/delete file; do not execute.",
+                    )
+                )
             a.add_evidence(
                 self.engine_id,
                 "clamscan_scan",
                 str(root),
-                ("ok " if ok else "findings ") + out.replace(chr(10), " | ")[:280],
+                ("ok " if ok else "findings ")
+                + f"infected={len(infected)} "
+                + out.replace(chr(10), " | ")[:240],
             )
         if yara_rules is None:
             yara_tool = _resolve_tool("yara")
@@ -1503,7 +1950,10 @@ class OsintEngine(BaseEngine):
     permissions = ()
     kind = "intelligence"
     title = "OSINT Intelligence (owner-scoped)"
-    tools = ("maigret", "holehe")
+    # maigret/holehe are NOT integrated: third-party username/email
+    # enumeration is prohibited by the HACKLESS boundary. No listed-only
+    # tools are advertised.
+    tools = ()
 
     def run(self, a: Assessment) -> List[Finding]:
         # Deliberately passive: records which adapters exist and the guardrail.

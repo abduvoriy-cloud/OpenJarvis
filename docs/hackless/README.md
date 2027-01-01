@@ -10,14 +10,14 @@ DISCOVER -> ANALYZE -> VALIDATE -> PRIORITIZE -> REMEDIATE -> VERIFY -> REPORT
 
 | Engine | Kind | Vazifa |
 |---|---|---|
-| attack | attack | Scope-gated TCP banner grab + xizmat nomlari; nmap mavjud bo'lsa `nmap -sV -T3 --top-ports 20` (sandbox) |
+| attack | attack | Scope-gated TCP banner grab + xizmat nomlari; nmap mavjud bo'lsa `-sT -Pn -p <lab ports> -oX` (XML parse, permission gate, sandbox) |
 | defense | defense | Listener inventari (psutil); sezgir portlar (21/23/3306/5432/6379/9200/27017/11434) loopback emasda HIGH; config literal-credential tekshiruvi |
-| vulnerability | intelligence | Secret/PII skan (secret->secret_redact kind) + manifest audit (stale pin CWE-1104, unpinned); Gitleaks dir-skan (redacted, dublikatlar filtrlanadi); Semgrep CE ish maydoni bo'yicha bir marta; pip-audit faqat aniq pinlangan requirements.txt uchun (--no-deps); trivy adapteri mavjud bo'lsa |
+| vulnerability | intelligence | Secret/PII skan (secret->secret_redact kind) + manifest audit (stale pin CWE-1104, unpinned); Gitleaks dir-skan (redacted, dublikatlar filtrlanadi); Semgrep CE ish maydoni bo'yicha bir marta; pip-audit faqat aniq pinlangan requirements.txt uchun (--no-deps); Trivy fs vuln skan ish maydoni bo'yicha bir marta (JSON parse, dedupe, CWE-1395) |
 | ai_security | ai_security | InjectionScanner probalari + kengaytirilgan (system-prompt extract, base64/template injection) + benign control |
-| web_api | attack | HEAD header tekshiruvi + bounded GET cookie-flags (CWE-614) + Server disclosure + TLS cert expiry (<21 kun finding); ZAP mavjud bo'lsa adapter |
+| web_api | attack | HEAD header tekshiruvi + bounded GET cookie-flags (CWE-614) + Server disclosure + TLS cert expiry (<21 kun finding); ZAP baseline (spider + passive scan) loopback daemon API orqali (on-demand, API key, faqat scope URL) |
 | network | intelligence | Reverse DNS + nslookup/dig adapteri (mavjud bo'lsa) |
-| malware_forensics | intelligence | Fayl triage (hash+entropy+MZ/PK magic) + script loader heuristikasi (Invoke-Expression, DownloadString, base64, powershell -enc...) HIGH CWE-506; YARA built-in 4 qoida yara-python orqali (skript/PE tekshiruvi); clamscan adapteri mavjud bo'lsa |
-| osint | intelligence | Faqat tool-version qayd etiladi; enumeratsiya siyosat bo'yicha o'chiq, uchinchi shaxs hisoblari taqiqlangan |
+| malware_forensics | intelligence | Fayl triage (hash+entropy+MZ/PK magic) + script loader heuristikasi (Invoke-Expression, DownloadString, base64, powershell -enc...) HIGH CWE-506; YARA built-in 4 qoida yara-python orqali (skript/PE tekshiruvi); ClamAV clamscan (`--database`, infected output -> HIGH finding) |
+| osint | intelligence | Faqat siyosat evidence; maigret/holehe integratsiya qilinmagan va e'lon qilinmaydi (uchinchi shaxs enumeratsiyasi taqiqlangan) |
 | threat_intel | intelligence | Finding'lar uchun CAPEC/ATT&CK mapping + stale pinlar uchun KEV hintlari |
 | research | intelligence | CWE sarlavhalari + OWASP mapping evidence |
 | remediation | orchestrator | plan/approve/apply/verify + rollback; kindlar: `secret_redact`, `config_patch` (exact-match + `.hackless-bak` backup), `header_add` (record + jonli re-probe) |
@@ -73,6 +73,23 @@ Auditdan keyin tasdiqlangan Tier 1 to'plami o'rnatildi; barchasi faqat on-demand
 - DefenseEngine ro'yxatidan integratsiya qilinmagan suricata/wazuh-agent olib tashlandi (avval listed-only edi).
 - Tool qidirish: PATH -> venv Scripts -> ~/.openjarvis/tools. Ruxsat yetmasa evidence *_skipped: permission denied: tools.execute yoziladi.
 - Semgrep --config auto registry qoidalarini internetdan oladi va metrics yuborishi mumkin (CE standarti); oflayn muhitda semgrep adapteri evidence yozib o'tkazib yuboradi.
+
+## Tier 2 tashqi vositalar (2027-01-01 dan)
+
+Barchasi on-demand, `tools.execute` ruxsati va `HACKLESS_DISABLE_EXTERNAL_TOOLS=1` kill-switch ostida:
+
+| Vosita | Versiya | Litsenziya | Joylashuv | Ishlatilishi |
+|---|---|---|---|---|
+| Trivy | 0.77.0 | Apache-2.0 | ~/.openjarvis/tools/trivy/trivy.exe | `trivy fs --scanners vuln --format json` ish maydoni bo'yicha bir marta; JSON parse + dedupe; ~18s (birinchi DB bilan) |
+| nmap | 7.92 | NPSL/GPL-2.0 | ~/.openjarvis/tools/nmap/nmap.exe | `-sT -Pn -T3 -p <lab ports> -oX` scope hostga; XML parse open portlar; Npcap yo'q → connect mode |
+| OWASP ZAP | 2.17.1 (+ Temurin JRE 17.0.21.1) | Apache-2.0 | ~/.openjarvis/tools/zap, ~/.openjarvis/tools/java | `-daemon -silent` 127.0.0.1 random port, API key; spider + passive scan (baseline, active scan YO'Q); ~18s, `-Xmx768m` |
+| ClamAV | 1.5.5 | GPL-2.0 | ~/.openjarvis/tools/clamav | `freshclam` DB (~113MB) + `clamscan --database --infected`; infected output -> HIGH CWE-506 |
+
+- ZAP faqat `scope.check_url` o'tgan http/https lab URL uchun; API faqat 127.0.0.1'da, random API key bilan; daemon har safar shutdown qilinadi.
+- ZAP `-dir ~/.openjarvis/tools/zap/home` ishlatadi (foydalanuvchi home'iga aralashmaydi).
+- `web_api.tools` dan integratsiyasiz `curl` olib tashlandi; `osint.tools` dan maigret/holehe olib tashlandi (siyosat).
+- ClamAV Windows Defender bilan bir vaqtda EICAR test faylini skan qilolmaydi (Defender faylni bloklaydi); benign fayl skani rc=0 tasdiqlangan, infected output parser unit test bilan tekshirilgan.
+- Tier 3/4 (Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec) o'rnatilmadi — resident og'ir / Docker+LLM / tashqi API kalit / loyiha identifikatsiyasi noaniq (audit 11-bo'limga qarang).
 
 ## Xavfsizlik invariantlari (kodda)
 

@@ -122,7 +122,10 @@ def test_tool_availability_reports_installed_tier1() -> None:
 
 
 @pytest.mark.skipif(not _has_python_module("yara"), reason="yara-python not installed")
-def test_yara_python_classifies_script(tmp_path: Path) -> None:
+def test_yara_python_classifies_script(tmp_path: Path, monkeypatch) -> None:
+    import openjarvis.hackless.engines as engines_mod
+
+    monkeypatch.setattr(engines_mod, "_resolve_tool", lambda name: None)
     (tmp_path / "loader.ps1").write_text(
         "powershell -enc SQBFAFgA; DownloadString; Invoke-Expression\n",
         encoding="utf-8",

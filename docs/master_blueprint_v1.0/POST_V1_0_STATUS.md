@@ -627,3 +627,13 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - Real smoke: Semgrep 1 match (~12s), pip-audit 5 unikal vuln, Gitleaks redacted secret, YARA 3 match.
 - Testlar: tests/hackless/test_tier1_adapters.py (9 test); eski testlar conftest bilan izolyatsiya qilingan.
 - NOT VERIFIED: exe qayta qurilib jonli E2E hali tekshirilmagan (keyingi qadam).
+
+## HACKLESS v3 — Tier 2 / Tier 3 bosqichi (2027-01-01)
+
+- **Status:** PASS (hackless 51 passed, ruff toza). Foydalanuvchi "hammasi tierlarni o'zin bilib boshla" dedi.
+- **O'rnatildi:** Trivy 0.77.0 (Apache-2.0, ~/.openjarvis/tools/trivy, ~181 MB), nmap 7.92 portable (NPSL/GPL-2.0, ~/.openjarvis/tools/nmap, Npcap yo'q -> connect mode), OWASP ZAP 2.17.1 (Apache-2.0) + Temurin JRE 17.0.21.1 (~/.openjarvis/tools/zap, java), ClamAV 1.5.5 (GPL-2.0, ~/.openjarvis/tools/clamav, freshclam DB ~113 MB).
+- **Kod:** engines.py — Trivy workspace bo'yicha bir marta JSON parse/dedupe/CWE-1395; nmap connect scan XML parse + permission gate; ZAP loopback daemon API baseline (spider+passive, random API key, -Xmx768m, har safar shutdown); ClamAV --database + infected output -> HIGH CWE-506 + resolver alias; web_api curl va osint maigret/holehe listed-only olib tashlandi. DefenseEngine'dagi listed-only muammo avvalgi bosqichda tuzatilgan.
+- **Jonli E2E (exe server):** workspace assessment 50.0s -> Trivy 9, pip-audit 9, Semgrep 1, Gitleaks, YARA 3, clamscan ok infected=0; web/attack assessment http://127.0.0.1:8000 100.9s -> ZAP alerts=20 findings=16 informational=4, nmap open=[8000,11434], evidence chain valid (25 yozuv).
+- **Tier 3/4 defer:** Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec o'rnatilmadi (resident og'ir / Docker+LLM / tashqi API kalit / loyiha nomi noaniq) — OSS_AUDIT_v3.md 11-bo'lim.
+- **NOT VERIFIED:** ClamAV real malware (EICAR) hostda Windows Defender faylni bloklashi sababli tasdiqlanmadi; infected output parser unit test bilan qoplangan, benign fayl skani rc=0.
+- **Testlar:** test_tier2_adapters.py (10 test) + conftest tashqi vositalar izolyatsiyasi (ZAP ham).

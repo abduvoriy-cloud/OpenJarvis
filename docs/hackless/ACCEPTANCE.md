@@ -32,3 +32,11 @@ Yana tekshiriladi: haqiqiy owner plugin fayli bilan jonli enable (testda temp pl
 - [x] Tier 1: Semgrep CE ish maydoni bo'yicha bir marta skan qiladi, JSON -> finding, permission skip (test)
 - [x] DefenseEngine listed-only suricata/wazuh-agent ro'yxatdan olib tashlandi (test)
 - [x] Tier 1: hackless 41 passed, ruff toza; HACKLESS_DISABLE_EXTERNAL_TOOLS kill-switch
+
+- [x] Tier 2: Trivy 0.77.0 real fs scan — JSON parse + dedupe, 9 vuln (smoke + live), permission skip (test)
+- [x] Tier 2: nmap 7.92 real connect scan — XML open portlar [8000,11434] (smoke + live), permission skip (test)
+- [x] Tier 2: OWASP ZAP 2.17.1 baseline (spider + passive) — live alerts=20 findings=16 informational=4; API 127.0.0.1 + key; permission skip (test)
+- [x] Tier 2: web_api'dan listed-only `curl` olib tashlandi; osint'dan maigret/holehe olib tashlandi (uchinchi shaxs enum taqiqlangan)
+- [x] Tier 3: ClamAV 1.5.5 + freshclam DB (~113MB) — clamscan --database, resolver alias, infected parser -> HIGH finding (test); live ok infected=0
+- [x] Tier 3/4: Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec o'rnatilmadi (sabablar OSS_AUDIT_v3.md 11-bo'lim)
+- [x] Tier 2/3: hackless 51 passed, ruff toza; ZAP har skandan keyin shutdown (resident daemon yo'q)

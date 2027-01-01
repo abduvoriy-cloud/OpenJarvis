@@ -168,3 +168,43 @@ Audit xulosasi o'zgarishsiz (audit vaqtida hech narsa o'rnatilmagan edi). Rozili
 - Xavfsizlik: barcha adapterlar tools.execute ruxsati va HACKLESS_DISABLE_EXTERNAL_TOOLS kill-switch ostida; argumentlar _quote_arg bilan xavfsiz quote qilinadi; Windows path quote xatosi tuzatildi.
 - Real smoke: Semgrep subprocess-shell-true topildi (~12s, peak ~750MB); pip-audit 5 unikal vuln (requests==2.19.0, ~2s); Gitleaks fake API key (redacted); YARA loader.ps1 da 3 rule match.
 - Testlar: hackless 41 passed, ruff toza. Eski testlar konftest orqali tashqi vositalardan izolyatsiya qilingan; Tier 1 testlari real vositalar bilan ishlaydi.
+
+## 11. Post-audit: Tier 2 / Tier 3 bosqichi (2027-01-01, "hammasi tierlarni ..." direktivasidan keyin)
+
+Foydalanuvchi barcha tierlarni boshlashni va tanlovni menga qoldirdi. MSI Thin 15 (16 GB RAM) chegarasida on-demand, yengil/portable variantlar o'rnatildi; resident og'ir yoki tashqi kalit talab qiladiganlar o'rnatilmadi.
+
+### O'rnatilgan va integratsiya qilingan
+
+- **Trivy 0.77.0** (Apache-2.0) — `~/.openjarvis/tools/trivy/trivy.exe` (~181 MB): `trivy fs --scanners vuln --format json` ish maydoni bo'yicha bir marta; JSON parse, dublikat dedupe, CWE-1395; permission gate; ~18s (DB bilan).
+- **nmap 7.92** (NPSL/GPL-2.0) — `~/.openjarvis/tools/nmap` portable: `-sT -Pn -T3 -p <lab ports> -oX`; XML open port parse; Npcap yo'qligi uchun connect mode (warning), lab scope hostga; permission gate.
+- **OWASP ZAP 2.17.1** (Apache-2.0) + **Temurin JRE 17.0.21.1** — `~/.openjarvis/tools/zap`, `~/.openjarvis/tools/java`: `-daemon -silent -dir tools/zap/home` 127.0.0.1 random port, random API key; faqat spider + passive scan (baseline, active scan YO'Q); `-Xmx768m`; ~18s; har safar API shutdown; permission gate.
+- **ClamAV 1.5.5** (GPL-2.0) — `~/.openjarvis/tools/clamav` (MSI'dan msiexec /a bilan portable extract; dev .pdb/.lib olib tashlangan): `freshclam` DB (main 63, daily 28228, bytecode 339; ~113 MB); `clamscan --database --infected --recursive`; infected output -> HIGH CWE-506; resolver `clamav` subdir alias.
+- **Kod:** `engines.py` — `_resolve_zap`, `_parse_trivy_report`, `_parse_nmap_xml`, `_parse_clamscan_output`, `_zap_risk_level`; Trivy per-manifest eski adapteri olib tashlanib, workspace bo'yicha bir marta ishlaydigan qilindi; nmap `shutil.which` dan `_resolve_tool` + permission gate ga o'tkazildi; ZAP `-quickurl` dan daemon API baseline ga o'tkazildi.
+- **Tozalash:** `web_api.tools` dan integratsiyasiz `curl` olib tashlandi (audit #6); `osint.tools` dan maigret/holehe olib tashlandi — uchinchi shaxs username/email enumeratsiyasi HACKLESS chegarasi bilan taqiqlangan, listed-only e'lon qilinmaydi.
+
+### Real tekshiruv dalillari
+
+- **Unit/smoke:** Trivy `requests==2.19.0, flask==0.12.2` -> 9 unikal vuln (JSON parse); nmap 127.0.0.1 -> open [8000, 11434], ~6s; ZAP baseline temp HTTP serverda 15 alert, 18.4s; ClamAV benign scan rc=0.
+- **Jonli E2E (exe server, 2027-01-01):**
+  - Workspace assessment (vulnerability + malware_forensics): 34.8s, Trivy 9, pip-audit 9, Semgrep 1, Gitleaks, YARA 3; keyin ClamAV resolver tuzatilgach qayta yugurtirildi: 50.0s, `clamscan_scan ok infected=0`, engines endpoint `clamscan=True`.
+  - Web/attack assessment (`http://127.0.0.1:8000`, attack + web_api): 100.9s, nmap `ok=True open=[8000, 11434]`, `zap_scan ok alerts=20 findings=16 informational=4 spider=100`, evidence chain valid (25 yozuv).
+- **Testlar:** `tests/hackless/` 51 passed, ruff toza; conftest eski testlarda tashqi vositalar (jumladan ZAP) izolyatsiyalangan.
+
+### On-demand cheklovlar / halol eslatmalar
+
+- ClamAV EICAR test faylini Windows Defender real-time himoyasi bloklaydi (`Can't open file ...: 225`); shuning uchun ClamAV'ning real infected skani hostda EICAR bilan tasdiqlanmadi. Benign fayl skani rc=0 va infected output mapping unit test bilan tekshirilgan.
+- Trivy DB yangilanishi va Semgrep `--config auto` internet talab qiladi; oflayn bo'lsa evidence'da xato yoziladi, native skanerlar ishlashda davom etadi.
+- ZAP — JVM ~768 MB heap bilan on-demand; doimiy daemon emas. Docker daemon bu mashinada ishlamayapti (Shannon/Strix uchun muhim).
+- pip-audit va Trivy bir xil Python paketlar uchun turli ID (PYSEC vs CVE) bilan ikkalasi ham finding berishi mumkin — ikki mustaqil manba sifatida qoldirildi.
+
+### O'rnatilmagan Tier 3 / Tier 4 (sabab bilan)
+
+- **Wazuh** — manager+indexer resident og'ir; yolg'iz agent labda qiymat bermaydi (native listener/posture yetarli).
+- **Suricata** — NIC capture daemon, Npcap/admin driver talab qiladi.
+- **MISP** — PHP+MySQL+Redis stack + sharing; hozircha threat intel native/MITRE bilan.
+- **SpiderFoot** — server + ko'p API kalit; OSINT uchinchi shaxs enum siyosatiga mos emas.
+- **HexStrike** — MCP + ~150 tool, janubiy og'ir, API kalitlar.
+- **Shannon / Strix** — Docker + LLM talab qiladi; Docker daemon ishlamayapti, tashqi kalit.
+- **Gideon** — Bun/Node + OpenRouter/VT/AbuseIPDB/Exa API kalitlari; native threat_intel/research bilan overlap.
+- **Vigil / AgentSec** — bir nechta turli loyiha nomi, identifikatsiya noaniq; avval qaysi loyiha ekanini foydalanuvchi tasdiqlashi kerak.
+- **Shodan / Maigret / Holehe** — tashqi API kalit yoki uchinchi shaxs enumeratsiyasi; lab-only/owner-scoped siyosatga zid.

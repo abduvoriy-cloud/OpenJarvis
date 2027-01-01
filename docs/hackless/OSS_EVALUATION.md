@@ -21,7 +21,9 @@ Barcha nomzodlar: kod/litsenziya/xavfsizlik/resurs/overlap baholandi; hech biri 
 > **2027-01-01:** To'liq kod/runtime/litsenziya auditi: [OSS_AUDIT_v3.md](OSS_AUDIT_v3.md).
 > Unda har bir loyiha uchun GitHub repo, tasdiqlangan litsenziya, HACKLESS kodidagi holat
 > (real integration / dormant adapter / listed-only / absent) va host probe natijalari berilgan.
-> Qisqa hukm: hech bir OSS security adapteri hozirgi hostda real ishlamaydi; HACKLESS 100% tayyor emas.
+> Qisqa hukm: audit vaqtida hech bir OSS security adapteri hostda real ishlamaydi; HACKLESS 100% tayyor emas.
+>
+> **Yangilanish (2027-01-01):** keyin Tier 1 (Gitleaks, YARA, pip-audit, Semgrep CE), Tier 2 (Trivy, nmap, OWASP ZAP) va Tier 3 dan ClamAV real o'rnatilib integratsiya qilindi; qolgan Tier 3/4 (Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec) o'rnatilmadi. Batafsil: [OSS_AUDIT_v3.md](OSS_AUDIT_v3.md) 10–11-bo'limlar.
 
 ## Xulosa
 
