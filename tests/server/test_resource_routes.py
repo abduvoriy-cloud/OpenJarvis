@@ -32,6 +32,9 @@ def _config():
 
 def test_resources_endpoint_returns_unified_snapshot(monkeypatch):
     monkeypatch.setenv("OPENJARVIS_DISABLE_GPU_PROBE", "1")
+    # The suite pins the floor to 0 so host RAM does not affect unrelated
+    # tests; this endpoint test asserts the shipped default policy.
+    monkeypatch.setenv("OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB", "1024")
     reset_resource_manager()
     try:
         app = create_app(_engine(), "test-model", config=_config())

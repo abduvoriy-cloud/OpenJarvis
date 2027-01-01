@@ -26,6 +26,9 @@ _ORIGINAL_OPENJARVIS_CONFIG = os.environ.get("OPENJARVIS_CONFIG", _MISSING)
 _ORIGINAL_CREDENTIAL_BACKEND = os.environ.get(
     "OPENJARVIS_CREDENTIAL_BACKEND", _MISSING
 )
+_ORIGINAL_RESOURCE_MIN_FREE_RAM_MB = os.environ.get(
+    "OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB", _MISSING
+)
 # Never pop a real browser window when a test drives `jarvis wake assist`
 # through a wake event. Tests that exercise the HUD launcher set it to "1".
 os.environ["OPENJARVIS_HUD_ON_WAKE"] = "0"
@@ -39,6 +42,11 @@ os.environ.pop("OPENJARVIS_CONFIG", None)
 # Never touch the developer's real OS keyring from the test suite. Tests that
 # exercise the keyring backend inject a synthetic in-memory backend.
 os.environ["OPENJARVIS_CREDENTIAL_BACKEND"] = "file"
+# Keep the real-RAM admission gate out of tests that are not about resource
+# admission: parallel pytest workers on a 16 GB host can dip below the 1 GB
+# hard floor and make unrelated CLI/agent tests fail. Dedicated resource tests
+# construct their own ResourcePolicy/probes (or set the env explicitly).
+os.environ["OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB"] = "0"
 
 from openjarvis.core.config import GpuInfo, HardwareInfo, load_config  # noqa: E402
 from openjarvis.core.events import EventBus, reset_event_bus  # noqa: E402
@@ -91,6 +99,12 @@ def _cleanup_test_home() -> None:
     else:
         os.environ["OPENJARVIS_CREDENTIAL_BACKEND"] = str(
             _ORIGINAL_CREDENTIAL_BACKEND
+        )
+    if _ORIGINAL_RESOURCE_MIN_FREE_RAM_MB is _MISSING:
+        os.environ.pop("OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB", None)
+    else:
+        os.environ["OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB"] = str(
+            _ORIGINAL_RESOURCE_MIN_FREE_RAM_MB
         )
 
 

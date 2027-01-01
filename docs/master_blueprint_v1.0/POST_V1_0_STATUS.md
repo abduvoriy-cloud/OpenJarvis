@@ -637,3 +637,15 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - **Tier 3/4 defer:** Wazuh, Suricata, MISP, SpiderFoot, HexStrike, Shannon, Strix, Gideon, Vigil/AgentSec o'rnatilmadi (resident og'ir / Docker+LLM / tashqi API kalit / loyiha nomi noaniq) — OSS_AUDIT_v3.md 11-bo'lim.
 - **NOT VERIFIED:** ClamAV real malware (EICAR) hostda Windows Defender faylni bloklashi sababli tasdiqlanmadi; infected output parser unit test bilan qoplangan, benign fayl skani rc=0.
 - **Testlar:** test_tier2_adapters.py (10 test) + conftest tashqi vositalar izolyatsiyasi (ZAP ham).
+
+## Yakuniy yopilish — to'liq regressiya va release holati (2027-01-01)
+
+- **Status:** PASS — full backend suite **16,671 passed, 188 skipped, 0 failed, 0 error** (428.67 s, `-n 4`); frontend `vitest` **186 passed** (31 fayl), `tsc -b` toza; hackless 51 passed.
+- **Tuzatilgan regressiyalar:**
+  - Rust `openjarvis_rust` extension eskirgan edi (BM25Memory'da `delete`/`clear` yo'q) — `maturin develop` bilan qayta qurildi; memory testlari (7) yashil.
+  - OJ-P39 wake threshold 0.55 ga ko'targan, 2 test 0.4 ni kutayotgan edi (`tests/cli/test_wake_cmd.py`, `tests/speech/test_duplicate_wake_real_model.py`) — 0.55 ga moslashtirildi.
+  - P33 resource admission RAM floor (1024 MB) parallel test muhitida host RAM kamayganda ask/agent/channel testlarini yiqitardi (110 failure) — `tests/conftest.py` test muhitida `OPENJARVIS_RESOURCE_MIN_FREE_RAM_MB=0` qiladi; `test_resource_routes.py` shipped default 1024 ni alohida env bilan tekshiradi.
+  - `tests/cli/test_wake_cmd.py` dagi 2 ta eski ruff xatosi (unused import, E501) tuzatildi; ruff o'zgargan fayllarda toza.
+- **Tozalash:** repo ildizidagi ignored test-artefakt papkasi (`Usersi7AppDataLocalTempopenjarvis-final-*`) va vaqtinchalik HACKLESS skan fayllari o'chirildi.
+- **Halol NOT VERIFIED (o'zgarmagan):** real-mic wake/barge-in alohida qayta o'lchovi (owner accepted-risk), iPhone LAN TLS (qurilma yo'q), Gmail to'liq sync javob sifati, Chrome DevTools ulanishi, ClamAV EICAR (Windows Defender bloklaydi).
+- **Holat:** Mission tracker 29/29 DONE, HACKLESS Tier 1–3 integratsiyalangan, HACKLESS Tier 3/4 og'irlari hujjatlashtirilgan holda defer; loyiha yopish uchun to'liq regressiyadan o'tdi.

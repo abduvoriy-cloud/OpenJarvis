@@ -270,10 +270,10 @@ def test_real_model_detects_bare_jarvis_as_a_wake_phrase():
     try:
         result = listener.listen_until_detection(should_continue=_bounded(200))
         assert result is not None, "the installed model did not detect bare 'Jarvis'"
-        # Detection happens at the shipped runtime default (0.4), not a
-        # historical hard-coded 0.5: bare "Jarvis" often peaks just above 0.4.
+        # Detection happens at the shipped runtime default (0.55 after the
+        # OJ-P39 false-trigger fix), not a historical hard-coded 0.5.
         assert result.score >= detector.threshold
-        assert detector.threshold == 0.4
+        assert detector.threshold == 0.55
     finally:
         listener.close()
 

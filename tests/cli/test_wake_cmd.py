@@ -354,7 +354,7 @@ def test_listen_times_out_honestly(monkeypatch) -> None:
     # A missed wake must show how close the detector got, so a near miss can
     # be told apart from a detector that never scored above the floor.
     assert "highest score 0.0100" in result.output
-    assert "threshold 0.4" in result.output
+    assert "threshold 0.55" in result.output
     assert _live_guard().is_held is False
 
 
@@ -669,7 +669,6 @@ def test_assist_writes_privacy_safe_diagnostics(monkeypatch) -> None:
     from types import SimpleNamespace
 
     import openjarvis.speech._assistant_loop as loop_mod
-    from openjarvis.speech._wake_keep_awake import keep_system_awake as real_keep
 
     class FakeLoop:
         stats = SimpleNamespace(
@@ -941,7 +940,10 @@ def test_assist_echoes_soft_stop_without_claiming_voice_mode_exited(
         [
             ("ready", "listening"),
             ("wake", "score 0.900"),
-            ("conversation", "up to 6 turns; say 'stop', 'goodbye' or 'that's all' to end"),
+            (
+                "conversation",
+                "up to 6 turns; say 'stop', 'goodbye' or 'that's all' to end",
+            ),
             ("stop", "stop word recognised; returning to wake standby"),
             ("listening", "listening again"),
             ("stopped", "listener closed"),
