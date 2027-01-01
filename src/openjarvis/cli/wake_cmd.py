@@ -432,7 +432,7 @@ def _input_device_label(device: Any) -> str:
 @click.option(
     "--threshold",
     type=float,
-    default=0.4,
+    default=0.55,
     show_default=True,
     help="Detection score in (0, 1] (default accepts both 'Jarvis' and 'Hey Jarvis').",
 )
@@ -499,7 +499,7 @@ def _publish_stats(runtime: Any, stats: Any) -> None:
 @click.option(
     "--threshold",
     type=float,
-    default=0.4,
+    default=0.55,
     show_default=True,
     help="Detection score in (0, 1] (default accepts both 'Jarvis' and 'Hey Jarvis').",
 )

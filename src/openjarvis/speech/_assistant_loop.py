@@ -2290,7 +2290,7 @@ def build_assistant_loop(
     one-turn-per-wake behaviour back.
 
     ``threshold`` defaults to the detector's runtime default
-    (:data:`openjarvis.speech._openwakeword.DEFAULT_WAKE_THRESHOLD`, 0.4) so
+    (:data:`openjarvis.speech._openwakeword.DEFAULT_WAKE_THRESHOLD`, 0.55) so
     both "Jarvis" and "Hey Jarvis" are accepted with the same margin.
     """
     from openjarvis.core.config import load_config

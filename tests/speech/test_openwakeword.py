@@ -409,21 +409,24 @@ def test_single_low_frame_is_not_detected(tmp_path: Path, fake_model) -> None:
     assert result.reason == "below-threshold"
 
 
-def test_two_consecutive_low_frames_detect(tmp_path: Path, fake_model) -> None:
-    """A soft wake that stays in the 0.3 range for two frames is accepted."""
+def test_three_consecutive_low_frames_detect(tmp_path: Path, fake_model) -> None:
+    """A soft wake that stays in the low range for three frames is accepted."""
     _make_assets(tmp_path)
     detector = OpenWakeWordDetector(
         model_dir=tmp_path, availability=_ready_probe(tmp_path), threshold=0.5
     )
     detector.load()
-    FakeOpenWakeWordModel.instances[0].score = 0.35
+    FakeOpenWakeWordModel.instances[0].score = 0.48
 
     first = detector.process(_frame())
     second = detector.process(_frame())
+    third = detector.process(_frame())
 
     assert first.detected is False
-    assert second.detected is True
-    assert second.score == pytest.approx(0.35)
+    assert second.detected is False
+    assert third.detected is True
+    second = third
+    assert second.score == pytest.approx(0.48)
     assert second.reason == "sustained-low-score"
 
 

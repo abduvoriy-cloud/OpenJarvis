@@ -29,7 +29,7 @@ import math
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
 
-DEFAULT_WAKE_THRESHOLD = 0.4
+DEFAULT_WAKE_THRESHOLD = 0.55
 CANDIDATE_THRESHOLDS = (0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7)
 
 #: Enumerated status tokens copied from turn records. Values are sanitised to

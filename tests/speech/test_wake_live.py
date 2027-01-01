@@ -728,7 +728,7 @@ def test_summarize_reports_false_wake_proxy_and_threshold_sensitivity() -> None:
     assert summary["wake_scores"]["min"] == 0.52
     assert summary["wake_scores"]["max"] == 0.9
     assert summary["wake_scores"]["median"] == 0.71
-    assert summary["wake_scores"]["below_default_threshold"] == 0
+    assert summary["wake_scores"]["below_default_threshold"] == 1
 
     proxy = summary["false_wake_proxy"]
     assert proxy["count"] == 1

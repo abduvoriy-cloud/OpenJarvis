@@ -77,10 +77,12 @@ DEFAULT_WAKE_MODEL = "hey_jarvis_v0.1.onnx"
 
 #: Runtime detection threshold. The installed ``hey_jarvis`` model answers to
 #: both "Hey Jarvis" and bare "Jarvis"; live bare-"Jarvis" wakes were observed
-#: just above 0.5 (0.502/0.503), so the default leaves headroom for softer
-#: speech instead of rejecting it. Measured silence/white noise peaks stay well
-#: below this (0.0001 / 0.26 in the probe), so the margin is not free-form.
-DEFAULT_WAKE_THRESHOLD = 0.4
+#: just above 0.5 (0.502/0.503). The default sits above that observed
+#: floor (0.55) so room noise / TV cannot self-trigger the assistant;
+#: a soft wake that only reaches 0.50-0.54 still fires via 3 consecutive
+#: frames at/above the confirm threshold (see below).
+#: Measured silence/white-noise peaks stay well below this (0.0001 / 0.26).
+DEFAULT_WAKE_THRESHOLD = 0.55
 
 #: Secondary, deliberately weaker path for a soft wake phrase whose score
 #: never reaches :data:`DEFAULT_WAKE_THRESHOLD` on any single frame. The model
@@ -89,11 +91,11 @@ DEFAULT_WAKE_THRESHOLD = 0.4
 #: without turning a lone noise spike into a wake. Synthesized negative
 #: sentences (including ones mentioning "Jarvis") peaked at 0.230 and never
 #: reached 0.3 for even one frame.
-DEFAULT_WAKE_CONFIRM_THRESHOLD = 0.3
+DEFAULT_WAKE_CONFIRM_THRESHOLD = 0.45
 
 #: Consecutive frames at or above :data:`DEFAULT_WAKE_CONFIRM_THRESHOLD`
 #: required for the sustained low-confidence path. Below 2 this is disabled.
-DEFAULT_WAKE_CONFIRM_FRAMES = 2
+DEFAULT_WAKE_CONFIRM_FRAMES = 3
 
 #: Silence frames fed through the rolling buffer after :meth:`reset` so the
 #: model's ~16-frame (~1.28 s) window is full of silence embeddings instead of
