@@ -10,17 +10,17 @@ DISCOVER -> ANALYZE -> VALIDATE -> PRIORITIZE -> REMEDIATE -> VERIFY -> REPORT
 
 | Engine | Kind | Vazifa |
 |---|---|---|
-| attack | attack | Scope-gated lab recon (TCP connect, nmap mavjudligi provayder sifatida) |
-| defense | defense | Ish stantsiyasi holati, config bind-posture |
-| vulnerability | intelligence | Workspace secret/PII passive skan (mavjud SecretScanner/PIIScanner) |
-| ai_security | ai_security | InjectionScanner probalari (mavjud scanner) |
-| web_api | attack | HEAD security headers + TLS handshake |
-| network | intelligence | DNS inventar |
-| malware_forensics | intelligence | Fayl triage (hash+size), YARA/ClamAV probed |
-| osint | intelligence | Faqat adapter mavjudligi; uchinchi shaxs hisoblari taqiqlangan |
-| threat_intel | intelligence | Offline MITRE/KEV reference yozuvi |
-| research | intelligence | CWE mapping evidence |
-| remediation | orchestrator | plan/approve/apply/verify, backup+rollback config_patch uchun |
+| attack | attack | Scope-gated TCP banner grab + xizmat nomlari; nmap mavjud bo'lsa `nmap -sV -T3 --top-ports 20` (sandbox) |
+| defense | defense | Listener inventari (psutil); sezgir portlar (21/23/3306/5432/6379/9200/27017/11434) loopback emasda HIGH; config literal-credential tekshiruvi |
+| vulnerability | intelligence | Secret/PII skan (secret->`secret_redact` kind) + manifest audit (stale pin CWE-1104, unpinned); pip-audit/trivy/semgrep adapterlari mavjud bo'lsa |
+| ai_security | ai_security | InjectionScanner probalari + kengaytirilgan (system-prompt extract, base64/template injection) + benign control |
+| web_api | attack | HEAD header tekshiruvi + bounded GET cookie-flags (CWE-614) + Server disclosure + TLS cert expiry (<21 kun finding); ZAP mavjud bo'lsa adapter |
+| network | intelligence | Reverse DNS + nslookup/dig adapteri (mavjud bo'lsa) |
+| malware_forensics | intelligence | Fayl triage (hash+entropy+MZ/PK magic) + script loader heuristikasi (Invoke-Expression, DownloadString, base64, powershell -enc...) HIGH CWE-506; yara/clamscan adapterlari |
+| osint | intelligence | Faqat tool-version qayd etiladi; enumeratsiya siyosat bo'yicha o'chiq, uchinchi shaxs hisoblari taqiqlangan |
+| threat_intel | intelligence | Finding'lar uchun CAPEC/ATT&CK mapping + stale pinlar uchun KEV hintlari |
+| research | intelligence | CWE sarlavhalari + OWASP mapping evidence |
+| remediation | orchestrator | plan/approve/apply/verify + rollback; kindlar: `secret_redact`, `config_patch` (exact-match + `.hackless-bak` backup), `header_add` (record + jonli re-probe) |
 
 ## Xavfsizlik invariantlari (kodda)
 
@@ -35,10 +35,11 @@ DISCOVER -> ANALYZE -> VALIDATE -> PRIORITIZE -> REMEDIATE -> VERIFY -> REPORT
 
 - `GET /v1/hackless/engines`
 - `POST /v1/hackless/assessments` {target, owner_confirmation, workspace_root, scope_entries[], engine_ids?}
-- `POST /v1/hackless/assessments/{id}/findings/{fp}/plan|approve|apply|verify`
+- `GET /v1/hackless/assessments` (history) · `GET /v1/hackless/assessments/{id}`
+- `POST /v1/hackless/assessments/{id}/findings/{fp}/plan|approve|apply|verify|rollback`
 
 ## GUI
 
-`/hackless` sahifasi: engine katalogi, assessment ishga tushirish, topilma kartalari plan->approve->apply->verify bilan.
+`/hackless` sahifasi: engine toggles, assessment ishga tushirish, history ro'yxati, topilma kartalari plan->approve->apply->verify->rollback bilan, evidence trail paneli.
 
 Qo'shimcha: [OSS baholash](OSS_EVALUATION.md) · [Acceptance](ACCEPTANCE.md)

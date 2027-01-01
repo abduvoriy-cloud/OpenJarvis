@@ -96,6 +96,24 @@ async def create_assessment(request: Request) -> Any:
     return assessment.to_dict()
 
 
+@router.get("/assessments")
+async def list_assessments() -> Dict[str, Any]:
+    items = []
+    for a in _ORCH._assessments.values():  # noqa: SLF001 - same process registry
+        items.append(
+            {
+                "id": a.id,
+                "status": a.status,
+                "phase": a.phase,
+                "target": a.target,
+                "findings": len(a.findings),
+                "evidence": len(a.evidence),
+                "error": a.error,
+            }
+        )
+    return {"assessments": items}
+
+
 @router.get("/assessments/{aid}")
 async def get_assessment(aid: str) -> Any:
     a = _ORCH.get(aid)
@@ -133,6 +151,23 @@ async def apply_remediation(aid: str, fp: str, request: Request) -> Any:
     token = str((body or {}).get("approval_token") or "")
     try:
         result = await asyncio.to_thread(_REMEDIATION.apply, a, fp, token)
+    except ScopeViolation as exc:
+        return _error(403, str(exc))
+    except KeyError:
+        raise HTTPException(status_code=404, detail="finding not found")
+    return result
+
+
+@router.post("/assessments/{aid}/findings/{fp}/rollback")
+async def rollback_remediation(aid: str, fp: str, request: Request) -> Any:
+    a = _get(aid)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    token = str((body or {}).get("rollback_token") or "")
+    try:
+        result = await asyncio.to_thread(_REMEDIATION.rollback, a, fp, token)
     except ScopeViolation as exc:
         return _error(403, str(exc))
     except KeyError:

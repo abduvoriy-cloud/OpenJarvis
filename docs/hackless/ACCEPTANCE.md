@@ -10,4 +10,8 @@
 - [x] API: engines + assessment + plan/approve/apply/verify jonli tekshirildi
 - [x] GUI `/hackless` sahifasi build'dan o'tdi
 - [x] Jonli localhost baholash: DISCOVER->REPORT, evidence JSONL
-Yana tekshiriladi: header_add apply->verify jonli, exe rebuilt launch.
+- [x] v2: secret_redact jonli apply->verify->rollback (backup, 403 approve-siz) 2027-01-01
+- [x] v2: header_add jonli apply honest `present_now=false` (app header qo'ymagani to'g'ri xabar) 
+- [x] v2: engine toggles + history + evidence panel GUI; assessments list API
+- [x] v2 jonli: 14 findings, 127 evidence, ~23s, err empty; tool adapterlar yo'q bo'lsa dormant (falsely claim qilinmaydi)
+Yana tekshiriladi: iPhone LAN TLS (qurilma yo'q).

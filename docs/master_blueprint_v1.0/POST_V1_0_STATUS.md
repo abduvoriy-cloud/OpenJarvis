@@ -585,3 +585,12 @@ trusted CA/issuer and are intentionally not claimed as completed:
 - **Live run:** `http://127.0.0.1:8000/` + workspace root, full cycle DISCOVER->REPORT, 8 findings (4 high secret-pattern in docs, 2 medium email PII, 2 low loopback ports 8000/11434), 48 evidence records; approve-siz apply 403 bilan rad etildi, verify persisting=1 to'g'ri xabar berdi.
 - **OSS:** HexStrike/Shannon/Maigret/Holehe/Shodan/Wazuh/Suricata/Trivy/Semgrep/YARA/ZAP/MITRE — baholandi, hech biri o'rnatilmadi; adapterlar `shutil.which` probe, yo'q bo'lsa native minimal tekshiruv (qarang `docs/hackless/OSS_EVALUATION.md`).
 - **NOT VERIFIED:** header_add jonli apply (jarvisning o'zida header yo'q edi), config_patch jonli qo'llash, og'ir tashqi vositalar (nmap/zap/trivy) o'rnatilgan muhit, iPhone LAN TLS.
+
+## HACKLESS v2 — chuqurlashtirilgan engine'lar + real remediation (2027-01-01)
+
+- **Status:** PASS (18 pytest hackless, frontend 186, tsc OK, ruff clean; jonli E2E: 14 findings, 127 evidence, ~23s, err empty).
+- **Engine'lar chuqurlashtirildi:** Attack banner+service names+nmap adapter; Defense psutil listener inventari (sezgir portlar HIGH); Vulnerability secret_redact kind + manifest audit (stale CWE-1104, unpinned); WebApi bounded GET cookie-flags + Server disclosure + TLS expiry; Network reverse-DNS/nslookup; Malware entropy+magic+script-loader heuristikasi HIGH CWE-506; AI-Security kengaytirilgan probalar; ThreatIntel CAPEC/ATT&CK; Research CWE/OWASP. Barcha tashqi vositalar faqat mavjud `security.subprocess_sandbox.run_sandboxed` orqali, token-validatsiya bilan, hech biri auto-install qilinmaydi.
+- **Remediation real:** `secret_redact` (`.hackless-bak` backup), `config_patch` (exact-match + backup), `header_add` (record + jonli HEAD re-probe, honest `present_now`), yangi `rollback` endpoint (`rollback:{fp}` token, backupdan tiklash); `GET /assessments` history.
+- **Jonli remediation sikli:** approve-siz apply 403; secret_redact apply -> backup yaratildi; verify `verified=true, persisting=0`; rollback faylni asl holiga qaytardi.
+- **GUI:** engine toggle chips, assessment history, evidence trail paneli, per-finding Plan/Approve/Apply/Verify/Rollback.
+- **NOT VERIFIED:** nmap/trivy/semgrep/yara/clamscan/zap ushbu hostda yo'q (adapterlar dormant, falsely claim qilinmaydi); iPhone LAN TLS (qurilma yo'q); config_patch jonli qo'llash (faqat testlarda).

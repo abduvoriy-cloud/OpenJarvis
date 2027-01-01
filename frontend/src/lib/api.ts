@@ -1671,6 +1671,8 @@ export interface HacklessEngine { id: string; kind: string; title: string; tools
 export interface HacklessFinding { engine: string; title: string; severity: string; target: string; evidence: string; cwe: string; remediation: string; remediation_kind: string; remediation_payload: Record<string, unknown>; fingerprint: string }
 export interface HacklessEvidence { seq: number; ts: number; engine: string; action: string; target: string; detail: string; finding_fp: string }
 export interface HacklessAssessment { id: string; created_at: number; phase: string; target: string; status: string; error: string; scope: Record<string, unknown>; findings: HacklessFinding[]; evidence: HacklessEvidence[] }
+
+export interface HacklessAssessmentSummary { id: string; status: string; phase: string; target: string; findings: number; evidence: number; error: string }
 export async function fetchHacklessEngines(): Promise<HacklessEngine[]> {
   const res = await apiFetch('/v1/hackless/engines');
   if (!res.ok) throw new Error('Failed to fetch HACKLESS engines: ' + res.status);
@@ -1691,3 +1693,15 @@ export const planHacklessFinding = (aid: string, fp: string) => hacklessFindingA
 export const approveHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'approve');
 export const applyHacklessFinding = (aid: string, fp: string, token: string) => hacklessFindingAction(aid, fp, 'apply', { approval_token: token });
 export const verifyHacklessFinding = (aid: string, fp: string) => hacklessFindingAction(aid, fp, 'verify');
+export const rollbackHacklessFinding = (aid: string, fp: string, token: string) => hacklessFindingAction(aid, fp, 'rollback', { rollback_token: token });
+export async function fetchHacklessAssessments(): Promise<HacklessAssessmentSummary[]> {
+  const res = await apiFetch('/v1/hackless/assessments');
+  if (!res.ok) throw new Error('Failed to fetch assessments: ' + res.status);
+  const d = await res.json();
+  return d.assessments ?? [];
+}
+export async function fetchHacklessAssessment(aid: string): Promise<HacklessAssessment> {
+  const res = await apiFetch('/v1/hackless/assessments/' + aid);
+  if (!res.ok) throw new Error('Failed to fetch assessment: ' + res.status);
+  return res.json();
+}
