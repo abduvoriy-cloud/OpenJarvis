@@ -358,7 +358,15 @@
   const transcriptEl = $("transcript");
   const inputEl = $("commandInput");
   const FULL_SYSTEM_RE = /\b(?:run|start|launch|open|show|activate|enter)\s+(?:the\s+)?(?:full\s+system|full\s+hud|full\s+interface|system\s+control)\b|\bfull\s+system\b|\btizimni\s+to[‘’'`ʻ]?liq\b|\bto[‘’'`ʻ]?liq\s+tizim\b/i;
+  const HACKLESS_RE = /\b(?:run|start|launch|open|show|activate|enter|go\s+to)\s+(?:the\s+)?(?:hackless|hack\s+less)(?:\s+(?:ui|hud|workspace|interface|mode))?\b|\b(?:hackless|hack\s+less)\s+(?:ui|hud|workspace|interface|mode)\b|\b(?:hackless|hack\s+less)\b/i;
   let switchingToFull = false;
+
+  function openHackless() {
+    chirp();
+    setMode("thinking", "HACKLESS", "opening workspace");
+    pushLine("jarvis", "HACKLESS workspace opening...");
+    setTimeout(() => { location.href = "/hackless"; }, 300);
+  }
 
   async function openFullSystem() {
     if (switchingToFull) return;
@@ -502,7 +510,10 @@
       // a change away from standby lights the core up as if the HUD heard it.
       if (!S.micEnabled && S.mode === "idle" && runtime !== "STANDBY" && runtime !== "SHUTTING_DOWN" && runtime !== "STOPPED") {
         if (runtime !== S.lastWake) {
-          if (WAKE_LISTEN.has(runtime)) wakeUp("listening");
+          // Mirror the Python wake loop's visual state only. The browser mic
+          // must never start by itself: only the wake listener owns the mic
+          // until the user explicitly clicks the microphone button.
+          if (WAKE_LISTEN.has(runtime)) setMode("listening", "LISTENING", "wake listener is active");
           else if (WAKE_THINK.has(runtime)) setMode("thinking", "PROCESSING", "wake listener is working");
           else if (WAKE_SPEAK.has(runtime)) setMode("speaking", "SPEAKING", "wake listener is replying");
         }
@@ -520,6 +531,11 @@
   async function sendCommand(raw) {
     const text = (raw || "").trim();
     if (!text || S.busy) return;
+    if (HACKLESS_RE.test(text)) {
+      pushLine("user", text);
+      openHackless();
+      return;
+    }
     if (FULL_SYSTEM_RE.test(text)) {
       pushLine("user", text);
       openFullSystem();
@@ -563,11 +579,25 @@
     }
   }
 
+  let armTimer = null;
+  function disarm() {
+    S.armed = false;
+    clearTimeout(armTimer);
+    armTimer = null;
+  }
+
   function wakeUp(nextMode) {
     chirp();
     setMode(nextMode || "listening", "LISTENING", "at your service, sir");
     S.armed = true;
-    if (!S.micEnabled && recognizer) startMic(false);
+    clearTimeout(armTimer);
+    // A bare "Jarvis" only opens a short command window; without it the next
+    // unrelated sentence in the room would be sent to the model.
+    armTimer = setTimeout(() => {
+      if (!S.armed) return;
+      disarm();
+      if (!S.busy) setMode("idle", "STANDBY", "all systems nominal");
+    }, 8000);
   }
 
   // ------------------------------------------------------------ speech input
@@ -604,6 +634,11 @@
       if (!last.isFinal) return;
       const text = last[0].transcript.trim();
       if (!text) return;
+      if (HACKLESS_RE.test(text)) {
+        pushLine("user", text);
+        openHackless();
+        return;
+      }
       if (FULL_SYSTEM_RE.test(text)) {
         pushLine("user", text);
         openFullSystem();
@@ -615,15 +650,15 @@
         if (rest) {
           chirp();
           setMode("listening", "LISTENING", "at your service, sir");
-          S.armed = true;
-          setTimeout(() => { S.armed = false; sendCommand(rest); }, 120);
+          disarm();
+          setTimeout(() => sendCommand(rest), 120);
         } else {
           wakeUp("listening");
         }
         return;
       }
       if (S.armed) {
-        S.armed = false;
+        disarm();
         sendCommand(text);
       }
     };
@@ -645,7 +680,7 @@
 
   function stopMic() {
     S.micEnabled = false;
-    S.armed = false;
+    disarm();
     clearTimeout(restartTimer);
     if (recognizer) { try { recognizer.stop(); } catch (_) {} }
     $("micBtn").classList.remove("active");
@@ -915,7 +950,9 @@
   setInterval(pollHudMode, 1200);
 
   if (params.get("wake") === "1") {
-    setTimeout(() => wakeUp("listening"), 500);
+    // Opened by the wake listener: show the active state but do not start the
+    // browser microphone or arm it without the user saying the wake word.
+    setTimeout(() => setMode("listening", "LISTENING", "wake listener is active"), 500);
   }
 })();
 </script>

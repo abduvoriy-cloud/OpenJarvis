@@ -22,7 +22,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { SetupScreen } from './components/SetupScreen';
 import { Toaster } from './components/ui/sonner';
 import { useAppStore } from './lib/store';
-import { fetchModels, fetchServerInfo, fetchSavings, submitSavings, isTauri } from './lib/api';
+import { fetchModels, fetchRuntimeStatus, fetchServerInfo, fetchSavings, submitSavings, isTauri } from './lib/api';
 import { OptInModal } from './components/OptInModal';
 import { UpdateChecker } from './components/Desktop/UpdateChecker';
 import { track, hashId } from './lib/analytics';
@@ -98,6 +98,19 @@ export default function App() {
     if (!setupDone) return;
     fetchServerInfo().then(setServerInfo).catch(() => {});
   }, [setupDone, setServerInfo]);
+
+  // Publish the GUI liveness heartbeat while the app is open. The backend's
+  // `gui` component has a 30s TTL, so a 15s poll keeps it READY even when
+  // the System panel is closed. Failures are ignored (backend may be down).
+  useEffect(() => {
+    if (!setupDone) return;
+    const beat = () => {
+      fetchRuntimeStatus().catch(() => {});
+    };
+    beat();
+    const interval = setInterval(beat, 15000);
+    return () => clearInterval(interval);
+  }, [setupDone]);
 
   // Poll savings and optionally share to Supabase
   useEffect(() => {

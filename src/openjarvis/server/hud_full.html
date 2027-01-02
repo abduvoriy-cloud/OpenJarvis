@@ -631,9 +631,23 @@
 
   function openFullSystemModal() { /* full HUD is already open */ }
 
+  const HACKLESS_RE = /\b(?:run|start|launch|open|show|activate|enter|go\s+to)\s+(?:the\s+)?(?:hackless|hack\s+less)(?:\s+(?:ui|hud|workspace|interface|mode))?\b|\b(?:hackless|hack\s+less)\s+(?:ui|hud|workspace|interface|mode)\b|\b(?:hackless|hack\s+less)\b/i;
+
+  function openHackless() {
+    chirp();
+    pushChat("sys", "HACKLESS workspace opening...");
+    setMode("busy", "HACKLESS", "opening workspace");
+    setTimeout(() => { location.href = "/hackless"; }, 300);
+  }
+
   async function sendCommand(raw) {
     const text = (raw || "").trim();
     if (!text || state.chatBusy) return;
+    if (HACKLESS_RE.test(text)) {
+      pushChat("user", text);
+      openHackless();
+      return;
+    }
     state.chatBusy = true;
     $("chatTag").textContent = "THINKING";
     $("btnSend").disabled = true;
@@ -832,6 +846,11 @@
       if (!last.isFinal) return;
       const text = last[0].transcript.trim();
       if (!text) return;
+      if (HACKLESS_RE.test(text)) {
+        pushChat("user", text);
+        openHackless();
+        return;
+      }
       const wakeMatch = text.match(/\b(?:hey\s+)?jarvis\b/i);
       let command = text;
       if (wakeMatch && wakeMatch.index > 0) {

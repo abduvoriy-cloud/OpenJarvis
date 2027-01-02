@@ -386,11 +386,53 @@ def test_result_above_threshold_is_detected(tmp_path: Path, fake_model) -> None:
     )
     detector.load()
     FakeOpenWakeWordModel.instances[0].score = 0.97
+    # High confidence still needs three consecutive frames so one noise spike
+    # cannot fire the assistant.
+    first = detector.process(_frame())
+    second = detector.process(_frame())
+    third = detector.process(_frame())
+
+    assert (first.detected, second.detected) == (False, False)
+    assert third.detected is True
+    assert third.score == pytest.approx(0.97)
+    assert third.reason == "above-threshold"
+
+
+def test_single_high_noise_spike_is_not_detected(tmp_path: Path, fake_model) -> None:
+    """A lone frame at 0.97 (mic bump, TV blip) must not wake the assistant."""
+    _make_assets(tmp_path)
+    detector = OpenWakeWordDetector(
+        model_dir=tmp_path, availability=_ready_probe(tmp_path), threshold=0.5
+    )
+    detector.load()
+    model = FakeOpenWakeWordModel.instances[0]
+
+    model.score = 0.97
+    assert detector.process(_frame()).detected is False
+    model.score = 0.05
+    assert detector.process(_frame()).detected is False
+    model.score = 0.97
+    first = detector.process(_frame())
+    assert first.detected is False
+    assert first.reason == "confirming-high"
+
+
+def test_high_confirm_frames_can_restore_immediate_detection(
+    tmp_path: Path, fake_model
+) -> None:
+    _make_assets(tmp_path)
+    detector = OpenWakeWordDetector(
+        model_dir=tmp_path,
+        availability=_ready_probe(tmp_path),
+        threshold=0.5,
+        high_confirm_frames=1,
+    )
+    detector.load()
+    FakeOpenWakeWordModel.instances[0].score = 0.97
 
     result = detector.process(_frame())
 
     assert result.detected is True
-    assert result.score == pytest.approx(0.97)
     assert result.reason == "above-threshold"
 
 
@@ -482,7 +524,11 @@ def test_prime_feeds_silence_without_scoring_or_counting_frames(
     # The first real frame is still frame 1 and scores normally.
     first = detector.process(_frame())
     assert first.frame_index == 1
-    assert first.detected is True
+    assert first.detected is False
+    detector.process(_frame())
+    third = detector.process(_frame())
+    assert third.frame_index == 3
+    assert third.detected is True
 
 
 def test_prime_before_load_raises_not_loaded(tmp_path: Path) -> None:
@@ -556,9 +602,9 @@ def test_repeated_detections_are_reported_each_frame(
     detector.load()
     FakeOpenWakeWordModel.instances[0].score = 0.99
 
-    hits = [detector.process(_frame()).detected for _ in range(5)]
+    hits = [detector.process(_frame()).detected for _ in range(7)]
 
-    assert hits == [True] * 5
+    assert hits == [False, False, True, False, False, True, False]
 
 
 def test_recovery_after_inference_error(tmp_path: Path, fake_model) -> None:
@@ -576,6 +622,8 @@ def test_recovery_after_inference_error(tmp_path: Path, fake_model) -> None:
 
     model.error = None
     model.score = 0.8
+    assert detector.process(_frame()).detected is False
+    assert detector.process(_frame()).detected is False
     result = detector.process(_frame())
 
     assert result.detected is True

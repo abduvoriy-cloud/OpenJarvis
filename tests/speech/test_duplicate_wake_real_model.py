@@ -243,9 +243,12 @@ def test_real_model_lacks_a_cascade_only_with_the_boundary():
     try:
         assert leaky.listen_until_detection(should_continue=_bounded(200))
         # Same silence-only resume, but no reset: the stale buffer re-fires.
+        # Each wake now needs 3 consecutive high frames, so the clip tail that
+        # remains queued supports two more detections (6 high frames), not
+        # three as it did before the false-wake confirmation window.
         extra = [
             leaky.listen_until_detection(should_continue=_bounded(20))
-            for _ in range(3)
+            for _ in range(2)
         ]
         assert all(r is not None for r in extra), (
             "expected the retained-audio cascade without a reset boundary"

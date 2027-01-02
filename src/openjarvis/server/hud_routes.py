@@ -136,9 +136,9 @@ def _spawn_wake_assist(model: str | None = None) -> int:
     log_path = _mode_path().parent / "hud-wake.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    # The full HUD is already open; a second window on the next wake would be
-    # noise. The wake listener still posts "heard" phrases to the HUD mode.
-    env["OPENJARVIS_HUD_ON_WAKE"] = "0"
+    # "Hey Jarvis" must open the main wake HUD even when the listener is
+    # started from the server/HUD rather than from a terminal.
+    env["OPENJARVIS_HUD_ON_WAKE"] = "1"
     log_file = log_path.open("a", encoding="utf-8")
     try:
         kwargs: Dict[str, Any] = {

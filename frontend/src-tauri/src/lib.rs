@@ -1416,18 +1416,37 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
     // override from config instead of hard-coding JARVIS_PORT.
     {
         let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(5))
             .build()
             .unwrap();
-        match client
-            .get(format!("http://127.0.0.1:{}/health", JARVIS_PORT))
-            .send()
-            .await
-        {
-            Ok(resp) if resp.status().is_success() => {
+        // Retry the initial probe: a busy local server can take longer than
+        // a couple of seconds to answer /health (it may be handling HUD status
+        // polls or hardware probes). Treating a slow reply as "nothing
+        // listening" used to fall through to the spawn path and fail with
+        // "Port <n> is not available".
+        let mut health_status: Option<reqwest::StatusCode> = None;
+        for attempt in 0..4 {
+            match client
+                .get(format!("http://127.0.0.1:{}/health", JARVIS_PORT))
+                .send()
+                .await
+            {
+                Ok(resp) => {
+                    health_status = Some(resp.status());
+                    break;
+                }
+                Err(_) => {
+                    if attempt < 3 {
+                        tokio::time::sleep(Duration::from_millis(750)).await;
+                    }
+                }
+            }
+        }
+        match health_status {
+            Some(code) if code.is_success() => {
                 // Confirm with a second probe — the first might have caught
                 // a flickering server (engine half-loaded, dying mid-stop,
-                // etc.) and we don't want to claim ready off a 2-second
+                // etc.) and we don't want to claim ready off a momentary
                 // snapshot. Small sleep between to give the server room.
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 let confirm = client
@@ -1484,7 +1503,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                     return;
                 }
             }
-            Ok(resp) if resp.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE => {
+            Some(code) if code == reqwest::StatusCode::SERVICE_UNAVAILABLE => {
                 let mut s = status.lock().await;
                 s.error = Some(format!(
                     "An API server is already running on port {} but its \
@@ -1495,7 +1514,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 ));
                 return;
             }
-            Ok(resp) => {
+            Some(code) => {
                 // Something else (a different web server, a stale process,
                 // a 4xx-returning instance) is on our port. Don't kill it —
                 // give the user actionable info instead.
@@ -1505,12 +1524,12 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                      /health with HTTP {}). Stop that service or change the \
                      OpenJarvis port, then relaunch.\n\nTo identify it:\n  {}",
                     JARVIS_PORT,
-                    resp.status(),
+                    code,
                     port_owner_hint(),
                 ));
                 return;
             }
-            Err(_) => {
+            None => {
                 // Nothing listening — proceed to the normal spawn path.
             }
         }

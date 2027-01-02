@@ -311,6 +311,40 @@ def test_state_callback_failure_never_breaks_lifecycle():
     assert runtime.state is RuntimeState.SHUTTING_DOWN
 
 
+def test_slow_state_callback_cannot_reorder_persisted_states():
+    entered = threading.Event()
+    release = threading.Event()
+    seen: list[str] = []
+
+    def on_state(state, detail):
+        if state is RuntimeState.LISTENING:
+            entered.set()
+            assert release.wait(2.0)
+        seen.append(state.value)
+
+    runtime = AlwaysReadyRuntime(factory=lambda: FakeLoop(), on_state=on_state)
+    runtime.start()  # STANDBY
+    first = threading.Thread(
+        target=lambda: runtime.observe_event("wake", "score 0.9")
+    )
+    first.start()
+    assert entered.wait(2.0)
+    baseline = list(seen)
+    assert baseline[-1] == "STANDBY"
+    second = threading.Thread(
+        target=lambda: runtime.observe_event("audio", "audio captured")
+    )
+    second.start()
+    # The newer transition must wait for the older callback instead of
+    # overtaking it and letting the older write land last.
+    time.sleep(0.1)
+    assert seen == baseline
+    release.set()
+    first.join(timeout=2.0)
+    second.join(timeout=2.0)
+    assert seen == baseline + ["LISTENING", "TRANSCRIBING"]
+
+
 # ---------------------------------------------------------------------------
 # Truthful event -> state bridge and latency metrics
 # ---------------------------------------------------------------------------

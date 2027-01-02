@@ -68,6 +68,11 @@ def hud_url(*, wake: bool = False, view: Optional[str] = None) -> str:
     return url
 
 
+def hackless_url() -> str:
+    """Return the HACKLESS workspace URL on the configured local server."""
+    return _server_base() + "/hackless"
+
+
 def notify_hud_mode(mode: str, *, timeout: float = 1.5) -> bool:
     """Tell a running server/HUD to switch between ``wake`` and ``full``."""
     try:
@@ -84,21 +89,51 @@ def notify_hud_mode(mode: str, *, timeout: float = 1.5) -> bool:
         return False
 
 
+def _hud_profile_dir() -> str:
+    """Dedicated browser profile for HUD app windows.
+
+    Reusing the user's main Edge/Chrome profile either opens the HUD as a tab
+    in an existing window or inherits extensions that can break rendering. A
+    separate profile keeps the HUD an independent app window with a clean page.
+    """
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    path = os.path.join(base, "OpenJarvis", "hud-browser")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def _app_browser_command(url: str) -> Optional[list[str]]:
     """Return an ``--app`` browser command line if a Chromium browser exists."""
     if os.name != "nt":
         return None
+    bases = (
+        os.environ.get("ProgramFiles(x86)", ""),
+        os.environ.get("ProgramFiles", ""),
+        os.environ.get("LOCALAPPDATA", ""),
+    )
     for executable, names in _APP_BROWSER_CANDIDATES:
         found = shutil.which(executable)
         if not found:
-            local = os.environ.get("LOCALAPPDATA", "")
-            for relative in _WINDOWS_BROWSER_PATHS:
-                candidate = os.path.join(local, relative) if local else ""
-                if candidate and candidate.lower().endswith(names[0]) and os.path.isfile(candidate):
-                    found = candidate
+            for base in bases:
+                if not base:
+                    continue
+                for relative in _WINDOWS_BROWSER_PATHS:
+                    candidate = os.path.join(base, relative)
+                    if candidate.lower().endswith(names[0]) and os.path.isfile(candidate):
+                        found = candidate
+                        break
+                if found:
                     break
         if found:
-            return [found, f"--app={url}", "--new-window"]
+            return [
+                found,
+                f"--user-data-dir={_hud_profile_dir()}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-sync",
+                "--disable-background-networking",
+                f"--app={url}",
+            ]
     return None
 
 
@@ -156,11 +191,27 @@ def open_hud_on_wake() -> None:
 
 
 def _reset_wake_launch_guard() -> None:
-    """Test helper: allow the next wake to open the HUD again."""
+    """Test helper: allow the next wake to open the HUD again.
+    """
     global _wake_launched, _wake_thread
     with _wake_launch_lock:
         _wake_launched = False
         _wake_thread = None
+
+
+def open_hackless() -> None:
+    """Open the HACKLESS workspace in an app-style window (best effort).
+
+    Called when the spoken command "run hackless" is heard. The launch runs on
+    a daemon thread so browser startup never blocks the voice loop.
+    """
+    target = hackless_url()
+    threading.Thread(
+        target=launch_hud,
+        args=(target,),
+        name="hackless-launch",
+        daemon=True,
+    ).start()
 
 
 @click.command("hud")

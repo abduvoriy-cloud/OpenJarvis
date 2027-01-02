@@ -59,3 +59,19 @@ Yana tekshiriladi: haqiqiy owner plugin fayli bilan jonli enable (testda temp pl
 - [x] Headless Chrome click-through: barcha A–H bo'limlar, interaktiv amallar, konsol xatolari/exceptions yo'q; skrinshotlar `artifacts/hackless-ui/`
 - [x] Tauri production build (pastdagi yakuniy statusga qarang) va yangi `.exe` ishga tushirildi
 - [ ] NOT VERIFIED: assessment cancel (endpoint yo'q), ZAP active scan (faqat passive baseline), ClamAV EICAR (Windows Defender bloklaydi), Docker/Tier 3–4 og'ir vositalar (o'rnatilmagan), real plugin enable (plugin fayli yo'q), iPhone LAN TLS (qurilma yo'q), real-mic wake/barge-in qayta o'lchovi
+
+## Yakuniy tuzatishlar va tekshiruvlar (2027-01-02)
+
+- [x] `/v1/hackless/tools` latency: birinchi chaqiriq ~30.5s → ~1.6–2.4s, keshdan ~0.65s; probe'lar ThreadPoolExecutor bilan parallel, `_CACHE_TTL_S` 30 → 300s
+- [x] `semgrep` 1.190.0 va `pip-audit` versiyalari CLI probe o'rniga `importlib.metadata` orqali (venv scripti bo'lsa), probe timeout'da jarayon daraxti `taskkill /F /T` bilan o'ldiriladi; `test_python_tools_read_version_from_metadata_without_cli_probe` qo'shildi
+- [x] Wake persisted state: `wake_cmd.on_event` avval `runtime.apply_event` keyin `assistant.observe_event`; `AlwaysReadyRuntime._notify_state` `_notify_lock` bilan ketma-ketlashtirildi — `MODEL_READY` `LISTENING_READY` bilan qaytarib yozilmaydi (2 regressiya testi)
+- [x] False-wake guard: yuqori ishonchli signal ham 3 ta ketma-ket kadr talab qiladi (`DEFAULT_WAKE_HIGH_CONFIRM_FRAMES=3`); real model bilan tekshirilgan (Zira/David peak 0.998–0.999, 4–8 kadr)
+- [x] Desktop ochiq bo'lganda GUI heartbeat: `App.tsx` 15s poll `/v1/status?source=gui` — `gui` komponent panel yopiq bo'lsa ham READY (30s TTL)
+- [x] Desktop mavjud backend'ga attach: Tauri `boot_backend` `/health` probe timeout'i 2s → 5s va 4 martali retry (band server 2.4s+ javob berganda "Port 8000 is not available" chiqardi); qayta builddan keyin desktop asosiy UI'ga chiqdi, `overall=READY` (6 READY, 1 STANDBY, 0 UNKNOWN)
+- [x] Rust extension (`openjarvis_rust`) `maturin develop --release` bilan qayta qurildi — `BM25Memory.delete`/`clear` mavjud; memory to'plami **45 passed, 8 skipped** (avvalgi 7 ta suite failure shu sababdan edi)
+- [x] Startup VBS tekshirildi: `pythonw -m openjarvis.cli serve` 40s ichida `/health` 200; wake listener `wake assist --no-keep-awake` mustaqil ishga tushadi va `MODEL_READY` holatiga chiqadi
+- [x] Testlar: frontend **35 fayl / 203 passed**, `tsc -b` exit 0; backend tegishli to'plam **1596 passed, 1 skipped** (speech + wake_cmd + hud_cmd + hud_routes + hackless), wake/hud/always_ready **94 passed**, hackless **57 passed**; Rust extension rebuilddan keyin memory to'plami **45 passed, 8 skipped**
+- [ ] **NOT VERIFIED — full backend regression suite qayta yugurtirilmagan** (avvalgi to'liq yugurish: 16,680 passed, 187 skipped, 7 failed — 7 failure BM25 `delete`/`clear` yo'qligidan edi; extension rebuilddan keyin faqat memory to'plami qayta tekshirilgan)
+- [x] `ruff check` o'zgartirilgan Python fayllarda toza; `/health`, `/v1/hackless/tools`, `/v1/speech/health`, `/v1/speech/tts/health`, `/v1/info`, `/v1/hackless/engines`, `/v1/hackless/assessments`, `/hud`, `/hud/full`, `/hackless` 200
+- [ ] `jarvis health` UNVERIFIED — Mission 7H U-2/U-3/U-4 avtomatik status publisher hali implement qilinmagan (arxitektura cheklovi, kod xatosi emas)
+- [ ] Startup VBS wake listener bir marta 241s (`init_ms 241203`) bilan sekin ochilgan; sabab aniqlanmagan (keyingi ishga tushirishda tez keldi)

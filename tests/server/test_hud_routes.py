@@ -257,7 +257,7 @@ def test_hud_wake_control_forwards_to_live_session(monkeypatch, action) -> None:
     assert calls == [(action, "s-1", 91)]
 
 
-def test_spawn_wake_assist_disables_duplicate_hud_window(
+def test_spawn_wake_assist_enables_hud_window_on_wake(
     tmp_path, monkeypatch
 ) -> None:
     from openjarvis.server import hud_routes
@@ -279,7 +279,7 @@ def test_spawn_wake_assist_disables_duplicate_hud_window(
 
     assert hud_routes._spawn_wake_assist() == 5151
     assert captured["command"][-2:] == ["wake", "assist"]
-    assert captured["kwargs"]["env"]["OPENJARVIS_HUD_ON_WAKE"] == "0"
+    assert captured["kwargs"]["env"]["OPENJARVIS_HUD_ON_WAKE"] == "1"
 
 
 def test_spawn_wake_assist_passes_model_flag(tmp_path, monkeypatch) -> None:

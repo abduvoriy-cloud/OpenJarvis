@@ -97,6 +97,14 @@ DEFAULT_WAKE_CONFIRM_THRESHOLD = 0.45
 #: required for the sustained low-confidence path. Below 2 this is disabled.
 DEFAULT_WAKE_CONFIRM_FRAMES = 3
 
+#: Consecutive frames at or above :data:`DEFAULT_WAKE_THRESHOLD` required before
+#: a high-confidence frame fires. A real spoken wake phrase produces a plateau
+#: of 4-8 high frames (measured on the installed model: 0.739, 0.991, 0.999,
+#: 0.979 for bare "Jarvis"), while room noise / TV / a bump can spike a single
+#: frame to 0.55-0.70. Requiring three consecutive frames rejects those
+#: single-frame false wakes and delays a real wake by only ~160 ms.
+DEFAULT_WAKE_HIGH_CONFIRM_FRAMES = 3
+
 #: Silence frames fed through the rolling buffer after :meth:`reset` so the
 #: model's ~16-frame (~1.28 s) window is full of silence embeddings instead of
 #: the random seed left by upstream's reset. Measured on the installed model:
@@ -273,6 +281,10 @@ class OpenWakeWordDetector(WakeWordDetector):
     confirm_frames:
         Consecutive frames at or above *confirm_threshold* required for the
         sustained path. Values below 2 disable it.
+    high_confirm_frames:
+        Consecutive frames at or above *threshold* required before a
+        high-confidence frame fires. Rejects single-frame noise spikes; a
+        value of 1 restores immediate detection.
     availability:
         Pre-computed probe result, for tests and callers that already probed.
     """
@@ -288,6 +300,7 @@ class OpenWakeWordDetector(WakeWordDetector):
         threshold: float = DEFAULT_WAKE_THRESHOLD,
         confirm_threshold: float = DEFAULT_WAKE_CONFIRM_THRESHOLD,
         confirm_frames: int = DEFAULT_WAKE_CONFIRM_FRAMES,
+        high_confirm_frames: int = DEFAULT_WAKE_HIGH_CONFIRM_FRAMES,
         availability: Optional[DetectorAvailability] = None,
     ) -> None:
         super().__init__(spec or FrameSpec())
@@ -297,6 +310,8 @@ class OpenWakeWordDetector(WakeWordDetector):
             raise ValueError("confirm_threshold must be in (0.0, 1.0]")
         if int(confirm_frames) < 0:
             raise ValueError("confirm_frames must be non-negative")
+        if int(high_confirm_frames) < 1:
+            raise ValueError("high_confirm_frames must be at least 1")
         self._wake_model = wake_model
         self._wake_path, self._melspec_path, self._embedding_path = resolve_model_paths(
             model_dir, wake_model
@@ -305,6 +320,8 @@ class OpenWakeWordDetector(WakeWordDetector):
         self._confirm_threshold = min(float(confirm_threshold), self._threshold)
         self._confirm_frames = int(confirm_frames)
         self._confirm_streak = 0
+        self._high_confirm_frames = int(high_confirm_frames)
+        self._high_streak = 0
         self._model: Any = None
         self._frames_seen = 0
         if availability is None:
@@ -333,6 +350,10 @@ class OpenWakeWordDetector(WakeWordDetector):
     @property
     def confirm_frames(self) -> int:
         return self._confirm_frames
+
+    @property
+    def high_confirm_frames(self) -> int:
+        return self._high_confirm_frames
 
     @property
     def model_path(self) -> Path:
@@ -418,18 +439,25 @@ class OpenWakeWordDetector(WakeWordDetector):
         reason = "below-threshold"
         if score >= self._threshold:
             self._confirm_streak = 0
-            detected = True
-            reason = "above-threshold"
+            self._high_streak += 1
+            if self._high_streak >= self._high_confirm_frames:
+                self._high_streak = 0
+                detected = True
+                reason = "above-threshold"
+            else:
+                reason = "confirming-high"
         elif (
             self._confirm_frames >= 2
             and score >= self._confirm_threshold
         ):
+            self._high_streak = 0
             self._confirm_streak += 1
             if self._confirm_streak >= self._confirm_frames:
                 self._confirm_streak = 0
                 detected = True
                 reason = "sustained-low-score"
         else:
+            self._high_streak = 0
             self._confirm_streak = 0
 
         return DetectionResult(
@@ -452,6 +480,7 @@ class OpenWakeWordDetector(WakeWordDetector):
         self._ensure_open()
         self._frames_seen = 0
         self._confirm_streak = 0
+        self._high_streak = 0
         if self._model is not None:
             self._model.reset()
 
@@ -538,6 +567,7 @@ __all__ = [
     "DEFAULT_MODEL_DIRS",
     "DEFAULT_WAKE_CONFIRM_FRAMES",
     "DEFAULT_WAKE_CONFIRM_THRESHOLD",
+    "DEFAULT_WAKE_HIGH_CONFIRM_FRAMES",
     "DEFAULT_WAKE_MODEL",
     "DEFAULT_WAKE_PRIME_FRAMES",
     "DEFAULT_WAKE_THRESHOLD",

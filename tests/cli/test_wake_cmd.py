@@ -1820,6 +1820,67 @@ def test_assist_publishes_loop_counters_while_still_running(
     assert runtime_mod.get_live_session(tmp_path) is None
 
 
+def test_assist_keeps_model_ready_when_warmup_completes_before_mic_opens(
+    monkeypatch, tmp_path
+) -> None:
+    from openjarvis.speech import _wake_runtime as runtime_mod
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    monkeypatch.setattr(runtime_mod, "runtime_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        "openjarvis.speech._openwakeword.probe_openwakeword",
+        lambda **kw: type("A", (), {"available": True})(),
+    )
+    seen: dict[str, object] = {}
+
+    def snapshot() -> dict:
+        return dict(runtime_mod.get_live_session(tmp_path) or {})
+
+    class DeferredLoop:
+        deferred_startup = True
+
+        def __init__(self):
+            self.stats = LoopStats()
+
+        def wait_for_warmup(self, timeout=None):
+            return True
+
+        def warmup_snapshot(self):
+            return {"done": True, "total_ms": 40.0, "stages": {}}
+
+        def arm(self):
+            pass
+
+        def run(self):
+            import time
+
+            # Let the deferred warm-up thread publish its metrics.
+            time.sleep(0.2)
+            seen["before"] = snapshot()
+            seen["on_event"]("listening_ready", "microphone open")
+            seen["after"] = snapshot()
+            return self.stats
+
+        def disarm(self, reason=""):
+            pass
+
+    def build(**kwargs):
+        seen["on_event"] = kwargs["on_event"]
+        return DeferredLoop()
+
+    import openjarvis.speech._assistant_loop as loop_mod
+
+    monkeypatch.setattr(loop_mod, "build_assistant_loop", build)
+
+    result = CliRunner().invoke(cli, ["wake", "assist"])
+
+    assert result.exit_code == 0, result.output
+    # The mic-open event must not downgrade the model state that the runtime
+    # refines to MODEL_READY in the same observer call.
+    assert seen["after"]["runtime_state"] == "MODEL_READY"
+    assert seen["after"]["warmup_completed"] is True
+
+
 def test_assist_switches_hud_to_full_system_on_spoken_phrase(monkeypatch) -> None:
     """Saying "run full system" must flip the open HUD to the control deck."""
     from openjarvis.speech._assistant_loop import LoopStats
@@ -1841,6 +1902,39 @@ def test_assist_switches_hud_to_full_system_on_spoken_phrase(monkeypatch) -> Non
     assert result.exit_code == 0, result.output
     assert modes == ["full"]
     assert opened == [True]
+
+
+def test_assist_opens_hackless_on_spoken_phrase(monkeypatch) -> None:
+    """Saying "run hackless" must open the HACKLESS workspace."""
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    opened = []
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.open_hackless", lambda: opened.append(True)
+    )
+
+    result = _assist_with_events(
+        monkeypatch, [("heard", "jarvis run hackless")], LoopStats()
+    )
+
+    assert result.exit_code == 0, result.output
+    assert opened == [True]
+
+
+def test_assist_ignores_normal_commands_for_hackless(monkeypatch) -> None:
+    from openjarvis.speech._assistant_loop import LoopStats
+
+    opened = []
+    monkeypatch.setattr(
+        "openjarvis.cli.hud_cmd.open_hackless", lambda: opened.append(True)
+    )
+
+    result = _assist_with_events(
+        monkeypatch, [("heard", "what time is it")], LoopStats()
+    )
+
+    assert result.exit_code == 0, result.output
+    assert opened == []
 
 
 def test_assist_ignores_normal_commands_for_full_system(monkeypatch) -> None:

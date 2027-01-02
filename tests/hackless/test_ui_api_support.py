@@ -196,6 +196,45 @@ def test_tools_inventory_uses_real_resolvers_and_is_honest(
     assert "tools" in payload and "unavailable" in payload
 
 
+def test_python_tools_read_version_from_metadata_without_cli_probe(
+    monkeypatch,
+) -> None:
+    import sys
+
+    import openjarvis.hackless.engines as engines_mod
+    import openjarvis.hackless.tools_inventory as ti
+
+    script = str(Path(sys.executable))
+    monkeypatch.setattr(
+        engines_mod,
+        "_resolve_tool",
+        lambda name: script if name in {"semgrep", "pip-audit"} else None,
+    )
+    monkeypatch.setattr(
+        ti.importlib.metadata, "version", lambda name: "9.9.9"
+    )
+
+    real_first_line = ti._first_line
+
+    def _guarded(command, *args, **kwargs):
+        first = str(command[0]).lower()
+        if first.endswith(("semgrep.exe", "semgrep", "pip-audit.exe", "pip-audit")):
+            raise AssertionError("CLI version probe should not run for python tools")
+        return real_first_line(command, *args, **kwargs)
+
+    monkeypatch.setattr(ti, "_first_line", _guarded)
+    clear_tool_cache()
+    try:
+        inv = build_tool_inventory(None)
+    finally:
+        clear_tool_cache()
+    by_name = {t["name"]: t for t in inv["tools"]}
+    assert by_name["semgrep"]["available"] is True
+    assert by_name["semgrep"]["version"] == "9.9.9"
+    assert by_name["pip-audit"]["available"] is True
+    assert by_name["pip-audit"]["version"] == "9.9.9"
+
+
 def test_plugins_listing_includes_integrity_and_diagnostics(tmp_path: Path) -> None:
     pdir = tmp_path / "plugins"
     pdir.mkdir()

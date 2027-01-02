@@ -37,6 +37,15 @@ _FULL_SYSTEM_RE = re.compile(
     re.IGNORECASE,
 )
 
+#: Spoken phrase that opens the dedicated HACKLESS workspace.
+_HACKLESS_RE = re.compile(
+    r"\b(?:run|start|launch|open|show|activate|enter|go\s+to)\s+(?:the\s+)?"
+    r"(?:hackless|hack\s+less)(?:\s+(?:ui|hud|workspace|interface|mode))?\b"
+    r"|\b(?:hackless|hack\s+less)\s+(?:ui|hud|workspace|interface|mode)\b"
+    r"|\b(?:hackless|hack\s+less)\b",
+    re.IGNORECASE,
+)
+
 
 def _status_payload() -> dict[str, object]:
     """Gather status without opening a device or importing sounddevice.
@@ -148,9 +157,8 @@ def status(as_json: bool) -> None:
     click.echo(f"State:       {payload['state']}")
     click.echo(f"Runtime:     {payload['runtime_state']}")
     if payload.get("degraded"):
-        click.echo(
-            f"Degraded:    {payload.get('degraded_reason') or 'wake listener cannot listen'}"
-        )
+        reason = payload.get("degraded_reason") or "wake listener cannot listen"
+        click.echo(f"Degraded:    {reason}")
     if session:
         startup_ms = session.get("startup_ms")
         if startup_ms is not None:
@@ -639,17 +647,21 @@ def assist(
             click.echo(f"  state: {state.value}")
 
     def on_event(kind: str, message: str) -> None:
+        # Publish the generic stage state first, then let AlwaysReadyRuntime
+        # refine it. observe_event("listening_ready") can emit MODEL_READY
+        # immediately (when warm-up already finished); applying the raw event
+        # afterwards used to overwrite that with LISTENING_READY, leaving the
+        # persisted status stuck below the model's real state.
+        try:
+            runtime.apply_event(kind, message)
+        except Exception:  # noqa: BLE001 - status must never break voice mode
+            pass
         assistant = assistant_box.get("runtime")
         if assistant is not None:
             try:
                 assistant.observe_event(kind, message)
             except Exception:  # noqa: BLE001 - state tracking is best effort
                 pass
-        # Publish privacy-safe stage state for `jarvis wake status` / control.
-        try:
-            runtime.apply_event(kind, message)
-        except Exception:  # noqa: BLE001 - status must never break voice mode
-            pass
         # Publish the authoritative loop counters on every event too. The
         # shutdown copy below is not enough: while the session is live,
         # `wake status` otherwise showed response_count > 0 with
@@ -712,6 +724,15 @@ def assist(
                     notify_hud_mode("full")
                     open_hud_on_wake()
                 except Exception:  # noqa: BLE001 - HUD switching is optional
+                    pass
+            elif _HACKLESS_RE.search(message or ""):
+                # Open the dedicated HACKLESS workspace window when the
+                # spoken command "run hackless" is heard.
+                try:
+                    from openjarvis.cli.hud_cmd import open_hackless
+
+                    open_hackless()
+                except Exception:  # noqa: BLE001 - workspace launch is optional
                     pass
             if show_transcripts:
                 click.echo(f"  JARVIS heard: {_safe_text(message)}")

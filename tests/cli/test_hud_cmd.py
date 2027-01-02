@@ -112,6 +112,51 @@ def test_notify_hud_mode_returns_false_when_server_unreachable(monkeypatch) -> N
     assert hud_cmd.notify_hud_mode("full") is False
 
 
+def test_hackless_url_uses_configured_server(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "openjarvis.core.config.load_config",
+        lambda: SimpleNamespace(server=SimpleNamespace(host="0.0.0.0", port=8123)),
+    )
+    assert hud_cmd.hackless_url() == "http://127.0.0.1:8123/hackless"
+
+
+def test_app_browser_command_uses_dedicated_profile(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setattr(
+        hud_cmd.shutil,
+        "which",
+        lambda name: "msedge.exe" if name == "msedge" else None,
+    )
+
+    command = hud_cmd._app_browser_command("http://127.0.0.1:8000/hud")
+
+    assert command is not None
+    assert command[0] == "msedge.exe"
+    assert "--app=http://127.0.0.1:8000/hud" in command
+    assert any(
+        arg.startswith("--user-data-dir=") and "hud-browser" in arg
+        for arg in command
+    )
+
+
+def test_app_browser_command_finds_program_files_edge(tmp_path, monkeypatch) -> None:
+    program_files = tmp_path / "pf"
+    edge_dir = program_files / "Microsoft" / "Edge" / "Application"
+    edge_dir.mkdir(parents=True)
+    edge_exe = edge_dir / "msedge.exe"
+    edge_exe.write_bytes(b"stub")
+    monkeypatch.setenv("ProgramFiles(x86)", str(program_files))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "pf2"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setattr(hud_cmd.shutil, "which", lambda name: None)
+
+    command = hud_cmd._app_browser_command("http://127.0.0.1:8000/hud")
+
+    assert command is not None
+    assert command[0] == str(edge_exe)
+    assert "--app=http://127.0.0.1:8000/hud" in command
+
+
 def test_launch_hud_prefers_app_window_browser(monkeypatch) -> None:
     launched = []
     monkeypatch.setattr(

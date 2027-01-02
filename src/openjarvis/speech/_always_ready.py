@@ -74,6 +74,10 @@ class AlwaysReadyRuntime:
         self._warmup_timeout = max(0.0, float(warmup_timeout))
         self._clock = clock
         self._lock = threading.RLock()
+        # Serializes state transitions with their observers so a slower
+        # callback for an older state cannot overwrite a newer one in the
+        # persisted status (e.g. LISTENING_READY after MODEL_READY).
+        self._notify_lock = threading.RLock()
         self._state = RuntimeState.INITIALIZING
         self._detail = ""
         self._started = False
@@ -147,16 +151,17 @@ class AlwaysReadyRuntime:
             return snapshot
 
     def _notify_state(self, state: RuntimeState, detail: str = "") -> None:
-        with self._lock:
-            self._state = state
-            self._detail = str(detail or "")
-            callback = self._on_state
-        if callback is None:
-            return
-        try:
-            callback(state, str(detail or ""))
-        except Exception:  # noqa: BLE001 - status reporting never breaks runtime
-            pass
+        with self._notify_lock:
+            with self._lock:
+                self._state = state
+                self._detail = str(detail or "")
+                callback = self._on_state
+            if callback is None:
+                return
+            try:
+                callback(state, str(detail or ""))
+            except Exception:  # noqa: BLE001 - status reporting never breaks runtime
+                pass
 
     def _to_standby(self, detail: str = "") -> None:
         now = self._clock()

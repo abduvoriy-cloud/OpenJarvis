@@ -8,15 +8,25 @@ missing tool is reported honestly as unavailable.
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import re
 import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-_CACHE_TTL_S = 30.0
+_CACHE_TTL_S = 300.0
+
+#: Tools installed as Python packages whose version can be read straight from
+#: package metadata instead of launching a slow CLI wrapper (semgrep takes
+#: >10 s just to print --version on Windows).
+_PYTHON_DISTS = {
+    "semgrep": "semgrep",
+    "pip-audit": "pip-audit",
+}
 _CACHE_LOCK = threading.Lock()
 _CACHE: Dict[str, Any] = {"ts": 0.0, "probes": {}}
 
@@ -156,25 +166,76 @@ def _no_window_kwargs() -> Dict[str, Any]:
     return {}
 
 
-def _first_line(command: List[str], timeout: float = 8.0) -> str:
+def _kill_process_tree(proc: "subprocess.Popen[str]") -> None:
+    """Kill *proc* and any children so a hung probe cannot outlive its timeout."""
+    if sys.platform == "win32":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                timeout=5.0,
+                check=False,
+                **_no_window_kwargs(),
+            )
+        except Exception:  # noqa: BLE001
+            pass
     try:
-        completed = subprocess.run(
+        proc.kill()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _first_line(command: List[str], timeout: float = 4.0) -> str:
+    proc: Optional[subprocess.Popen[str]] = None
+    try:
+        proc = subprocess.Popen(
             command,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout,
-            check=False,
             errors="replace",
             **_no_window_kwargs(),
         )
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            # subprocess.run() would wait on pipes held open by grandchildren;
+            # kill the whole tree and stop waiting for output.
+            _kill_process_tree(proc)
+            try:
+                stdout, stderr = proc.communicate(timeout=1.0)
+            except Exception:  # noqa: BLE001
+                stdout, stderr = "", ""
     except Exception:  # noqa: BLE001 - a failed probe is reported as unknown
         return ""
-    text = ((completed.stdout or "") + "\n" + (completed.stderr or "")).strip()
+    finally:
+        if proc is not None and proc.poll() is None:
+            _kill_process_tree(proc)
+            try:
+                proc.wait(timeout=1.0)
+            except Exception:  # noqa: BLE001
+                pass
+    text = ((stdout or "") + "\n" + (stderr or "")).strip()
     for line in text.splitlines():
         line = line.strip()
         if line:
             return line[:160]
     return ""
+
+
+def _metadata_version(dist_name: str, tool_path: Optional[str]) -> str:
+    """Return the distribution version when *tool_path* is this env's script."""
+    if not tool_path:
+        return ""
+    try:
+        if Path(tool_path).resolve().parent != Path(sys.executable).resolve().parent:
+            return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    try:
+        return str(importlib.metadata.version(dist_name) or "")[:160]
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def _probe_one(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -231,7 +292,9 @@ def _probe_one(entry: Dict[str, Any]) -> Dict[str, Any]:
         except Exception:  # noqa: BLE001
             path = None
         available = bool(path) and Path(str(path)).is_file()
-        if available and entry["version_args"]:
+        if available and name in _PYTHON_DISTS:
+            version = _metadata_version(_PYTHON_DISTS[name], str(path))
+        if available and entry["version_args"] and not version:
             version = _first_line([str(path), *entry["version_args"]])
             if not version and name == "pip-audit":
                 version = _first_line([sys.executable, "-m", "pip_audit", "--version"])
@@ -248,7 +311,15 @@ def _probes(refresh: bool = False) -> Dict[str, Dict[str, Any]]:
     with _CACHE_LOCK:
         stale = refresh or (now - float(_CACHE["ts"])) > _CACHE_TTL_S
         if stale:
-            probes = {entry["name"]: _probe_one(entry) for entry in TOOL_CATALOG}
+            # Probe independent tools concurrently so one slow binary cannot
+            # stack its latency on top of the others.
+            workers = max(1, min(8, len(TOOL_CATALOG)))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(_probe_one, TOOL_CATALOG))
+            probes = {
+                entry["name"]: probe
+                for entry, probe in zip(TOOL_CATALOG, results)
+            }
             _CACHE["ts"] = now
             _CACHE["probes"] = probes
         return dict(_CACHE["probes"])
